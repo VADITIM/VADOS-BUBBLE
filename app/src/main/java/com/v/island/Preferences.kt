@@ -11,6 +11,7 @@ object Preferences {
     const val MAIN_WIDTH = "widthDp"
     const val MAIN_HEIGHT = "heightDp"
     const val MAIN_VERTICAL_OFFSET = "verticalOffsetDp"
+    const val MOD_WIDTH = "modWidthDp"
     const val SIDE_WIDTH = "sideWidthDp"
     const val SIDE_HEIGHT = "sideHeightDp"
     const val SIDE_VERTICAL_OFFSET = "sideVerticalOffsetDp"
@@ -137,6 +138,7 @@ object Preferences {
         MAIN_WIDTH to 60,
         MAIN_HEIGHT to 30,
         MAIN_VERTICAL_OFFSET to 3,
+        MOD_WIDTH to 40,
         SIDE_WIDTH to 0,
         SIDE_HEIGHT to 30,
         SIDE_VERTICAL_OFFSET to 3,

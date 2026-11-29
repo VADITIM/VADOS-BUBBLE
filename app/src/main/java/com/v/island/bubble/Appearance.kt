@@ -76,6 +76,7 @@ data class Appearance(
                 compactWidth = value(Preferences.MAIN_WIDTH).toFloat(),
                 compactHeight = value(Preferences.MAIN_HEIGHT).toFloat(),
                 grab = value(Preferences.MAIN_VERTICAL_OFFSET).toFloat(),
+                modWidth = value(Preferences.MOD_WIDTH).toFloat(),
                 sideWidth = value(Preferences.SIDE_WIDTH).toFloat(),
                 sideHeight = value(Preferences.SIDE_HEIGHT).toFloat(),
                 sideTop = value(Preferences.SIDE_VERTICAL_OFFSET).toFloat(),
