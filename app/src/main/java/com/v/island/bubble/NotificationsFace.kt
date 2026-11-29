@@ -513,12 +513,14 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
             }
             .border(1.dp, Palette.textBright.copy(alpha = if (isBacked) ROW_EDGE else 0f), RoundedCornerShape(ROW_CORNER))
             .pointerInput(group.id) {
-                // One touch was read twice, by the row on its own slop and by Main's scroll on another, and neither knew where in the row the finger was; the row decides every gesture alone and hands Main only a scroll, and a downward swipe is taken for the actions only when it starts above the row's centre and crosses it.
+                // A downward swipe anywhere above the row's centre opened the actions, so scrolling the list from a card's upper half opened them by accident; only a pull that starts on the icon opens them, down to open and up to close.
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     val holdAt = down.uptimeMillis + Durations.HOLD
-                    val centre = size.height / density / 2f
+                    val startX = down.position.x / density
                     val startY = down.position.y / density
+                    val isOnIcon = startX < ICON_LEFT + ICON_SIZE + ICON_GRAB && startY > ROW_PADDING - ICON_GRAB && startY < ROW_PADDING + ICON_SIZE + ICON_GRAB
+                    val isOpen = bubble.expandedGroup == group.id
                     val clusterIds = currentCluster
                     val isFoldedHead = depth == 0 && currentHidden > 0
                     val isUnfoldedHead = depth == 0 && clusterIds.size > 1 && currentHidden == 0
@@ -550,9 +552,10 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                         if (gesture == RowGesture.Undecided) {
                             gesture = when {
                                 abs(across) > SWIPE_SLOP && abs(across) > abs(vertical) -> RowGesture.Across
+                                isOnIcon && !isOpen && vertical > SWIPE_SLOP -> RowGesture.Actions
+                                isOnIcon && isOpen && vertical < -SWIPE_SLOP -> RowGesture.Actions
                                 vertical > SWIPE_SLOP && isFoldedHead -> RowGesture.Pull
                                 vertical < -SWIPE_SLOP && isUnfoldedHead -> RowGesture.Pull
-                                vertical > SWIPE_SLOP && startY < centre - CENTRE_BAND -> RowGesture.Actions
                                 abs(vertical) > SWIPE_SLOP -> RowGesture.Scroll
                                 else -> RowGesture.Undecided
                             }
@@ -567,7 +570,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                             }
                             if (gesture != RowGesture.Undecided) isPressing = false
                         }
-                        if (gesture == RowGesture.Actions && startY + vertical > centre + CENTRE_BAND) {
+                        if (gesture == RowGesture.Actions && (if (isOpen) -vertical else vertical) > ACTIONS_PULL) {
                             gesture = RowGesture.Spent
                             bubble.toggleGroup(group)
                         }
@@ -641,9 +644,9 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
             rotationZ = (1f - iconPop.value) * ICON_POP_TILT
         }
         if (badge != null) {
-            Image(badge, null, popping.size(40.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+            Image(badge, null, popping.size(ICON_SIZE.dp).clip(CircleShape), contentScale = ContentScale.Crop)
         } else {
-            Box(popping.size(40.dp).clip(CircleShape).background(entry.accent), contentAlignment = Alignment.Center) {
+            Box(popping.size(ICON_SIZE.dp).clip(CircleShape).background(entry.accent), contentAlignment = Alignment.Center) {
                 BasicText(entry.appName.ifEmpty { entry.app }.trim().take(1).uppercase(), style = type(0.9f, Palette.ground, appearance.headingFont))
             }
         }
@@ -775,7 +778,10 @@ private const val PULL_PROJECTION = 0.12f
 private const val PULL_DAMPING = 0.85f
 private const val PULL_STIFFNESS = 500f
 private const val CLUSTER_UNFOLD = 300
-private const val CENTRE_BAND = 6f
+private const val ICON_LEFT = 12f
+private const val ICON_SIZE = 40f
+private const val ICON_GRAB = 8f
+private const val ACTIONS_PULL = 26f
 private const val NAME_SHARE = 0.9f
 private const val NAME_FADE_SHARE = 0.05f
 private const val UNFOLD_TEXT_FROM = 0.5f
