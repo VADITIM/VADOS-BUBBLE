@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -57,6 +58,9 @@ fun MainBubbleView(bubble: MainBubble) {
         wasClosed[0] = isClosed
         previous[0] = bubble.size
     }
+    /* A live mod's pill stood still while the Alert card or the menu rows dropped out of it, so they seemed to come from nowhere; it swells and settles as it shoots them out. */
+    val isShooting = (bubble.size == Size.Notifications || bubble.isAlertCard) && bubble.liveMods.isNotEmpty()
+    LaunchedEffect(isShooting) { if (isShooting) bubble.land() }
     /* A grown box collapsing on the 1.7 overshoot undershot the closed pill and slammed back, and the reach curve home still bounced too hard, so every return home rides the gentler settle curve; opening had no bounce at all on the grow curve, and the Clock's 1.7 overshoot was a little too much, so it takes a 1.5 one. */
     /* Main shrank to the punch hole on the open curve with its face still drawn, and the first drop sat over it, so the shrink never read; it sweeps down to a bare dot and only its face's return waits for the cards to melt home. */
     val easing = if (isPunch) Curves.sweep else if (isReturning) Curves.settle else if (isClosed) Curves.bubble else Curves.open
