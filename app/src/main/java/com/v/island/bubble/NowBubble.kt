@@ -142,6 +142,20 @@ class NowBubble {
         return Rect(left, frame.top, left + frame.width, frame.top + frame.height)
     }
 
+    /* The flight was aimed at Main's centre, so the icon landed in the punch hole instead of where Main's own leading glyph stands; it is aimed at that glyph and sized to it. */
+    private fun mainAnchor(): Offset {
+        val appearance = Island.appearance
+        val lead = if (Island.media != null) MEDIA_TILE_LEAD + MEDIA_TILE_INSET + mediaTileWidth(appearance) / 2f else glyphInset(appearance) + glyphSize(appearance) / 2f
+        val main = mainRect()
+        return Offset(main.left + lead, main.center.y)
+    }
+
+    private fun mainGlyph(): Float = if (Island.media != null) mediaTileHeight(Island.appearance) else glyphSize(Island.appearance)
+
+    /* The drop's body is the liquid, which the Dashboard's own pills draw over, so on the way home only the icon showed; the face draws the body too while it flies, fading as it sinks into Main. */
+    fun bodyShown(shape: Rect): Float =
+        if (phase == NowPhase.Arriving || phase == NowPhase.Leaving) (1f - enteredShare(shape) / CATCH_ENTERED).coerceIn(0f, 1f) else 0f
+
     fun onLock(locked: Boolean) {
         if (isLocked == locked) return
         isLocked = locked
@@ -278,12 +292,12 @@ class NowBubble {
         animate(0f, 1f, animationSpec = tween(milliseconds, delayMilliseconds, easing)) { value, _ -> step(value) }
     }
 
-    /* The flight crept out of Main on a stretched sling and opened round its centre while the face sat elsewhere, which read as lag; it now leaves Main fast on an arc, slows as it nears its glyph, is pulled the last stretch onto it by a spring and only then unrolls to the right. */
+    /* The flight crept out of Main on a stretched sling and opened round its centre while the face sat elsewhere, which read as lag; it leaves Main fast on an arc and one under-damped spring carries it onto its glyph and past it, so it never hangs in the air before the snap, then it unrolls to the right. */
     private fun arrive() {
         val to = restAnchor()
-        val from = mainRect()
-        val drop = min(from.width, from.height) / BALL * DROP_SHARE
-        val offset = from.center - to
+        val from = mainAnchor()
+        val drop = mainGlyph() / BALL
+        val offset = from - to
         val bend = bendOf(offset)
         phase = NowPhase.Arriving
         opacity = 1f
@@ -291,49 +305,55 @@ class NowBubble {
         metaShown = 0f
         timelineShown = 0f
         areLabelsShown = false
-        poseX = offset.x
-        poseY = offset.y
+        place(offset)
         poseScale = drop
         launchFlight {
-            run(ARRIVE_GLIDE, GLIDE_EASE) {
-                val travel = it * SNAP_FROM
-                place(curveAt(offset, offset * 0.5f + bend, Offset.Zero, travel) + drift(to, from.center) * (1f - travel))
-                poseScale = drop + (1f - drop) * it
-            }
-            val reached = Offset(poseX, poseY)
-            Haptics.play(Haptic.Tap)
-            phase = NowPhase.Rest
             coroutineScope {
-                launch { animate(0f, 1f, animationSpec = spring(SNAP_DAMPING, SNAP_STIFFNESS)) { value, _ -> place(reached * (1f - value)) } }
-                launch { run(SWELL_MILLISECONDS) { poseScale = 1f + (SNAP_SWELL - 1f) * sin(PI.toFloat() * it) * (1f - it) } }
-                launch {
-                    delay(UNROLL_DELAY)
-                    animate(1f, 0f, animationSpec = spring(UNROLL_DAMPING, UNROLL_STIFFNESS)) { value, _ -> ballShare = value }
+                var hasLanded = false
+                val landing = {
+                    hasLanded = true
+                    launch { settleIn() }
                 }
-                launch { run(SPRIG_MILLISECONDS, Sling.POP_EASE, UNROLL_DELAY.toInt() + SPRIG_LAG) { metaShown = it } }
-                launch { run(SPRIG_MILLISECONDS, Sling.POP_EASE, UNROLL_DELAY.toInt() + SPRIG_LAG + SPRIG_STAGGER) { timelineShown = it } }
-                launch {
-                    delay(UNROLL_DELAY + SPRIG_LAG + TYPE_IN)
-                    labelsGeneration += 1
-                    areLabelsShown = true
+                animate(0f, 1f, ARRIVE_LAUNCH, spring(ARRIVE_DAMPING, ARRIVE_STIFFNESS)) { travel, _ ->
+                    place(curveAt(offset, offset * 0.5f + bend, Offset.Zero, travel) + drift(to, from) * (1f - travel).coerceAtLeast(0f))
+                    if (!hasLanded) poseScale = drop + (1f - drop) * travel.coerceIn(0f, 1f)
+                    if (!hasLanded && travel >= 1f) landing()
                 }
+                if (!hasLanded) landing()
             }
         }
     }
 
+    private suspend fun settleIn() = coroutineScope {
+        Haptics.play(Haptic.Tap)
+        phase = NowPhase.Rest
+        launch { run(SWELL_MILLISECONDS) { poseScale = 1f + (SNAP_SWELL - 1f) * sin(PI.toFloat() * it) * (1f - it) } }
+        launch {
+            delay(UNROLL_DELAY)
+            animate(1f, 0f, animationSpec = spring(UNROLL_DAMPING, UNROLL_STIFFNESS)) { value, _ -> ballShare = value }
+        }
+        launch { run(SPRIG_MILLISECONDS, Sling.POP_EASE, UNROLL_DELAY.toInt() + SPRIG_LAG) { metaShown = it } }
+        launch { run(SPRIG_MILLISECONDS, Sling.POP_EASE, UNROLL_DELAY.toInt() + SPRIG_LAG + SPRIG_STAGGER) { timelineShown = it } }
+        delay(UNROLL_DELAY + SPRIG_LAG + TYPE_IN)
+        labelsGeneration += 1
+        areLabelsShown = true
+    }
+
     private fun leave(thrown: Offset?) {
         val from = restAnchor()
-        val to = mainRect()
+        val to = mainAnchor()
         val shape = rest()
-        val offset = to.center - from
+        val offset = to - from
         val reach = offset.getDistance().coerceAtLeast(1f)
-        val drop = min(to.width, to.height) / BALL * DROP_SHARE
+        val drop = mainGlyph() / BALL
         phase = NowPhase.Leaving
         isPressing = false
         isScrubbing = false
         isMelting = false
         val entering = { at: Offset, scale: Float ->
-            if (!isMelting && enteredShare(from + at, BALL * scale) >= CATCH_ENTERED) {
+            val centre = from + at
+            val half = BALL * scale / 2f
+            if (!isMelting && enteredShare(Rect(centre.x - half, centre.y - half, centre.x + half, centre.y + half)) >= CATCH_ENTERED) {
                 isMelting = true
                 meltJob = Island.scope.launch(AndroidUiDispatcher.Main) { melt() }
             }
@@ -350,7 +370,7 @@ class NowBubble {
                     launch { dropReadings((shot.milliseconds * Sling.THROW_CIRCLE).toInt()) }
                     run(shot.milliseconds) {
                         val frame = Sling.at(frames, it)
-                        val point = Offset(frame.x, frame.y) + drift(from, to.center) * it
+                        val point = Offset(frame.x, frame.y) + drift(from, to) * it
                         place(point)
                         poseScale = frame.scale
                         ballShare = closing(it)
@@ -368,7 +388,7 @@ class NowBubble {
                         poseScale = 1f - (1f - WIND_SQUEEZE) * it
                     }
                     run(PULL_IN, PULL_EASE) {
-                        val point = curveAt(away, away + (offset - away) * 0.5f + bend, offset, it) + drift(from, to.center) * it
+                        val point = curveAt(away, away + (offset - away) * 0.5f + bend, offset, it) + drift(from, to) * it
                         place(point)
                         poseScale = WIND_SQUEEZE + (drop - WIND_SQUEEZE) * it
                         entering(point, poseScale)
@@ -383,13 +403,12 @@ class NowBubble {
     }
 
     /* Mirrors enteredShare in js/liquid.js: how much of the drop already stands inside Main, which is when the two read as one body and the mod changes hands. */
-    private fun enteredShare(centre: Offset, wide: Float): Float {
+    private fun enteredShare(shape: Rect): Float {
         val main = mainRect()
-        val half = wide / 2f
-        val across = min(centre.x + half, main.right) - maxOf(centre.x - half, main.left)
-        val down = min(centre.y + half, main.bottom) - maxOf(centre.y - half, main.top)
-        if (across <= 0f || down <= 0f) return 0f
-        return across * down / (wide * wide)
+        val across = min(shape.right, main.right) - maxOf(shape.left, main.left)
+        val down = min(shape.bottom, main.bottom) - maxOf(shape.top, main.top)
+        if (across <= 0f || down <= 0f || shape.width <= 0f || shape.height <= 0f) return 0f
+        return across * down / (shape.width * shape.height)
     }
 
     private suspend fun dropReadings(milliseconds: Int) = coroutineScope {
@@ -424,7 +443,7 @@ class NowBubble {
     }
 
     /* A flight was aimed at the rest and Main boxes as they stood at launch, so the Dashboard settling or Main moving mid-flight left the drop landing beside them; the pose follows both while it flies. */
-    private fun drift(launchRest: Offset, launchMain: Offset): Offset = (launchRest - restAnchor()) + (mainRect().center - launchMain)
+    private fun drift(launchRest: Offset, launchMain: Offset): Offset = (launchRest - restAnchor()) + (mainAnchor() - launchMain)
 
     private fun place(point: Offset) {
         poseX = point.x
@@ -472,12 +491,10 @@ class NowBubble {
         const val TAB_ICON_CENTRE = 25f
         const val COMPACT_ART_CENTRE = 27.4f
         const val ART_CENTRE = 35.6f
-        const val DROP_SHARE = 0.9f
         const val ARC_BEND = 0.16f
-        const val ARRIVE_GLIDE = 300
-        const val SNAP_FROM = 0.84f
-        const val SNAP_DAMPING = 0.42f
-        const val SNAP_STIFFNESS = 900f
+        const val ARRIVE_LAUNCH = 7f
+        const val ARRIVE_DAMPING = 0.5f
+        const val ARRIVE_STIFFNESS = 260f
         const val SNAP_SWELL = 1.14f
         const val SWELL_MILLISECONDS = 280
         const val UNROLL_DELAY = 60L
@@ -519,7 +536,6 @@ class NowBubble {
     }
 }
 
-private val GLIDE_EASE = CubicBezierEasing(0.16f, 0.84f, 0.3f, 1f)
 private val PULL_EASE = CubicBezierEasing(0.55f, 0f, 0.45f, 1f)
 
 enum class MediaEntrance { Full, Placed, Still }

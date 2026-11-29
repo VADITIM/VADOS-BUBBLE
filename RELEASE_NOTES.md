@@ -1,4 +1,8 @@
-# 0.8.16
+# 0.8.17
+
+- **Dashboard Now pill:** the icon flies from and to where Main's own leading glyph stands, not Main's centre; the pill's body stays visible around it on the way home; the arrival no longer hangs before the snap.
+
+## 0.8.16
 
 - **Dashboard Now pill:** entering and leaving the Dashboard, the pill folds into its leading icon and flies by it: out of Main fast on an arc, pulled onto its place by a magnetic spring with a small bounce, then unrolled to the right; leaving, it rolls up into the icon, winds back and is pulled into Main.
 
