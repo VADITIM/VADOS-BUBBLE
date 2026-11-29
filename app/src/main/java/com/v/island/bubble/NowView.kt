@@ -38,8 +38,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.ContentScale
@@ -86,53 +89,66 @@ fun NowView(now: NowBubble) {
     if (!now.isShowing || media == null && !now.isTabFace) return
     if (media != null) skip.FollowTrack(media, isCarrying = true)
 
-    fun box(): Pair<Rect, Float> {
+    /* The pill folded into a ball around its own centre and flew from there, so the icon slid off the drop and the face never led the flight; the shape now folds into and moves with the face's leading glyph. */
+    fun frame(): NowFrame {
         val wide = width.value
         val tall = height.value
-        val ball = min(wide, tall)
         val share = now.ballShare
-        val shapeWide = wide + (ball - wide) * share
-        val shapeTall = tall + (ball - tall) * share
         val scale = now.poseScale * press.value
-        val centreX = Island.screenWidth / 2f + now.restShift + now.poseX
-        val centreY = bottom.value - tall / 2f + now.poseY
-        val corner = radius.value + (ball / 2f - radius.value) * share
-        return Rect(centreX - shapeWide * scale / 2f, centreY - shapeTall * scale / 2f, centreX + shapeWide * scale / 2f, centreY + shapeTall * scale / 2f) to corner * scale
+        val anchor = now.anchor
+        val half = NowBubble.BALL / 2f
+        val anchorX = Island.screenWidth / 2f + now.restShift - wide / 2f + anchor.x + now.poseX
+        val anchorY = bottom.value - tall + anchor.y + now.poseY
+        val left = -anchor.x + (anchor.x - half) * share
+        val top = -anchor.y + (anchor.y - half) * share
+        val right = wide - anchor.x + (half - wide + anchor.x) * share
+        val lower = tall - anchor.y + (half - tall + anchor.y) * share
+        val corner = radius.value + (half - radius.value) * share
+        return NowFrame(
+            Rect(anchorX + left * scale, anchorY + top * scale, anchorX + right * scale, anchorY + lower * scale),
+            corner.coerceAtLeast(0f) * scale, Offset(anchorX, anchorY), scale,
+        )
     }
 
     Blob(Island.liquid) {
-        val (rect, corner) = box()
+        val frame = frame()
+        val rect = frame.rect
         val density = Island.density
-        BlobShape(Rect(rect.left * density, rect.top * density, rect.right * density, rect.bottom * density), corner * density, Palette.border, now.opacity)
+        BlobShape(Rect(rect.left * density, rect.top * density, rect.right * density, rect.bottom * density), frame.corner * density, Palette.border, now.opacity)
     }
 
     val appearance = Island.appearance
     Box(
         Modifier
             .offset {
-                val (rect, _) = box()
+                val rect = frame().rect
                 IntOffset((rect.left * Island.density).roundToInt(), (rect.top * Island.density).roundToInt())
             }
-            .layoutAt { box().first }
+            .layoutAt { frame().rect }
             .graphicsLayer {
-                val (_, corner) = box()
                 alpha = now.opacity
                 clip = true
-                shape = RoundedCornerShape(corner.dp)
+                shape = RoundedCornerShape(frame().corner.dp)
             }
             .pointerInput(now, skip) { followNow(now, skip, scope) },
     ) {
         /* Reading the growing size in composition recomposed the whole face every frame of an expand, which is what stuttered; the size is read at layout only. */
-        Box(Modifier.layout { measurable, _ ->
-            val wide = (width.value * Island.density).roundToInt()
-            val tall = (height.value * Island.density).roundToInt()
-            val placeable = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(wide, tall))
-            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-        }.graphicsLayer {
-            val scale = now.poseScale * press.value
-            scaleX = scale
-            scaleY = scale
-        }.align(Alignment.Center)) {
+        Box(Modifier.layout { measurable, constraints ->
+            val density = Island.density
+            val placeable = measurable.measure(Constraints.fixed((width.value * density).roundToInt(), (height.value * density).roundToInt()))
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                val frame = frame()
+                val anchor = now.anchor
+                placeable.placeWithLayer(
+                    ((frame.anchor.x - anchor.x) * density).roundToInt() - (frame.rect.left * density).roundToInt(),
+                    ((frame.anchor.y - anchor.y) * density).roundToInt() - (frame.rect.top * density).roundToInt(),
+                ) {
+                    scaleX = frame.scale
+                    scaleY = frame.scale
+                    transformOrigin = TransformOrigin(anchor.x / width.value, anchor.y / height.value)
+                }
+            }
+        }) {
             Box(Modifier.fillMaxSize().graphicsLayer {
                 translationX = now.tabShift * density
                 alpha = now.tabShown.coerceIn(0f, 1f)
@@ -154,21 +170,34 @@ fun NowView(now: NowBubble) {
         SkipArrow(skip, Modifier.align(if (skip.arrowSide > 0) Alignment.CenterStart else Alignment.CenterEnd))
         val markRoom = (now.restHeight - MARK_MARGIN).dp
         PlayPauseMark(skip, Modifier.align(Alignment.Center).sizeIn(maxWidth = markRoom, maxHeight = markRoom))
-        if (now.ballShare > ART_GONE && media?.art != null) {
+        if (now.ballShare > ART_GONE && media?.art != null && !now.isTabFace) {
             Image(
                 media.art, null,
-                Modifier.align(Alignment.Center).requiredSize(min(width.value, height.value).dp).graphicsLayer {
-                    alpha = ((now.ballShare - ART_GONE) / (1f - ART_GONE)).coerceIn(0f, 1f)
-                    scaleX = now.poseScale * press.value
-                    scaleY = now.poseScale * press.value
-                    clip = true
-                    shape = CircleShape
+                Modifier.layout { measurable, constraints ->
+                    val density = Island.density
+                    val side = (NowBubble.BALL * density).roundToInt()
+                    val placeable = measurable.measure(Constraints.fixed(side, side))
+                    layout(constraints.maxWidth, constraints.maxHeight) {
+                        val frame = frame()
+                        placeable.placeWithLayer(
+                            ((frame.anchor.x - NowBubble.BALL / 2f) * density).roundToInt() - (frame.rect.left * density).roundToInt(),
+                            ((frame.anchor.y - NowBubble.BALL / 2f) * density).roundToInt() - (frame.rect.top * density).roundToInt(),
+                        ) {
+                            alpha = ((now.ballShare - ART_GONE) / (1f - ART_GONE)).coerceIn(0f, 1f)
+                            scaleX = frame.scale
+                            scaleY = frame.scale
+                            clip = true
+                            shape = CircleShape
+                        }
+                    }
                 },
                 contentScale = ContentScale.Crop,
             )
         }
     }
 }
+
+private class NowFrame(val rect: Rect, val corner: Float, val anchor: Offset, val scale: Float)
 
 private const val ART_GONE = 0.6f
 

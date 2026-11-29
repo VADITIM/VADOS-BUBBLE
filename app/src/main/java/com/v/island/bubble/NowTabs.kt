@@ -34,11 +34,7 @@ fun TabNow(now: NowBubble, tab: NowTab) {
     val bright = type(0.74f, Palette.textBright, Faces.mono)
     val muted = type(0.66f, Palette.textMuted, Faces.mono)
     Row(
-        Modifier.fillMaxSize().padding(horizontal = 16.dp).graphicsLayer {
-            val share = now.metaShown
-            alpha = share.coerceIn(0f, 1f)
-            translationY = (1f - share) * NowBubble.LEAVE_DROP * density
-        },
+        Modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -51,23 +47,35 @@ fun TabNow(now: NowBubble, tab: NowTab) {
                     NowTab.Media -> Unit
                 }
             }
-            val (headline, detail) = when (tab) {
-                NowTab.Alarm -> {
-                    val alarm = vitals?.alarmMilliseconds?.takeIf { it > clock } ?: -1L
-                    if (alarm < 0) "--:--" to "No alarm"
-                    else java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(alarm)) to
-                        "in ${spanOf(alarm - clock)} · " + java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault()).format(java.util.Date(alarm))
+        }
+        Row(
+            Modifier.weight(1f).graphicsLayer {
+                val share = now.metaShown
+                alpha = share.coerceIn(0f, 1f)
+                translationY = (1f - share) * NowBubble.LEAVE_DROP * density
+            },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (now.areLabelsShown) key(tab, now.tabGeneration, now.labelsGeneration) {
+                val (headline, detail) = when (tab) {
+                    NowTab.Alarm -> {
+                        val alarm = vitals?.alarmMilliseconds?.takeIf { it > clock } ?: -1L
+                        if (alarm < 0) "--:--" to "No alarm"
+                        else java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(alarm)) to
+                            "in ${spanOf(alarm - clock)} · " + java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault()).format(java.util.Date(alarm))
+                    }
+                    NowTab.Uptime -> (if (vitals == null) "—" else "Up ${spanOf(clock - vitals.bootMilliseconds)}") to
+                        (if (vitals == null || vitals.runningApps < 0) "" else "${vitals.runningApps} apps")
+                    NowTab.Moon -> {
+                        val phase = moonPhase(clock)
+                        MOON_NAMES.first { phase < it.first }.second to "${((1.0 - cos(2.0 * Math.PI * phase)) / 2.0 * 100.0).roundToInt()}%"
+                    }
+                    NowTab.Media -> "" to ""
                 }
-                NowTab.Uptime -> (if (vitals == null) "—" else "Up ${spanOf(clock - vitals.bootMilliseconds)}") to
-                    (if (vitals == null || vitals.runningApps < 0) "" else "${vitals.runningApps} apps")
-                NowTab.Moon -> {
-                    val phase = moonPhase(clock)
-                    MOON_NAMES.first { phase < it.first }.second to "${((1.0 - cos(2.0 * Math.PI * phase)) / 2.0 * 100.0).roundToInt()}%"
-                }
-                NowTab.Media -> "" to ""
+                ScrambleText(headline, bright, TAB_TEXT_DELAY)
+                Box(Modifier.weight(1f)) { ScrambleText(detail, muted, TAB_TEXT_DELAY + TAB_DETAIL_LAG, alignment = Alignment.End) }
             }
-            ScrambleText(headline, bright, TAB_TEXT_DELAY)
-            Box(Modifier.weight(1f)) { ScrambleText(detail, muted, TAB_TEXT_DELAY + TAB_DETAIL_LAG, alignment = Alignment.End) }
         }
     }
 }
