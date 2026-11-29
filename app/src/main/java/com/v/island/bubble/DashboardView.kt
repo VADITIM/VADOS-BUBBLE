@@ -60,6 +60,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
@@ -487,6 +489,18 @@ private fun ModsToggle(dashboard: Dashboard, geometry: PanelGeometry) {
     }
 }
 
+private fun Modifier.resized(growth: Offset, isEndAnchored: Boolean): Modifier = layout { measurable, constraints ->
+    val wide = (constraints.maxWidth + growth.x * density).roundToInt().coerceAtLeast(0)
+    val tall = (constraints.maxHeight + growth.y * density).roundToInt().coerceAtLeast(0)
+    val placeable = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(wide, tall))
+    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(if (isEndAnchored) constraints.maxWidth - wide else 0, 0) }
+}
+
+private fun Modifier.below(gap: Float): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+    layout(placeable.width, 0) { placeable.place(0, gap.dp.roundToPx()) }
+}
+
 private fun Modifier.shifted(group: DashboardGroup): Modifier = offset {
     val shift = Island.appearance.shift(group)
     IntOffset((shift.x * Island.density).roundToInt(), (shift.y * Island.density).roundToInt())
@@ -512,10 +526,10 @@ private fun StatsSection(dashboard: Dashboard, geometry: PanelGeometry, appearan
         verticalArrangement = Arrangement.spacedBy(Dashboard.GAP.dp),
     ) {
         Row(Modifier.fillMaxWidth().height((if (geometry.isWide) WIDE_BATTERY_TALL else VITALS_TALL).dp), horizontalArrangement = Arrangement.spacedBy(Dashboard.GAP.dp)) {
-            if (geometry.isWide) BatteryBubble(dashboard, geometry, appearance, Modifier.weight(1f).fillMaxHeight().shifted(DashboardGroup.Battery))
+            if (geometry.isWide) BatteryBubble(dashboard, geometry, appearance, Modifier.weight(1f).fillMaxHeight().shifted(DashboardGroup.Battery).resized(appearance.batteryGrowth, isEndAnchored = true))
             else {
                 VitalsBubble(dashboard, geometry, appearance, Modifier.weight(1f).fillMaxHeight())
-                BatteryBubble(dashboard, geometry, appearance, Modifier.width(SIDE_WIDE.dp).fillMaxHeight().shifted(DashboardGroup.Battery))
+                BatteryBubble(dashboard, geometry, appearance, Modifier.width(SIDE_WIDE.dp).fillMaxHeight().shifted(DashboardGroup.Battery).resized(appearance.batteryGrowth, isEndAnchored = true))
             }
         }
         WeatherLine(dashboard, appearance)
@@ -582,12 +596,6 @@ private enum class StatsPage { Alarm, Uptime, Moon }
 private fun VitalsBubble(dashboard: Dashboard, geometry: PanelGeometry, appearance: Appearance, modifier: Modifier) {
     val vitals = dashboard.vitals
     var page by remember { mutableStateOf(StatsPage.Alarm) }
-    var turns by remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    LaunchedEffect(dashboard.isOpen, turns, page) {
-        if (!dashboard.isOpen) return@LaunchedEffect
-        delay(STATS_TURN)
-        page = StatsPage.entries[(page.ordinal + 1) % StatsPage.entries.size]
-    }
     LaunchedEffect(dashboard.isOpen) {
         while (dashboard.isOpen) {
             delay(VITALS_REFRESH)
@@ -599,14 +607,18 @@ private fun VitalsBubble(dashboard: Dashboard, geometry: PanelGeometry, appearan
         StatsPage.Uptime -> { { dashboard.openSettings("vitals") } }
         StatsPage.Moon -> null
     }
-    QuickBubble(
+    Box(
         modifier
             .shifted(DashboardGroup.Stats)
-            .pop(dashboard, geometry.vitalsCentre, geometry.height, PopKind.Top)
+            .resized(appearance.statsGrowth, isEndAnchored = false)
+            .pop(dashboard, geometry.vitalsCentre, geometry.height, PopKind.Top),
+    ) {
+    QuickBubble(
+        Modifier
+            .fillMaxSize()
             .control(dashboard, "vitals", 0.97f, onHold = hold) {
                 Haptics.play(Haptic.Tap)
                 page = StatsPage.entries[(page.ordinal + 1) % StatsPage.entries.size]
-                turns += 1
             },
     ) {
         AnimatedContent(
@@ -619,7 +631,7 @@ private fun VitalsBubble(dashboard: Dashboard, geometry: PanelGeometry, appearan
             label = "stats",
         ) { shown ->
             Column(
-                Modifier.fillMaxSize().padding(start = 17.6.dp, end = 24.dp, top = 9.6.dp, bottom = 9.6.dp),
+                Modifier.fillMaxSize().padding(horizontal = 17.6.dp, vertical = 9.6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.4.dp, Alignment.CenterVertically),
             ) {
                 when (shown) {
@@ -629,12 +641,14 @@ private fun VitalsBubble(dashboard: Dashboard, geometry: PanelGeometry, appearan
                 }
             }
         }
-        Column(Modifier.align(Alignment.CenterEnd).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            StatsPage.entries.forEach { each ->
-                val light = animateFloatAsState(if (each == page) 1f else 0.25f, tween(STATS_SLIDE), label = "dot")
-                Box(Modifier.size(4.dp).graphicsLayer { alpha = light.value }.background(Color.White, CircleShape))
-            }
+    }
+    val dotsShown = appearing(dashboard, 200)
+    Row(Modifier.align(Alignment.BottomCenter).below(CAPTION_GAP + DOTS_DROP), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        StatsPage.entries.forEach { each ->
+            val light = animateFloatAsState(if (each == page) 1f else 0.25f, tween(STATS_SLIDE), label = "dot")
+            Box(Modifier.size(5.dp).graphicsLayer { alpha = light.value * dotsShown }.background(Color.White, CircleShape))
         }
+    }
     }
 }
 
@@ -753,7 +767,9 @@ private fun BatteryBubble(dashboard: Dashboard, geometry: PanelGeometry, appeara
                         if (wide > 0f) {
                             val inset = batteryInset(this)
                             val fill = FILL_SHAPE.createOutline(androidx.compose.ui.geometry.Size(wide, size.height - inset * 2f), layoutDirection, this)
-                            translate(inset, inset) { drawOutline(fill, colour.value) }
+                            val bed = FILL_SHAPE.createOutline(androidx.compose.ui.geometry.Size(size.width - inset * 2f, size.height - inset * 2f), layoutDirection, this)
+                            // A narrow fill took a squircle of its own width, so its corners were far tighter than the ring's and the gap between them swelled at the corners; it is cut to the cell's inner squircle, which runs parallel to the ring.
+                            translate(inset, inset) { clipPath(androidx.compose.ui.graphics.Path().apply { addOutline(bed) }) { drawOutline(fill, colour.value) } }
                         }
                         drawContent()
                         // The ring was stroked along the cell's own outline, so half its width fell outside it and the corners thinned out; it is drawn inset by half its width on a squircle shrunk by the same amount.
@@ -810,10 +826,7 @@ private fun BatteryCaption(dashboard: Dashboard, appearance: Appearance, modifie
         type(0.6f, Palette.textBright, Faces.mono, appearance.statsScale, lineHeight = 1f),
         200,
         modifier
-            .layout { measurable, constraints ->
-                val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
-                layout(placeable.width, 0) { placeable.place(0, CAPTION_GAP.dp.roundToPx()) }
-            },
+            .below(CAPTION_GAP),
         Alignment.End,
         isAway = !dashboard.isOpen,
         isScrambledOnChange = false,
@@ -1662,7 +1675,7 @@ private val APPS_COLOUR = Color(0xFF8A5BFD)
 private val MOON_COLOUR = Color(0xFFEDE6D6)
 private const val VITAL_DELAY = 180
 private const val VITAL_STAGGER = 70
-private const val STATS_TURN = 6_000L
+private const val DOTS_DROP = 3f
 private const val STATS_SLIDE = 360
 private const val VITALS_REFRESH = 3_000L
 private const val NEW_MOON_MILLISECONDS = 947_182_440_000L

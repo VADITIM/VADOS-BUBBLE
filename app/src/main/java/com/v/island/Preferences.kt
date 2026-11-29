@@ -120,6 +120,11 @@ object Preferences {
     const val SHIFT_TOGGLES_X = "shiftTogglesX"
     const val SHIFT_TOGGLES_Y = "shiftTogglesY"
     const val SHIFT_TOGGLES_CLOSED_Y = "shiftTogglesClosedY"
+    // Mirrors SIZES in tools/dashboard-layout/index.html: dp added to the Stats and Battery pills' width and height.
+    const val SIZE_STATS_WIDTH = "sizeStatsWidth"
+    const val SIZE_STATS_HEIGHT = "sizeStatsHeight"
+    const val SIZE_BATTERY_WIDTH = "sizeBatteryWidth"
+    const val SIZE_BATTERY_HEIGHT = "sizeBatteryHeight"
 
     private const val STORE = "island"
 
@@ -206,6 +211,10 @@ object Preferences {
         SHIFT_TOGGLES_X to 0,
         SHIFT_TOGGLES_Y to -119,
         SHIFT_TOGGLES_CLOSED_Y to 99,
+        SIZE_STATS_WIDTH to 0,
+        SIZE_STATS_HEIGHT to 0,
+        SIZE_BATTERY_WIDTH to 0,
+        SIZE_BATTERY_HEIGHT to 0,
     )
 
     /* Long-valued and deliberately outside `defaults`: that map is Int-only and asJson walks all of it, so a byte count listed there would be read back with getInt and throw. */

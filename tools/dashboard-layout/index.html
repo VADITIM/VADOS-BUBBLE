@@ -34,7 +34,7 @@
     <button id="reload">Read from phone</button>
 </header>
 <div class="grid" id="grid"></div>
-<p class="hint">Toggle buttons have two Y values: Y↑ while the Now pill is expanded, Y↓ while it is compact or absent. Values are dp offsets from each group's built-in place; the phone updates on every change. Scroll over a value to raise or lower it (up is +1, Shift + scroll is 10); arrow keys move the focused group by 1, Shift + arrow by 10.</p>
+<p class="hint">Stats and Battery size add dp to each pill's width and height (Stats grows right and down, Battery left and down). Toggle buttons have two Y values: Y↑ while the Now pill is expanded, Y↓ while it is compact or absent. Values are dp offsets from each group's built-in place; the phone updates on every change. Scroll over a value to raise or lower it (up is +1, Shift + scroll is 10); arrow keys move the focused group by 1, Shift + arrow by 10.</p>
 <script>
     // Mirrors the SHIFT_* keys in Preferences.kt.
     const GROUPS = [
@@ -46,6 +46,11 @@
         ["Sliders", "shiftSliders"],
         ["Now pill", "shiftNow"],
         ["Toggle buttons", "shiftToggles"],
+    ];
+    // Mirrors the SIZE_* keys in Preferences.kt: dp added to each pill's width and height.
+    const SIZES = [
+        ["Stats size", "sizeStats"],
+        ["Battery size", "sizeBattery"],
     ];
     // Mirrors the non-zero shift defaults in Preferences.kt.
     const DEFAULTS = { shiftTogglesY: -119, shiftTogglesClosedY: 99 };
@@ -102,7 +107,11 @@
     }
 
     const grid = document.getElementById("grid");
-    for (const [title, prefix] of GROUPS) {
+    const cards = [
+        ...GROUPS.map(([title, prefix]) => [title, prefix, [["X", "X"], ["Y", "Y"]], { ArrowLeft: ["X", -1], ArrowRight: ["X", 1], ArrowUp: ["Y", -1], ArrowDown: ["Y", 1] }]),
+        ...SIZES.map(([title, prefix]) => [title, prefix, [["W", "Width"], ["H", "Height"]], { ArrowLeft: ["Width", -1], ArrowRight: ["Width", 1], ArrowUp: ["Height", 1], ArrowDown: ["Height", -1] }]),
+    ];
+    for (const [title, prefix, axes, moves] of cards) {
         const card = document.createElement("section");
         card.className = "group";
         card.tabIndex = 0;
@@ -115,13 +124,12 @@
             for (const key in inputs) if (key.startsWith(prefix)) setValue(key, DEFAULTS[key] ?? 0);
         });
         heading.append(reset);
-        card.append(heading, axisRow("X", prefix + "X"), axisRow("Y", prefix + "Y"));
+        card.append(heading, ...axes.map(([label, suffix]) => axisRow(label, prefix + suffix)));
         if (prefix === "shiftToggles") {
             card.lastChild.firstChild.textContent = "Y↑";
             card.append(axisRow("Y↓", "shiftTogglesClosedY"));
         }
         card.addEventListener("keydown", (event) => {
-            const moves = { ArrowLeft: ["X", -1], ArrowRight: ["X", 1], ArrowUp: ["Y", -1], ArrowDown: ["Y", 1] };
             const move = moves[event.key];
             if (!move) return;
             event.preventDefault();

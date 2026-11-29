@@ -39,7 +39,7 @@ async function flush() {
 async function readShifts() {
     const xml = await adb(["shell", "run-as", "com.v.island", "cat", "shared_prefs/island.xml"]);
     const shifts = {};
-    for (const match of xml.matchAll(/<int name="(shift\w+)" value="(-?\d+)"/g)) shifts[match[1]] = Number(match[2]);
+    for (const match of xml.matchAll(/<int name="((?:shift|size)\w+)" value="(-?\d+)"/g)) shifts[match[1]] = Number(match[2]);
     return shifts;
 }
 
@@ -65,7 +65,7 @@ http.createServer(async (request, response) => {
             reply(response, 200, await readShifts());
         } else if (request.method === "POST" && request.url === "/set") {
             const { key, value } = await body(request);
-            if (!/^shift\w+$/.test(key) || !Number.isInteger(value)) return reply(response, 400, { error: "bad key or value" });
+            if (!/^(shift|size)\w+$/.test(key) || !Number.isInteger(value)) return reply(response, 400, { error: "bad key or value" });
             pending.set(key, value);
             flush();
             reply(response, 200, { ok: true });
