@@ -54,5 +54,6 @@ object Glyphs {
     val levelCallVolume = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M6.6 3.5 4 6.1c-.5.5-.6 1.2-.4 1.8a20.4 20.4 0 0 0 10.5 10.5c.6.2 1.3.1 1.8-.4l2.6-2.6-4-2.4-1.8 1.8a15.6 15.6 0 0 1-4.5-4.5L10 8.5z", LayerKind.Fill, 0f), GlyphLayer("M17.4 7.9a3.2 3.2 0 0 1 0 4.5l1.2 1.2a4.9 4.9 0 0 0 0-6.9zM19.5 5.8a6.2 6.2 0 0 1 0 8.7l1.2 1.2a7.9 7.9 0 0 0 0-11.1z", LayerKind.Fill, 0f)))
     val alarm = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M22 5.72l-4.6-3.86-1.29 1.53 4.6 3.86L22 5.72zM7.88 3.39L6.6 1.86 2 5.71l1.29 1.53 4.59-3.85zM12.5 8H11v6l4.75 2.85.75-1.23-4-2.37V8zM12 4c-4.97 0-9 4.03-9 9s4.02 9 9 9c4.97 0 9-4.03 9-9s-4.03-9-9-9zm0 16c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z", LayerKind.Fill, 0f)))
     val uptime = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z", LayerKind.Fill, 0f)))
-    val apps = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M4 8h4V4H4v4zm6 12h4v-4h-4v4zm-6 0h4v-4H4v4zm0-6h4v-4H4v4zm6 0h4v-4h-4v4zm6-10v4h4V4h-4zm-6 4h4V4h-4v4zm6 6h4v-4h-4v4zm0 6h4v-4h-4v4z", LayerKind.Fill, 0f)))
+    val skipPrevious = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M6 6h2v12H6zm3.5 6l8.5 6V6z", LayerKind.Fill, 0f)))
+    val skipNext = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z", LayerKind.Fill, 0f)))
 }

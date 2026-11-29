@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -78,12 +79,12 @@ fun NowView(now: NowBubble) {
     val bottom = animateFloatAsState(now.restBottom, if (isStanding) tween(NowBubble.GROW, easing = Curves.grow) else snap<Float>(), label = "nowBottom")
     val press = animateFloatAsState(if (now.isPressing) 1.03f else 1f, tween(320, easing = Curves.split), label = "nowPress")
 
-    val isTouchable = (now.phase == NowPhase.Rest || now.phase == NowPhase.Arriving) && Island.media != null
+    val isTouchable = (now.phase == NowPhase.Rest || now.phase == NowPhase.Arriving) && (Island.media != null || now.isInPanel)
     SideEffect {
         if (isTouchable) Island.regions[Region.Now] = now.rest() else Island.regions.remove(Region.Now)
     }
-    if (!now.isShowing || media == null) return
-    skip.FollowTrack(media, isCarrying = true)
+    if (!now.isShowing || media == null && !now.isTabFace) return
+    if (media != null) skip.FollowTrack(media, isCarrying = true)
 
     fun box(): Pair<Rect, Float> {
         val wide = width.value
@@ -132,16 +133,28 @@ fun NowView(now: NowBubble) {
             scaleX = scale
             scaleY = scale
         }.align(Alignment.Center)) {
-            when {
-                now.isCompact -> CompactNow(now, media, skip)
-                !now.isOpenFace -> RestNow(now, media, skip, appearance, isOpen = false)
-                else -> RestNow(now, media, skip, appearance, isOpen = true)
+            Box(Modifier.fillMaxSize().graphicsLayer {
+                translationX = now.tabShift * density
+                alpha = now.tabShown.coerceIn(0f, 1f)
+                val scale = TAB_FACE_SCALE + (1f - TAB_FACE_SCALE) * now.tabShown
+                scaleX = scale
+                scaleY = scale
+                rotationY = now.tabShift * TAB_FACE_TURN
+                cameraDistance = 12f * density
+            }) {
+                when {
+                    now.isTabFace || media == null -> TabNow(now, now.shownTab)
+                    now.isCompact -> CompactNow(now, media, skip)
+                    !now.isOpenFace -> RestNow(now, media, skip, appearance, isOpen = false)
+                    else -> RestNow(now, media, skip, appearance, isOpen = true)
+                }
             }
+            if (now.isInPanel) TabDots(now, Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp))
         }
         SkipArrow(skip, Modifier.align(if (skip.arrowSide > 0) Alignment.CenterStart else Alignment.CenterEnd))
         val markRoom = (now.restHeight - MARK_MARGIN).dp
         PlayPauseMark(skip, Modifier.align(Alignment.Center).sizeIn(maxWidth = markRoom, maxHeight = markRoom))
-        if (now.ballShare > ART_GONE && media.art != null) {
+        if (now.ballShare > ART_GONE && media?.art != null) {
             Image(
                 media.art, null,
                 Modifier.align(Alignment.Center).requiredSize(min(width.value, height.value).dp).graphicsLayer {
@@ -158,6 +171,10 @@ fun NowView(now: NowBubble) {
 }
 
 private const val ART_GONE = 0.6f
+
+private const val TAB_FACE_SCALE = 0.82f
+
+private const val TAB_FACE_TURN = -0.35f
 
 private const val MARK_MARGIN = 8f
 
@@ -243,10 +260,48 @@ private fun RestNow(now: NowBubble, media: Media, skip: PlayerSwipe, appearance:
             ) {
                 Art(media, skip, Modifier.size(44.dp), 8f)
                 Box(Modifier.weight(1f).sprig { now.metaShown }) { Labels(now, media, 0.88f, 0.66f, 3.2f, isCentred = false) }
+                if (now.isInPanel) {
+                    Row(Modifier.sprig { now.metaShown }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        SkipButton(Glyphs.skipPrevious) { Island.actions.mediaControl("previous") }
+                        SkipButton(Glyphs.skipNext) { Island.actions.mediaControl("next") }
+                    }
+                }
             }
         }
         Spacer(Modifier.weight(1f))
         Timeline(now, media, isOpen)
+    }
+}
+
+@Composable
+private fun SkipButton(glyph: Glyph, onTap: () -> Unit) {
+    var isPressed by remember { mutableStateOf(false) }
+    val press = animateFloatAsState(if (isPressed) 0.82f else 1f, tween(160, easing = Curves.split), label = "skipPress")
+    Box(
+        Modifier
+            .size(34.dp)
+            .graphicsLayer {
+                scaleX = press.value
+                scaleY = press.value
+            }
+            .background(Palette.sunken, CircleShape)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    down.consume()
+                    isPressed = true
+                    val up = waitForUpOrCancellation()
+                    isPressed = false
+                    if (up != null) {
+                        up.consume()
+                        Haptics.play(Haptic.Tap)
+                        onTap()
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        GlyphIcon(glyph, Palette.textBright, Modifier.size(18.dp))
     }
 }
 
@@ -328,6 +383,7 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.followNo
         if (!change.pressed) {
             now.isPressing = false
             when {
+                axis == PlayerAxis.Across && now.isInPanel -> now.releaseTab(across)
                 axis == PlayerAxis.Across -> skip.release(scope)
                 isPlayPull && drop > PLAYER_PULL -> {
                     Haptics.play(Haptic.Tap)
@@ -347,9 +403,10 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.followNo
             if (travel <= NowBubble.HOLD_BLOCK) continue
             now.isPressing = false
             axis = if (abs(across) > abs(drop)) PlayerAxis.Across else PlayerAxis.Along
-            isPlayPull = axis == PlayerAxis.Along && drop > 0f && now.canPullPlay
+            isPlayPull = axis == PlayerAxis.Along && drop > 0f && now.canPullPlay && !now.isTabFace
         }
         when {
+            axis == PlayerAxis.Across && now.isInPanel -> now.dragTab(across)
             axis == PlayerAxis.Across -> skip.follow(scope, across)
             isPlayPull -> skip.pull(scope, drop)
             !isFlicked && abs(drop) > NowBubble.SWIPE -> {

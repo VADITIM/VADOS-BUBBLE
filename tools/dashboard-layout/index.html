@@ -34,11 +34,10 @@
     <button id="reload">Read from phone</button>
 </header>
 <div class="grid" id="grid"></div>
-<p class="hint">Stats and Battery size add dp to each pill's width and height (Stats grows right and down, Battery left and down). Toggle buttons have two Y values: Y↑ while the Now pill is expanded, Y↓ while it is compact or absent. Values are dp offsets from each group's built-in place; the phone updates on every change. Scroll over a value to raise or lower it (up is +1, Shift + scroll is 10); arrow keys move the focused group by 1, Shift + arrow by 10.</p>
+<p class="hint">Battery size adds dp to the pill's width and height; it grows left and down. Toggle buttons have two Y values: Y↑ while the Now pill is expanded, Y↓ while it is compact or absent. Values are dp offsets from each group's built-in place; the phone updates on every change. Scroll over a value to raise or lower it (up is +1, Shift + scroll is 10); arrow keys move the focused group by 1, Shift + arrow by 10.</p>
 <script>
     // Mirrors the SHIFT_* keys in Preferences.kt.
     const GROUPS = [
-        ["Stats", "shiftStats"],
         ["Battery", "shiftBattery"],
         ["Weather", "shiftWeather"],
         ["Data used", "shiftData"],
@@ -47,9 +46,8 @@
         ["Now pill", "shiftNow"],
         ["Toggle buttons", "shiftToggles"],
     ];
-    // Mirrors the SIZE_* keys in Preferences.kt: dp added to each pill's width and height.
+    // Mirrors the SIZE_* keys in Preferences.kt: dp added to the pill's width and height.
     const SIZES = [
-        ["Stats size", "sizeStats"],
         ["Battery size", "sizeBattery"],
     ];
     // Mirrors the non-zero shift defaults in Preferences.kt.

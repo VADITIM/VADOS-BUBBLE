@@ -1,12 +1,6 @@
 package com.v.island.bubble
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.CubicBezierEasing
@@ -28,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -376,7 +371,7 @@ fun DashboardPanel(dashboard: Dashboard) {
         else Island.regions.remove(Region.Dashboard)
     }
     val now = Island.now
-    val nowTallTarget = if (now.isInPanel && Island.media != null) now.restHeight else 0f
+    val nowTallTarget = if (now.isInPanel) now.restHeight else 0f
     val nowTall = animateFloatAsState(nowTallTarget, tween(NowBubble.GROW, easing = Curves.bubble), label = "nowTall")
     val geometry = PanelGeometry(screenWidth, screenHeight, nowTall.value)
     /* The Now rest was read off the geometry mid-animation, so every frame of the panel making room retargeted the pill's own tween and it crawled downwards while the Dashboard recomposed under it; the rest is the settled layout's. */
@@ -519,6 +514,12 @@ private fun QuickBubble(modifier: Modifier, shape: androidx.compose.ui.graphics.
 
 @Composable
 private fun StatsSection(dashboard: Dashboard, geometry: PanelGeometry, appearance: Appearance) {
+    LaunchedEffect(dashboard.isOpen) {
+        while (dashboard.isOpen) {
+            delay(VITALS_REFRESH)
+            Island.actions.requestVitals()
+        }
+    }
     Column(
         Modifier
             .size(geometry.statsWide.dp, geometry.statsTall.dp)
@@ -528,7 +529,7 @@ private fun StatsSection(dashboard: Dashboard, geometry: PanelGeometry, appearan
         Row(Modifier.fillMaxWidth().height((if (geometry.isWide) WIDE_BATTERY_TALL else VITALS_TALL).dp), horizontalArrangement = Arrangement.spacedBy(Dashboard.GAP.dp)) {
             if (geometry.isWide) BatteryBubble(dashboard, geometry, appearance, Modifier.weight(1f).fillMaxHeight().shifted(DashboardGroup.Battery).resized(appearance.batteryGrowth, isEndAnchored = true))
             else {
-                VitalsBubble(dashboard, geometry, appearance, Modifier.weight(1f).fillMaxHeight())
+                Spacer(Modifier.weight(1f))
                 BatteryBubble(dashboard, geometry, appearance, Modifier.width(SIDE_WIDE.dp).fillMaxHeight().shifted(DashboardGroup.Battery).resized(appearance.batteryGrowth, isEndAnchored = true))
             }
         }
@@ -587,141 +588,6 @@ private fun WeatherLine(dashboard: Dashboard, appearance: Appearance) {
                 Modifier.size(16.dp),
             )
         }
-    }
-}
-
-private enum class StatsPage { Alarm, Uptime, Moon }
-
-@Composable
-private fun VitalsBubble(dashboard: Dashboard, geometry: PanelGeometry, appearance: Appearance, modifier: Modifier) {
-    val vitals = dashboard.vitals
-    var page by remember { mutableStateOf(StatsPage.Alarm) }
-    LaunchedEffect(dashboard.isOpen) {
-        while (dashboard.isOpen) {
-            delay(VITALS_REFRESH)
-            Island.actions.requestVitals()
-        }
-    }
-    val hold: (() -> Unit)? = when (page) {
-        StatsPage.Alarm -> { { dashboard.openSettings("alarm") } }
-        StatsPage.Uptime -> { { dashboard.openSettings("vitals") } }
-        StatsPage.Moon -> null
-    }
-    Box(
-        modifier
-            .shifted(DashboardGroup.Stats)
-            .resized(appearance.statsGrowth, isEndAnchored = false)
-            .pop(dashboard, geometry.vitalsCentre, geometry.height, PopKind.Top),
-    ) {
-    QuickBubble(
-        Modifier
-            .fillMaxSize()
-            .control(dashboard, "vitals", 0.97f, onHold = hold) {
-                Haptics.play(Haptic.Tap)
-                page = StatsPage.entries[(page.ordinal + 1) % StatsPage.entries.size]
-            },
-    ) {
-        AnimatedContent(
-            page,
-            Modifier.fillMaxSize(),
-            transitionSpec = {
-                (slideInHorizontally(tween(STATS_SLIDE, easing = Curves.grow)) { it / 3 } + fadeIn(tween(STATS_SLIDE)))
-                    .togetherWith(slideOutHorizontally(tween(STATS_SLIDE, easing = Curves.grow)) { -it / 3 } + fadeOut(tween(STATS_SLIDE / 2)))
-            },
-            label = "stats",
-        ) { shown ->
-            Column(
-                Modifier.fillMaxSize().padding(horizontal = 17.6.dp, vertical = 9.6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.4.dp, Alignment.CenterVertically),
-            ) {
-                when (shown) {
-                    StatsPage.Alarm -> AlarmPage(dashboard, vitals, appearance)
-                    StatsPage.Uptime -> UptimePage(dashboard, vitals, appearance)
-                    StatsPage.Moon -> MoonPage(dashboard, appearance)
-                }
-            }
-        }
-    }
-    val dotsShown = appearing(dashboard, 200)
-    Row(Modifier.align(Alignment.BottomCenter).below(CAPTION_GAP + DOTS_DROP), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        StatsPage.entries.forEach { each ->
-            val light = animateFloatAsState(if (each == page) 1f else 0.25f, tween(STATS_SLIDE), label = "dot")
-            Box(Modifier.size(5.dp).graphicsLayer { alpha = light.value * dotsShown }.background(Color.White, CircleShape))
-        }
-    }
-    }
-}
-
-@Composable
-private fun AlarmPage(dashboard: Dashboard, vitals: Vitals?, appearance: Appearance) {
-    val now = rememberNow(60_000L)
-    val alarm = vitals?.alarmMilliseconds?.takeIf { it > now } ?: -1L
-    val headline = if (alarm < 0) "--:--" else java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(alarm))
-    val detail = if (alarm < 0) "No alarm" else "in ${spanOf(alarm - now)} · " + java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault()).format(java.util.Date(alarm))
-    StatLine(dashboard, 0, { GlyphIcon(Glyphs.alarm, ALARM_COLOUR, Modifier.size(16.dp)) }, headline, type(1f, Palette.textBright, Faces.mono, appearance.statsScale, lineHeight = 1f))
-    StatLine(dashboard, 1, { Box(Modifier.size(16.dp)) }, detail, type(0.64f, Palette.textMuted, Faces.mono, appearance.statsScale, lineHeight = 1f))
-}
-
-@Composable
-private fun UptimePage(dashboard: Dashboard, vitals: Vitals?, appearance: Appearance) {
-    val now = rememberNow(60_000L)
-    val style = type(0.64f, Palette.textBright, Faces.mono, appearance.statsScale, lineHeight = 1f)
-    StatLine(dashboard, 0, { GlyphIcon(Glyphs.uptime, UPTIME_COLOUR, Modifier.size(15.dp)) }, if (vitals == null) "—" else "Up ${spanOf(now - vitals.bootMilliseconds)}", style)
-    StatLine(dashboard, 1, { GlyphIcon(Glyphs.apps, APPS_COLOUR, Modifier.size(15.dp)) }, if (vitals == null || vitals.runningApps < 0) "—" else "${vitals.runningApps} apps running", style)
-}
-
-@Composable
-private fun MoonPage(dashboard: Dashboard, appearance: Appearance) {
-    val now = rememberNow(60_000L)
-    val phase = ((((now - NEW_MOON_MILLISECONDS) / 86_400_000.0) % SYNODIC_DAYS + SYNODIC_DAYS) % SYNODIC_DAYS / SYNODIC_DAYS).toFloat()
-    val lit = ((1.0 - kotlin.math.cos(2.0 * Math.PI * phase)) / 2.0 * 100.0).roundToInt()
-    val name = MOON_NAMES.first { phase < it.first }.second
-    StatLine(dashboard, 0, { MoonDisc(phase, Modifier.size(16.dp)) }, name, type(0.72f, Palette.textBright, Faces.mono, appearance.statsScale, lineHeight = 1f))
-    StatLine(dashboard, 1, { Box(Modifier.size(16.dp)) }, "$lit% lit", type(0.64f, Palette.textMuted, Faces.mono, appearance.statsScale, lineHeight = 1f))
-}
-
-@Composable
-private fun MoonDisc(phase: Float, modifier: Modifier) {
-    Canvas(modifier) {
-        val radius = size.minDimension / 2f
-        val centre = Offset(size.width / 2f, size.height / 2f)
-        drawCircle(MOON_COLOUR.copy(alpha = 0.16f), radius, centre)
-        val terminator = kotlin.math.cos(2.0 * Math.PI * phase).toFloat()
-        val isWaxing = phase < 0.5f
-        val lit = androidx.compose.ui.graphics.Path().apply {
-            arcTo(Rect(centre, radius), -90f, if (isWaxing) 180f else -180f, true)
-            arcTo(Rect(centre.x - radius * abs(terminator), centre.y - radius, centre.x + radius * abs(terminator), centre.y + radius), 90f, if (isWaxing == terminator > 0f) -180f else 180f, false)
-            close()
-        }
-        drawPath(lit, MOON_COLOUR)
-    }
-}
-
-@Composable
-private fun StatLine(dashboard: Dashboard, index: Int, icon: @Composable () -> Unit, text: String, style: TextStyle) {
-    val isShown = dashboard.isOpen
-    val rise = animateFloatAsState(if (isShown) 1f else 0f, if (isShown) tween(Durations.POP_IN, VITAL_DELAY + index * VITAL_STAGGER, Curves.grow) else tween(120), label = "rise")
-    Row(
-        Modifier.graphicsLayer {
-            alpha = rise.value.coerceIn(0f, 1f)
-            translationY = (1f - rise.value) * VITAL_DROP * density
-        },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        icon()
-        FadingLine(text, style)
-    }
-}
-
-private fun spanOf(milliseconds: Long): String {
-    val minutes = (milliseconds / 60_000L).coerceAtLeast(0L)
-    val days = minutes / 1440
-    val hours = minutes / 60 % 24
-    return when {
-        days > 0 -> "${days}d ${hours}h"
-        hours > 0 -> "${hours}h ${minutes % 60}m"
-        else -> "${minutes % 60}m"
     }
 }
 
@@ -1669,22 +1535,7 @@ private val STOP_WORDS = MainBubble.TRANSFER_STOP_WORDS
 private val SCRIM = Color(6, 6, 8).copy(alpha = 0.42f)
 private val BATTERY_WELL = Color(10, 9, 13).copy(alpha = 0.85f)
 private val BATTERY_LOW_EDGE = Color(0xFFFF3B30)
-private val ALARM_COLOUR = Color(0xFFFFB300)
-private val UPTIME_COLOUR = Color(0xFF5BC8FD)
-private val APPS_COLOUR = Color(0xFF8A5BFD)
-private val MOON_COLOUR = Color(0xFFEDE6D6)
-private const val VITAL_DELAY = 180
-private const val VITAL_STAGGER = 70
-private const val DOTS_DROP = 3f
-private const val STATS_SLIDE = 360
 private const val VITALS_REFRESH = 3_000L
-private const val NEW_MOON_MILLISECONDS = 947_182_440_000L
-private const val SYNODIC_DAYS = 29.530588853
-private val MOON_NAMES = listOf(
-    0.0339f to "New moon", 0.216f to "Waxing crescent", 0.284f to "First quarter", 0.466f to "Waxing gibbous",
-    0.534f to "Full moon", 0.716f to "Waning gibbous", 0.784f to "Last quarter", 0.966f to "Waning crescent", 1.01f to "New moon",
-)
-private const val VITAL_DROP = 10f
 private const val STATUS_ACTION_DELAY = 120
 private val MIC_OFF = Color(0xFFFF3B30)
 private val RECORD_RED = Color(0xFFE5342B)

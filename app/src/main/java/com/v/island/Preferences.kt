@@ -103,8 +103,6 @@ object Preferences {
     const val ICON_SIZE_BATTERY = "iconSizeBattery"
 
     // Mirrors GROUPS in tools/dashboard-layout/index.html: each Dashboard group's shift in dp, set live over adb.
-    const val SHIFT_STATS_X = "shiftStatsX"
-    const val SHIFT_STATS_Y = "shiftStatsY"
     const val SHIFT_BATTERY_X = "shiftBatteryX"
     const val SHIFT_BATTERY_Y = "shiftBatteryY"
     const val SHIFT_WEATHER_X = "shiftWeatherX"
@@ -120,9 +118,7 @@ object Preferences {
     const val SHIFT_TOGGLES_X = "shiftTogglesX"
     const val SHIFT_TOGGLES_Y = "shiftTogglesY"
     const val SHIFT_TOGGLES_CLOSED_Y = "shiftTogglesClosedY"
-    // Mirrors SIZES in tools/dashboard-layout/index.html: dp added to the Stats and Battery pills' width and height.
-    const val SIZE_STATS_WIDTH = "sizeStatsWidth"
-    const val SIZE_STATS_HEIGHT = "sizeStatsHeight"
+    // Mirrors SIZES in tools/dashboard-layout/index.html: dp added to the Battery pill's width and height.
     const val SIZE_BATTERY_WIDTH = "sizeBatteryWidth"
     const val SIZE_BATTERY_HEIGHT = "sizeBatteryHeight"
 
@@ -194,8 +190,6 @@ object Preferences {
         ICON_SIZE_MOBILE to 100,
         ICON_SIZE_BATTERY to 100,
 
-        SHIFT_STATS_X to 0,
-        SHIFT_STATS_Y to 0,
         SHIFT_BATTERY_X to 0,
         SHIFT_BATTERY_Y to 0,
         SHIFT_WEATHER_X to 0,
@@ -211,8 +205,6 @@ object Preferences {
         SHIFT_TOGGLES_X to 0,
         SHIFT_TOGGLES_Y to -119,
         SHIFT_TOGGLES_CLOSED_Y to 99,
-        SIZE_STATS_WIDTH to 0,
-        SIZE_STATS_HEIGHT to 0,
         SIZE_BATTERY_WIDTH to 0,
         SIZE_BATTERY_HEIGHT to 0,
     )

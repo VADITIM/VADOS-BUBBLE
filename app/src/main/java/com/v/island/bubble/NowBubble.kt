@@ -13,12 +13,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.AndroidUiDispatcher
+import com.v.island.vas.Curves
 import com.v.island.vas.Haptic
 import com.v.island.vas.Haptics
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.min
 
 enum class NowPhase { Idle, Arriving, Rest, Leaving }
@@ -62,6 +64,16 @@ class NowBubble {
     var isScrubbing by mutableStateOf(false)
     var scrubPosition by mutableStateOf(0L)
 
+    var tab by mutableStateOf(NowTab.Alarm)
+        private set
+    var tabShift by mutableFloatStateOf(0f)
+        private set
+    var tabShown by mutableFloatStateOf(1f)
+        private set
+    var tabGeneration by mutableIntStateOf(0)
+        private set
+    private var tabJob: Job? = null
+
     private var flight: Job? = null
     private var isMelting = false
     private var meltJob: Job? = null
@@ -75,7 +87,13 @@ class NowBubble {
 
     fun isStolen(mod: Mod): Boolean = mod == Mod.Media && (isInPanel || isLocked || isHomeHeld)
 
-    val isWanted: Boolean get() = Island.media != null && (isLocked || isInPanel)
+    val isWanted: Boolean get() = Island.media != null && isLocked || isInPanel
+
+    val tabs: List<NowTab> get() = if (Island.media != null) NowTab.entries else NowTab.entries - NowTab.Media
+
+    val shownTab: NowTab get() = if (tab == NowTab.Media && Island.media == null) NowTab.Alarm else tab
+
+    val isTabFace: Boolean get() = stand.isInPanel && shownTab != NowTab.Media
 
     val isShowing: Boolean get() = phase != NowPhase.Idle
 
@@ -127,10 +145,10 @@ class NowBubble {
 
     fun enterPanel() {
         isInPanel = true
+        tab = if (Island.media != null) NowTab.Media else NowTab.Alarm
         if (Island.media == null) isExpanded = false
         isLockOpen = false
         Island.bubble.onModsChanged()
-        if (Island.media == null) return
         arrive()
     }
 
@@ -143,7 +161,7 @@ class NowBubble {
             arrive()
             return
         }
-        if (phase == NowPhase.Idle || Island.media == null) {
+        if (phase == NowPhase.Idle) {
             Island.bubble.onModsChanged()
             land()
             return
@@ -161,7 +179,71 @@ class NowBubble {
     }
 
     fun toggle() {
+        if (isInPanel && shownTab != NowTab.Media) {
+            turnTab(1, 0f)
+            return
+        }
         if (isInPanel) isExpanded = !isExpanded else isLockOpen = !isLockOpen
+    }
+
+    fun dragTab(across: Float) {
+        if (tabJob?.isActive == true) return
+        tabShift = across * TAB_FOLLOW
+        ballShare = min(abs(across) / TAB_PINCH_REACH, 1f) * TAB_DRAG_PINCH
+    }
+
+    fun releaseTab(across: Float) {
+        if (tabJob?.isActive == true) return
+        val side = if (across < 0f) 1 else -1
+        if (abs(across) < TAB_SWIPE || tabs.indexOf(shownTab) + side !in tabs.indices) {
+            val fromShift = tabShift
+            val fromBall = ballShare
+            tabJob = Island.scope.launch(AndroidUiDispatcher.Main) {
+                run(TAB_BACK, Curves.sling) {
+                    tabShift = fromShift * (1f - it)
+                    ballShare = fromBall * (1f - it)
+                }
+            }
+            return
+        }
+        turnTab(side, tabShift)
+    }
+
+    private fun turnTab(side: Int, fromShift: Float) {
+        val list = tabs
+        val target = list.getOrNull((list.indexOf(shownTab) + side + list.size) % list.size) ?: return
+        Haptics.play(Haptic.Tap)
+        val fromBall = ballShare
+        tabJob?.cancel()
+        tabJob = Island.scope.launch(AndroidUiDispatcher.Main) {
+            coroutineScope {
+                launch { run(TAB_OUT, Sling.SHOT_EASE) { ballShare = fromBall + (TAB_PINCH - fromBall) * it } }
+                launch { run(TAB_OUT, Sling.SHOT_EASE) { poseScale = 1f - (1f - TAB_SQUEEZE) * it } }
+                run(TAB_OUT, Sling.SHOT_EASE) {
+                    tabShift = fromShift + (-side * TAB_THROW - fromShift) * it
+                    tabShown = 1f - it
+                }
+            }
+            tab = target
+            if (target != NowTab.Media) isExpanded = false
+            tabGeneration += 1
+            tabShift = side * TAB_THROW
+            coroutineScope {
+                launch { run(TAB_IN, Sling.POP_EASE) { ballShare = TAB_PINCH * (1f - it) } }
+                launch { run(TAB_IN, Sling.POP_EASE) { poseScale = TAB_SQUEEZE + (1f - TAB_SQUEEZE) * it } }
+                launch { run(TAB_IN, Curves.sling) { poseX = -side * TAB_KICK * (1f - it) } }
+                run(TAB_IN, Curves.grow) {
+                    tabShift = side * TAB_THROW * (1f - it)
+                    tabShown = it
+                }
+            }
+        }
+    }
+
+    private fun stopTab() {
+        tabJob?.cancel()
+        tabShift = 0f
+        tabShown = 1f
     }
 
     fun open() {
@@ -173,6 +255,7 @@ class NowBubble {
     }
 
     private fun launchFlight(work: suspend () -> Unit) {
+        stopTab()
         flight?.cancel()
         meltJob?.cancel()
         flight = Island.scope.launch(AndroidUiDispatcher.Main) { work() }
@@ -345,6 +428,11 @@ class NowBubble {
     }
 
     fun hold() {
+        if (isInPanel && shownTab != NowTab.Media) {
+            if (shownTab == NowTab.Alarm) Island.dashboard.openSettings("alarm")
+            if (shownTab == NowTab.Uptime) Island.dashboard.openSettings("vitals")
+            return
+        }
         Haptics.play(Haptic.Expand)
         Island.media?.packageName?.takeIf { it.isNotEmpty() }?.let(Island.actions::openApp)
         if (isInPanel) Island.dashboard.close()
@@ -374,6 +462,17 @@ class NowBubble {
         const val BOTTOM = 20f
         const val PANEL_GAP = 16f
         const val GROW = 340
+        const val TAB_SWIPE = 40f
+        const val TAB_FOLLOW = 0.45f
+        const val TAB_PINCH_REACH = 260f
+        const val TAB_DRAG_PINCH = 0.18f
+        const val TAB_PINCH = 0.55f
+        const val TAB_SQUEEZE = 0.9f
+        const val TAB_THROW = 70f
+        const val TAB_KICK = 14f
+        const val TAB_OUT = 170
+        const val TAB_IN = 420
+        const val TAB_BACK = 320
         const val SWIPE = 24f
         const val HOLD_BLOCK = 18f
         const val SPRIG_MILLISECONDS = 460

@@ -9,7 +9,6 @@ import com.v.island.Preferences
 import com.v.island.vas.Faces
 
 enum class DashboardGroup(val xKey: String, val yKey: String) {
-    Stats(Preferences.SHIFT_STATS_X, Preferences.SHIFT_STATS_Y),
     Battery(Preferences.SHIFT_BATTERY_X, Preferences.SHIFT_BATTERY_Y),
     Weather(Preferences.SHIFT_WEATHER_X, Preferences.SHIFT_WEATHER_Y),
     Data(Preferences.SHIFT_DATA_X, Preferences.SHIFT_DATA_Y),
@@ -60,7 +59,6 @@ data class Appearance(
     val statusIconScales: Map<StatusIcon, Float> = emptyMap(),
     val dashboardShifts: Map<DashboardGroup, Offset> = emptyMap(),
     val togglesClosedY: Float = 99f,
-    val statsGrowth: Offset = Offset.Zero,
     val batteryGrowth: Offset = Offset.Zero,
 ) {
     fun iconScale(icon: StatusIcon): Float = statusIconScales[icon] ?: 1f
@@ -117,7 +115,6 @@ data class Appearance(
                 statusIconScales = StatusIcon.entries.associateWith { scale(it.sizeKey) },
                 dashboardShifts = DashboardGroup.entries.associateWith { Offset(value(it.xKey).toFloat(), value(it.yKey).toFloat()) },
                 togglesClosedY = value(Preferences.SHIFT_TOGGLES_CLOSED_Y).toFloat(),
-                statsGrowth = Offset(value(Preferences.SIZE_STATS_WIDTH).toFloat(), value(Preferences.SIZE_STATS_HEIGHT).toFloat()),
                 batteryGrowth = Offset(value(Preferences.SIZE_BATTERY_WIDTH).toFloat(), value(Preferences.SIZE_BATTERY_HEIGHT).toFloat()),
             )
         }
