@@ -158,10 +158,7 @@ data class Toggles(val switches: Map<String, Boolean>, val levels: Map<String, I
 }
 
 @Immutable
-data class Vital(val usedGigabytes: Double, val totalGigabytes: Double, val percent: Int)
-
-@Immutable
-data class Vitals(val storage: Vital?, val ram: Vital?)
+data class Vitals(val alarmMilliseconds: Long, val bootMilliseconds: Long, val runningApps: Int, val celsius: Double, val watts: Double)
 
 @Immutable
 data class Weather(val celsius: Double, val sky: String)
@@ -342,9 +339,7 @@ object Payloads {
         return Toggles(switches, levels)
     }
 
-    private fun vital(json: JSONObject?) = json?.let { Vital(it.optDouble("usedGigabytes"), it.optDouble("totalGigabytes"), it.optInt("percent")) }
-
-    fun vitals(json: JSONObject) = Vitals(vital(json.optJSONObject("storage")), vital(json.optJSONObject("ram")))
+    fun vitals(json: JSONObject) = Vitals(json.optLong("alarm", -1L), json.optLong("boot"), json.optInt("apps", -1), json.optDouble("celsius"), json.optDouble("watts"))
 
     fun weather(json: JSONObject?) = json?.let { Weather(it.optDouble("celsius"), it.optString("sky", "cloud")) }
 

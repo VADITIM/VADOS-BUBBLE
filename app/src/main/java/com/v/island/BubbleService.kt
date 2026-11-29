@@ -714,7 +714,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
             "hotspot" -> "com.android.settings.WIFI_TETHER_SETTINGS"
             "usb" -> "android.settings.USB_SETTINGS"
             "battery" -> android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS
-            "vitals" -> android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS
+            "alarm" -> android.provider.AlarmClock.ACTION_SHOW_ALARMS
             else -> android.provider.Settings.ACTION_SETTINGS
         }
         if (kind == "battery" && startOrFalse(Intent(Intent.ACTION_MAIN).setClassName("com.samsung.android.lool", "com.samsung.android.sm.battery.ui.BatteryActivity"))) return

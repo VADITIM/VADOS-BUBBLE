@@ -1,6 +1,12 @@
 package com.v.island.bubble
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.CubicBezierEasing
@@ -61,6 +67,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -569,33 +576,117 @@ private fun WeatherLine(dashboard: Dashboard, appearance: Appearance) {
     }
 }
 
+private enum class StatsPage { Alarm, Uptime, Moon }
+
 @Composable
 private fun VitalsBubble(dashboard: Dashboard, geometry: PanelGeometry, appearance: Appearance, modifier: Modifier) {
-    val accent = LocalAccent.current
     val vitals = dashboard.vitals
+    var page by remember { mutableStateOf(StatsPage.Alarm) }
+    var turns by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    LaunchedEffect(dashboard.isOpen, turns, page) {
+        if (!dashboard.isOpen) return@LaunchedEffect
+        delay(STATS_TURN)
+        page = StatsPage.entries[(page.ordinal + 1) % StatsPage.entries.size]
+    }
+    LaunchedEffect(dashboard.isOpen) {
+        while (dashboard.isOpen) {
+            delay(VITALS_REFRESH)
+            Island.actions.requestVitals()
+        }
+    }
+    val hold: (() -> Unit)? = when (page) {
+        StatsPage.Alarm -> { { dashboard.openSettings("alarm") } }
+        StatsPage.Uptime -> { { dashboard.openSettings("vitals") } }
+        StatsPage.Moon -> null
+    }
     QuickBubble(
         modifier
             .shifted(DashboardGroup.Stats)
             .pop(dashboard, geometry.vitalsCentre, geometry.height, PopKind.Top)
-            .control(dashboard, "vitals", 0.97f, onHold = { dashboard.openSettings("vitals") }) { dashboard.openSettings("vitals") },
+            .control(dashboard, "vitals", 0.97f, onHold = hold) {
+                Haptics.play(Haptic.Tap)
+                page = StatsPage.entries[(page.ordinal + 1) % StatsPage.entries.size]
+                turns += 1
+            },
     ) {
-        Column(
-            Modifier.fillMaxSize().padding(horizontal = 17.6.dp, vertical = 9.6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.4.dp, Alignment.CenterVertically),
-        ) {
-            VitalRow(dashboard, 0, Glyphs.vitalStorage, accent, vitals?.storage, appearance)
-            VitalRow(dashboard, 1, Glyphs.vitalRam, RAM_COLOUR, vitals?.ram, appearance)
+        AnimatedContent(
+            page,
+            Modifier.fillMaxSize(),
+            transitionSpec = {
+                (slideInHorizontally(tween(STATS_SLIDE, easing = Curves.grow)) { it / 3 } + fadeIn(tween(STATS_SLIDE)))
+                    .togetherWith(slideOutHorizontally(tween(STATS_SLIDE, easing = Curves.grow)) { -it / 3 } + fadeOut(tween(STATS_SLIDE / 2)))
+            },
+            label = "stats",
+        ) { shown ->
+            Column(
+                Modifier.fillMaxSize().padding(start = 17.6.dp, end = 24.dp, top = 9.6.dp, bottom = 9.6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.4.dp, Alignment.CenterVertically),
+            ) {
+                when (shown) {
+                    StatsPage.Alarm -> AlarmPage(dashboard, vitals, appearance)
+                    StatsPage.Uptime -> UptimePage(dashboard, vitals, appearance)
+                    StatsPage.Moon -> MoonPage(dashboard, appearance)
+                }
+            }
+        }
+        Column(Modifier.align(Alignment.CenterEnd).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            StatsPage.entries.forEach { each ->
+                val light = animateFloatAsState(if (each == page) 1f else 0.25f, tween(STATS_SLIDE), label = "dot")
+                Box(Modifier.size(4.dp).graphicsLayer { alpha = light.value }.background(Color.White, CircleShape))
+            }
         }
     }
 }
 
 @Composable
-private fun VitalRow(dashboard: Dashboard, index: Int, glyph: Glyph, colour: Color, reading: Vital?, appearance: Appearance) {
+private fun AlarmPage(dashboard: Dashboard, vitals: Vitals?, appearance: Appearance) {
+    val now = rememberNow(60_000L)
+    val alarm = vitals?.alarmMilliseconds?.takeIf { it > now } ?: -1L
+    val headline = if (alarm < 0) "--:--" else java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(alarm))
+    val detail = if (alarm < 0) "No alarm" else "in ${spanOf(alarm - now)} · " + java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault()).format(java.util.Date(alarm))
+    StatLine(dashboard, 0, { GlyphIcon(Glyphs.alarm, ALARM_COLOUR, Modifier.size(16.dp)) }, headline, type(1f, Palette.textBright, Faces.mono, appearance.statsScale, lineHeight = 1f))
+    StatLine(dashboard, 1, { Box(Modifier.size(16.dp)) }, detail, type(0.64f, Palette.textMuted, Faces.mono, appearance.statsScale, lineHeight = 1f))
+}
+
+@Composable
+private fun UptimePage(dashboard: Dashboard, vitals: Vitals?, appearance: Appearance) {
+    val now = rememberNow(60_000L)
+    val style = type(0.64f, Palette.textBright, Faces.mono, appearance.statsScale, lineHeight = 1f)
+    StatLine(dashboard, 0, { GlyphIcon(Glyphs.uptime, UPTIME_COLOUR, Modifier.size(15.dp)) }, if (vitals == null) "—" else "Up ${spanOf(now - vitals.bootMilliseconds)}", style)
+    StatLine(dashboard, 1, { GlyphIcon(Glyphs.apps, APPS_COLOUR, Modifier.size(15.dp)) }, if (vitals == null || vitals.runningApps < 0) "—" else "${vitals.runningApps} apps running", style)
+}
+
+@Composable
+private fun MoonPage(dashboard: Dashboard, appearance: Appearance) {
+    val now = rememberNow(60_000L)
+    val phase = ((((now - NEW_MOON_MILLISECONDS) / 86_400_000.0) % SYNODIC_DAYS + SYNODIC_DAYS) % SYNODIC_DAYS / SYNODIC_DAYS).toFloat()
+    val lit = ((1.0 - kotlin.math.cos(2.0 * Math.PI * phase)) / 2.0 * 100.0).roundToInt()
+    val name = MOON_NAMES.first { phase < it.first }.second
+    StatLine(dashboard, 0, { MoonDisc(phase, Modifier.size(16.dp)) }, name, type(0.72f, Palette.textBright, Faces.mono, appearance.statsScale, lineHeight = 1f))
+    StatLine(dashboard, 1, { Box(Modifier.size(16.dp)) }, "$lit% lit", type(0.64f, Palette.textMuted, Faces.mono, appearance.statsScale, lineHeight = 1f))
+}
+
+@Composable
+private fun MoonDisc(phase: Float, modifier: Modifier) {
+    Canvas(modifier) {
+        val radius = size.minDimension / 2f
+        val centre = Offset(size.width / 2f, size.height / 2f)
+        drawCircle(MOON_COLOUR.copy(alpha = 0.16f), radius, centre)
+        val terminator = kotlin.math.cos(2.0 * Math.PI * phase).toFloat()
+        val isWaxing = phase < 0.5f
+        val lit = androidx.compose.ui.graphics.Path().apply {
+            arcTo(Rect(centre, radius), -90f, if (isWaxing) 180f else -180f, true)
+            arcTo(Rect(centre.x - radius * abs(terminator), centre.y - radius, centre.x + radius * abs(terminator), centre.y + radius), 90f, if (isWaxing == terminator > 0f) -180f else 180f, false)
+            close()
+        }
+        drawPath(lit, MOON_COLOUR)
+    }
+}
+
+@Composable
+private fun StatLine(dashboard: Dashboard, index: Int, icon: @Composable () -> Unit, text: String, style: TextStyle) {
     val isShown = dashboard.isOpen
-    val start = VITAL_DELAY + index * VITAL_STAGGER
-    val rise = animateFloatAsState(if (isShown) 1f else 0f, if (isShown) tween(Durations.POP_IN, start, Curves.grow) else tween(120), label = "rise")
-    val share = animateFloatAsState(if (isShown) (reading?.percent ?: 0) / 100f else 0f, tween(VITAL_GAUGE, if (isShown) start + VITAL_GAUGE_LAG else 0, Curves.split), label = "gauge")
-    /* The storage and RAM rows stood there from the first frame while everything around them arrived; each rises from below in a fade and its line fills from empty. */
+    val rise = animateFloatAsState(if (isShown) 1f else 0f, if (isShown) tween(Durations.POP_IN, VITAL_DELAY + index * VITAL_STAGGER, Curves.grow) else tween(120), label = "rise")
     Row(
         Modifier.graphicsLayer {
             alpha = rise.value.coerceIn(0f, 1f)
@@ -604,20 +695,19 @@ private fun VitalRow(dashboard: Dashboard, index: Int, glyph: Glyph, colour: Col
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        GlyphIcon(glyph, colour, Modifier.size(15.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(4.5.dp)) {
-            BasicText(
-                reading?.let { String.format(java.util.Locale.ROOT, "%.1f / %.0f GB", it.usedGigabytes, it.totalGigabytes) } ?: "—",
-                style = type(0.64f, Palette.textBright, Faces.mono, appearance.statsScale, lineHeight = 1f),
-                maxLines = 1,
-                softWrap = false,
-            )
-            Canvas(Modifier.fillMaxWidth().height(2.dp)) {
-                val corner = androidx.compose.ui.geometry.CornerRadius(size.height / 2f)
-                drawRoundRect(colour.copy(alpha = 0.22f), cornerRadius = corner)
-                drawRoundRect(colour, size = size.copy(width = size.width * share.value.coerceIn(0f, 1f)), cornerRadius = corner)
-            }
-        }
+        icon()
+        FadingLine(text, style)
+    }
+}
+
+private fun spanOf(milliseconds: Long): String {
+    val minutes = (milliseconds / 60_000L).coerceAtLeast(0L)
+    val days = minutes / 1440
+    val hours = minutes / 60 % 24
+    return when {
+        days > 0 -> "${days}d ${hours}h"
+        hours > 0 -> "${hours}h ${minutes % 60}m"
+        else -> "${minutes % 60}m"
     }
 }
 
@@ -642,11 +732,11 @@ private fun BatteryBubble(dashboard: Dashboard, geometry: PanelGeometry, appeara
     )
     val share = (percent.coerceAtLeast(0)) / 100f
     val boltPop = animateFloatAsState(if (isPlugged) 1f else 0f, BOLT_POP, label = "bolt")
-    var timeWide by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    val isTimed = isPlugged && (charge?.remainingMinutes ?: -1) >= 0
+    Box(modifier.pop(dashboard, geometry.vitalsCentre, geometry.height, PopKind.Top)) {
+    BatteryCaption(dashboard, appearance, Modifier.align(Alignment.BottomCenter).fillMaxWidth())
     Row(
-        modifier
-            .pop(dashboard, geometry.vitalsCentre, geometry.height, PopKind.Top)
+        Modifier
+            .fillMaxSize()
             .control(dashboard, "battery", 0.97f, onHold = { dashboard.openSettings("battery") }) { dashboard.openSettings("battery") },
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -672,13 +762,13 @@ private fun BatteryBubble(dashboard: Dashboard, geometry: PanelGeometry, appeara
                     },
             ) {
                 if (isPlugged && dashboard.isOpen) ChargeBubbles(share)
-                BatteryInk(dashboard, appearance, share, Color.White, isOverFill = false) { timeWide = it }
-                BatteryInk(dashboard, appearance, share, Color.Black, isOverFill = true) {}
+                BatteryInk(dashboard, appearance, share, inkOf(colour.value, INK_WELL_SATURATION, INK_WELL_VALUE), isOverFill = false)
+                BatteryInk(dashboard, appearance, share, inkOf(colour.value, INK_FILL_SATURATION, INK_FILL_VALUE), isOverFill = true)
             }
             if (boltPop.value > 0.01f) {
                 Canvas(Modifier.matchParentSize()) {
                     val boltWide = BOLT_WIDE.dp.toPx()
-                    val left = size.width - (if (isTimed) (TIME_RIGHT + BOLT_GAP).dp.toPx() + timeWide else BOLT_RIGHT.dp.toPx()) - boltWide
+                    val left = size.width - BOLT_RIGHT.dp.toPx() - boltWide
                     val bolt = androidx.compose.ui.graphics.Path().apply {
                         moveTo(left + boltWide * 0.70f, 0f)
                         lineTo(left + boltWide * 0.04f, size.height * 0.58f)
@@ -703,6 +793,39 @@ private fun BatteryBubble(dashboard: Dashboard, geometry: PanelGeometry, appeara
                 .background(edge.value, RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp)),
         )
     }
+    }
+}
+
+@Composable
+private fun BatteryCaption(dashboard: Dashboard, appearance: Appearance, modifier: Modifier) {
+    val charge = Island.charge
+    val vitals = dashboard.vitals
+    val parts = mutableListOf(if (vitals == null) "--°C" else String.format(java.util.Locale.ROOT, "%.1f°C", vitals.celsius))
+    if (charge?.isPlugged == true) {
+        if (vitals != null) parts += String.format(java.util.Locale.ROOT, "%.1f W", vitals.watts)
+        if (charge.remainingMinutes >= 0) parts += remainingCharge(charge.remainingMinutes)
+    }
+    val shown = appearing(dashboard, 200)
+    ScrambleText(
+        parts.joinToString("  ·  "),
+        type(0.6f, Palette.textBright, Faces.mono, appearance.statsScale, lineHeight = 1f),
+        200,
+        modifier
+            .graphicsLayer { alpha = shown }
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+                layout(placeable.width, 0) { placeable.place(0, CAPTION_GAP.dp.roundToPx()) }
+            },
+        Alignment.End,
+    )
+}
+
+private fun inkOf(colour: Color, saturation: Float, value: Float): Color {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(colour.toArgb(), hsv)
+    hsv[1] = (hsv[1] * saturation).coerceIn(0f, 1f)
+    hsv[2] = value
+    return Color(android.graphics.Color.HSVToColor(hsv))
 }
 
 private fun batteryInset(density: androidx.compose.ui.unit.Density) = with(density) { (BATTERY_OUTLINE + 3f).dp.toPx() }
@@ -718,9 +841,11 @@ private const val BATTERY_OUTLINE = 2f
 private const val BOLT_OVERHANG = 4f
 private const val BOLT_WIDE = 44f
 private const val BOLT_RIGHT = 12f
-private const val TIME_RIGHT = 12f
-private const val BOLT_GAP = 6f
-private const val READING_LEFT = 14f
+private const val CAPTION_GAP = 5f
+private const val INK_WELL_SATURATION = 1.25f
+private const val INK_WELL_VALUE = 0.9f
+private const val INK_FILL_SATURATION = 1.4f
+private const val INK_FILL_VALUE = 0.3f
 
 @Composable
 private fun BoxScope.ChargeBubbles(share: Float) {
@@ -753,7 +878,7 @@ private fun BoxScope.ChargeBubbles(share: Float) {
 }
 
 @Composable
-private fun BoxScope.BatteryInk(dashboard: Dashboard, appearance: Appearance, share: Float, colour: Color, isOverFill: Boolean, onTimeWide: (Float) -> Unit) {
+private fun BoxScope.BatteryInk(dashboard: Dashboard, appearance: Appearance, share: Float, colour: Color, isOverFill: Boolean) {
     val charge = Island.charge
     val exact = dashboard.exactCharge.takeIf { it >= 0 } ?: charge?.exact ?: -1.0
     Box(
@@ -765,12 +890,12 @@ private fun BoxScope.BatteryInk(dashboard: Dashboard, appearance: Appearance, sh
         contentAlignment = Alignment.Center,
     ) {
         if (charge == null || charge.percent < 0) {
-            BasicText("--", Modifier.align(Alignment.CenterStart).padding(start = READING_LEFT.dp), style = type(1.75f, colour, appearance.batteryFont, appearance.batteryScale, weight = FontWeight.SemiBold, lineHeight = 1f))
+            BasicText("--", Modifier.align(Alignment.Center), style = type(1.75f, colour, appearance.batteryFont, appearance.batteryScale, weight = FontWeight.SemiBold, lineHeight = 1f))
         } else {
             val reading = String.format(java.util.Locale.ROOT, "%.2f", exact)
             val whole = reading.substringBefore('.')
             val hundredths = reading.substringAfter('.')
-            Row(Modifier.align(Alignment.CenterStart).padding(start = READING_LEFT.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
                 BasicText(whole, style = type(1.75f, colour, appearance.batteryFont, appearance.batteryScale, weight = FontWeight.SemiBold, lineHeight = 1f))
                 Column(Modifier.padding(start = 1.7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     val side = type(0.875f, colour, appearance.batteryFont, appearance.batteryScale, weight = FontWeight.SemiBold, lineHeight = 1f)
@@ -778,20 +903,6 @@ private fun BoxScope.BatteryInk(dashboard: Dashboard, appearance: Appearance, sh
                     BasicText(".$hundredths", style = side)
                 }
             }
-        }
-        if (charge?.isPlugged == true && charge.remainingMinutes >= 0) {
-            val remaining = remainingCharge(charge.remainingMinutes)
-            val style = type(0.48f, colour, appearance.batteryFont, appearance.batteryScale, lineHeight = 1f)
-            val wide = rememberTextMeasurer().measure(remaining, style).size.width
-            // ScrambleText fills the width it is given, so the time sat at the far left and its measured width pushed the bolt out of the cell; it is given exactly its own line's width.
-            ScrambleText(
-                remaining,
-                style,
-                0,
-                Modifier.align(Alignment.BottomEnd).padding(end = TIME_RIGHT.dp, bottom = 5.dp).width(with(LocalDensity.current) { wide.toDp() }),
-                Alignment.End,
-            )
-            SideEffect { onTimeWide(wide.toFloat()) }
         }
     }
 }
@@ -1545,11 +1656,21 @@ private val STOP_WORDS = MainBubble.TRANSFER_STOP_WORDS
 private val SCRIM = Color(6, 6, 8).copy(alpha = 0.42f)
 private val BATTERY_WELL = Color(10, 9, 13).copy(alpha = 0.85f)
 private val BATTERY_LOW_EDGE = Color(0xFFFF3B30)
-private val RAM_COLOUR = Color(0xFF8A5BFD)
+private val ALARM_COLOUR = Color(0xFFFFB300)
+private val UPTIME_COLOUR = Color(0xFF5BC8FD)
+private val APPS_COLOUR = Color(0xFF8A5BFD)
+private val MOON_COLOUR = Color(0xFFEDE6D6)
 private const val VITAL_DELAY = 180
 private const val VITAL_STAGGER = 70
-private const val VITAL_GAUGE = 420
-private const val VITAL_GAUGE_LAG = 120
+private const val STATS_TURN = 6_000L
+private const val STATS_SLIDE = 360
+private const val VITALS_REFRESH = 3_000L
+private const val NEW_MOON_MILLISECONDS = 947_182_440_000L
+private const val SYNODIC_DAYS = 29.530588853
+private val MOON_NAMES = listOf(
+    0.0339f to "New moon", 0.216f to "Waxing crescent", 0.284f to "First quarter", 0.466f to "Waxing gibbous",
+    0.534f to "Full moon", 0.716f to "Waning gibbous", 0.784f to "Last quarter", 0.966f to "Waning crescent", 1.01f to "New moon",
+)
 private const val VITAL_DROP = 10f
 private const val STATUS_ACTION_DELAY = 120
 private val MIC_OFF = Color(0xFFFF3B30)
