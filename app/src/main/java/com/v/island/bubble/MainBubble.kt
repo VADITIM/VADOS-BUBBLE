@@ -118,8 +118,8 @@ class MainBubble {
     val systemBounds = HashMap<String, androidx.compose.ui.geometry.Rect>()
     var homing by mutableStateOf(emptyList<androidx.compose.ui.geometry.Rect>())
     var homingRound by mutableIntStateOf(0)
-    var isHomingFlung by mutableStateOf(false)
         private set
+    var isHomingFlung by mutableStateOf(false)
         private set
 
     private var satelliteSide by mutableIntStateOf(1)
