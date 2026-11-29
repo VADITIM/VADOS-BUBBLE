@@ -373,7 +373,7 @@ class MainBubble {
         return Rect(right - TORCH_OFF_WIDTH, top, right, top + TORCH_OFF_HEIGHT)
     }
 
-    fun lentSide(): Float = appearance.compactHeight * TORCH_LANDING
+    fun lentSide(): Float = PUNCH_SIDE
 
     fun mainRect(): Rect {
         val box = target()
@@ -585,28 +585,29 @@ class MainBubble {
 
     val isRisen: Boolean get() = size.isClosed && Island.dashboard.isOpen && liveMods.isNotEmpty()
 
-    val isPunched: Boolean get() = size.isClosed && Island.dashboard.isOpen && liveMods.isEmpty()
+    /* Main shrank to the punch hole for the menu even over a live mod, so the playing song vanished into a dot; only a Main with nothing live becomes the circle, for the menu as for the Dashboard. */
+    val isPunched: Boolean get() = liveMods.isEmpty() && (size == Size.Notifications || size.isClosed && Island.dashboard.isOpen)
 
     fun target(): Frame {
-        /* A live mod kept its full pill while the menu was open, so the cards dropped out of a pill that never gave anything up; Main always shrinks to the punch hole and the cards shoot out while it shrinks. */
-        if (size == Size.Notifications) return punchFrame()
-        val frame = frame()
         if (isPunched) return punchFrame()
+        if (size == Size.Notifications) return frame(closedSizeOf(liveMods.firstOrNull()))
+        val frame = frame()
         if (!isRisen) return frame
         return frame.copy(top = -EDGE_OVER, height = appearance.compactHeight + EDGE_OVER)
     }
 
-    private fun punchFrame() = Frame(lentSide(), lentSide(), lentSide() / 2f, appearance.grab + (appearance.compactHeight - lentSide()) / 2f, 0f)
+    /* The circle took its side from the pill height and its top from the Y setting, so a short pill made it narrower than the cutout and hid its border under the hole, and it moved with the settings; it is a fixed ring around the camera. */
+    private fun punchFrame() = Frame(PUNCH_SIDE, PUNCH_SIDE, PUNCH_SIDE / 2f, PUNCH_TOP, 0f)
 
     fun menuFrame() = frame(Size.Notifications)
 
-    val mainFace: Face get() = if (face == Face.Notifications) Face.Idle else face
+    val mainFace: Face get() = if (face == Face.Notifications) closedFaceOf(liveMods.firstOrNull()) else face
 
     private fun frame(of: Size = size): Frame {
         val grab = appearance.grab
         val grown = grab + GROWN_PAD
         return when (of) {
-            Size.Idle -> if (isLent) Frame(lentSide(), lentSide(), lentSide() / 2f, grab + (appearance.compactHeight - lentSide()) / 2f, 0f)
+            Size.Idle -> if (isLent) punchFrame()
             else Frame(appearance.compactWidth, appearance.compactHeight, appearance.compactHeight / 2f, grab, layout().mainX)
             Size.Playing, Size.Timing, Size.Calling, Size.Travelling, Size.TorchIdle, Size.Transferring -> {
                 val box = layout()
@@ -1662,6 +1663,9 @@ class MainBubble {
         const val CHIP_ROOM = 12f
         /* The hole was reserved at 34 wide and the glyphs kept 40 apart around it, so a closed pill spent a third of its width on air; the S25's cutout spec is 19.3dp wide (dumpsys display), and the glyphs now clear it by about 3dp a side. */
         const val HOLE_WIDTH = 20f
+        const val PUNCH_RING = 4f
+        const val PUNCH_SIDE = HOLE_WIDTH + PUNCH_RING * 2f
+        const val PUNCH_TOP = 6f
         const val HOLE_GAP = 26f
         const val DOT_SIZE = 6f
         const val DOT_GAP = 5f
@@ -1712,7 +1716,6 @@ class MainBubble {
         const val TORCH_OFF_WIDTH = 52f
         const val TORCH_OFF_HEIGHT = 52f
         const val TORCH_FLIGHT = 420
-        const val TORCH_LANDING = 0.8f
         const val LAND_SWELL = 0.1f
         const val LAND_MILLISECONDS = 460
         const val TORCH_OFF_GAP = 14f

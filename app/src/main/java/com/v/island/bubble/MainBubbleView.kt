@@ -49,9 +49,8 @@ fun MainBubbleView(bubble: MainBubble) {
     val isReturning = isClosed && !wasClosed[0]
     /* Mirrors --grow-ms on the grown sizes and html.notifications-homing in pill.css: the big boxes open and go home over 460ms, not the pill's 340. */
     val growth = if (bubble.size in LONG_SIZES || previous[0] in LONG_SIZES) LONG_GROW else Durations.GROW
-    val isMenu = bubble.size == Size.Notifications
     /* Opening the Dashboard shrank Main to the punch hole on the closed pill's bouncy curve with its face still drawn, slower-looking than the menu's retract; both sweep down to a bare dot the same way. */
-    val isPunch = isMenu || bubble.isPunched
+    val isPunch = bubble.isPunched
     val wasMenu = previous[0] == Size.Notifications
     SideEffect {
         wasClosed[0] = isClosed

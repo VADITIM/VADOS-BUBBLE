@@ -472,6 +472,8 @@ The live backlog is `roadmap.md`.
 
 ## Device facts measured on-device
 
+- **Main's punch-hole circle is fixed, not derived from the settings.** Whenever Main retracts to the cutout (the Notifications menu, the Dashboard, a lent Idle while the flashlight or Now has it) it is one circle, `PUNCH_SIDE` (the 20dp `HOLE_WIDTH` plus a 4dp `PUNCH_RING` a side) at `PUNCH_TOP` 6, in `MainBubble.punchFrame`. It used to be 0.8 of the pill height at the Y setting, so a pill under 25dp tall made a circle narrower than the hole and its border vanished under the camera, and the circle moved with the Y slider. It retracts only with nothing live: a live mod keeps its own pill under the menu as it does under the Dashboard (this reverses 0.8.0, where the menu always took Main down to the dot).
+
 - Display 1080x2340, density 480dpi (3.0x).
 - The lock screen's fingerprint guide is a device setting, not something an overlay can cover: it is
   turned off with `adb shell settings put secure fingerprint_screen_on_icon_lock 0`, and `2` puts it

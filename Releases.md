@@ -2,9 +2,10 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
-## 0.8: Compose (0.8.0)
+## 0.8: Compose (0.8.0 – 0.8.1)
 
 - **Native rebuild:** the bubble, Dashboard, Notifications menu, player and mods now run in Jetpack Compose instead of the WebView canvas; `compose` is the main branch. Notifications groups drag open with stacked layers, Dashboard sliders merge into a screen-centred hold, connection buttons rotate-pop, the clock's seconds are tightened, Main covers the punch hole while it bounces home, and the player's timeline wipes in beside a popping equalizer.
+- **Main's circle (0.8.1):** the punch-hole circle is a fixed ring around the camera at Y 6 that no longer follows the size or Y settings, and a live mod keeps its pill while the Notifications menu is open.
 
 ## 0.7: One UI 9 (0.7.0 – 0.7.2)
 
