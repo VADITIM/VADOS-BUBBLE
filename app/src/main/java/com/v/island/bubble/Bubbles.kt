@@ -95,10 +95,9 @@ private fun FloatingBubble(
     onMove: (Float, Float) -> Unit,
     onUp: (Boolean) -> Unit,
     isBare: Boolean = false,
-    isGone: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val isEaten = Island.isMainOpen || isGone
+    val isEaten = Island.isMainOpen
     val width = animateFloatAsState(target.width, tween(Durations.GROW, easing = Curves.bubble), label = "width")
     val height = animateFloatAsState(target.height, tween(Durations.GROW, easing = Curves.bubble), label = "height")
     val left = animateFloatAsState(target.shift, tween(Durations.GROW, easing = Curves.split), label = "left")
@@ -106,7 +105,7 @@ private fun FloatingBubble(
     val radius = animateFloatAsState(target.radius, tween(Durations.GROW, easing = FastOutSlowInEasing), label = "radius")
     val grown = animateFloatAsState(scale, tween(320, easing = Curves.split), label = "scale")
 
-    if (!isBare && width.value > 0.5f) Blob(Island.liquid) {
+    if (!isBare) Blob(Island.liquid) {
         val density = Island.density
         val offset = drag()
         val wide = width.value * grown.value
@@ -367,27 +366,28 @@ private fun NowPanel(clock: ClockBubble, appearance: Appearance) {
 @Composable
 fun StatusView(status: StatusBubble) {
     val appearance = Island.appearance
-    val isGone = Island.dashboard.isOpen
+    val isCornered = Island.dashboard.isOpen
     FloatingBubble(
         Region.Status, status.target(), Palette.border,
         if (status.isPressing) 1.03f else 1f, { status.drag },
         status::onDown, status::onMove, status::onUp,
         isBare = isBarePill(),
-        isGone = isGone,
     ) {
+        // The readings cross-faded into the actions as one face; they turn out one by one, as they did under the bar Alert, and the settings and power glyphs pop in over them.
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Row(
-                Modifier.wrapContentWidth(unbounded = true).onSizeChanged { status.contentWidth = it.width / Island.density },
+                Modifier.wrapContentWidth(unbounded = true).onSizeChanged { if (!isCornered) status.contentWidth = it.width / Island.density },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 status.slots().forEachIndexed { index, slot ->
                     key(slot.name) {
                         Box(Modifier.padding(start = if (index == 0) 0.dp else if (slot is StatusSlot.Battery) 4.dp else 1.dp)) {
-                            StatusSlotView(slot, appearance, Island.isMainOpen || isGone, index * 2)
+                            StatusSlotView(slot, appearance, Island.isMainOpen || isCornered, index * 2)
                         }
                     }
                 }
             }
+            if (isCornered) StatusActions(Island.dashboard)
         }
     }
 }

@@ -1453,6 +1453,28 @@ private fun knobGlyph(name: String, isOn: Boolean): Glyph = when (name) {
 private val RECORDING_RING = Glyph(0f, 0f, 24f, 24f, listOf(Glyphs.recording.layers[0]))
 private val RECORDING_DOT = Glyph(0f, 0f, 24f, 24f, listOf(Glyphs.recording.layers[1]))
 
+@Composable
+fun StatusActions(dashboard: Dashboard) {
+    Row(
+        Modifier.fillMaxSize(),
+        horizontalArrangement = Arrangement.spacedBy(11.2.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(22.dp).popIn(STATUS_ACTION_DELAY).pressable(pressedScale = 0.9f, haptic = Haptic.Tap) {
+                Island.actions.openControlPanel()
+                dashboard.close()
+            },
+        ) { GlyphIcon(Glyphs.settings, Palette.textBright, Modifier.fillMaxSize()) }
+        Box(
+            Modifier.size(22.dp).popIn(STATUS_ACTION_DELAY + Durations.POP_IN_STAGGER).pressable(pressedScale = 0.9f, haptic = Haptic.Expand) {
+                Island.actions.openPowerMenu()
+                dashboard.close()
+            },
+        ) { GlyphIcon(Glyphs.power, POWER_RED, Modifier.fillMaxSize()) }
+    }
+}
+
 /* Mirrors DATE_FORMATS in the retired js/clock.js and the Date format labels in panel.html: the preference is an index into this list. */
 private val WEEKDAYS = listOf("So", "Mo", "Di", "Mi", "Do", "Fr", "Sa")
 private val WEEKDAY_NAMES = listOf("Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag")
@@ -1514,8 +1536,10 @@ private const val VITAL_STAGGER = 70
 private const val VITAL_GAUGE = 420
 private const val VITAL_GAUGE_LAG = 120
 private const val VITAL_DROP = 10f
+private const val STATUS_ACTION_DELAY = 120
 private val MIC_OFF = Color(0xFFFF3B30)
 private val RECORD_RED = Color(0xFFE5342B)
+private val POWER_RED = Color(0xFFE5342B)
 
 /* Mirrors BATTERY_CRITICAL in the retired js/status.js. */
 private const val BATTERY_CRITICAL = 19

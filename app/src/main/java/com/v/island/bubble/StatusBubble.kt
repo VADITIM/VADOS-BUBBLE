@@ -137,11 +137,11 @@ class StatusBubble {
 
     fun target(): Frame {
         val appearance = Island.appearance
+        if (Island.dashboard.isOpen) {
+            return Frame(CORNER_WIDE, Dashboard.CORNER_TALL, Dashboard.CORNER_RADIUS, Dashboard.CORNER_INSET, Island.screenWidth - Dashboard.CORNER_INSET - CORNER_WIDE)
+        }
         val width = maxOf(contentWidth + 9.6f, appearance.sideWidth)
-        val right = Island.screenWidth - STATUS_RIGHT
-        // The Dashboard moved Status into a corner pill of its own; it turns out instead, its glass drawing into its own centre as the Alert's used to swallow it.
-        if (Island.dashboard.isOpen) return Frame(0f, 0f, 0f, appearance.sideTop + appearance.sideHeight / 2f, right - width / 2f)
-        return Frame(width, appearance.sideHeight, appearance.sideHeight / 2f, appearance.sideTop, right - width)
+        return Frame(width, appearance.sideHeight, appearance.sideHeight / 2f, appearance.sideTop, Island.screenWidth - STATUS_RIGHT - width)
     }
 
     fun onDown(x: Float, y: Float) {
