@@ -265,13 +265,38 @@ private const val AWAY_OUT = 90
 private const val AWAY_STAGGER = 8
 
 @Composable
-fun ScrambleText(text: String, style: TextStyle, delayMilliseconds: Int, modifier: Modifier = Modifier, alignment: Alignment.Horizontal = Alignment.Start) {
+fun ScrambleText(text: String, style: TextStyle, delayMilliseconds: Int, modifier: Modifier = Modifier, alignment: Alignment.Horizontal = Alignment.Start, isAway: Boolean = false, isScrambledOnChange: Boolean = true) {
     var previous by remember { androidx.compose.runtime.mutableStateOf("") }
+    var isLeaving by remember { androidx.compose.runtime.mutableStateOf(false) }
     val starts = remember { androidx.compose.runtime.mutableStateListOf<Long>() }
     var now by remember { mutableLongStateOf(0L) }
     var lineWidth by remember { mutableIntStateOf(0) }
     var roomWidth by remember { mutableIntStateOf(0) }
-    LaunchedEffect(text) {
+    LaunchedEffect(text, isAway) {
+        if (isAway) {
+            if (isLeaving || previous.isEmpty()) return@LaunchedEffect
+            isLeaving = true
+            val begin = System.currentTimeMillis()
+            val stagger = if (text.length > 1) minOf(SCRAMBLE_STAGGER, maxOf(0L, SCRAMBLE_BUDGET - SCRAMBLE_SPIN) / (text.length - 1)) else SCRAMBLE_STAGGER
+            starts.clear()
+            starts.addAll(List(text.length) { index -> begin + index * stagger })
+            val end = (starts.maxOrNull() ?: 0L) + SCRAMBLE_SPIN
+            do {
+                now = androidx.compose.runtime.withFrameMillis { System.currentTimeMillis() }
+            } while (now < end)
+            return@LaunchedEffect
+        }
+        if (isLeaving) {
+            isLeaving = false
+            previous = ""
+        }
+        if (!isScrambledOnChange && previous.isNotEmpty()) {
+            starts.clear()
+            starts.addAll(List(text.length) { SCRAMBLE_SETTLED })
+            previous = text
+            now = System.currentTimeMillis()
+            return@LaunchedEffect
+        }
         val from = firstDifference(previous, text)
         val count = text.length - from
         val stagger = if (count > 1) minOf(SCRAMBLE_STAGGER, maxOf(0L, SCRAMBLE_BUDGET - SCRAMBLE_SPIN) / (count - 1)) else SCRAMBLE_STAGGER
@@ -292,7 +317,17 @@ fun ScrambleText(text: String, style: TextStyle, delayMilliseconds: Int, modifie
                 val local = (now - (starts.getOrNull(index) ?: Long.MAX_VALUE)).toFloat() / SCRAMBLE_SPIN
                 Box {
                     BasicText(actual.toString(), style = hidden, maxLines = 1, softWrap = false)
-                    if (actual != ' ' && local > 0f) {
+                    if (isLeaving) {
+                        if (actual != ' ' && local < 1f) {
+                            BasicText(
+                                if (local <= 0f) actual.toString() else SCRAMBLE_SYMBOLS[(index * 7 + (local * SCRAMBLE_CYCLES).toInt() * 3) % SCRAMBLE_SYMBOLS.length].toString(),
+                                Modifier.matchParentSize().wrapContentWidth(unbounded = true).graphicsLayer { rotationZ = local.coerceIn(0f, 1f) * local.coerceIn(0f, 1f) * 360f },
+                                style = style,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                    } else if (actual != ' ' && local > 0f) {
                         val isResolved = local >= SCRAMBLE_SETTLE
                         val eased = 1f - (1f - local.coerceAtMost(1f)).let { it * it * it }
                         val step = (local / SCRAMBLE_SETTLE * SCRAMBLE_CYCLES).toInt()

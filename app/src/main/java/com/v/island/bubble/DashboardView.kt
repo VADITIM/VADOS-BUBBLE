@@ -805,18 +805,18 @@ private fun BatteryCaption(dashboard: Dashboard, appearance: Appearance, modifie
         if (vitals != null) parts += String.format(java.util.Locale.ROOT, "%.1f W", vitals.watts)
         if (charge.remainingMinutes >= 0) parts += remainingCharge(charge.remainingMinutes)
     }
-    val shown = appearing(dashboard, 200)
     ScrambleText(
         parts.joinToString("  ·  "),
         type(0.6f, Palette.textBright, Faces.mono, appearance.statsScale, lineHeight = 1f),
         200,
         modifier
-            .graphicsLayer { alpha = shown }
             .layout { measurable, constraints ->
                 val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
                 layout(placeable.width, 0) { placeable.place(0, CAPTION_GAP.dp.roundToPx()) }
             },
         Alignment.End,
+        isAway = !dashboard.isOpen,
+        isScrambledOnChange = false,
     )
 }
 
