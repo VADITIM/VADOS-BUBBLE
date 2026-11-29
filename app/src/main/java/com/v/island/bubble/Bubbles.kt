@@ -221,6 +221,7 @@ private fun ClockFace(clock: ClockBubble, appearance: Appearance) {
     /* The bubble slid under the player and shrank to nothing, so the Clock vanished while the player was open; it stays where it is and only its characters turn out, one by one, and back in when the player closes. */
     val isAway = Island.isMainOpen
     val corner = animateFloatAsState(if (isCornered) 1f else 0f, tween(Durations.GROW, easing = Curves.split), label = "clockCorner")
+    val grow = 1f + (CORNER_GROW - 1f) * corner.value
     var secondsForm by remember { mutableStateOf(isCornered) }
     val secondsPop = remember { Animatable(1f) }
     LaunchedEffect(isCornered) {
@@ -231,22 +232,29 @@ private fun ClockFace(clock: ClockBubble, appearance: Appearance) {
     }
     val timeStyle = type(0.68f, ink, appearance.clockFont, clockScale, weight = FontWeight.Medium, lineHeight = 1.2f)
     val digit = type(SECONDS_SIZE, ink, appearance.clockFont, clockScale, weight = FontWeight.Medium, lineHeight = SECONDS_LINE)
-    val dateStyle = type(0.62f, ink, appearance.clockFont, clockScale, lineHeight = 1.2f)
+    val dateStyle = type(0.62f * CORNER_GROW, ink, appearance.clockFont, clockScale, lineHeight = 1.2f)
     val date = dateText(appearance.dateFormat, calendar)
     val measurer = rememberTextMeasurer()
     fun wide(text: String, style: androidx.compose.ui.text.TextStyle) = measurer.measure(text, style).size.width / Island.density
     val timeWide = wide(time, timeStyle)
     val smallWide = SECONDS_GAP + maxOf(wide(seconds.substring(0, 1), digit), wide(seconds.substring(1, 2), digit))
     val bigWide = wide(":$seconds", timeStyle)
-    val dateWide = DATE_GAP + minOf(DATE_WIDE, wide(date, dateStyle))
+    val dateTall = measurer.measure(date, dateStyle).size.height / Island.density + DATE_TOP
     // Both widths were read off the laid-out content, which only switched form partway through the grow, so the pill retargeted mid-flight and jumped; they are measured up front from the text alone.
     SideEffect {
-        clock.timeWidth = timeWide + (if (isCornered) bigWide + dateWide else smallWide) + 22.4f
+        clock.timeWidth = timeWide + smallWide + 22.4f
+        clock.cornerWidth = maxOf(Dashboard.CORNER_WIDE_FLOOR, maxOf(timeWide + bigWide, minOf(DATE_WIDE, wide(date, dateStyle))) + CORNER_PADDING * 2f)
     }
-    // The time sat in a column that only made room for the seconds and date once they arrived, so it jumped sideways on the swap; it is placed for the corner's final seconds and date from the start of the grow.
+    // The time sat in a column that only made room for the seconds and date once they arrived, so it jumped sideways on the swap and stayed low enough to cut the date; it is placed for the corner's final seconds and date from the start of the grow.
     Layout(
         {
-            AwayText(time, type(0.68f, ink, appearance.clockFont, clockScale, weight = FontWeight.Medium, lineHeight = 1.5f), isAway, 0)
+            AwayText(
+                time,
+                /* The corner line height was read off the grow over CORNER_GROW - 1, which is 0/0 once the corner stopped growing the clock, and the NaN crashed every frame; it follows its own 0 to 1 progress. */
+                type(0.68f * grow, ink, appearance.clockFont, clockScale, weight = FontWeight.Medium, lineHeight = 1.5f - 0.3f * corner.value),
+                isAway,
+                0,
+            )
             Box(
                 Modifier.graphicsLayer {
                     val pop = secondsPop.value
@@ -257,7 +265,7 @@ private fun ClockFace(clock: ClockBubble, appearance: Appearance) {
                 },
             ) {
                 if (secondsForm) {
-                    PopText(":$seconds", timeStyle, 0)
+                    PopText(":$seconds", type(0.68f * CORNER_GROW, ink, appearance.clockFont, clockScale, weight = FontWeight.Medium, lineHeight = 1.2f), 0)
                 } else {
                     Column(Modifier.offset(x = SECONDS_GAP.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         BasicText(seconds.substring(0, 1), Modifier.popAway(isAway, time.length), style = digit)
@@ -276,7 +284,7 @@ private fun ClockFace(clock: ClockBubble, appearance: Appearance) {
             // A hidden AnimatedVisibility lays out no child at all, so the layout found two children instead of three and crashed; the date stands in a Box that is always there.
             Box {
                 AnimatedVisibility(isCornered && secondsForm, enter = EnterTransition.None, exit = fadeOut(tween(DATE_FADE))) {
-                    Box(Modifier.widthIn(max = DATE_WIDE.dp).clipToBounds().graphicsLayer { alpha = 0.75f }) {
+                    Box(Modifier.padding(top = DATE_TOP.dp).widthIn(max = DATE_WIDE.dp).clipToBounds().graphicsLayer { alpha = 0.75f }) {
                         PopText(date, dateStyle, 0, Modifier.wrapContentWidth(Alignment.Start, unbounded = true))
                     }
                 }
@@ -289,14 +297,14 @@ private fun ClockFace(clock: ClockBubble, appearance: Appearance) {
         val secondsPlaced = measurables[1].measure(loose)
         val datePlaced = measurables[2].measure(loose)
         val progress = corner.value
-        val secondsNow = (smallWide + (bigWide - smallWide) * progress) * density
-        val wideNow = timePlaced.width + secondsNow + dateWide * progress * density
+        val wideNow = timePlaced.width + (smallWide + (bigWide - smallWide) * progress) * density
+        val tallNow = timePlaced.height + dateTall * progress * density
         layout(constraints.maxWidth, constraints.maxHeight) {
             val left = ((constraints.maxWidth - wideNow) / 2f).roundToInt()
-            val top = (constraints.maxHeight - timePlaced.height) / 2
+            val top = ((constraints.maxHeight - tallNow) / 2f).roundToInt()
             timePlaced.place(left, top)
             secondsPlaced.place(left + timePlaced.width, top + (timePlaced.height - secondsPlaced.height) / 2)
-            datePlaced.place((left + timePlaced.width + secondsNow + DATE_GAP * density).roundToInt(), top + (timePlaced.height - datePlaced.height) / 2)
+            datePlaced.place((constraints.maxWidth - datePlaced.width) / 2, top + timePlaced.height)
         }
     }
 }
@@ -307,7 +315,7 @@ private const val SECONDS_POP_FLOOR = 0.6f
 private const val SECONDS_TURN = -14f
 private const val DATE_FADE = 140
 private const val DATE_WIDE = 70f
-private const val DATE_GAP = 6f
+private const val DATE_TOP = 2.4f
 /* The stacked seconds were small with a loose gap between the digits; they are larger and set tighter, the stack standing as tall as it did. */
 private const val SECONDS_SIZE = 0.42f
 private const val SECONDS_LINE = 0.54f
@@ -315,6 +323,10 @@ private const val SECONDS_LINE = 0.54f
 private const val SECONDS_GAP = 2f
 /* Shrinking the digits' line height did not close the step between them, since each one still stood as tall as its glyph; the lower digit is drawn up into the upper one's box. */
 private const val SECONDS_PULL = 3f
+
+/* Mirrors --corner-grow-scale and the corner's 0.7rem side padding in the retired pill.css. */
+private const val CORNER_GROW = 1.0f
+private const val CORNER_PADDING = 9f
 
 @Composable
 private fun NowClosed(clock: ClockBubble, appearance: Appearance) {
