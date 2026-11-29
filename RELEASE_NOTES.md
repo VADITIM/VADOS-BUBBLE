@@ -1,4 +1,10 @@
-# 0.8.18
+# 0.8.19
+
+- **Dashboard Now pill:** when media was a satellite beside another mod, the pill flies from and back to that satellite's place instead of Main's; on landing it disappears at once instead of fading.
+- **Dashboard Now pill tabs:** a tab change pinches the pill towards its middle again. A tap expands any tab like the player: the alarm shows when it rings, the day and the date; uptime shows running apps, the share of time awake and time asleep; the moon shows its age and the next full and new moon.
+- **Dashboard weather:** the condition is named beside the temperature (sunny, rainy, overcast, snowy and so on).
+
+## 0.8.18
 
 - **Call mod:** the elapsed time is gone; a soundwave stands in its place and moves only while you speak (your microphone, read through Shizuku).
 

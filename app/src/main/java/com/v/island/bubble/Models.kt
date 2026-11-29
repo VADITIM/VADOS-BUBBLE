@@ -161,7 +161,7 @@ data class Toggles(val switches: Map<String, Boolean>, val levels: Map<String, I
 data class Vitals(val alarmMilliseconds: Long, val bootMilliseconds: Long, val runningApps: Int, val celsius: Double, val watts: Double)
 
 @Immutable
-data class Weather(val celsius: Double, val sky: String)
+data class Weather(val celsius: Double, val sky: String, val condition: String)
 
 object Payloads {
     /* The cache held 48 entries whatever their size, keyed by their whole base64 text, and decoded pictures at full resolution, so a few photos in a row ran the service out of memory; it is now bounded by bytes and pictures are decoded no larger than the screen needs. */
@@ -341,7 +341,7 @@ object Payloads {
 
     fun vitals(json: JSONObject) = Vitals(json.optLong("alarm", -1L), json.optLong("boot"), json.optInt("apps", -1), json.optDouble("celsius"), json.optDouble("watts"))
 
-    fun weather(json: JSONObject?) = json?.let { Weather(it.optDouble("celsius"), it.optString("sky", "cloud")) }
+    fun weather(json: JSONObject?) = json?.let { Weather(it.optDouble("celsius"), it.optString("sky", "cloud"), it.optString("condition")) }
 
     fun batteryEvent(json: JSONObject): BatteryEvent? = when (json.optString("state")) {
         "charging", "plugged" -> BatteryEvent.Plugged

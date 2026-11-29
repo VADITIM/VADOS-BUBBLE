@@ -577,7 +577,7 @@ private fun WeatherLine(dashboard: Dashboard, appearance: Appearance) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val style = type(0.78f, Color.White, Faces.clashMedium, appearance.statsScale, spacing = 0.0156f, lineHeight = 1.2f)
-        HeldReveal(dashboard, if (weather != null) "${weather.celsius.roundToInt()}°C" else "--°C", style, accent, isGlyphFirst = false) {
+        HeldReveal(dashboard, if (weather == null) "--°C" else if (weather.condition.isEmpty()) "${weather.celsius.roundToInt()}°C" else "${weather.celsius.roundToInt()}°C · ${weather.condition}", style, accent, isGlyphFirst = false) {
             GlyphIcon(
                 when (weather?.sky) {
                     "clear" -> Glyphs.weatherClear

@@ -4,15 +4,21 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -21,6 +27,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.v.island.vas.Faces
 import com.v.island.vas.Palette
+import android.os.SystemClock
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -28,56 +38,141 @@ import kotlin.math.roundToInt
 enum class NowTab { Media, Alarm, Uptime, Moon }
 
 @Composable
-fun TabNow(now: NowBubble, tab: NowTab) {
-    val vitals = Island.dashboard.vitals
+fun TabNow(now: NowBubble, tab: NowTab, isExpanded: Boolean) {
     val clock = rememberNow(60_000L)
-    val bright = type(0.74f, Palette.textBright, Faces.mono)
-    val muted = type(0.66f, Palette.textMuted, Faces.mono)
-    Row(
-        Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        key(tab, now.tabGeneration) {
-            Box(Modifier.size(18.dp).popIn(TAB_ICON_DELAY), contentAlignment = Alignment.Center) {
-                when (tab) {
-                    NowTab.Alarm -> GlyphIcon(Glyphs.alarm, ALARM_COLOUR, Modifier.size(17.dp))
-                    NowTab.Uptime -> GlyphIcon(Glyphs.uptime, UPTIME_COLOUR, Modifier.size(16.dp))
-                    NowTab.Moon -> MoonDisc(moonPhase(clock), Modifier.size(16.dp))
-                    NowTab.Media -> Unit
-                }
-            }
-        }
+    val reading = readingOf(tab, Island.dashboard.vitals, clock)
+    if (!isExpanded) {
         Row(
-            Modifier.weight(1f).graphicsLayer {
-                val share = now.metaShown
-                alpha = share.coerceIn(0f, 1f)
-                translationY = (1f - share) * NowBubble.LEAVE_DROP * density
-            },
+            Modifier.fillMaxSize().padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (now.areLabelsShown) key(tab, now.tabGeneration, now.labelsGeneration) {
-                val (headline, detail) = when (tab) {
-                    NowTab.Alarm -> {
-                        val alarm = vitals?.alarmMilliseconds?.takeIf { it > clock } ?: -1L
-                        if (alarm < 0) "--:--" to "No alarm"
-                        else java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(alarm)) to
-                            "in ${spanOf(alarm - clock)} · " + java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault()).format(java.util.Date(alarm))
-                    }
-                    NowTab.Uptime -> (if (vitals == null) "—" else "Up ${spanOf(clock - vitals.bootMilliseconds)}") to
-                        (if (vitals == null || vitals.runningApps < 0) "" else "${vitals.runningApps} apps")
-                    NowTab.Moon -> {
-                        val phase = moonPhase(clock)
-                        MOON_NAMES.first { phase < it.first }.second to "${((1.0 - cos(2.0 * Math.PI * phase)) / 2.0 * 100.0).roundToInt()}%"
-                    }
-                    NowTab.Media -> "" to ""
+            key(tab, now.tabGeneration) {
+                Box(Modifier.size(18.dp).popIn(TAB_ICON_DELAY), contentAlignment = Alignment.Center) { TabIcon(tab, clock, 17f) }
+            }
+            Row(
+                Modifier.weight(1f).risen { now.metaShown },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (now.areLabelsShown) key(tab, now.tabGeneration, now.labelsGeneration) {
+                    ScrambleText(reading.headline, type(0.74f, Palette.textBright, Faces.mono), TAB_TEXT_DELAY)
+                    Box(Modifier.weight(1f)) { ScrambleText(reading.detail, type(0.66f, Palette.textMuted, Faces.mono), TAB_TEXT_DELAY + TAB_DETAIL_LAG, alignment = Alignment.End) }
                 }
-                ScrambleText(headline, bright, TAB_TEXT_DELAY)
-                Box(Modifier.weight(1f)) { ScrambleText(detail, muted, TAB_TEXT_DELAY + TAB_DETAIL_LAG, alignment = Alignment.End) }
+            }
+        }
+        return
+    }
+    val headlineStyle = type(0.88f, Palette.textBright, Faces.mono)
+    val captionStyle = type(0.66f, colourOf(tab), Faces.mono, spacing = 0.08f)
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 13.6.dp, top = 13.6.dp, end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            key(tab, now.tabGeneration) {
+                Box(
+                    Modifier.size(44.dp).popIn(TAB_ICON_DELAY).clip(RoundedCornerShape(8.dp)).background(Palette.sunken),
+                    contentAlignment = Alignment.Center,
+                ) { TabIcon(tab, clock, 24f) }
+            }
+            Column(Modifier.weight(1f).risen { now.metaShown }) {
+                if (now.areLabelsShown) key(tab, now.tabGeneration, now.labelsGeneration) {
+                    ScrambleText(reading.headline, headlineStyle, TAB_TEXT_DELAY, Modifier.fillMaxWidth())
+                    ScrambleText(reading.caption, captionStyle, TAB_TEXT_DELAY + TAB_DETAIL_LAG, Modifier.fillMaxWidth().padding(top = 3.2.dp))
+                } else {
+                    BasicText(" ", style = headlineStyle)
+                    BasicText(" ", Modifier.padding(top = 3.2.dp), style = captionStyle)
+                }
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        Row(
+            Modifier.fillMaxWidth().padding(start = 17.6.dp, end = 17.6.dp, bottom = 18.dp).risen { now.timelineShown },
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            reading.facts.forEachIndexed { index, (label, value) ->
+                Column(Modifier.weight(1f)) {
+                    BasicText(label.uppercase(), style = type(0.5f, Palette.textMuted, Faces.mono, spacing = 0.08f), maxLines = 1, softWrap = false)
+                    if (now.areLabelsShown) key(tab, now.tabGeneration, now.labelsGeneration) {
+                        ScrambleText(value, type(0.7f, Palette.textBright, Faces.mono), TAB_TEXT_DELAY + TAB_DETAIL_LAG * (index + 2), Modifier.fillMaxWidth().padding(top = 2.dp))
+                    }
+                }
             }
         }
     }
+}
+
+@Composable
+private fun TabIcon(tab: NowTab, clock: Long, side: Float) {
+    when (tab) {
+        NowTab.Alarm -> GlyphIcon(Glyphs.alarm, ALARM_COLOUR, Modifier.size(side.dp))
+        NowTab.Uptime -> GlyphIcon(Glyphs.uptime, UPTIME_COLOUR, Modifier.size((side - 1f).dp))
+        NowTab.Moon -> MoonDisc(moonPhase(clock), Modifier.size((side - 1f).dp))
+        NowTab.Media -> Unit
+    }
+}
+
+private fun Modifier.risen(shown: () -> Float): Modifier = graphicsLayer {
+    val share = shown()
+    alpha = share.coerceIn(0f, 1f)
+    translationY = (1f - share) * NowBubble.LEAVE_DROP * density
+}
+
+private fun colourOf(tab: NowTab): Color = when (tab) {
+    NowTab.Alarm -> ALARM_COLOUR
+    NowTab.Uptime -> UPTIME_COLOUR
+    else -> MOON_COLOUR
+}
+
+private class TabReading(val headline: String, val detail: String, val caption: String, val facts: List<Pair<String, String>>)
+
+private fun dayOf(milliseconds: Long, pattern: String): String = SimpleDateFormat(pattern, Locale.getDefault()).format(Date(milliseconds))
+
+private fun readingOf(tab: NowTab, vitals: Vitals?, clock: Long): TabReading = when (tab) {
+    NowTab.Alarm -> {
+        val alarm = vitals?.alarmMilliseconds?.takeIf { it > clock } ?: -1L
+        if (alarm < 0) TabReading("--:--", "No alarm", "NO ALARM SET", listOf("Rings in" to "--", "Day" to "--", "Date" to "--"))
+        else TabReading(
+            SimpleDateFormat("HH:mm", Locale.ROOT).format(Date(alarm)),
+            "in ${spanOf(alarm - clock)} · ${dayOf(alarm, "EEE")}",
+            "NEXT ALARM",
+            listOf("Rings in" to spanOf(alarm - clock), "Day" to dayOf(alarm, "EEEE"), "Date" to dayOf(alarm, "d MMM")),
+        )
+    }
+    NowTab.Uptime -> {
+        if (vitals == null) TabReading("--", "", "UPTIME", listOf("Apps" to "--", "Awake" to "--", "Asleep" to "--"))
+        else {
+            val elapsed = SystemClock.elapsedRealtime()
+            val awake = SystemClock.uptimeMillis()
+            val apps = if (vitals.runningApps < 0) "--" else vitals.runningApps.toString()
+            TabReading(
+                "Up ${spanOf(clock - vitals.bootMilliseconds)}",
+                if (vitals.runningApps < 0) "" else "$apps apps",
+                "SINCE " + dayOf(vitals.bootMilliseconds, "EEE HH:mm").uppercase(),
+                listOf("Apps" to apps, "Awake" to "${(awake * 100.0 / elapsed).roundToInt()}%", "Asleep" to spanOf(elapsed - awake)),
+            )
+        }
+    }
+    NowTab.Moon -> {
+        val phase = moonPhase(clock)
+        val lit = ((1.0 - cos(2.0 * Math.PI * phase)) / 2.0 * 100.0).roundToInt()
+        val dayMilliseconds = 86_400_000.0
+        val toFull = (((0.5f - phase) + 1f) % 1f) * SYNODIC_DAYS * dayMilliseconds
+        val toNew = ((1f - phase) % 1f) * SYNODIC_DAYS * dayMilliseconds
+        TabReading(
+            MOON_NAMES.first { phase < it.first }.second,
+            "$lit%",
+            "$lit% LIT",
+            listOf(
+                "Age" to String.format(Locale.ROOT, "%.1f d", phase * SYNODIC_DAYS),
+                "Full" to dayOf(clock + toFull.toLong(), "EEE d MMM"),
+                "New" to dayOf(clock + toNew.toLong(), "EEE d MMM"),
+            ),
+        )
+    }
+    NowTab.Media -> TabReading("", "", "", emptyList())
 }
 
 @Composable

@@ -78,6 +78,7 @@ class NowBubble {
     var tabGeneration by mutableIntStateOf(0)
         private set
     private var tabJob: Job? = null
+    private var isFoldCentred by mutableStateOf(false)
 
     private var flight: Job? = null
     private var isMelting = false
@@ -123,7 +124,9 @@ class NowBubble {
 
     val restShift: Float get() = if (stand.isInPanel) Island.appearance.shift(DashboardGroup.Now).x else 0f
 
+    /* Folding into the leading glyph made a tab change pinch the pill towards its left end; a tab change folds it towards its middle, the flights still by the glyph. */
     val anchor: Offset get() = when {
+        isFoldCentred -> Offset(restWidth / 2f, restHeight / 2f)
         isOpenFace -> Offset(restWidth / 2f, restWidth / 2f)
         isCompact -> Offset(if (isTabFace) TAB_ICON_CENTRE else COMPACT_ART_CENTRE, COMPACT_HEIGHT / 2f)
         else -> Offset(ART_CENTRE, ART_CENTRE)
@@ -152,6 +155,8 @@ class NowBubble {
 
     private fun mainGlyph(): Float = if (Island.media != null) mediaTileHeight(Island.appearance) else glyphSize(Island.appearance)
 
+    private fun home(): ModHome = (if (Island.media != null) Island.bubble.homeOf(Mod.Media) else null) ?: ModHome(mainAnchor(), mainGlyph(), mainRect())
+
     /* The drop's body is the liquid, which the Dashboard's own pills draw over, so on the way home only the icon showed; the face draws the body too while it flies, fading as it sinks into Main. */
     fun bodyShown(shape: Rect): Float =
         if (phase == NowPhase.Arriving || phase == NowPhase.Leaving) (1f - enteredShare(shape) / CATCH_ENTERED).coerceIn(0f, 1f) else 0f
@@ -173,7 +178,6 @@ class NowBubble {
     fun enterPanel() {
         isInPanel = true
         tab = if (Island.media != null) NowTab.Media else NowTab.Alarm
-        if (Island.media == null) isExpanded = false
         isLockOpen = false
         Island.bubble.onModsChanged()
         arrive()
@@ -206,15 +210,12 @@ class NowBubble {
     }
 
     fun toggle() {
-        if (isInPanel && shownTab != NowTab.Media) {
-            turnTab(1, 0f)
-            return
-        }
         if (isInPanel) isExpanded = !isExpanded else isLockOpen = !isLockOpen
     }
 
     fun dragTab(across: Float) {
         if (tabJob?.isActive == true) return
+        isFoldCentred = true
         tabShift = across * TAB_FOLLOW
         ballShare = min(abs(across) / TAB_PINCH_REACH, 1f) * TAB_DRAG_PINCH
     }
@@ -230,6 +231,7 @@ class NowBubble {
                     tabShift = fromShift * (1f - it)
                     ballShare = fromBall * (1f - it)
                 }
+                isFoldCentred = false
             }
             return
         }
@@ -242,6 +244,7 @@ class NowBubble {
         Haptics.play(Haptic.Tap)
         val fromBall = ballShare
         tabJob?.cancel()
+        isFoldCentred = true
         tabJob = Island.scope.launch(AndroidUiDispatcher.Main) {
             coroutineScope {
                 launch { run(TAB_OUT, Sling.SHOT_EASE) { ballShare = fromBall + (TAB_PINCH - fromBall) * it } }
@@ -252,7 +255,6 @@ class NowBubble {
                 }
             }
             tab = target
-            if (target != NowTab.Media) isExpanded = false
             tabGeneration += 1
             tabShift = side * TAB_THROW
             coroutineScope {
@@ -264,11 +266,13 @@ class NowBubble {
                     tabShown = it
                 }
             }
+            isFoldCentred = false
         }
     }
 
     private fun stopTab() {
         tabJob?.cancel()
+        isFoldCentred = false
         tabShift = 0f
         tabShown = 1f
     }
@@ -295,8 +299,9 @@ class NowBubble {
     /* The flight crept out of Main on a stretched sling and opened round its centre while the face sat elsewhere, which read as lag; it leaves Main fast on an arc and one under-damped spring carries it onto its glyph and past it, so it never hangs in the air before the snap, then it unrolls to the right. */
     private fun arrive() {
         val to = restAnchor()
-        val from = mainAnchor()
-        val drop = mainGlyph() / BALL
+        val home = home()
+        val from = home.centre
+        val drop = home.glyph / BALL
         val offset = from - to
         val bend = bendOf(offset)
         phase = NowPhase.Arriving
@@ -341,11 +346,12 @@ class NowBubble {
 
     private fun leave(thrown: Offset?) {
         val from = restAnchor()
-        val to = mainAnchor()
+        val home = home()
+        val to = home.centre
         val shape = rest()
         val offset = to - from
         val reach = offset.getDistance().coerceAtLeast(1f)
-        val drop = mainGlyph() / BALL
+        val drop = home.glyph / BALL
         phase = NowPhase.Leaving
         isPressing = false
         isScrubbing = false
@@ -404,7 +410,7 @@ class NowBubble {
 
     /* Mirrors enteredShare in js/liquid.js: how much of the drop already stands inside Main, which is when the two read as one body and the mod changes hands. */
     private fun enteredShare(shape: Rect): Float {
-        val main = mainRect()
+        val main = home().body
         val across = min(shape.right, main.right) - maxOf(shape.left, main.left)
         val down = min(shape.bottom, main.bottom) - maxOf(shape.top, main.top)
         if (across <= 0f || down <= 0f || shape.width <= 0f || shape.height <= 0f) return 0f
@@ -422,8 +428,9 @@ class NowBubble {
         if (!isInPanel && !isLocked) isLockOpen = false
         /* The caught media face slid its artwork in from the hole as if newly arrived; it stands in place and only the wave pops. */
         Island.bubble.mediaEntrance = MediaEntrance.Placed
+        if (Island.bubble.homeOf(Mod.Media) != null) Island.bubble.placedSatellite = Mod.Media
         Island.bubble.onModsChanged()
-        run(MERGE_FADE) { opacity = 1f - it }
+        /* The caught drop faded out over Main for 200 ms, so its art lingered as a ghost after it had landed; it is gone the moment it is caught. */
         land()
     }
 
@@ -443,7 +450,7 @@ class NowBubble {
     }
 
     /* A flight was aimed at the rest and Main boxes as they stood at launch, so the Dashboard settling or Main moving mid-flight left the drop landing beside them; the pose follows both while it flies. */
-    private fun drift(launchRest: Offset, launchMain: Offset): Offset = (launchRest - restAnchor()) + (mainAnchor() - launchMain)
+    private fun drift(launchRest: Offset, launchMain: Offset): Offset = (launchRest - restAnchor()) + (home().centre - launchMain)
 
     private fun place(point: Offset) {
         poseX = point.x
@@ -527,7 +534,6 @@ class NowBubble {
         const val SPRIG_MILLISECONDS = 460
         const val SPRIG_STAGGER = 80
         const val TYPE_IN = 140
-        const val MERGE_FADE = 200
         const val LEAVE_STAGGER = 0.08f
         const val SPRIG_LEAVE = 0.5f
         const val LEAVE_DROP = 20f

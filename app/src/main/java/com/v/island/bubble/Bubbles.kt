@@ -499,7 +499,7 @@ fun SatellitesView(bubble: MainBubble) {
             val follow = if (bubble.isDragging) androidx.compose.animation.core.snap<Float>() else tween(380, easing = Curves.split)
             val x = animateFloatAsState(placement.x, follow, label = "satellite")
             val width = animateFloatAsState(placement.width, follow, label = "satelliteWidth")
-            val born = remember(placement.mod) { androidx.compose.animation.core.Animatable(0f) }
+            val born = remember(placement.mod) { androidx.compose.animation.core.Animatable(if (bubble.takePlacedSatellite(placement.mod)) 1f else 0f) }
             androidx.compose.runtime.LaunchedEffect(placement.mod) { born.animateTo(1f, tween(380, easing = Curves.split)) }
             val height = appearance.compactHeight * MainBubble.SATELLITE_SHARE
             val lift = appearance.grab + (appearance.compactHeight - height) / 2f

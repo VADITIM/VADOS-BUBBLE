@@ -39,7 +39,7 @@ object WeatherWatch {
         val location = lastKnownLocation(context) ?: return null
         val url = URL(
             "https://api.open-meteo.com/v1/forecast?latitude=${location.latitude}" +
-                "&longitude=${location.longitude}&current=temperature_2m,weather_code"
+                "&longitude=${location.longitude}&current=temperature_2m,weather_code,is_day"
         )
         val connection = url.openConnection() as HttpURLConnection
         connection.connectTimeout = 6000
@@ -49,6 +49,7 @@ object WeatherWatch {
             JSONObject()
                 .put("celsius", current.getDouble("temperature_2m"))
                 .put("sky", skyFor(current.getInt("weather_code")))
+                .put("condition", conditionOf(current.getInt("weather_code"), current.optInt("is_day", 1) == 1))
         }
     }
 
@@ -62,6 +63,29 @@ object WeatherWatch {
     }
 
     // Open-Meteo's WMO weather codes, collapsed to the three skies pill.html can draw.
+    private fun conditionOf(code: Int, isDay: Boolean): String = when (code) {
+        0 -> if (isDay) "Sunny" else "Clear"
+        1 -> if (isDay) "Mostly sunny" else "Mostly clear"
+        2 -> "Partly cloudy"
+        3 -> "Overcast"
+        45, 48 -> "Foggy"
+        in 51..55 -> "Drizzle"
+        56, 57 -> "Freezing drizzle"
+        61 -> "Light rain"
+        63 -> "Rainy"
+        65 -> "Heavy rain"
+        66, 67 -> "Freezing rain"
+        71 -> "Light snow"
+        73, 77 -> "Snowy"
+        75 -> "Heavy snow"
+        80, 81 -> "Showers"
+        82 -> "Heavy showers"
+        85, 86 -> "Snow showers"
+        95 -> "Thunderstorm"
+        96, 99 -> "Thunder and hail"
+        else -> "Cloudy"
+    }
+
     private fun skyFor(code: Int): String = when {
         code == 0 || code == 1 -> "clear"
         code in 51..67 || code in 80..99 -> "rain"

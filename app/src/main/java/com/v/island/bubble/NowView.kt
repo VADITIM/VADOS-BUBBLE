@@ -176,7 +176,7 @@ fun NowView(now: NowBubble) {
                 cameraDistance = 12f * density
             }) {
                 when {
-                    now.isTabFace || media == null -> TabNow(now, now.shownTab)
+                    now.isTabFace || media == null -> TabNow(now, now.shownTab, isExpanded = !now.isCompact)
                     now.isCompact -> CompactNow(now, media, skip)
                     !now.isOpenFace -> RestNow(now, media, skip, appearance, isOpen = false)
                     else -> RestNow(now, media, skip, appearance, isOpen = true)

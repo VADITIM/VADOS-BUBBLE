@@ -48,6 +48,8 @@ enum class Face { Idle, Media, Timer, Call, Trip, Alert, Player, TimerPanel, Tri
 
 data class Frame(val width: Float, val height: Float, val radius: Float, val top: Float, val shift: Float)
 
+class ModHome(val centre: Offset, val glyph: Float, val body: Rect)
+
 data class RowLayout(
     val main: Float,
     val satellite: Float,
@@ -164,8 +166,11 @@ class MainBubble {
     private val appearance get() = Island.appearance
 
     /* A folded torch was its own size beside the mods and left an active Media hiding it, and an open one stopped every mod although it stands apart at the right edge; it is the leading mod only while folded, every other mod a satellite beside it. */
+    private var foreseen: Mod? = null
+
     val liveMods: List<Mod> get() {
-        val own = if (isTorchShown && isTorchDocked) listOf(Mod.Torch) + modOrder.filter(::isLive) else modOrder.filter(::isLive)
+        val live = modOrder.filter { isLive(it) || it == foreseen && isPresent(it) && it !in clearedMods }
+        val own = if (isTorchShown && isTorchDocked) listOf(Mod.Torch) + live else live
         return if (isTransferLeading) listOf(Mod.Transfer) + own else own
     }
 
@@ -572,6 +577,32 @@ class MainBubble {
             ),
         )
     }
+
+    /* The Now pill flew to and from Main's leading glyph even when media had been a satellite beside it, so it landed in the wrong place and the satellite then slid out from Main; it is aimed at the slot media holds once it is home. */
+    fun homeOf(mod: Mod): ModHome? {
+        foreseen = mod
+        try {
+            if (liveMods.firstOrNull() == mod || !size.isClosed) return null
+            val centreX = Island.screenWidth / 2f
+            val centreY = appearance.grab + appearance.compactHeight / 2f
+            val satellite = satelliteSize()
+            satellites().firstOrNull { it.mod == mod }?.let { placement ->
+                val x = centreX + placement.x
+                return ModHome(Offset(x, centreY), satellite - SATELLITE_ART_INSET, Rect(x - placement.width / 2f, centreY - satellite / 2f, x + placement.width / 2f, centreY + satellite / 2f))
+            }
+            dots().firstOrNull { it.first == mod }?.let { (_, at) ->
+                val x = centreX + at
+                return ModHome(Offset(x, centreY), DOT_SIZE, Rect(x - DOT_SIZE / 2f, centreY - DOT_SIZE / 2f, x + DOT_SIZE / 2f, centreY + DOT_SIZE / 2f))
+            }
+            return null
+        } finally {
+            foreseen = null
+        }
+    }
+
+    var placedSatellite: Mod? = null
+
+    fun takePlacedSatellite(mod: Mod): Boolean = (placedSatellite == mod).also { if (it) placedSatellite = null }
 
     fun dots(): List<Pair<Mod, Float>> {
         val limit = satelliteLimit()
@@ -1637,6 +1668,8 @@ class MainBubble {
         const val PUNCH_TOP = 6f
         const val HOLE_GAP = 26f
         const val DOT_SIZE = 6f
+        /* Mirrors the media satellite's ArtCircle in ClosedFaces.kt, drawn 6 dp inside the satellite. */
+        const val SATELLITE_ART_INSET = 6f
         const val DOT_GAP = 5f
         const val GONE_GRACE = 900L
         const val NOTIFICATIONS_HOMING = 380L
