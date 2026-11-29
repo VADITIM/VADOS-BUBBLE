@@ -625,7 +625,8 @@ class MainBubble {
         }
     }
 
-    private fun alertTop() = appearance.grab + appearance.compactHeight + ALERT_BELOW
+    /* The card stood just under the Main pill, higher than a menu row, so it did not read as one; it stands where the menu's top row does. */
+    private fun alertTop() = appearance.grab + GROWN_PAD + MENU_LIST_TOP
 
     val holdScale: Float get() = if (isHolding) HOLD_SCALE else 1f
 
@@ -1585,7 +1586,8 @@ class MainBubble {
         const val ALERT_HEIGHT = 155f
         const val ALERT_IMAGE_HEIGHT = 190f
         const val ALERT_LINES = 4
-        const val ALERT_BELOW = 6f
+        /* Mirrors the 12dp top padding of NotificationsFace in NotificationsFace.kt: where the menu's top row stands inside the menu. */
+        const val MENU_LIST_TOP = 12f
         /* Mirrors ALERT_FLOOR, CENTRE_CEILING, PICTURE_CENTRE_CEILING, CENTRE_LIFT, ALERT_TAP_SLOP and ZONE_HEIGHT_PART in js/alert.js, and #alert-zone's width in pill.css. */
         const val ALERT_FLOOR = 88f
         const val CENTRE_CEILING = 0.6f

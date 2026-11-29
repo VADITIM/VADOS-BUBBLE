@@ -51,7 +51,8 @@ fun MainBubbleView(bubble: MainBubble) {
     val growth = if (bubble.size in LONG_SIZES || previous[0] in LONG_SIZES) LONG_GROW else Durations.GROW
     /* Opening the Dashboard shrank Main to the punch hole on the closed pill's bouncy curve with its face still drawn, slower-looking than the menu's retract; both sweep down to a bare dot the same way. */
     val isPunch = bubble.isPunched
-    val wasMenu = previous[0] == Size.Notifications
+    /* The Alert was Main's own frame going home under the card's homing, so Main snapped; now it is a card dropped out of the circle, and Main snapped from the circle straight to its pill, so it grows back the way it does from the menu. */
+    val wasMenu = previous[0] == Size.Notifications || previous[0] in ALERT_SIZES
     SideEffect {
         wasClosed[0] = isClosed
         previous[0] = bubble.size
@@ -60,13 +61,12 @@ fun MainBubbleView(bubble: MainBubble) {
     /* Main shrank to the punch hole on the open curve with its face still drawn, and the first drop sat over it, so the shrink never read; it sweeps down to a bare dot and only its face's return waits for the cards to melt home. */
     val easing = if (isPunch) Curves.sweep else if (isReturning) Curves.settle else if (isClosed) Curves.bubble else Curves.open
     val faceShown = animateFloatAsState(if (isPunch) 0f else 1f, if (isPunch) tween(MENU_FACE_OUT) else tween(MENU_FACE_IN, if (wasMenu) MENU_FACE_RETURN else 0), label = "menuFace")
-    val isAlertHome = isClosed && previous[0] in ALERT_SIZES && bubble.homing.isNotEmpty()
-    val follow = if (bubble.isDragging || isAlertHome) snap<Float>() else tween(growth, easing = easing)
+    val follow = if (bubble.isDragging) snap<Float>() else tween(growth, easing = easing)
     val width = animateFloatAsState(target.width, follow, label = "width")
-    val height = animateFloatAsState(target.height, if (isAlertHome) snap() else tween(growth, easing = easing), label = "height")
-    val top = animateFloatAsState(target.top, if (isAlertHome) snap() else tween(growth, easing = if (isPunch) Curves.sweep else if (isClosed) Curves.settle else Curves.open), label = "top")
+    val height = animateFloatAsState(target.height, tween(growth, easing = easing), label = "height")
+    val top = animateFloatAsState(target.top, tween(growth, easing = if (isPunch) Curves.sweep else if (isClosed) Curves.settle else Curves.open), label = "top")
     val shift = animateFloatAsState(target.shift, follow, label = "shift")
-    val radius = animateFloatAsState(target.radius, if (isAlertHome) snap() else tween(growth, easing = FastOutSlowInEasing), label = "radius")
+    val radius = animateFloatAsState(target.radius, tween(growth, easing = FastOutSlowInEasing), label = "radius")
     val held = animateFloatAsState(bubble.holdScale, tween(Durations.HOLD, easing = Curves.bubble), label = "hold")
     val scale = androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { held.value * (1f + bubble.landing) } }
     val shown = animateFloatAsState(if (bubble.isLent) 0f else 1f, if (bubble.isLent) tween(Durations.GROW) else snap(), label = "lent")

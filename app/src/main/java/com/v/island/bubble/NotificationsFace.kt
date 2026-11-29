@@ -224,7 +224,7 @@ fun NotificationsFace(bubble: MainBubble, appearance: Appearance) {
         val settled = (MainBubble.GROWN_WIDTH * density).roundToInt()
         val placeable = measurable.measure(constraints.copy(minWidth = settled, maxWidth = settled))
         layout(constraints.maxWidth, placeable.height) { placeable.place((constraints.maxWidth - settled) / 2, 0) }
-    }.padding(start = 6.4.dp, end = 6.4.dp, top = 12.dp, bottom = 8.dp)) {
+    }.padding(start = 6.4.dp, end = 6.4.dp, top = MainBubble.MENU_LIST_TOP.dp, bottom = 8.dp)) {
         if (bubble.groups.isEmpty()) {
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 BasicText("Nothing waiting", style = type(0.75f, Palette.textFaint, appearance.contentFont, appearance.contentScale))
@@ -236,7 +236,7 @@ fun NotificationsFace(bubble: MainBubble, appearance: Appearance) {
         val origin = remember { FloatArray(2) }
         Column(Modifier.fillMaxWidth().weight(1f).layout { measurable, constraints ->
             val menu = bubble.menuFrame()
-            val above = ((menu.top + LIST_TOP - MainBubble.NOTIFICATIONS_TOP).coerceAtLeast(0f) * density).roundToInt()
+            val above = ((menu.top + MainBubble.MENU_LIST_TOP - MainBubble.NOTIFICATIONS_TOP).coerceAtLeast(0f) * density).roundToInt()
             val below = ((bubble.clearTop() - bubble.systemOffset() - menu.top - menu.height + LIST_FOOT).coerceAtLeast(0f) * density).roundToInt()
             val side = (Island.screenWidth * density).roundToInt()
             bubble.listOverflow = above + below
@@ -269,7 +269,7 @@ fun NotificationsFace(bubble: MainBubble, appearance: Appearance) {
             }
         }.verticalScroll(bubble.notificationsScroll, enabled = false).layout { measurable, constraints ->
             val menu = bubble.menuFrame()
-            val above = ((menu.top + LIST_TOP - MainBubble.NOTIFICATIONS_TOP).coerceAtLeast(0f) * density).roundToInt()
+            val above = ((menu.top + MainBubble.MENU_LIST_TOP - MainBubble.NOTIFICATIONS_TOP).coerceAtLeast(0f) * density).roundToInt()
             val below = ((bubble.clearTop() - bubble.systemOffset() - menu.top - menu.height + LIST_FOOT).coerceAtLeast(0f) * density).roundToInt()
             val side = (Island.screenWidth * density).roundToInt()
             val placeable = measurable.measure(constraints.copy(minHeight = 0, minWidth = constraints.minWidth - side * 2, maxWidth = constraints.maxWidth - side * 2))
@@ -802,7 +802,6 @@ private const val STACK_INSET = 16f
 private const val STACK_PEEK = 6f
 /* A folded card showed one peeking edge however many it hid, and its rows unfolded as one squashed strip with flattened corners; it shows an edge per hidden card up to three, each unfolding row grows out of its own edge with its corners sized to its height, and the rows under it are pushed down. */
 private const val STACK_LAYERS = 2
-private const val LIST_TOP = 12f
 private const val LIST_FOOT = 8f
 private const val STACK_SHARE = 0.68f
 private const val ROW_PRESS_DARKEN = 0.12f
