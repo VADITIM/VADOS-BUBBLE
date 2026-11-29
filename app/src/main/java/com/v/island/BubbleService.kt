@@ -342,7 +342,6 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = dp(horizontalOffset())
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             preferredRefreshRate = fastestRefreshRate()
             windowAnimations = 0
@@ -350,7 +349,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         }
         stage.requestedFrameRate = View.REQUESTED_FRAME_RATE_CATEGORY_HIGH
         windowManager.addView(stage, canvasParams)
-        proxies = listOf(Region.Shield, Region.Dashboard, Region.Now, Region.Clear, Region.System, Region.Torch, Region.TorchOff, Region.Main, Region.Menu, Region.Status, Region.Clock, Region.Alert).associateWith { Proxy(it) }
+        proxies = listOf(Region.Shield, Region.Dashboard, Region.Now, Region.Clear, Region.System, Region.Torch, Region.TorchOff, Region.Main, Region.Menu, Region.Status, Region.Clock, Region.Alert, Region.Card).associateWith { Proxy(it) }
         proxies.values.forEach { windowManager.addView(it.view, it.params) }
         instance = this
 
@@ -433,7 +432,6 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         readScreen()
         canvasParams.width = screenWidth()
         canvasParams.height = screenHeight()
-        canvasParams.x = dp(horizontalOffset())
         relayout(stage, canvasParams)
         applyVisibility()
         stage.postDelayed({ readFullScreen() }, ROTATION_SETTLE)
@@ -465,8 +463,6 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
     override fun onSharedPreferenceChanged(changed: SharedPreferences, key: String?) {
         Island.appearance = Appearance.read(preferences)
         Island.bubble.onAppearanceChanged()
-        canvasParams.x = dp(horizontalOffset())
-        relayout(stage, canvasParams)
         proxies.values.forEach { it.place(it.placed) }
         paneRadius.fill(-1)
         if (scrimRadius != -1) scrimRadius = 0
@@ -667,8 +663,6 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
     private fun screenWidth(): Int = windowManager.currentWindowMetrics.bounds.width()
 
     private fun screenHeight(): Int = windowManager.currentWindowMetrics.bounds.height()
-
-    private fun horizontalOffset() = if (isLandscape) 0 else Preferences.get(preferences, Preferences.HORIZONTAL_OFFSET)
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
 

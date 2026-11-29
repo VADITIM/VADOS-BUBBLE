@@ -41,26 +41,20 @@ class ClockBubble {
 
     val isNowStanding: Boolean get() = owner != null
 
-    var cornerWidth by mutableFloatStateOf(Dashboard.CORNER_WIDE_FLOOR)
-
     val isCornered: Boolean get() = Island.dashboard.isOpen
 
     val isOpen: Boolean get() = !isCornered && owner == NowMod.Recording && isRecordingOpen
 
     fun target(): Frame {
         val appearance = Island.appearance
-        if (isCornered) {
-            return Frame(cornerWidth, Dashboard.CORNER_TALL, Dashboard.CORNER_RADIUS, Dashboard.CORNER_INSET, Dashboard.CORNER_INSET)
-        }
         if (isOpen) {
             val left = Island.screenWidth / 2f - NOW_PANEL_WIDTH / 2f
-            return Frame(NOW_PANEL_WIDTH, NOW_PANEL_HEIGHT, 26f, appearance.grab, left)
+            return Frame(NOW_PANEL_WIDTH, NOW_PANEL_HEIGHT, 26f, appearance.sideTop, left)
         }
-        val width = when (owner) {
-            NowMod.Recording -> RECORDING_WIDTH
-            null -> timeWidth
-        }
-        return Frame(width, appearance.compactHeight, appearance.compactHeight / 2f, appearance.grab, CLOCK_LEFT)
+        // The Dashboard moved the Clock into a taller corner pill with the date under the time, so it jumped down and right as the panel opened; it keeps its resting top, left and height, and the date stands beside the seconds instead.
+        val content = if (owner == NowMod.Recording && !isCornered) RECORDING_WIDTH else timeWidth
+        val width = maxOf(content, appearance.sideWidth)
+        return Frame(width, appearance.sideHeight, appearance.sideHeight / 2f, appearance.sideTop, CLOCK_LEFT)
     }
 
     fun closePanel() {

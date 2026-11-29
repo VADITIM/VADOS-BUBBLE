@@ -99,11 +99,11 @@ fun Modifier.fadeTop(reach: Dp = 24.dp): Modifier = graphicsLayer { compositingS
 
 /* The fade was drawn on every line, so a string with room to spare still lost its last characters; it is drawn only once the text runs out of room. */
 @Composable
-fun FadingLine(text: String, style: TextStyle, modifier: Modifier = Modifier) {
+fun FadingLine(text: String, style: TextStyle, modifier: Modifier = Modifier, reach: Dp = 22.dp) {
     var isOverflowing by remember { androidx.compose.runtime.mutableStateOf(false) }
     BasicText(
         text,
-        if (isOverflowing) modifier.fadeEnd() else modifier,
+        if (isOverflowing) modifier.fadeEnd(reach) else modifier,
         style = style,
         maxLines = 1,
         softWrap = false,
@@ -113,8 +113,8 @@ fun FadingLine(text: String, style: TextStyle, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun RevealLabel(text: String, style: TextStyle, bar: Color, delayMilliseconds: Int = 0, modifier: Modifier = Modifier) {
-    Reveal(text, bar, delayMilliseconds, modifier) { FadingLine(text, style) }
+fun RevealLabel(text: String, style: TextStyle, bar: Color, delayMilliseconds: Int = 0, modifier: Modifier = Modifier, reach: Dp = 22.dp) {
+    Reveal(text, bar, delayMilliseconds, modifier) { FadingLine(text, style, reach = reach) }
 }
 
 @Composable

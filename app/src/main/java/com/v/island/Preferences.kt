@@ -7,10 +7,13 @@ import org.json.JSONObject
 
 object Preferences {
 
-    const val WIDTH = "widthDp"
-    const val HEIGHT = "heightDp"
-    const val HORIZONTAL_OFFSET = "horizontalOffsetDp"
-    const val VERTICAL_OFFSET = "verticalOffsetDp"
+    // Mirrors the Main and Side bubbles sliders in panel.html; Main keeps the keys the shared sliders were stored under, so its calibration carries over.
+    const val MAIN_WIDTH = "widthDp"
+    const val MAIN_HEIGHT = "heightDp"
+    const val MAIN_VERTICAL_OFFSET = "verticalOffsetDp"
+    const val SIDE_WIDTH = "sideWidthDp"
+    const val SIDE_HEIGHT = "sideHeightDp"
+    const val SIDE_VERTICAL_OFFSET = "sideVerticalOffsetDp"
     const val RED = "red"
     const val GREEN = "green"
     const val BLUE = "blue"
@@ -111,10 +114,12 @@ object Preferences {
 
 
     val defaults = mapOf(
-        WIDTH to 60,
-        HEIGHT to 30,
-        HORIZONTAL_OFFSET to 0,
-        VERTICAL_OFFSET to 3,
+        MAIN_WIDTH to 60,
+        MAIN_HEIGHT to 30,
+        MAIN_VERTICAL_OFFSET to 3,
+        SIDE_WIDTH to 0,
+        SIDE_HEIGHT to 30,
+        SIDE_VERTICAL_OFFSET to 3,
         RED to 0,
         GREEN to 0,
         BLUE to 0,

@@ -28,6 +28,8 @@ object BatteryWatch {
     
     private var wasPlugged: Boolean? = null
 
+    private var wasCharging = false
+
     private var lastPercent = -1
 
     private var lastRemainingMinutes = -1
@@ -76,6 +78,7 @@ object BatteryWatch {
         receiver = null
         onLevel = null
         wasPlugged = null
+        wasCharging = false
         lastPercent = -1
         lastRemainingMinutes = -1
         lastHundredths = -1
@@ -91,8 +94,10 @@ object BatteryWatch {
         if (level < 0 || scale <= 0) return
         val percent = level * 100 / scale
         val isPlugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+        // A full battery on the cable was still read as charging, so the bolt, the green and the time-to-full stayed up at 100%; charging is the cable while the battery is not yet full, and the cable alone still decides the plug-in announcement.
+        val isCharging = isPlugged && intent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN) != BatteryManager.BATTERY_STATUS_FULL
 
-        val remainingMinutes = if (isPlugged) {
+        val remainingMinutes = if (isCharging) {
             val millis = context.getSystemService(BatteryManager::class.java)
                 ?.computeChargeTimeRemaining() ?: -1L
             if (millis > 0) (millis / 60000).toInt() else -1
@@ -102,11 +107,12 @@ object BatteryWatch {
         val exact = exactPercent(percent, context.getSystemService(BatteryManager::class.java))
         val hundredths = Math.round(exact * 100).toInt()
 
-        if (percent != lastPercent || hundredths != lastHundredths || isPlugged != wasPlugged || remainingMinutes != lastRemainingMinutes) {
+        if (percent != lastPercent || hundredths != lastHundredths || isPlugged != wasPlugged || isCharging != wasCharging || remainingMinutes != lastRemainingMinutes) {
             lastPercent = percent
             lastHundredths = hundredths
             lastRemainingMinutes = remainingMinutes
-            onLevel?.invoke(percent, hundredths / 100.0, isPlugged, remainingMinutes)
+            wasCharging = isCharging
+            onLevel?.invoke(percent, hundredths / 100.0, isCharging, remainingMinutes)
         }
 
         val first = wasPlugged == null

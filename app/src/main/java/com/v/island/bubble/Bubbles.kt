@@ -95,9 +95,10 @@ private fun FloatingBubble(
     onMove: (Float, Float) -> Unit,
     onUp: (Boolean) -> Unit,
     isBare: Boolean = false,
+    isGone: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val isEaten = Island.isMainOpen
+    val isEaten = Island.isMainOpen || isGone
     val width = animateFloatAsState(target.width, tween(Durations.GROW, easing = Curves.bubble), label = "width")
     val height = animateFloatAsState(target.height, tween(Durations.GROW, easing = Curves.bubble), label = "height")
     val left = animateFloatAsState(target.shift, tween(Durations.GROW, easing = Curves.split), label = "left")
@@ -105,7 +106,7 @@ private fun FloatingBubble(
     val radius = animateFloatAsState(target.radius, tween(Durations.GROW, easing = FastOutSlowInEasing), label = "radius")
     val grown = animateFloatAsState(scale, tween(320, easing = Curves.split), label = "scale")
 
-    if (!isBare) Blob(Island.liquid) {
+    if (!isBare && width.value > 0.5f) Blob(Island.liquid) {
         val density = Island.density
         val offset = drag()
         val wide = width.value * grown.value
@@ -220,7 +221,6 @@ private fun ClockFace(clock: ClockBubble, appearance: Appearance) {
     /* The bubble slid under the player and shrank to nothing, so the Clock vanished while the player was open; it stays where it is and only its characters turn out, one by one, and back in when the player closes. */
     val isAway = Island.isMainOpen
     val corner = animateFloatAsState(if (isCornered) 1f else 0f, tween(Durations.GROW, easing = Curves.split), label = "clockCorner")
-    val grow = 1f + (CORNER_GROW - 1f) * corner.value
     var secondsForm by remember { mutableStateOf(isCornered) }
     val secondsPop = remember { Animatable(1f) }
     LaunchedEffect(isCornered) {
@@ -231,29 +231,22 @@ private fun ClockFace(clock: ClockBubble, appearance: Appearance) {
     }
     val timeStyle = type(0.68f, ink, appearance.clockFont, clockScale, weight = FontWeight.Medium, lineHeight = 1.2f)
     val digit = type(SECONDS_SIZE, ink, appearance.clockFont, clockScale, weight = FontWeight.Medium, lineHeight = SECONDS_LINE)
-    val dateStyle = type(0.62f * CORNER_GROW, ink, appearance.clockFont, clockScale, lineHeight = 1.2f)
+    val dateStyle = type(0.62f, ink, appearance.clockFont, clockScale, lineHeight = 1.2f)
     val date = dateText(appearance.dateFormat, calendar)
     val measurer = rememberTextMeasurer()
     fun wide(text: String, style: androidx.compose.ui.text.TextStyle) = measurer.measure(text, style).size.width / Island.density
     val timeWide = wide(time, timeStyle)
     val smallWide = SECONDS_GAP + maxOf(wide(seconds.substring(0, 1), digit), wide(seconds.substring(1, 2), digit))
     val bigWide = wide(":$seconds", timeStyle)
-    val dateTall = measurer.measure(date, dateStyle).size.height / Island.density + DATE_TOP
+    val dateWide = DATE_GAP + minOf(DATE_WIDE, wide(date, dateStyle))
     // Both widths were read off the laid-out content, which only switched form partway through the grow, so the pill retargeted mid-flight and jumped; they are measured up front from the text alone.
     SideEffect {
-        clock.timeWidth = timeWide + smallWide + 22.4f
-        clock.cornerWidth = maxOf(Dashboard.CORNER_WIDE_FLOOR, maxOf(timeWide + bigWide, minOf(DATE_WIDE, wide(date, dateStyle))) + CORNER_PADDING * 2f)
+        clock.timeWidth = timeWide + (if (isCornered) bigWide + dateWide else smallWide) + 22.4f
     }
-    // The time sat in a column that only made room for the seconds and date once they arrived, so it jumped sideways on the swap and stayed low enough to cut the date; it is placed for the corner's final seconds and date from the start of the grow.
+    // The time sat in a column that only made room for the seconds and date once they arrived, so it jumped sideways on the swap; it is placed for the corner's final seconds and date from the start of the grow.
     Layout(
         {
-            AwayText(
-                time,
-                /* The corner line height was read off the grow over CORNER_GROW - 1, which is 0/0 once the corner stopped growing the clock, and the NaN crashed every frame; it follows its own 0 to 1 progress. */
-                type(0.68f * grow, ink, appearance.clockFont, clockScale, weight = FontWeight.Medium, lineHeight = 1.5f - 0.3f * corner.value),
-                isAway,
-                0,
-            )
+            AwayText(time, type(0.68f, ink, appearance.clockFont, clockScale, weight = FontWeight.Medium, lineHeight = 1.5f), isAway, 0)
             Box(
                 Modifier.graphicsLayer {
                     val pop = secondsPop.value
@@ -264,7 +257,7 @@ private fun ClockFace(clock: ClockBubble, appearance: Appearance) {
                 },
             ) {
                 if (secondsForm) {
-                    PopText(":$seconds", type(0.68f * CORNER_GROW, ink, appearance.clockFont, clockScale, weight = FontWeight.Medium, lineHeight = 1.2f), 0)
+                    PopText(":$seconds", timeStyle, 0)
                 } else {
                     Column(Modifier.offset(x = SECONDS_GAP.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         BasicText(seconds.substring(0, 1), Modifier.popAway(isAway, time.length), style = digit)
@@ -283,7 +276,7 @@ private fun ClockFace(clock: ClockBubble, appearance: Appearance) {
             // A hidden AnimatedVisibility lays out no child at all, so the layout found two children instead of three and crashed; the date stands in a Box that is always there.
             Box {
                 AnimatedVisibility(isCornered && secondsForm, enter = EnterTransition.None, exit = fadeOut(tween(DATE_FADE))) {
-                    Box(Modifier.padding(top = DATE_TOP.dp).widthIn(max = DATE_WIDE.dp).clipToBounds().graphicsLayer { alpha = 0.75f }) {
+                    Box(Modifier.widthIn(max = DATE_WIDE.dp).clipToBounds().graphicsLayer { alpha = 0.75f }) {
                         PopText(date, dateStyle, 0, Modifier.wrapContentWidth(Alignment.Start, unbounded = true))
                     }
                 }
@@ -296,14 +289,14 @@ private fun ClockFace(clock: ClockBubble, appearance: Appearance) {
         val secondsPlaced = measurables[1].measure(loose)
         val datePlaced = measurables[2].measure(loose)
         val progress = corner.value
-        val wideNow = timePlaced.width + (smallWide + (bigWide - smallWide) * progress) * density
-        val tallNow = timePlaced.height + dateTall * progress * density
+        val secondsNow = (smallWide + (bigWide - smallWide) * progress) * density
+        val wideNow = timePlaced.width + secondsNow + dateWide * progress * density
         layout(constraints.maxWidth, constraints.maxHeight) {
             val left = ((constraints.maxWidth - wideNow) / 2f).roundToInt()
-            val top = ((constraints.maxHeight - tallNow) / 2f).roundToInt()
+            val top = (constraints.maxHeight - timePlaced.height) / 2
             timePlaced.place(left, top)
             secondsPlaced.place(left + timePlaced.width, top + (timePlaced.height - secondsPlaced.height) / 2)
-            datePlaced.place((constraints.maxWidth - datePlaced.width) / 2, top + timePlaced.height)
+            datePlaced.place((left + timePlaced.width + secondsNow + DATE_GAP * density).roundToInt(), top + (timePlaced.height - datePlaced.height) / 2)
         }
     }
 }
@@ -314,7 +307,7 @@ private const val SECONDS_POP_FLOOR = 0.6f
 private const val SECONDS_TURN = -14f
 private const val DATE_FADE = 140
 private const val DATE_WIDE = 70f
-private const val DATE_TOP = 2.4f
+private const val DATE_GAP = 6f
 /* The stacked seconds were small with a loose gap between the digits; they are larger and set tighter, the stack standing as tall as it did. */
 private const val SECONDS_SIZE = 0.42f
 private const val SECONDS_LINE = 0.54f
@@ -323,20 +316,17 @@ private const val SECONDS_GAP = 2f
 /* Shrinking the digits' line height did not close the step between them, since each one still stood as tall as its glyph; the lower digit is drawn up into the upper one's box. */
 private const val SECONDS_PULL = 3f
 
-/* Mirrors --corner-grow-scale and the corner's 0.7rem side padding in the retired pill.css. */
-private const val CORNER_GROW = 1.0f
-private const val CORNER_PADDING = 9f
-
 @Composable
 private fun NowClosed(clock: ClockBubble, appearance: Appearance) {
     val recording = Island.recording
     val now = rememberNow(1000)
+    val glyph = appearance.sideHeight - 10f
     Row(
-        Modifier.fillMaxSize().padding(horizontal = glyphInset(appearance).dp),
+        Modifier.fillMaxSize().padding(horizontal = ((appearance.sideHeight - glyph) / 2f - 1f).dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Canvas(Modifier.size(glyphSize(appearance).dp)) {
+        Canvas(Modifier.size(glyph.dp)) {
             drawCircle(Color.White.copy(alpha = if (recording?.isPaused == true) 0.55f else 1f), size.minDimension * 7f / 24f)
         }
         BasicText(clockReading(now - (recording?.since ?: now)), style = type(0.62f, Palette.textBright, appearance.clockFont, appearance.clockScale))
@@ -365,35 +355,23 @@ private fun NowPanel(clock: ClockBubble, appearance: Appearance) {
 @Composable
 fun StatusView(status: StatusBubble) {
     val appearance = Island.appearance
-    val isCornered = Island.dashboard.isOpen
+    val isGone = Island.dashboard.isOpen
     FloatingBubble(
         Region.Status, status.target(), Palette.border,
         if (status.isPressing) 1.03f else 1f, { status.drag },
         status::onDown, status::onMove, status::onUp,
         isBare = isBarePill(),
+        isGone = isGone,
     ) {
-        /* The settings and power glyphs were scaled in as one Row from its middle, so both grew out of the gap between them; each pops from its own centre now. */
-        AnimatedContent(
-            targetState = isCornered,
-            transitionSpec = { (if (targetState) EnterTransition.None else fadeIn(tween(200, 120)) + scaleIn(tween(Durations.POP_IN, 120, Curves.enter), 0.6f)).togetherWith(fadeOut(tween(160)) + scaleOut(tween(160), 0.6f)) using SizeTransform(clip = false) { _, _ -> snap() } },
-            contentAlignment = Alignment.Center,
-            label = "status",
-            modifier = Modifier.fillMaxSize(),
-        ) { cornered ->
-            if (cornered) {
-                StatusActions(Island.dashboard)
-                return@AnimatedContent
-            }
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Row(
-                    Modifier.wrapContentWidth(unbounded = true).onSizeChanged { status.contentWidth = it.width / Island.density },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    status.slots().forEachIndexed { index, slot ->
-                        key(slot.name) {
-                            Box(Modifier.padding(start = if (index == 0) 0.dp else if (slot is StatusSlot.Battery) 4.dp else 1.dp)) {
-                                StatusSlotView(slot, appearance, Island.isMainOpen, index * 2)
-                            }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Row(
+                Modifier.wrapContentWidth(unbounded = true).onSizeChanged { status.contentWidth = it.width / Island.density },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                status.slots().forEachIndexed { index, slot ->
+                    key(slot.name) {
+                        Box(Modifier.padding(start = if (index == 0) 0.dp else if (slot is StatusSlot.Battery) 4.dp else 1.dp)) {
+                            StatusSlotView(slot, appearance, Island.isMainOpen || isGone, index * 2)
                         }
                     }
                 }
@@ -406,7 +384,7 @@ fun StatusView(status: StatusBubble) {
 private fun StatusSlotView(slot: StatusSlot, appearance: Appearance, isAway: Boolean, order: Int) {
     if (slot is StatusSlot.Reading) {
         // The reading was inked white regardless of the bar, so it vanished over a light page while the bodies were off.
-        AwayText(slot.text, type(0.56f, Color.White, appearance.statusFont, appearance.statusScale * appearance.iconScale(slot.icon) * bareGrow(), weight = FontWeight.Bold), isAway, order)
+        AwayText(slot.text, type(0.56f, Palette.textBright, appearance.statusFont, appearance.statusScale * appearance.iconScale(slot.icon) * bareGrow(), weight = FontWeight.Bold), isAway, order)
         return
     }
     Box(Modifier.popAway(isAway, order)) { StatusSlotContent(slot, appearance) }
@@ -414,12 +392,13 @@ private fun StatusSlotView(slot: StatusSlot, appearance: Appearance, isAway: Boo
 
 @Composable
 private fun StatusSlotContent(slot: StatusSlot, appearance: Appearance) {
-    val ink = Color.White
+    // Every status mark was drawn in pure white, which glared beside the off-white text everywhere else; they take the same soft ink.
+    val ink = Palette.textBright
     val iconScale = appearance.iconScale(slot.icon)
-    val glyph = (appearance.compactHeight - 13f) * bareGrow() * iconScale
-    val modGlyph = (appearance.compactHeight - 8f) * bareGrow() * iconScale
+    val glyph = (appearance.sideHeight - 13f) * bareGrow() * iconScale
+    val modGlyph = (appearance.sideHeight - 8f) * bareGrow() * iconScale
     when (slot) {
-        is StatusSlot.Mark -> GlyphIcon(slot.glyph, if (slot.tint == Color.White) ink else slot.tint, Modifier.size(glyph.dp))
+        is StatusSlot.Mark -> GlyphIcon(slot.glyph, slot.tint, Modifier.size(glyph.dp))
         is StatusSlot.Reading -> BasicText(slot.text, style = type(0.56f, ink, appearance.statusFont, appearance.statusScale * iconScale * bareGrow(), weight = FontWeight.Bold))
         is StatusSlot.Paired -> Box(Modifier.size(modGlyph.dp), contentAlignment = Alignment.Center) {
             val colour = StatusBubble.levelColour(slot.charge)
@@ -439,7 +418,7 @@ private fun StatusSlotContent(slot: StatusSlot, appearance: Appearance) {
                 null -> slot.charge
             }
             val colour = when {
-                appearance.isBatteryWhite -> Color.White
+                appearance.isBatteryWhite -> Palette.textBright
                 slot.announcing != null -> StatusBubble.ANNOUNCE_COLOURS.getValue(slot.announcing)
                 else -> StatusBubble.chargeColour(charge)
             }
@@ -460,9 +439,9 @@ private fun MiniBattery(charge: Charge, modGlyph: Float, target: Color) {
         val bodyWide = size.width - capWide - 1.dp.toPx()
         val top = (size.height - tall) / 2f
         val corner = tall * 0.32f
-        drawRoundRect(Color.White.copy(alpha = 0.16f), Offset(0f, top), Size(bodyWide, tall), CornerRadius(corner))
-        drawRoundRect(Color.White, Offset(outline / 2f, top + outline / 2f), Size(bodyWide - outline, tall - outline), CornerRadius(corner - outline / 2f), style = Stroke(outline))
-        drawRoundRect(Color.White, Offset(size.width - capWide, size.height / 2f - tall * 0.2f), Size(capWide, tall * 0.4f), CornerRadius(capWide / 2f))
+        drawRoundRect(Palette.textBright.copy(alpha = 0.16f), Offset(0f, top), Size(bodyWide, tall), CornerRadius(corner))
+        drawRoundRect(Palette.textBright, Offset(outline / 2f, top + outline / 2f), Size(bodyWide - outline, tall - outline), CornerRadius(corner - outline / 2f), style = Stroke(outline))
+        drawRoundRect(Palette.textBright, Offset(size.width - capWide, size.height / 2f - tall * 0.2f), Size(capWide, tall * 0.4f), CornerRadius(capWide / 2f))
         val inset = outline + 1.25.dp.toPx()
         val well = bodyWide - inset * 2f
         drawRoundRect(
@@ -701,6 +680,8 @@ fun SystemPill(bubble: MainBubble) {
                         if (badge != null) androidx.compose.foundation.Image(badge, null, Modifier.size(15.dp), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(tint))
                     }
                     ScrambleText(entry.title.ifEmpty { entry.appName }, type(0.72f, Palette.textBright, Island.appearance.headingFont, Island.appearance.headingScale), (SYSTEM_DROP_AFTER + index * SYSTEM_STAGGER + SYSTEM_REVEAL_AT).toInt(), Modifier.weight(1f))
+                    val timer = entry.timer
+                    if (timer != null) BasicText(remainingText(Island.timer?.takeIf { it.key == timer.key } ?: timer, rememberNow(1000)), style = type(0.72f, Palette.textBright, Island.appearance.headingFont, Island.appearance.headingScale))
                 }
             }
         }

@@ -14,6 +14,7 @@ import com.v.island.vas.Curves
 import com.v.island.vas.Durations
 import com.v.island.vas.Haptic
 import com.v.island.vas.Haptics
+import com.v.island.vas.Palette
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -37,7 +38,7 @@ sealed interface StatusSlot {
     val name: String
     val icon: StatusIcon
 
-    data class Mark(override val name: String, override val icon: StatusIcon, val glyph: Glyph, val tint: Color = Color.White) : StatusSlot
+    data class Mark(override val name: String, override val icon: StatusIcon, val glyph: Glyph, val tint: Color = Palette.textBright) : StatusSlot
     data class Reading(override val name: String, override val icon: StatusIcon, val text: String) : StatusSlot
     data class Paired(override val name: String, val charge: Int) : StatusSlot {
         override val icon get() = StatusIcon.Bluetooth
@@ -136,11 +137,11 @@ class StatusBubble {
 
     fun target(): Frame {
         val appearance = Island.appearance
-        if (Island.dashboard.isOpen) {
-            return Frame(CORNER_WIDE, Dashboard.CORNER_TALL, Dashboard.CORNER_RADIUS, Dashboard.CORNER_INSET, Island.screenWidth - Dashboard.CORNER_INSET - CORNER_WIDE)
-        }
-        val width = contentWidth + 9.6f
-        return Frame(width, appearance.compactHeight, appearance.compactHeight / 2f, appearance.grab, Island.screenWidth - STATUS_RIGHT - width)
+        val width = maxOf(contentWidth + 9.6f, appearance.sideWidth)
+        val right = Island.screenWidth - STATUS_RIGHT
+        // The Dashboard moved Status into a corner pill of its own; it turns out instead, its glass drawing into its own centre as the Alert's used to swallow it.
+        if (Island.dashboard.isOpen) return Frame(0f, 0f, 0f, appearance.sideTop + appearance.sideHeight / 2f, right - width / 2f)
+        return Frame(width, appearance.sideHeight, appearance.sideHeight / 2f, appearance.sideTop, right - width)
     }
 
     fun onDown(x: Float, y: Float) {

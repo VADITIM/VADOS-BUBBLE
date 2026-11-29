@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -75,6 +76,45 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
+private enum class RowGesture { Undecided, Across, Actions, Pull, Scroll, Spent }
+
+private var pulledCluster by mutableStateOf<String?>(null)
+private var clusterReach by androidx.compose.runtime.mutableFloatStateOf(0f)
+private var clusterJob: kotlinx.coroutines.Job? = null
+private val unfoldedHeights = HashMap<String, Float>()
+
+private fun clusterSpan(cluster: List<String>): Float = cluster.drop(1).sumOf { (unfoldedHeights[it] ?: 0f).toDouble() }.toFloat()
+
+private fun beginPull(bubble: MainBubble, app: String, isOpening: Boolean, reach: Float) {
+    clusterJob?.cancel()
+    bubble.isAtEnd = false
+    if (isOpening) bubble.unfoldedApps = bubble.unfoldedApps + app
+    pulledCluster = app
+    clusterReach = reach
+}
+
+private fun settlePull(bubble: MainBubble, app: String, cluster: List<String>, velocity: Float) {
+    val span = clusterSpan(cluster)
+    val isOpen = clusterReach + velocity * PULL_PROJECTION > span / 2f
+    Haptics.play(Haptic.Tap)
+    clusterJob = Island.scope.launch {
+        androidx.compose.animation.core.animate(clusterReach, if (isOpen) span else 0f, velocity, androidx.compose.animation.core.spring(dampingRatio = PULL_DAMPING, stiffness = PULL_STIFFNESS)) { value, _ -> clusterReach = value }
+        if (!isOpen) bubble.unfoldedApps = bubble.unfoldedApps - app
+        pulledCluster = null
+    }
+}
+
+private fun unfoldCluster(bubble: MainBubble, app: String, cluster: List<String>) {
+    Haptics.play(Haptic.Tap)
+    beginPull(bubble, app, true, 0f)
+    clusterJob = Island.scope.launch {
+        androidx.compose.runtime.withFrameNanos { }
+        androidx.compose.runtime.withFrameNanos { }
+        androidx.compose.animation.core.animate(0f, 1f, animationSpec = tween(CLUSTER_UNFOLD, easing = SMOOTH)) { value, _ -> clusterReach = value * clusterSpan(cluster) }
+        pulledCluster = null
+    }
+}
+
 fun agoText(postedAt: Long): String {
     if (postedAt <= 0L) return ""
     val minutes = (System.currentTimeMillis() - postedAt) / 60_000
@@ -90,6 +130,10 @@ fun NotificationsMenu(bubble: MainBubble) {
     val leaving = remember { Animatable(1f) }
     LaunchedEffect(isOpen) {
         if (isOpen) {
+            clusterJob?.cancel()
+            pulledCluster = null
+            clusterReach = 0f
+            unfoldedHeights.clear()
             leaving.snapTo(0f)
             return@LaunchedEffect
         }
@@ -128,7 +172,8 @@ fun NotificationsMenu(bubble: MainBubble) {
                             if (!change.isConsumed) bubble.onUp() else bubble.onReleasedOnControl()
                             break
                         }
-                        bubble.onMove(change.position.x / density + origin.x, change.position.y / density + origin.y)
+                        // A drag on a row was read by the row and by Main's scroll alike, each deciding on its own slop, so a pull or a swipe also scrolled the list; Main only hears the moves a row left alone.
+                        if (!change.isConsumed) bubble.onMove(change.position.x / density + origin.x, change.position.y / density + origin.y)
                     }
                 }
             },
@@ -219,7 +264,7 @@ fun NotificationsFace(bubble: MainBubble, appearance: Appearance) {
                         if (!change.isConsumed) bubble.onUp() else bubble.onReleasedOnControl()
                         break
                     }
-                    bubble.onMove(change.position.x / density + origin[0], change.position.y / density + origin[1])
+                    if (!change.isConsumed) bubble.onMove(change.position.x / density + origin[0], change.position.y / density + origin[1])
                 }
             }
         }.verticalScroll(bubble.notificationsScroll, enabled = false).layout { measurable, constraints ->
@@ -239,11 +284,11 @@ fun NotificationsFace(bubble: MainBubble, appearance: Appearance) {
                 }
                 shown.forEachIndexed { index, group ->
                     val app = group.head.owner
-                    val clusterSize = clusters.getValue(app).size
-                    val hidden = if (app in bubble.unfoldedApps) 0 else clusterSize - 1
+                    val cluster = clusters.getValue(app).map { it.id }
+                    val hidden = if (app in bubble.unfoldedApps) 0 else cluster.size - 1
                     val depth = shown.subList(0, index).takeLastWhile { it.head.owner == app }.size
                     val isClusterEnd = index == shown.lastIndex || shown[index + 1].head.owner != app
-                    key(group.id) { NotificationRow(bubble, group, index - maxOf(0, shown.size - DROP_LIMIT), index == shown.lastIndex, depth, isClusterEnd, clusterSize, hidden, appearance) }
+                    key(group.id) { NotificationRow(bubble, group, index - maxOf(0, shown.size - DROP_LIMIT), index == shown.lastIndex, depth, isClusterEnd, cluster, hidden, appearance) }
                 }
             }
         }
@@ -252,18 +297,21 @@ fun NotificationsFace(bubble: MainBubble, appearance: Appearance) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, isLast: Boolean, depth: Int, isClusterEnd: Boolean, clusterSize: Int, hidden: Int, appearance: Appearance) {
+private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, isLast: Boolean, depth: Int, isClusterEnd: Boolean, cluster: List<String>, hidden: Int, appearance: Appearance) {
     val entry = group.head
     val isClusterStart = depth == 0
     /* Unfolding a folded card mounted its hidden rows as if the menu had just opened, so they dropped out of the punch hole although they were stacked behind the tapped card; they slide down out from under it with their text already written. */
-    val isUnfolding = remember { bubble.pulledApp == entry.owner && depth > 0 }
+    val isUnfolding = remember { pulledCluster == entry.owner && depth > 0 }
     val isArriving = remember { bubble.arrival == group.id }
-    /* Unfolding ran on a tap as a fixed animation the finger could not hold; the hidden rows follow a drag on the card, each a step behind the one above it, and settle open or shut when it lets go. */
+    // The pull was a 0–1 share of a fixed 150dp, staggered per row, so the rows lagged the finger and the settle jumped the rest; each hidden row opens by the finger's distance against the real heights of the rows above it.
     fun unfolded(): Float {
-        if (depth == 0 || bubble.pulledApp != entry.owner) return 1f
-        val lead = minOf((depth - 1) * PULL_STAGGER, PULL_STAGGER_LIMIT)
-        return ((bubble.clusterPull - lead) / (1f - lead)).coerceIn(0f, 1f)
+        if (depth == 0 || pulledCluster != entry.owner) return 1f
+        val own = unfoldedHeights[group.id] ?: return 0f
+        val above = cluster.subList(1, depth.coerceAtMost(cluster.size)).sumOf { (unfoldedHeights[it] ?: 0f).toDouble() }.toFloat()
+        return ((clusterReach - above) / own).coerceIn(0f, 1f)
     }
+    val currentHidden by androidx.compose.runtime.rememberUpdatedState(hidden)
+    val currentCluster by androidx.compose.runtime.rememberUpdatedState(cluster)
     val dropDelay = ROW_ENTER_DELAY + minOf(maxOf(index, 0), ROW_STAGGER_LIMIT) * ROW_STAGGER
     val delayMilliseconds = if (isUnfolding || isArriving) 0 else dropDelay + DROP_REVEAL_AT
     val isDropped = index in 0 until DROP_LIMIT && !isUnfolding && !isArriving
@@ -283,7 +331,12 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     val leave = remember { Animatable(0f) }
     val isMenuOpen = bubble.size == Size.Notifications
     LaunchedEffect(isMenuOpen) { if (!isMenuOpen) leave.animateTo(1f, tween(ROW_LEAVE, easing = Curves.leave)) }
-    androidx.compose.runtime.DisposableEffect(group.id) { onDispose { bubble.rowBounds.remove(group.id) } }
+    androidx.compose.runtime.DisposableEffect(group.id) {
+        onDispose {
+            bubble.rowBounds.remove(group.id)
+            unfoldedHeights.remove(group.id)
+        }
+    }
     val iconPop = remember { Animatable(0f) }
     val stackOut = remember { List(STACK_LAYERS) { Animatable(0f) } }
     var hasStacked by remember { mutableStateOf(isUnfolding || isArriving) }
@@ -388,6 +441,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
         Modifier.fillMaxWidth()
             .layout { measurable, constraints ->
                 val placeable = measurable.measure(constraints)
+                unfoldedHeights[group.id] = placeable.height / density
                 val out = unfolded()
                 val floor = if (depth in 1..STACK_LAYERS && out < 1f) (STACK_PEEK + CLUSTER_SEAM) * density else 0f
                 layout(placeable.width, maxOf(placeable.height * (1f - collapse.value) * out, floor).roundToInt()) { placeable.place(0, 0) }
@@ -455,18 +509,24 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
             }
             .border(1.dp, Palette.textBright.copy(alpha = if (isBacked) ROW_EDGE else 0f), RoundedCornerShape(ROW_CORNER))
             .pointerInput(group.id) {
+                // One touch was read twice, by the row on its own slop and by Main's scroll on another, and neither knew where in the row the finger was; the row decides every gesture alone and hands Main only a scroll, and a downward swipe is taken for the actions only when it starts above the row's centre and crosses it.
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     val holdAt = down.uptimeMillis + Durations.HOLD
-                    bubble.pressCluster(if (clusterSize > 1) entry.owner else null, hidden > 0)
+                    val centre = size.height / density / 2f
+                    val startY = down.position.y / density
+                    val clusterIds = currentCluster
+                    val isFoldedHead = depth == 0 && currentHidden > 0
+                    val isUnfoldedHead = depth == 0 && clusterIds.size > 1 && currentHidden == 0
+                    val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
                     isPressing = true
-                    var isSwiping = false
-                    var isScrolling = false
+                    var gesture = RowGesture.Undecided
                     var isArmed = false
                     var across = 0f
                     var vertical = 0f
+                    var pullFrom = 0f
                     while (true) {
-                        val event = if (isSwiping || isScrolling) awaitPointerEvent()
+                        val event = if (gesture != RowGesture.Undecided) awaitPointerEvent()
                         else withTimeoutOrNull(maxOf(1L, holdAt - android.os.SystemClock.uptimeMillis())) { awaitPointerEvent() }
                         if (event == null) {
                             isPressing = false
@@ -478,18 +538,38 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                             break
                         }
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        val isTaken = change.isConsumed
                         /* The swipe was read inside the row it slides, so every pixel the row moved took as much off the finger's local position and the row lagged and jumped; the finger's travel is summed from its moves, which are measured in the same frame on both ends. */
                         across += change.positionChange().x / density
                         vertical += change.positionChange().y / density
-                        if (!isSwiping && !isScrolling) {
-                            if (abs(across) > SWIPE_SLOP && abs(across) > abs(vertical)) {
-                                isSwiping = true
+                        tracker.addPosition(change.uptimeMillis, Offset(0f, vertical * density))
+                        if (gesture == RowGesture.Undecided) {
+                            gesture = when {
+                                abs(across) > SWIPE_SLOP && abs(across) > abs(vertical) -> RowGesture.Across
+                                vertical > SWIPE_SLOP && isFoldedHead -> RowGesture.Pull
+                                vertical < -SWIPE_SLOP && isUnfoldedHead -> RowGesture.Pull
+                                vertical > SWIPE_SLOP && startY < centre - CENTRE_BAND -> RowGesture.Actions
+                                abs(vertical) > SWIPE_SLOP -> RowGesture.Scroll
+                                else -> RowGesture.Undecided
+                            }
+                            if (gesture == RowGesture.Across) {
                                 isDragging = true
                                 scope.launch { trash.stop(); drag.stop(); snap.snapTo(0f) }
-                            } else if (abs(vertical) > SWIPE_SLOP) isScrolling = true
+                            }
+                            if (gesture == RowGesture.Pull) {
+                                pullFrom = if (isFoldedHead) 0f else clusterSpan(clusterIds)
+                                beginPull(bubble, entry.owner, isFoldedHead, pullFrom)
+                                pullFrom -= vertical
+                            }
+                            if (gesture != RowGesture.Undecided) isPressing = false
                         }
-                        if (isSwiping || isScrolling) isPressing = false
-                        if (isSwiping) {
+                        if (gesture == RowGesture.Actions && startY + vertical > centre + CENTRE_BAND) {
+                            gesture = RowGesture.Spent
+                            bubble.toggleGroup(group)
+                        }
+                        if (gesture == RowGesture.Pull) clusterReach = (pullFrom + vertical).coerceAtLeast(0f)
+                        if (gesture != RowGesture.Scroll) change.consume()
+                        if (gesture == RowGesture.Across) {
                             held = across
                             if (across != 0f && !isArmed) trashSide = kotlin.math.sign(across).toInt()
                             val shouldArm = abs(across) > SWIPE_DISMISS
@@ -509,8 +589,8 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                         }
                         if (!change.pressed) {
                             isPressing = false
-                            if (isSwiping) {
-                                change.consume()
+                            if (gesture == RowGesture.Pull) settlePull(bubble, entry.owner, clusterIds, tracker.calculateVelocity().y / density)
+                            if (gesture == RowGesture.Across) {
                                 val from = held + snap.value * trashSide
                                 val side = kotlin.math.sign(from)
                                 val isThrown = isArmed
@@ -529,9 +609,9 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                                         bubble.dismissGroup(group)
                                     } else drag.animateTo(0f, tween(210, easing = Curves.grow))
                                 }
-                            } else if (!isScrolling && !change.isConsumed) {
-                                change.consume()
-                                bubble.toggleGroup(group)
+                            } else if (gesture == RowGesture.Undecided && !isTaken) {
+                                // A tap expanded the row and only a hold opened it, and a tap on an open row shut it again; a tap opens a single row and unfolds a folded group, which a second tap never folds.
+                                if (isFoldedHead) unfoldCluster(bubble, entry.owner, clusterIds) else bubble.openGroup(group)
                             }
                             break
                         }
@@ -566,32 +646,23 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
         Column(Modifier.weight(1f).onSizeChanged { fullHeight = it.height / Island.density + ROW_PADDING * 2f }) {
             val age = agoText(group.entries.maxOf { it.postedAt })
             val ageStyle = type(0.68f, Palette.textMuted, appearance.headingFont, appearance.headingScale)
-            if (isClusterStart) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RevealLabel(
-                    entry.appName.ifEmpty { entry.app }.uppercase(),
-                    type(0.68f, entry.accent, appearance.headingFont, appearance.headingScale, spacing = 0.14f, weight = FontWeight.Bold),
-                    entry.accent,
-                    delayMilliseconds + 70,
-                    Modifier.weight(1f, fill = false),
-                )
-                if (group.entries.size > 1) {
-                    BasicText(
-                        group.entries.size.toString(),
-                        Modifier.border(1.dp, Palette.borderControl, RoundedCornerShape(50)).padding(horizontal = 6.4.dp),
-                        style = type(0.62f, Palette.textMuted, appearance.headingFont, appearance.headingScale),
-                    )
+            // The name shared the header with a count chip and a +N chip, so a long app name was cut wherever the chips began; the name holds 90% fading over its last 5% and the age stands right-aligned in the last 10%.
+            if (isClusterStart) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val reach = maxWidth * NAME_FADE_SHARE
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(NAME_SHARE)) {
+                        RevealLabel(
+                            entry.appName.ifEmpty { entry.app }.uppercase(),
+                            type(0.68f, entry.accent, appearance.headingFont, appearance.headingScale, spacing = 0.14f, weight = FontWeight.Bold),
+                            entry.accent,
+                            delayMilliseconds + 70,
+                            reach = reach,
+                        )
+                    }
+                    Box(Modifier.weight(1f - NAME_SHARE), contentAlignment = Alignment.CenterEnd) {
+                        if (age.isNotEmpty()) BasicText(age, Modifier.wrapContentWidth(Alignment.End, unbounded = true), style = ageStyle, maxLines = 1, softWrap = false)
+                    }
                 }
-                Spacer(Modifier.weight(1f))
-                if (hidden > 0) {
-                    BasicText(
-                        "+$hidden",
-                        Modifier.clip(RoundedCornerShape(50))
-                            .background(entry.accent.copy(alpha = STACK_CHIP))
-                            .padding(horizontal = 8.dp, vertical = 1.6.dp),
-                        style = type(0.62f, entry.accent, appearance.headingFont, appearance.headingScale, weight = FontWeight.Bold),
-                    )
-                }
-                if (age.isNotEmpty()) BasicText(age, style = ageStyle)
             }
             val typedFrom = delayMilliseconds
             Row(Modifier.fillMaxWidth().padding(top = if (isClusterStart) 3.2.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -624,6 +695,15 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                     group.head.actions.forEachIndexed { index, action ->
                         PillButton(action.title, index == 0, entry.accent, appearance) { bubble.groupAction(group, action) }
                     }
+                    val link = group.entries.firstNotNullOfOrNull { it.link }
+                    if (link != null) {
+                        val context = androidx.compose.ui.platform.LocalContext.current
+                        PillButton("Open link", false, entry.accent, appearance) {
+                            Haptics.play(Haptic.Tap)
+                            runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            bubble.toClosed()
+                        }
+                    }
                     PillButton("Dismiss", group.head.actions.isEmpty(), entry.accent, appearance) {
                         Haptics.play(Haptic.Dismiss)
                         bubble.dismissGroup(group)
@@ -651,12 +731,12 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
 }
 
 /* Cards scaled out of Main with their text already drawn and flew home as separate small pills, so the menu never read as Main's own glass; each card's silhouette drops out of Main as liquid and grows into place before its content blurs in, and on close the content blurs out and the silhouettes narrow, rise and squash into Main as one merge. The first cut waited 40ms before dropping, stood the settled silhouettes blank for a quarter second, blurred the card's backing into a frosted halo while the backing and silhouette crossfaded, typed the body only after the title, and lifted Main off the top edge on arrival; the drop starts at once on a stiffer spring, only the content blurs in over the silhouette and the backing takes over in one frame, title and body type together in half the time, and Main only swells. */
-private const val DROP_DAMPING = 0.6f
-private const val DROP_STIFFNESS = 520f
-private const val DROP_WIDTH = 36f
-private const val DROP_HEIGHT = 18f
-private const val DROP_REVEAL_AT = 140
-private const val DROP_REVEAL = 140
+const val DROP_DAMPING = 0.6f
+const val DROP_STIFFNESS = 520f
+const val DROP_WIDTH = 36f
+const val DROP_HEIGHT = 18f
+const val DROP_REVEAL_AT = 140
+const val DROP_REVEAL = 140
 private const val MENU_TYPE_SHARE = 0.5f
 private const val DROP_LIMIT = 6
 private const val CONTENT_BLUR = 10f
@@ -687,8 +767,13 @@ private const val ROW_COLLAPSE = 220
 private const val ROW_LEAVE = 110
 private const val ROW_LEAVE_SHRINK = 0.08f
 private const val ROW_LEAVE_RISE = 10f
-private const val PULL_STAGGER = 0.15f
-private const val PULL_STAGGER_LIMIT = 0.5f
+private const val PULL_PROJECTION = 0.12f
+private const val PULL_DAMPING = 0.85f
+private const val PULL_STIFFNESS = 500f
+private const val CLUSTER_UNFOLD = 300
+private const val CENTRE_BAND = 6f
+private const val NAME_SHARE = 0.9f
+private const val NAME_FADE_SHARE = 0.05f
 private const val UNFOLD_TEXT_FROM = 0.5f
 private val SMOOTH = CubicBezierEasing(0.2f, 1f, 0.35f, 1f)
 private const val STACK_TUCK = 160
@@ -722,7 +807,6 @@ private const val LIST_FOOT = 8f
 private const val STACK_SHARE = 0.68f
 private const val ROW_PRESS_DARKEN = 0.12f
 private const val ROW_EDGE = 0.07f
-private const val STACK_CHIP = 0.16f
 private const val CLUSTER_SEAM = 2.4f
 
 /* Cards of one app squared their touching corners to 7 and rounded them back as the cluster folded and unfolded, which flickered mid-motion; every card keeps the one radius. */

@@ -43,6 +43,7 @@ fun IslandStage() {
                 ClearButton(Island.bubble)
                 MainBubbleView(Island.bubble)
                 NotificationsMenu(Island.bubble)
+                AlertCard(Island.bubble)
                 NotificationsHoming(Island.bubble)
                 TorchView(Island.bubble)
                 TorchOffView(Island.bubble)
@@ -59,7 +60,7 @@ private fun BarScrim() {
     if (shown.value <= 0f) return
     Box(
         Modifier.fillMaxWidth()
-            .height((Island.appearance.grab + Island.appearance.compactHeight + BAR_SCRIM_FADE).dp)
+            .height((maxOf(Island.appearance.grab + Island.appearance.compactHeight, Island.appearance.sideTop + Island.appearance.sideHeight) + BAR_SCRIM_FADE).dp)
             .graphicsLayer { alpha = shown.value }
             .background(Brush.verticalGradient(0f to Color.Black.copy(alpha = BAR_SCRIM_ALPHA), 0.55f to Color.Black.copy(alpha = BAR_SCRIM_ALPHA * 0.6f), 1f to Color.Transparent)),
     )

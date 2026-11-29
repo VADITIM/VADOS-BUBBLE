@@ -16,6 +16,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.NotificationListenerService.Ranking
 import android.service.notification.StatusBarNotification
 import android.util.Base64
+import android.util.Patterns
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -69,7 +70,14 @@ class IslandNotificationListener : NotificationListenerService() {
             return JSONArray().apply {
                 active.reversed()
                     .filter { service.belongsInList(it) || service.isSystemEntry(it) }
-                    .forEach { put(service.describe(it).put("isSystem", service.isSystemEntry(it))) }
+                    // A system group posted the same words under two keys (charging beside Samsung's "More notifications", a timer beside its clock group), and each was listed; one row stands for one group's words.
+                    .distinctBy { if (service.isSystemEntry(it)) listOf(it.groupKey, service.titleOf(it.notification), service.textOf(it.notification)) else listOf(it.key) }
+                    .forEach { statusBarNotification ->
+                        val entry = service.describe(statusBarNotification).put("isSystem", service.isSystemEntry(statusBarNotification))
+                        // The timer row was described like any notice, with no end time, so it stood still in the list while the bubble counted down; it carries the timer's own reading.
+                        if (TimerWatch.isTimer(statusBarNotification)) entry.put("timer", TimerWatch.describe(statusBarNotification))
+                        put(entry)
+                    }
             }
         }
 
@@ -466,6 +474,7 @@ class IslandNotificationListener : NotificationListenerService() {
             
             
             .put("postedAt", statusBarNotification.postTime)
+            .put("link", linkOf(statusBarNotification.notification))
             .put("actions", JSONArray().apply {
                 statusBarNotification.notification.actions?.forEachIndexed { index, action ->
                     if (action.remoteInputs.isNullOrEmpty() && !action.title.isNullOrBlank()) put(JSONObject().put("index", index).put("title", action.title.toString()))
@@ -481,6 +490,20 @@ class IslandNotificationListener : NotificationListenerService() {
 
 
 
+
+    private fun linkOf(notification: Notification): Any {
+        val extras = notification.extras
+        val messages = messages(notification)
+        val texts = listOf(
+            titleOf(notification),
+            extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty(),
+            extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty(),
+        ) + (0 until messages.length()).map { messages.getJSONObject(it).optString("text") }
+        val found = texts.firstNotNullOfOrNull { text ->
+            Patterns.WEB_URL.matcher(text).let { matcher -> if (matcher.find()) matcher.group() else null }
+        } ?: return JSONObject.NULL
+        return if (found.contains("://")) found else "https://$found"
+    }
 
     private fun messages(notification: Notification): JSONArray {
         val raw = notification.extras
@@ -522,10 +545,12 @@ class IslandNotificationListener : NotificationListenerService() {
         return titleOf(notification).isNotBlank() || textOf(notification).isNotBlank()
     }
 
-        private fun isSystemEntry(statusBarNotification: StatusBarNotification): Boolean {
+    private fun isSystemEntry(statusBarNotification: StatusBarNotification): Boolean {
         if (statusBarNotification.packageName == packageName) return false
         if (isPlayer(statusBarNotification) || CallWatch.isCall(statusBarNotification)) return false
         val notification = statusBarNotification.notification
+        // A system group's summary was admitted beside the children it summarises, which belongsInList already refused, so every system group was listed twice.
+        if (notification.flags and Notification.FLAG_GROUP_SUMMARY != 0 && hasChildren(statusBarNotification)) return false
         val isReactive = statusBarNotification.packageName in systemPackages || notification.flags and Notification.FLAG_ONGOING_EVENT != 0
         return isReactive && (titleOf(notification).isNotBlank() || textOf(notification).isNotBlank())
     }

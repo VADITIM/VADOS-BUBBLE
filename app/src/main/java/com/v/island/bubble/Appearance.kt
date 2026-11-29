@@ -12,6 +12,9 @@ data class Appearance(
     val compactWidth: Float = 60f,
     val compactHeight: Float = 30f,
     val grab: Float = 3f,
+    val sideWidth: Float = 0f,
+    val sideHeight: Float = 30f,
+    val sideTop: Float = 3f,
     val pillFill: Color = Color(0f, 0f, 0f, 0.7f),
     val accent: Color = Color.White,
     val melt: Float = MELT_MAXIMUM,
@@ -54,9 +57,12 @@ data class Appearance(
             fun value(key: String) = Preferences.get(preferences, key)
             fun scale(key: String) = (value(key).takeIf { it > 0 } ?: 100) / 100f
             return Appearance(
-                compactWidth = value(Preferences.WIDTH).toFloat(),
-                compactHeight = value(Preferences.HEIGHT).toFloat(),
-                grab = value(Preferences.VERTICAL_OFFSET).toFloat(),
+                compactWidth = value(Preferences.MAIN_WIDTH).toFloat(),
+                compactHeight = value(Preferences.MAIN_HEIGHT).toFloat(),
+                grab = value(Preferences.MAIN_VERTICAL_OFFSET).toFloat(),
+                sideWidth = value(Preferences.SIDE_WIDTH).toFloat(),
+                sideHeight = value(Preferences.SIDE_HEIGHT).toFloat(),
+                sideTop = value(Preferences.SIDE_VERTICAL_OFFSET).toFloat(),
                 pillFill = Color(
                     value(Preferences.RED) / 255f,
                     value(Preferences.GREEN) / 255f,

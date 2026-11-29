@@ -32,6 +32,8 @@ data class Notice(
     val postedAt: Long,
     val isSystem: Boolean = false,
     val actions: List<Action> = emptyList(),
+    val link: String? = null,
+    val timer: Timer? = null,
 ) {
     /* The menu clustered and grouped on `app`, the style key, which is "generic" for every app without its own style, so all of them folded into one card; it clusters on the package. */
     val owner: String get() = packageName.ifEmpty { app }
@@ -218,6 +220,8 @@ object Payloads {
         postedAt = json.optLong("postedAt", System.currentTimeMillis()),
         isSystem = json.optBoolean("isSystem"),
         actions = actions(json.optJSONArray("actions")),
+        link = json.text("link"),
+        timer = timer(json.optJSONObject("timer")),
     )
 
     fun notices(array: JSONArray): List<Notice> =

@@ -11,7 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancel
 
-enum class Region { Shield, Dashboard, Now, Main, Menu, Torch, TorchOff, Clock, Status, Clear, System, Alert }
+enum class Region { Shield, Dashboard, Now, Main, Menu, Torch, TorchOff, Clock, Status, Clear, System, Alert, Card }
 
 @androidx.compose.runtime.Immutable
 class DarkAlert(val appName: String, val title: String, val text: String, val accent: androidx.compose.ui.graphics.Color, val generation: Int, val isAppending: Boolean, val revealKey: Int)
@@ -53,7 +53,7 @@ object Island {
     val isPlayerOpen: Boolean get() = bubble.size == Size.Player
     // Only the player sent the Clock and Status away, so an Alert or the menu grew over them and their glyphs stood above its glass; any opened Main clears them.
     // The notifications menu sits below the bar, so sending the Clock and Status away for it emptied the bar for nothing.
-    val isMainOpen: Boolean get() = !bubble.size.isClosed && bubble.size != Size.Notifications && !dashboard.isOpen
+    val isMainOpen: Boolean get() = !bubble.size.isClosed && bubble.size != Size.Notifications && !bubble.isAlertCard && !dashboard.isOpen
     var screenWidth by mutableStateOf(360f)
     var screenHeight by mutableStateOf(780f)
     var density = 3f

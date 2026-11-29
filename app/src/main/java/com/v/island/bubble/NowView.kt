@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -31,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,10 +46,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.v.island.vas.Curves
-import androidx.compose.ui.graphics.Color
 import com.v.island.vas.Durations
 import com.v.island.vas.Faces
+import com.v.island.vas.Haptic
+import com.v.island.vas.Haptics
 import com.v.island.vas.Palette
+import kotlinx.coroutines.CoroutineScope
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.min
@@ -63,6 +67,8 @@ fun NowView(now: NowBubble) {
     var held by remember { mutableStateOf<Media?>(null) }
     Island.media?.let { held = it }
     val media = held
+    val skip = remember { PlayerSwipe() }
+    val scope = rememberCoroutineScope()
 
     /* A flight is aimed at the rest box it was launched against, so easing that box at the same time slid the drop off Main: only a bubble standing still grows. */
     val isStanding = now.phase == NowPhase.Rest
@@ -77,6 +83,7 @@ fun NowView(now: NowBubble) {
         if (isTouchable) Island.regions[Region.Now] = now.rest() else Island.regions.remove(Region.Now)
     }
     if (!now.isShowing || media == null) return
+    skip.FollowTrack(media, isCarrying = true)
 
     fun box(): Pair<Rect, Float> {
         val wide = width.value
@@ -112,7 +119,7 @@ fun NowView(now: NowBubble) {
                 clip = true
                 shape = RoundedCornerShape(corner.dp)
             }
-            .pointerInput(now) { followNow(now) },
+            .pointerInput(now, skip) { followNow(now, skip, scope) },
     ) {
         /* Reading the growing size in composition recomposed the whole face every frame of an expand, which is what stuttered; the size is read at layout only. */
         Box(Modifier.layout { measurable, _ ->
@@ -126,12 +133,14 @@ fun NowView(now: NowBubble) {
             scaleY = scale
         }.align(Alignment.Center)) {
             when {
-                now.isCompact -> CompactNow(now, media)
-                !now.isOpenFace -> RestNow(now, media, appearance, isOpen = false)
-                else -> RestNow(now, media, appearance, isOpen = true)
+                now.isCompact -> CompactNow(now, media, skip)
+                !now.isOpenFace -> RestNow(now, media, skip, appearance, isOpen = false)
+                else -> RestNow(now, media, skip, appearance, isOpen = true)
             }
         }
-        SwipeMarkOverlay(now)
+        SkipArrow(skip, Modifier.align(if (skip.arrowSide > 0) Alignment.CenterStart else Alignment.CenterEnd))
+        val markRoom = (now.restHeight - MARK_MARGIN).dp
+        PlayPauseMark(skip, Modifier.align(Alignment.Center).sizeIn(maxWidth = markRoom, maxHeight = markRoom))
         if (now.ballShare > ART_GONE && media.art != null) {
             Image(
                 media.art, null,
@@ -150,38 +159,7 @@ fun NowView(now: NowBubble) {
 
 private const val ART_GONE = 0.6f
 
-@Composable
-private fun androidx.compose.foundation.layout.BoxScope.SwipeMarkOverlay(now: NowBubble) {
-    val shown = remember { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(now.markGeneration) {
-        if (now.markGeneration == 0) return@LaunchedEffect
-        shown.snapTo(0f)
-        shown.animateTo(1f, tween(MARK_IN, easing = Curves.grow))
-        shown.animateTo(0f, tween(MARK_OUT, MARK_HOLD, Curves.leave))
-    }
-    if (shown.value <= 0f) return
-    val mark = now.swipeMark
-    val side = if (mark == SwipeMark.Next) 1 else -1
-    Box(Modifier.matchParentSize().graphicsLayer { alpha = shown.value }.background(Color.Black.copy(alpha = MARK_SCRIM)))
-    androidx.compose.foundation.Canvas(
-        Modifier.align(Alignment.Center).size(MARK_SIZE.dp).graphicsLayer {
-            alpha = shown.value
-            scaleX = 0.6f + 0.4f * shown.value
-            scaleY = scaleX
-            if (mark == SwipeMark.Next || mark == SwipeMark.Previous) translationX = (shown.value - 1f) * side * MARK_TRAVEL * density
-            else translationY = (shown.value - 1f) * MARK_TRAVEL * density
-        },
-    ) {
-        if (mark == SwipeMark.Next || mark == SwipeMark.Previous) drawSkipArrow(side) else drawPlayPause(mark == SwipeMark.Pause)
-    }
-}
-
-private const val MARK_IN = 140
-private const val MARK_HOLD = 260
-private const val MARK_OUT = 220
-private const val MARK_SCRIM = 0.45f
-private const val MARK_SIZE = 26f
-private const val MARK_TRAVEL = 16f
+private const val MARK_MARGIN = 8f
 
 private fun Modifier.layoutAt(rect: () -> Rect): Modifier = this.then(
     Modifier.layout { measurable, _ ->
@@ -204,9 +182,14 @@ private fun Modifier.sprig(shown: () -> Float): Modifier = graphicsLayer {
 }
 
 @Composable
-private fun Art(media: Media, modifier: Modifier, corner: Float) {
-    Box(modifier.clip(RoundedCornerShape(corner.dp)).background(Palette.sunken)) {
-        media.art?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+private fun Art(media: Media, skip: PlayerSwipe, modifier: Modifier, corner: Float) {
+    Box(
+        modifier.graphicsLayer {
+            translationX = skip.artShift() * density
+            translationY = skip.sink.value * density
+        }.clip(RoundedCornerShape(corner.dp)).background(Palette.sunken),
+    ) {
+        (skip.heldArt ?: media.art)?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
     }
 }
 
@@ -229,13 +212,13 @@ private fun Labels(now: NowBubble, media: Media, titleSize: Float, artistSize: F
 }
 
 @Composable
-private fun CompactNow(now: NowBubble, media: Media) {
+private fun CompactNow(now: NowBubble, media: Media, skip: PlayerSwipe) {
     Row(
         Modifier.fillMaxSize().padding(horizontal = 14.4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Art(media, Modifier.size(26.dp), 8f)
+        Art(media, skip, Modifier.size(26.dp), 8f)
         Box(Modifier.weight(1f).sprig { now.metaShown }) {
             if (now.areLabelsShown) key(now.labelsGeneration, media.title) {
                 ScrambleText(media.title, type(0.74f, Palette.textBright, Faces.mono), 0, Modifier.fillMaxWidth())
@@ -245,11 +228,11 @@ private fun CompactNow(now: NowBubble, media: Media) {
 }
 
 @Composable
-private fun RestNow(now: NowBubble, media: Media, appearance: Appearance, isOpen: Boolean) {
+private fun RestNow(now: NowBubble, media: Media, skip: PlayerSwipe, appearance: Appearance, isOpen: Boolean) {
     Column(Modifier.fillMaxSize()) {
         if (isOpen) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Art(media, Modifier.fillMaxWidth().aspectRatio(1f), 24f)
+                Art(media, skip, Modifier.fillMaxWidth().aspectRatio(1f), 24f)
                 Box(Modifier.sprig { now.metaShown }) { Labels(now, media, 1.15f, 0.72f, 5.6f, isCentred = true) }
             }
         } else {
@@ -258,7 +241,7 @@ private fun RestNow(now: NowBubble, media: Media, appearance: Appearance, isOpen
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Art(media, Modifier.size(44.dp), 8f)
+                Art(media, skip, Modifier.size(44.dp), 8f)
                 Box(Modifier.weight(1f).sprig { now.metaShown }) { Labels(now, media, 0.88f, 0.66f, 3.2f, isCentred = false) }
             }
         }
@@ -312,17 +295,20 @@ private fun Timeline(now: NowBubble, media: Media, isOpen: Boolean) {
 private fun seekAt(x: Float, width: Int, duration: Long): Long =
     ((x / width.coerceAtLeast(1)).coerceIn(0f, 1f) * duration).roundToInt().toLong()
 
-private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.followNow(now: NowBubble) = awaitEachGesture {
+/* The lock bubble read a swipe only once it had passed its threshold and answered with a flash, so nothing followed the finger the way the expanded player does; it drives the player's own swipe, the art following across, the mark and the sink following a pull down, and fires on release. */
+private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.followNow(now: NowBubble, skip: PlayerSwipe, scope: CoroutineScope) = awaitEachGesture {
     val down = awaitFirstDown(requireUnconsumed = true)
     if (now.phase != NowPhase.Rest) return@awaitEachGesture
     now.isPressing = true
     var isHeld = false
-    var isSwiped = false
+    var isFlicked = false
+    var isPlayPull = false
+    var axis = PlayerAxis.None
     var travel = 0f
     val startedAt = down.uptimeMillis
     while (true) {
         val remaining = Durations.HOLD - (android.os.SystemClock.uptimeMillis() - startedAt)
-        val event = if (!isHeld && !isSwiped && travel <= NowBubble.HOLD_BLOCK && remaining > 0) {
+        val event = if (!isHeld && axis == PlayerAxis.None && travel <= NowBubble.HOLD_BLOCK && remaining > 0) {
             withTimeoutOrNull(remaining) { awaitPointerEvent() }
         } else awaitPointerEvent()
         if (event == null) {
@@ -331,9 +317,9 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.followNo
             now.hold()
             continue
         }
-        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-        if (change.isConsumed) {
-            now.isPressing = false
+        val change = event.changes.firstOrNull { it.id == down.id }
+        if (change == null || change.isConsumed) {
+            skip.cancel(scope)
             break
         }
         val across = (change.position.x - down.position.x) / density
@@ -341,16 +327,36 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.followNo
         travel = maxOf(travel, hypot(across, drop))
         if (!change.pressed) {
             now.isPressing = false
-            if (!isHeld && !isSwiped && travel <= NowBubble.HOLD_BLOCK && !Island.wasCancelled) {
-                com.v.island.vas.Haptics.play(com.v.island.vas.Haptic.Tap)
-                now.toggle()
+            when {
+                axis == PlayerAxis.Across -> skip.release(scope)
+                isPlayPull && drop > PLAYER_PULL -> {
+                    Haptics.play(Haptic.Tap)
+                    Island.actions.mediaControl(if (skip.isPausing) "pause" else "play")
+                    skip.landPull(scope)
+                }
+                isPlayPull -> skip.dropPull(scope)
+                axis == PlayerAxis.None && !isHeld && travel <= NowBubble.HOLD_BLOCK && !Island.wasCancelled -> {
+                    Haptics.play(Haptic.Tap)
+                    now.toggle()
+                }
             }
             break
         }
-        if (isHeld || isSwiped || travel <= NowBubble.HOLD_BLOCK) continue
-        now.isPressing = false
-        if (now.swipe(across, drop)) isSwiped = true
-        if (abs(across) > NowBubble.SWIPE || abs(drop) > NowBubble.SWIPE) isSwiped = true
+        if (isHeld) continue
+        if (axis == PlayerAxis.None) {
+            if (travel <= NowBubble.HOLD_BLOCK) continue
+            now.isPressing = false
+            axis = if (abs(across) > abs(drop)) PlayerAxis.Across else PlayerAxis.Along
+            isPlayPull = axis == PlayerAxis.Along && drop > 0f && now.canPullPlay
+        }
+        when {
+            axis == PlayerAxis.Across -> skip.follow(scope, across)
+            isPlayPull -> skip.pull(scope, drop)
+            !isFlicked && abs(drop) > NowBubble.SWIPE -> {
+                isFlicked = true
+                now.flick(drop)
+            }
+        }
     }
     now.isPressing = false
 }

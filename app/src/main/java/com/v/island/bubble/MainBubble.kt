@@ -149,15 +149,6 @@ class MainBubble {
     private var flingJob: Job? = null
     var expandedGroup by mutableStateOf<String?>(null)
     var unfoldedApps by mutableStateOf(emptySet<String>())
-    var pulledApp by mutableStateOf<String?>(null)
-        private set
-    var clusterPull by mutableFloatStateOf(0f)
-        private set
-    private var pressedCluster: String? = null
-    private var isPressedFolded = false
-    private var isPullOpening = false
-    private var pullFromY = 0f
-    private var pullJob: Job? = null
     var arrival: String? = null
     var arrivalRound by mutableIntStateOf(0)
         private set
@@ -586,11 +577,14 @@ class MainBubble {
     val isRisen: Boolean get() = size.isClosed && Island.dashboard.isOpen && liveMods.isNotEmpty()
 
     /* Main shrank to the punch hole for the menu even over a live mod, so the playing song vanished into a dot; only a Main with nothing live becomes the circle, for the menu as for the Dashboard. */
-    val isPunched: Boolean get() = liveMods.isEmpty() && (size == Size.Notifications || size.isClosed && Island.dashboard.isOpen)
+    val isPunched: Boolean get() = liveMods.isEmpty() && (size == Size.Notifications || isAlertCard || size.isClosed && Island.dashboard.isOpen)
+
+    /* The Alert grew Main's own glass at the bar's height, over the Status and Clock bubbles, which had to turn out for it; it is a card of its own dropped out of Main below them, and Main stays the circle or the live mod behind it. */
+    val isAlertCard: Boolean get() = size == Size.Alert || size == Size.Image || size == Size.AlertCentre
 
     fun target(): Frame {
         if (isPunched) return punchFrame()
-        if (size == Size.Notifications) return frame(closedSizeOf(liveMods.firstOrNull()))
+        if (size == Size.Notifications || isAlertCard) return frame(closedSizeOf(liveMods.firstOrNull()))
         val frame = frame()
         if (!isRisen) return frame
         return frame.copy(top = -EDGE_OVER, height = appearance.compactHeight + EDGE_OVER)
@@ -601,7 +595,9 @@ class MainBubble {
 
     fun menuFrame() = frame(Size.Notifications)
 
-    val mainFace: Face get() = if (face == Face.Notifications) closedFaceOf(liveMods.firstOrNull()) else face
+    fun alertFrame() = frame(if (isAlertCard) size else Size.Alert)
+
+    val mainFace: Face get() = if (face == Face.Notifications || face == Face.Alert) closedFaceOf(liveMods.firstOrNull()) else face
 
     private fun frame(of: Size = size): Frame {
         val grab = appearance.grab
@@ -614,8 +610,8 @@ class MainBubble {
                 Frame(box.main, appearance.compactHeight, appearance.compactHeight / 2f, grab, box.mainX)
             }
             // Stopping at the screen edges left the rounded border showing along them; the glass runs past the edges so only its bottom corners are seen.
-            Size.Alert -> Frame(ALERT_WIDTH * ALERT_GROWTH, alertHeight() * ALERT_GROWTH, 24f, grab, 0f)
-            Size.Image -> Frame(ALERT_WIDTH, ALERT_IMAGE_HEIGHT, 24f, grab, 0f)
+            Size.Alert -> Frame(ALERT_WIDTH * ALERT_GROWTH, alertHeight() * ALERT_GROWTH, 24f, alertTop(), 0f)
+            Size.Image -> Frame(ALERT_WIDTH, ALERT_IMAGE_HEIGHT, 24f, alertTop(), 0f)
             Size.AlertCentre -> {
                 val tall = alertHeight()
                 Frame(ALERT_WIDTH, tall, CENTRE_RADIUS, grown + (Island.screenHeight - tall) / 2f - Island.screenHeight * CENTRE_LIFT, 0f)
@@ -628,6 +624,8 @@ class MainBubble {
             Size.Notifications -> Frame(GROWN_WIDTH, notificationsHeight, 26f, grown + notificationsDrop, 0f)
         }
     }
+
+    private fun alertTop() = appearance.grab + appearance.compactHeight + ALERT_BELOW
 
     val holdScale: Float get() = if (isHolding) HOLD_SCALE else 1f
 
@@ -773,7 +771,7 @@ class MainBubble {
         swapArrival = null
         /* An Alert shrank back into Main on the pill's own settle curve while the menu's cards narrowed, rose and squashed home as liquid; the Alert's silhouette goes home the same way and Main stands closed to take it. */
         if (!Island.isScreenDark && (size == Size.Alert || size == Size.AlertCentre || size == Size.Image)) {
-            val shown = target()
+            val shown = alertFrame()
             val left = Island.screenWidth / 2f + shown.shift - shown.width / 2f + drag.x
             val top = shown.top + drag.y
             homing = listOf(androidx.compose.ui.geometry.Rect(left, top, left + shown.width, top + shown.height))
@@ -890,9 +888,6 @@ class MainBubble {
         expandedGroup = null
         unfoldedApps = emptySet()
         arrival = null
-        pullJob?.cancel()
-        pulledApp = null
-        clusterPull = 0f
         isNotificationsPulled = false
         homing = emptyList()
         becomeExtended()
@@ -1194,7 +1189,7 @@ class MainBubble {
     }
 
     fun holds(x: Float, y: Float): Boolean {
-        val box = if (size == Size.Notifications) menuFrame() else target()
+        val box = if (size == Size.Notifications) menuFrame() else if (isAlertCard) alertFrame() else target()
         val left = Island.screenWidth / 2f + box.shift - box.width / 2f
         val bottom = if (size == Size.Notifications) maxOf(box.top + box.height, clearTop() - systemOffset()) else box.top + box.height
         return x >= left && x <= left + box.width && y >= box.top && y <= bottom
@@ -1249,10 +1244,7 @@ class MainBubble {
                     val across = abs(x - startX)
                     val vertical = abs(y - startY)
                     if (across > SCROLL_SLOP && across > vertical) scrollMode = ScrollMode.Across
-                    else if (vertical > SCROLL_SLOP && pressedCluster != null && (y > startY) == isPressedFolded && pullJob?.isActive != true) {
-                        scrollMode = ScrollMode.Pull
-                        beginClusterPull(pressedCluster!!, isPressedFolded, y)
-                    } else if (vertical > SCROLL_SLOP) {
+                    else if (vertical > SCROLL_SLOP) {
                         scrollMode = ScrollMode.Along
                         bounceJob?.cancel()
                         val held = notificationsOverscroll
@@ -1261,13 +1253,6 @@ class MainBubble {
                         lastScrollAt = SystemClock.uptimeMillis()
                         scrollVelocity.resetTracking()
                     }
-                }
-                if (scrollMode == ScrollMode.Pull) {
-                    hasMoved = true
-                    endHold()
-                    val travel = (y - pullFromY) / CLUSTER_PULL_SPAN
-                    clusterPull = ((if (isPullOpening) 0f else 1f) + travel).coerceIn(0f, 1f)
-                    return
                 }
                 if (scrollMode == ScrollMode.Along) {
                     hasMoved = true
@@ -1414,11 +1399,6 @@ class MainBubble {
     }
 
     private fun driftNotifications() {
-        pressedCluster = null
-        if (scrollMode == ScrollMode.Pull) {
-            settleClusterPull()
-            return
-        }
         if (scrollMode != ScrollMode.Along || size != Size.Notifications) return
         if (notificationsOverscroll != 0f) {
             scrollMode = ScrollMode.Undecided
@@ -1503,34 +1483,6 @@ class MainBubble {
         isAtEnd = false
         expandedGroup = if (expandedGroup == group.id) null else group.id
         if (expandedGroup == group.id) centreGroup(group.id)
-    }
-
-    fun pressCluster(app: String?, isFolded: Boolean) {
-        pressedCluster = app
-        isPressedFolded = isFolded
-    }
-
-    private fun beginClusterPull(app: String, isOpening: Boolean, y: Float) {
-        hasMoved = true
-        endHold()
-        isAtEnd = false
-        isPullOpening = isOpening
-        pullFromY = y
-        clusterPull = if (isOpening) 0f else 1f
-        pulledApp = app
-        if (isOpening) unfoldedApps = unfoldedApps + app
-    }
-
-    private fun settleClusterPull() {
-        scrollMode = ScrollMode.Undecided
-        val app = pulledApp ?: return
-        val isOpen = if (isPullOpening) clusterPull > CLUSTER_OPEN_AT else clusterPull > 1f - CLUSTER_OPEN_AT
-        if (isOpen == isPullOpening) Haptics.play(Haptic.Tap)
-        pullJob = Island.scope.launch {
-            animate(clusterPull, if (isOpen) 1f else 0f, animationSpec = tween(CLUSTER_SETTLE, easing = CLUSTER_EASE)) { value, _ -> clusterPull = value }
-            if (!isOpen) unfoldedApps = unfoldedApps - app
-            pulledApp = null
-        }
     }
 
     fun groupAction(group: NoticeGroup, action: Action) {
@@ -1633,6 +1585,7 @@ class MainBubble {
         const val ALERT_HEIGHT = 155f
         const val ALERT_IMAGE_HEIGHT = 190f
         const val ALERT_LINES = 4
+        const val ALERT_BELOW = 6f
         /* Mirrors ALERT_FLOOR, CENTRE_CEILING, PICTURE_CENTRE_CEILING, CENTRE_LIFT, ALERT_TAP_SLOP and ZONE_HEIGHT_PART in js/alert.js, and #alert-zone's width in pill.css. */
         const val ALERT_FLOOR = 88f
         const val CENTRE_CEILING = 0.6f
@@ -1672,10 +1625,6 @@ class MainBubble {
         const val GONE_GRACE = 900L
         const val NOTIFICATIONS_HOMING = 380L
         const val PULL_ROOM = 24f
-        private const val CLUSTER_PULL_SPAN = 150f
-        private const val CLUSTER_OPEN_AT = 0.3f
-        private const val CLUSTER_SETTLE = 260
-        private val CLUSTER_EASE = androidx.compose.animation.core.CubicBezierEasing(0.2f, 1f, 0.35f, 1f)
         private const val HOMING_FLOOR = 8f
         private const val HOMING_LIMIT = 6
         const val NOTIFICATIONS_TOP = 48f
@@ -1733,4 +1682,4 @@ class MainBubble {
     }
 }
 
-private enum class ScrollMode { Undecided, Along, Across, Pull }
+private enum class ScrollMode { Undecided, Along, Across }
