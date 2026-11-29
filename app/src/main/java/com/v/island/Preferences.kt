@@ -102,6 +102,20 @@ object Preferences {
     const val ICON_SIZE_MOBILE = "iconSizeMobile"
     const val ICON_SIZE_BATTERY = "iconSizeBattery"
 
+    // Mirrors GROUPS in tools/dashboard-layout/index.html: each Dashboard group's shift in dp, set live over adb.
+    const val SHIFT_STATS_X = "shiftStatsX"
+    const val SHIFT_STATS_Y = "shiftStatsY"
+    const val SHIFT_BATTERY_X = "shiftBatteryX"
+    const val SHIFT_BATTERY_Y = "shiftBatteryY"
+    const val SHIFT_CONNECTIONS_X = "shiftConnectionsX"
+    const val SHIFT_CONNECTIONS_Y = "shiftConnectionsY"
+    const val SHIFT_SLIDERS_X = "shiftSlidersX"
+    const val SHIFT_SLIDERS_Y = "shiftSlidersY"
+    const val SHIFT_NOW_X = "shiftNowX"
+    const val SHIFT_NOW_Y = "shiftNowY"
+    const val SHIFT_TOGGLES_X = "shiftTogglesX"
+    const val SHIFT_TOGGLES_Y = "shiftTogglesY"
+
     private const val STORE = "island"
 
     
@@ -168,7 +182,20 @@ object Preferences {
         ICON_SIZE_WIFI to 100,
         ICON_SIZE_ETHERNET to 100,
         ICON_SIZE_MOBILE to 100,
-        ICON_SIZE_BATTERY to 100
+        ICON_SIZE_BATTERY to 100,
+
+        SHIFT_STATS_X to 0,
+        SHIFT_STATS_Y to 0,
+        SHIFT_BATTERY_X to 0,
+        SHIFT_BATTERY_Y to 0,
+        SHIFT_CONNECTIONS_X to 0,
+        SHIFT_CONNECTIONS_Y to 0,
+        SHIFT_SLIDERS_X to 0,
+        SHIFT_SLIDERS_Y to 0,
+        SHIFT_NOW_X to 0,
+        SHIFT_NOW_Y to 0,
+        SHIFT_TOGGLES_X to 0,
+        SHIFT_TOGGLES_Y to 0,
     )
 
     /* Long-valued and deliberately outside `defaults`: that map is Int-only and asJson walks all of it, so a byte count listed there would be read back with getInt and throw. */

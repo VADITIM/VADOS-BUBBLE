@@ -1,0 +1,79 @@
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const { execFile } = require("child_process");
+
+const PORT = 4747;
+const ADB = process.env.ADB || "C:\\Users\\vn\\dependencies\\android-sdk\\platform-tools\\adb.exe";
+// Mirrors PREFERENCE_BROADCAST and PANEL_BROADCAST in BubbleService.kt.
+const PREFERENCE_BROADCAST = "com.v.island.SET_PREFERENCE";
+const PANEL_BROADCAST = "com.v.island.TOGGLE_STATUS_PANEL";
+
+function adb(argumentsList) {
+    return new Promise((resolve, reject) => {
+        execFile(ADB, argumentsList, { timeout: 8000 }, (error, output, errorOutput) => {
+            if (error) reject(new Error(errorOutput || error.message));
+            else resolve(output);
+        });
+    });
+}
+
+const pending = new Map();
+let isSending = false;
+
+async function flush() {
+    if (isSending) return;
+    isSending = true;
+    while (pending.size > 0) {
+        const [key, value] = pending.entries().next().value;
+        pending.delete(key);
+        try {
+            await adb(["shell", "am", "broadcast", "-a", PREFERENCE_BROADCAST, "--es", "key", key, "--ei", "value", String(value)]);
+        } catch (error) {
+            console.error(`${key}=${value}: ${error.message}`);
+        }
+    }
+    isSending = false;
+}
+
+async function readShifts() {
+    const xml = await adb(["shell", "run-as", "com.v.island", "cat", "shared_prefs/island.xml"]);
+    const shifts = {};
+    for (const match of xml.matchAll(/<int name="(shift\w+)" value="(-?\d+)"/g)) shifts[match[1]] = Number(match[2]);
+    return shifts;
+}
+
+function body(request) {
+    return new Promise((resolve) => {
+        let text = "";
+        request.on("data", (chunk) => (text += chunk));
+        request.on("end", () => resolve(text ? JSON.parse(text) : {}));
+    });
+}
+
+function reply(response, status, data) {
+    response.writeHead(status, { "Content-Type": "application/json" });
+    response.end(JSON.stringify(data));
+}
+
+http.createServer(async (request, response) => {
+    try {
+        if (request.method === "GET" && request.url === "/") {
+            response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+            response.end(fs.readFileSync(path.join(__dirname, "index.html")));
+        } else if (request.method === "GET" && request.url === "/shifts") {
+            reply(response, 200, await readShifts());
+        } else if (request.method === "POST" && request.url === "/set") {
+            const { key, value } = await body(request);
+            if (!/^shift\w+$/.test(key) || !Number.isInteger(value)) return reply(response, 400, { error: "bad key or value" });
+            pending.set(key, value);
+            flush();
+            reply(response, 200, { ok: true });
+        } else if (request.method === "POST" && request.url === "/dashboard") {
+            await adb(["shell", "am", "broadcast", "-a", PANEL_BROADCAST]);
+            reply(response, 200, { ok: true });
+        } else reply(response, 404, { error: "not found" });
+    } catch (error) {
+        reply(response, 500, { error: error.message });
+    }
+}).listen(PORT, "127.0.0.1", () => console.log(`Dashboard layout on http://localhost:${PORT}`));

@@ -2,10 +2,20 @@ package com.v.island.bubble
 
 import android.content.SharedPreferences
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import com.v.island.Preferences
 import com.v.island.vas.Faces
+
+enum class DashboardGroup(val xKey: String, val yKey: String) {
+    Stats(Preferences.SHIFT_STATS_X, Preferences.SHIFT_STATS_Y),
+    Battery(Preferences.SHIFT_BATTERY_X, Preferences.SHIFT_BATTERY_Y),
+    Connections(Preferences.SHIFT_CONNECTIONS_X, Preferences.SHIFT_CONNECTIONS_Y),
+    Sliders(Preferences.SHIFT_SLIDERS_X, Preferences.SHIFT_SLIDERS_Y),
+    Now(Preferences.SHIFT_NOW_X, Preferences.SHIFT_NOW_Y),
+    Toggles(Preferences.SHIFT_TOGGLES_X, Preferences.SHIFT_TOGGLES_Y),
+}
 
 @Immutable
 data class Appearance(
@@ -46,8 +56,11 @@ data class Appearance(
     val connectorsScale: Float = 1f,
     val hasDividers: Boolean = false,
     val statusIconScales: Map<StatusIcon, Float> = emptyMap(),
+    val dashboardShifts: Map<DashboardGroup, Offset> = emptyMap(),
 ) {
     fun iconScale(icon: StatusIcon): Float = statusIconScales[icon] ?: 1f
+
+    fun shift(group: DashboardGroup): Offset = dashboardShifts[group] ?: Offset.Zero
 
     companion object {
         /* Mirrors MELT_MAX in the retired js/state.js: the goo preference is a share of it. */
@@ -97,6 +110,7 @@ data class Appearance(
                 connectorsScale = scale(Preferences.FONT_SIZE_CONNECTORS),
                 hasDividers = value(Preferences.QUICK_DIVIDERS) != 0,
                 statusIconScales = StatusIcon.entries.associateWith { scale(it.sizeKey) },
+                dashboardShifts = DashboardGroup.entries.associateWith { Offset(value(it.xKey).toFloat(), value(it.yKey).toFloat()) },
             )
         }
     }

@@ -53,6 +53,8 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         private const val BLUR_PANES = 16
         const val PANEL_BROADCAST = "com.v.island.TOGGLE_STATUS_PANEL"
         const val NOTIFICATIONS_BROADCAST = "com.v.island.TOGGLE_NOTIFICATIONS"
+        // Mirrors the broadcast tools/dashboard-layout/server.js sends over adb.
+        const val PREFERENCE_BROADCAST = "com.v.island.SET_PREFERENCE"
 
         private const val BASE_FLAGS =
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -416,9 +418,16 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
             override fun onReceive(context: Context, intent: Intent) {
                 if (intent.action == PANEL_BROADCAST) toggleStatusPanel()
                 if (intent.action == NOTIFICATIONS_BROADCAST) toggleNotifications()
+                if (intent.action == PREFERENCE_BROADCAST) {
+                    val key = intent.getStringExtra("key") ?: return
+                    Preferences.set(preferences, key, intent.getIntExtra("value", Preferences.defaults[key] ?: return))
+                }
             }
         }.also {
-            registerReceiver(it, IntentFilter(PANEL_BROADCAST).apply { addAction(NOTIFICATIONS_BROADCAST) }, Context.RECEIVER_EXPORTED)
+            registerReceiver(it, IntentFilter(PANEL_BROADCAST).apply {
+                addAction(NOTIFICATIONS_BROADCAST)
+                addAction(PREFERENCE_BROADCAST)
+            }, Context.RECEIVER_EXPORTED)
         }
         reportLock()
     }

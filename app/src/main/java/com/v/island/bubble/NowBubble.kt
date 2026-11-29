@@ -96,10 +96,12 @@ class NowBubble {
         else -> RADIUS
     }
 
-    val restBottom: Float get() = if (stand.isInPanel) Island.dashboard.nowBottom else Island.screenHeight - BOTTOM
+    val restBottom: Float get() = if (stand.isInPanel) Island.dashboard.nowBottom + Island.appearance.shift(DashboardGroup.Now).y else Island.screenHeight - BOTTOM
+
+    val restShift: Float get() = if (stand.isInPanel) Island.appearance.shift(DashboardGroup.Now).x else 0f
 
     fun rest(): Rect {
-        val left = (Island.screenWidth - restWidth) / 2f
+        val left = (Island.screenWidth - restWidth) / 2f + restShift
         return Rect(left, restBottom - restHeight, left + restWidth, restBottom)
     }
 

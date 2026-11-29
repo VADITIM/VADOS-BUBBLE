@@ -480,6 +480,11 @@ private fun ModsToggle(dashboard: Dashboard, geometry: PanelGeometry) {
     }
 }
 
+private fun Modifier.shifted(group: DashboardGroup): Modifier = offset {
+    val shift = Island.appearance.shift(group)
+    IntOffset((shift.x * Island.density).roundToInt(), (shift.y * Island.density).roundToInt())
+}
+
 @Composable
 private fun QuickBubble(modifier: Modifier, shape: androidx.compose.ui.graphics.Shape = SquircleShape(24.dp), content: @Composable BoxScope.() -> Unit) {
     Box(
@@ -500,10 +505,10 @@ private fun StatsSection(dashboard: Dashboard, geometry: PanelGeometry, appearan
         verticalArrangement = Arrangement.spacedBy(Dashboard.GAP.dp),
     ) {
         Row(Modifier.fillMaxWidth().height((if (geometry.isWide) WIDE_BATTERY_TALL else VITALS_TALL).dp), horizontalArrangement = Arrangement.spacedBy(Dashboard.GAP.dp)) {
-            if (geometry.isWide) BatteryBubble(dashboard, geometry, appearance, Modifier.weight(1f).fillMaxHeight())
+            if (geometry.isWide) BatteryBubble(dashboard, geometry, appearance, Modifier.weight(1f).fillMaxHeight().shifted(DashboardGroup.Battery))
             else {
                 VitalsBubble(dashboard, geometry, appearance, Modifier.weight(1f).fillMaxHeight())
-                BatteryBubble(dashboard, geometry, appearance, Modifier.width(SIDE_WIDE.dp).fillMaxHeight())
+                BatteryBubble(dashboard, geometry, appearance, Modifier.width(SIDE_WIDE.dp).fillMaxHeight().shifted(DashboardGroup.Battery))
             }
         }
         WeatherLine(dashboard, appearance)
@@ -570,6 +575,7 @@ private fun VitalsBubble(dashboard: Dashboard, geometry: PanelGeometry, appearan
     val vitals = dashboard.vitals
     QuickBubble(
         modifier
+            .shifted(DashboardGroup.Stats)
             .pop(dashboard, geometry.vitalsCentre, geometry.height, PopKind.Top)
             .control(dashboard, "vitals", 0.97f, onHold = { dashboard.openSettings("vitals") }) { dashboard.openSettings("vitals") },
     ) {
@@ -933,8 +939,8 @@ private fun SystemSection(dashboard: Dashboard, geometry: PanelGeometry, appeara
     ) {
         val gridScale = if (geometry.isWide) WIDE_GRID_SCALE else GRID_SCALE
         Column(
-            (if (geometry.isWide) Modifier.padding(start = ((gridScale - 1f) * geometry.gridWide / 2f).dp, end = ((gridScale - 1f) * geometry.gridWide / 2f + WIDE_GRID_SHIFT - Dashboard.GAP).dp).width(geometry.gridWide.dp)
-            else Modifier.weight(1f))
+            (if (geometry.isWide) Modifier.shifted(DashboardGroup.Connections).padding(start = ((gridScale - 1f) * geometry.gridWide / 2f).dp, end = ((gridScale - 1f) * geometry.gridWide / 2f + WIDE_GRID_SHIFT - Dashboard.GAP).dp).width(geometry.gridWide.dp)
+            else Modifier.weight(1f).shifted(DashboardGroup.Connections))
                 .fillMaxHeight()
                 .graphicsLayer {
                     scaleX = gridScale
@@ -951,6 +957,7 @@ private fun SystemSection(dashboard: Dashboard, geometry: PanelGeometry, appeara
         }
         Box(
             Modifier
+                .shifted(DashboardGroup.Sliders)
                 .padding(end = LEVELS_INSET.dp)
                 .requiredSize(LEVELS_WIDE.dp, LEVELS_TALL.dp)
                 .graphicsLayer { translationY = lift.value * density },
@@ -1330,6 +1337,7 @@ private fun KnobRow(dashboard: Dashboard, geometry: PanelGeometry, appearance: A
     Box(
         Modifier
             .offset { IntOffset(0, (geometry.knobTop * Island.density).roundToInt()) }
+            .shifted(DashboardGroup.Toggles)
             .then(if (geometry.isWide) Modifier.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithContent {
                 val room = WIDE_KNOB_ROOM.dp.toPx()
                 val fade = (WIDE_KNOB_FADE.dp.toPx() / size.width).coerceIn(0f, 0.5f)

@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dashboard-layout",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["tools/dashboard-layout/server.js"],
+      "port": 4747
+    }
+  ]
+}

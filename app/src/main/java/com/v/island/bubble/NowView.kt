@@ -93,7 +93,7 @@ fun NowView(now: NowBubble) {
         val shapeWide = wide + (ball - wide) * share
         val shapeTall = tall + (ball - tall) * share
         val scale = now.poseScale * press.value
-        val centreX = Island.screenWidth / 2f + now.poseX
+        val centreX = Island.screenWidth / 2f + now.restShift + now.poseX
         val centreY = bottom.value - tall / 2f + now.poseY
         val corner = radius.value + (ball / 2f - radius.value) * share
         return Rect(centreX - shapeWide * scale / 2f, centreY - shapeTall * scale / 2f, centreX + shapeWide * scale / 2f, centreY + shapeTall * scale / 2f) to corner * scale
