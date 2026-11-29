@@ -506,6 +506,170 @@ Folded from `BUBBLE/Improvements.md` in the VADOS Gallery vault. All of it lands
 - [ ] **V9. Curves, fonts and icons fitted to the S25's screen bounds.** Corner radii matched to the display's own rounded corners and cutout. Marked "for later" in the braindump. Opus.
 - [ ] **V10. Emulator verification on Windows.** The braindump asks for every ported feature to be run on a Windows emulator and checked for faulty animations, glitches, crashes and bugs. An `s25` AVD already exists (`~/.android/avd/s25.avd`, SDK under `dependencies/android-sdk`). An emulator has no accessibility overlay above a Samsung status bar, no punch hole and no One UI blur, so it can catch crashes and layout but not the liquid or the blur; the phone stays the check for those.
 
+## Phase W — phone feedback (2026-11-29)
+
+Reported from the phone on 0.8.0, traced to the code before being written down. Several reports
+share one cause and are one item here; each item names which reports it absorbs. Sessions run in
+order: bugs, then behaviour, then visual polish. **⚑** marks an item that needs a design decision
+from the user before work starts; the questions are at the end of this phase.
+
+### W·1 — bugs: Main's circle, the battery, the Clock (one session)
+
+- [ ] **W1. Main's punch-hole circle: fixed at Y 6, always ringing the cutout, never over a live
+      mod.** Absorbs three reports: the circle's Y follows the settings, its border vanishes under
+      some settings, and Main shrinks to a circle while a mod (media) runs. **Cause:** one frame,
+      `MainBubble.punchFrame()` (and its copy in `frame()` for a lent `Size.Idle`), takes its side
+      from `appearance.compactHeight * TORCH_LANDING` (0.8) and its top from `appearance.grab`, so
+      a height under 25 makes a circle narrower than the 20dp cutout (`HOLE_WIDTH`) and the border
+      sits under the hole; and `target()` returns `punchFrame()` for `Size.Notifications` without
+      the `liveMods.isEmpty()` test `isPunched` already applies to the Dashboard. Fix: one circle
+      frame with a fixed top of 6 and a side that always clears `HOLE_WIDTH` plus the border,
+      shared by `punchFrame` and the lent Idle; a live mod keeps its pill while the menu is open.
+      This reverses the recorded choice in the comment above `target()` ("Main always shrinks to
+      the punch hole") — update that and `decisions.md`. W7 (Alert) reuses this frame, and W8 must leave it untouched by the settings.
+      `MainBubble.kt` (`punchFrame`, `frame`, `target`, `lentSide`), `MainBubbleView.kt`
+      (`isPunch`, `faceShown`). Contracts: state, motion, window (the Main touch pad is derived
+      from `target()`), blur. Opus.
+- [ ] **W2. Charging stops showing at full charge.** **Cause:** `BatteryWatch.read` sets
+      `isPlugged` from `EXTRA_PLUGGED` alone, so a phone at 100% on the cable still reads as
+      charging everywhere `Charge.isPlugged` is read: the status battery's bolt and green
+      (`Bubbles.kt` `MiniBattery`, `StatusBubble.chargeColour`), the Dashboard battery's border,
+      bolt and charge bubbles (`DashboardView.kt` `BatteryBubble`), the time-to-full. Fixed at
+      the source: charging is plugged *and* `EXTRA_STATUS` not `BATTERY_STATUS_FULL`, so every
+      reader follows. `BatteryWatch.kt`. Contracts: state. Sonnet.
+- [ ] **W3. ⚑ The Clock does not move when the Dashboard opens.** **Cause:**
+      `ClockBubble.target()` returns a `Dashboard.CORNER_*` frame while `isCornered`
+      (`CORNER_INSET` 10 top and left, `CORNER_TALL` 34, `CORNER_RADIUS` 15) instead of its
+      resting frame (`appearance.grab`, `compactHeight`, `CLOCK_LEFT`), so it shifts down and
+      right and grows. `StatusBubble.target()` corners the same way. Fix: the Clock keeps its
+      resting frame; only its content changes (the seconds, `Bubbles.kt` clock face).
+      `ClockBubble.kt`, `Dashboard.kt` (corner constants), `DashboardView.kt` (anything laid out
+      against the cornered Clock). Contracts: state, motion, window (the Clock's region).
+      Decision: Status too, or the Clock alone? Sonnet.
+
+### W·2 — bug: system notifications listed twice (one session)
+
+- [ ] **W4. One row per system notification; the timer counts down.** Absorbs: charging listed
+      once on its own and once as Samsung's "More notifications", and a running timer listed
+      twice. **Cause, probable:** `IslandNotificationListener.shade()` admits
+      `belongsInList(it) || isSystemEntry(it)`, and `isSystemEntry` has none of the group
+      handling `belongsInList` has — a summary (`FLAG_GROUP_SUMMARY`) whose children are also
+      active is listed beside them, which is exactly a group posted by `android`/SystemUI or an
+      ongoing clock-app group. Confirm first by logging each `shade()` entry's key, `groupKey`
+      and flags on the phone. Fix in `isSystemEntry` (drop a summary with children), then any
+      remaining duplicate by `groupKey`. The timer row is drawn from the generic `describe()`,
+      which carries no end time; route a timer through `TimerWatch.describe` (its `endsAt`) and
+      draw the remaining time ticking in the system pill (`Bubbles.kt` system rows).
+      `IslandNotificationListener.kt`, `TimerWatch.kt`, `Bubbles.kt`, `Models.kt` (`Notice`).
+      Contracts: state. Sonnet.
+
+### W·3 — behaviour: Notifications menu gestures (one session)
+
+- [ ] **W5. ⚑ Row and group gestures: tap opens, swipe down shows actions, groups follow the
+      finger.** Absorbs five reports: the group pull lags then jumps; tap opens a notification at
+      once; swipe down reveals its quick actions; tap on a group expands it; remove the
+      swipe-right pull-down; swipes only trigger past a threshold near the row's vertical centre.
+      **Cause:** one touch is read twice — `NotificationsFace.kt` `NotificationRow`'s
+      `pointerInput` (tap → `bubble.toggleGroup` expand, hold → `openGroup`, across →
+      trash, any vertical move past `SWIPE_SLOP` 10 → scroll) and `MainBubble.onMove`'s
+      `ScrollMode` (Across / Pull / Along past `SCROLL_SLOP` 8) — so the two decide on different
+      slops and neither knows where in the row the finger is. The pull is not live because
+      `clusterPull` is a single 0–1 share of a fixed `CLUSTER_PULL_SPAN` 150, staggered per row
+      (`unfolded()`, `PULL_STAGGER` 0.15 capped at 0.5) and never tied to the rows' real heights,
+      so rows lag the finger, then `settleClusterPull` animates the rest on `CLUSTER_SETTLE`
+      while `hidden` changes under the row and the stack edges (`stackOut`) reset — the jump.
+      Fix: one gesture decider per row; the pull moves each hidden row by the finger's distance
+      against the summed row heights, both directions, settling from the velocity; tap = open
+      (`openGroup`) for a single row and expand for a group; swipe down on a row = actions
+      (replaces tap-to-expand, `expandedGroup`); the axis is decided only once the finger
+      passes a band around the row's vertical centre. `NotificationsFace.kt` (`NotificationRow`),
+      `MainBubble.kt` (`onMove` Notifications branch, `beginClusterPull`, `settleClusterPull`,
+      `toggleGroup`, `openGroup`, `pressCluster`). Contracts: state, motion, window (touch). Opus.
+- [ ] **W6. "Open link" in a notification's expanded actions.** **Cause:** nothing reads links;
+      `IslandNotificationListener.describe()` sends title, text and lines only. Find the first
+      URL in the title, text, big text and messages (`Patterns.WEB_URL`), send it as `link`, and
+      add an "Open link" pill beside the actions (`NotificationsFace.kt`, the `isExpanded`
+      `PillButton` row) that opens it with `ACTION_VIEW` and closes the menu.
+      `IslandNotificationListener.kt`, `Models.kt` (`Notice`), `NotificationsFace.kt`,
+      `MainBubble.kt` (an `openLink` beside `groupAction`). Contracts: state. After W5, since
+      W5 moves where the actions appear. Sonnet.
+
+### W·4 — behaviour: the Alert enters like the menu (one session)
+
+- [ ] **W7. ⚑ Alert as its own card under the status bar, Main a circle behind it.** Today the
+      Alert *is* Main: `MainBubble.onNotice` sets `size = Size.Alert` and `frame()` grows Main's
+      own glass to `ALERT_WIDTH * ALERT_GROWTH` at `grab`. The ask: Main plays the menu's purge
+      (its sweep to a bare dot, `MainBubbleView.kt` `isPunch`/`faceShown`), the Alert is a card
+      at the very top just under the status bar, dropping out of Main as the menu's cards do
+      (`NotificationsFace.kt` drop `Blob`), and Main stays a circle (W1's frame) unless a mod is
+      live. That moves the Alert out of Main's frame into a card of its own: `MainBubble.kt`
+      (`onNotice`, `frame` `Size.Alert`/`Size.Image`, `alertBand`, `onAlertDown/Move/Up`,
+      `dismissAlert`), `MainBubbleView.kt`, `Bubbles.kt` (where the Alert face is drawn),
+      `Island.kt` (`showDarkAlert` stays centred). Contracts: state, motion, window (the Alert
+      band and touch pad), blur. After W1. Opus.
+
+### W·5 — behaviour: settings split, lock-screen media swipes (one session)
+
+- [ ] **W8. ⚑ Settings: Y, width and height per bubble — Main, and Status/Clock — and no X.**
+      **Cause:** one set of keys drives every bubble: `Preferences.WIDTH`, `HEIGHT`,
+      `VERTICAL_OFFSET` → `Appearance.compactWidth`, `compactHeight`, `grab`, read by
+      `MainBubble.frame`, `ClockBubble.target` and `StatusBubble.target` alike, and
+      `HORIZONTAL_OFFSET` moves the whole canvas window (`BubbleService.horizontalOffset`,
+      three `canvasParams.x` writes). Split into Main and side keys with their own
+      `Appearance` fields, delete `HORIZONTAL_OFFSET` and `horizontalOffset()`, and replace the
+      four `Axis` sliders in `panel.html` (`horizontalOffsetDp`…`heightDp`) with two groups.
+      Status and Clock size their width to their content today (`contentWidth + 9.6`,
+      `timeWidth`), so their width setting needs a meaning. `Preferences.kt`, `Appearance.kt`,
+      `BubbleService.kt`, `ClockBubble.kt`, `StatusBubble.kt`, `MainBubble.kt`,
+      `assets/panel.html`. Contracts: window (canvas x), mirrored constant (panel keys ↔
+      `Preferences`), state. Sonnet.
+- [ ] **W9. Lock Now media swipes animate like the expanded player.** **Cause:** the live
+      swipe — art following the finger, `SkipArrow`, `PlayPauseMark`, art sinking with the pull
+      — is `PlayerSwipe`, private to `Panels.kt`; the lock Now bubble reads the same gestures in
+      `NowBubble.swipe` only on release, firing the control and a `flashMark`. Lift
+      `PlayerSwipe` and its marks out of `Panels.kt` and drive them from the lock Now bubble's
+      touch stream (`NowView.kt`), keeping `NowBubble.swipe`'s outcomes. `Panels.kt`,
+      `NowBubble.kt`, `NowView.kt`. Contracts: motion. Opus.
+
+### W·6 — visual polish: Dashboard, status bar, notification header (one session)
+
+- [ ] **W10. ⚑ Dashboard colours: connection toggles and their ring in the inverse accent;
+      white borders on the bottom knobs.** `DashboardView.kt` `ModeButton`: the glyph is
+      `appearance.accent` when on and the text ring (`Ring`) is `Palette.toggles[name]`. `Knob`:
+      a 2dp ring in `Palette.toggles[name]` over a 1dp `Palette.border` — the ring becomes white.
+      `DashboardView.kt`. Contracts: none beyond the look. Sonnet.
+- [ ] **W11. Status icons: off-white ink and the Wi-Fi glyph optically centred.** Every status
+      ink is pure `Color.White`: `Bubbles.kt` `StatusSlotContent` (`ink`), `StatusSlotView`
+      (the reading), `MiniBattery` (outline and cap), `StatusSlot.Mark`'s default tint in
+      `StatusBubble.kt` — to one soft off-white (`Palette.textBright` #F0F0F0 unless the user
+      picks another). The Wi-Fi glyphs (`Glyphs.wifi`, `wifiGood`, `wifiFair`, `wifiWeak`,
+      `wifiAlert`, `wifiOff`) draw in about y 5–21 of their 24 box, so they sit low; lift them
+      a few px in the glyph's own box, which also moves the Dashboard's wifi toggle
+      (`modeGlyph`), so check it there. `Bubbles.kt`, `StatusBubble.kt`, `Glyphs.kt`.
+      Contracts: none beyond the look. Sonnet.
+- [ ] **W12. ⚑ Notification header: app name 90%, time 10%.** `NotificationsFace.kt`
+      `NotificationRow` header row: `RevealLabel` (already a `FadingLine`, fading not
+      ellipsised) at `weight(1f, fill = false)`, then the count chip, a spacer, the `+hidden`
+      chip and `agoText`. Becomes the name at 90% with its fade over its last 5%, and the age
+      right-aligned in the last 10%. The count and `+N` chips have no place in that split.
+      `NotificationsFace.kt`, `Type.kt` (`FadingLine` fade length). Contracts: none beyond the
+      look. Sonnet.
+
+### Open questions for Phase W
+
+1. **W5 — "tap again to close should not work"**: does tapping an open group leave it open (no
+   close by tap at all), or is closing by tap currently broken and should work?
+2. **W7 — the Alert's circle**: is it the same Y 6 circle as W1, or a different retract?
+3. **W5 — "remove the swipe-right pull-down"**: which gesture is it? Today a sideways swipe on a
+   row arms the trash on either side, and a vertical drag on a folded group pulls it open.
+4. **W5 — swipe down on a folded group**: actions or the pull that unfolds it? Both are a
+   downward drag.
+5. **W3 — Status**: does Status keep its Dashboard corner, or stay put like the Clock?
+6. **W8 — Status/Clock width**: a fixed width, or a minimum their content can grow past?
+7. **W10 — "inverse of the accent"**: the accent's complement (RGB inverted), or the two
+   colours swapped (glyph in the toggle's own colour, ring in the accent)?
+8. **W12 — the count and +N chips**: dropped, or moved (into the 10%, or beside the icon)?
+
 ## Content marking
 
 Added 2026-08-28.
