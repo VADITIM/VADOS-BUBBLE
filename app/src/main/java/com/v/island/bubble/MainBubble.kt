@@ -118,6 +118,8 @@ class MainBubble {
     val systemBounds = HashMap<String, androidx.compose.ui.geometry.Rect>()
     var homing by mutableStateOf(emptyList<androidx.compose.ui.geometry.Rect>())
     var homingRound by mutableIntStateOf(0)
+    var isHomingFlung by mutableStateOf(false)
+        private set
         private set
 
     private var satelliteSide by mutableIntStateOf(1)
@@ -322,6 +324,16 @@ class MainBubble {
             androidx.compose.animation.core.animate(0f, 1f, animationSpec = androidx.compose.animation.core.tween(LAND_MILLISECONDS, easing = androidx.compose.animation.core.LinearEasing)) { step, _ ->
                 landing = if (step < 0.25f) LAND_SWELL * BUMP_RISE.transform(step / 0.25f)
                 else LAND_SWELL * (1f - com.v.island.vas.Curves.bubble.transform((step - 0.25f) / 0.75f))
+            }
+            landing = 0f
+        }
+    }
+
+    fun absorb() {
+        Island.scope.launch(androidx.compose.ui.platform.AndroidUiDispatcher.Main) {
+            androidx.compose.animation.core.animate(0f, 1f, animationSpec = androidx.compose.animation.core.tween(ABSORB_MILLISECONDS, easing = androidx.compose.animation.core.LinearEasing)) { step, _ ->
+                landing = if (step < ABSORB_HIT) -ABSORB_DIP * com.v.island.vas.Curves.powerTwoOut.transform(step / ABSORB_HIT)
+                else -ABSORB_DIP * (1f - com.v.island.vas.Curves.bubble.transform((step - ABSORB_HIT) / (1f - ABSORB_HIT)))
             }
             landing = 0f
         }
@@ -776,6 +788,7 @@ class MainBubble {
             val left = Island.screenWidth / 2f + shown.shift - shown.width / 2f + drag.x
             val top = shown.top + drag.y
             homing = listOf(androidx.compose.ui.geometry.Rect(left, top, left + shown.width, top + shown.height))
+            isHomingFlung = hasDismissed && Island.isTouchDown
             homingRound++
         }
         if (Island.isScreenDark) Island.sleepDark()
@@ -784,6 +797,7 @@ class MainBubble {
         if (size == Size.Notifications) {
             notificationsClosedAt = SystemClock.uptimeMillis()
             val menu = menuFrame()
+            isHomingFlung = false
             homing = rowBounds.values.filter { it.height > HOMING_FLOOR && it.top < menu.top + menu.height }.sortedBy { it.top }.take(HOMING_LIMIT) + systemBounds.values.sortedBy { it.top }
             homingRound++
         }
@@ -1669,6 +1683,9 @@ class MainBubble {
         const val TORCH_FLIGHT = 420
         const val LAND_SWELL = 0.1f
         const val LAND_MILLISECONDS = 460
+        const val ABSORB_MILLISECONDS = 260
+        const val ABSORB_DIP = 0.08f
+        const val ABSORB_HIT = 0.3f
         const val TORCH_OFF_GAP = 14f
         const val TORCH_SWIPE_STEP = 36f
         const val TRANSFER_YIELD_POP = 150L

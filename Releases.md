@@ -2,11 +2,11 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
-## 0.8: Compose (0.8.0 – 0.8.6)
+## 0.8: Compose (0.8.0 – 0.8.7)
 
 - **Native rebuild:** the bubble, Dashboard, Notifications menu, player and mods now run in Jetpack Compose instead of the WebView canvas; `compose` is the main branch. Notifications groups drag open with stacked layers, Dashboard sliders merge into a screen-centred hold, connection buttons rotate-pop, the clock's seconds are tightened, Main covers the punch hole while it bounces home, and the player's timeline wipes in beside a popping equalizer.
 - **Main's circle (0.8.1):** the punch-hole circle is a fixed ring around the camera at Y 6 that no longer follows the size or Y settings, and a live mod keeps its pill while the Notifications menu is open.
-- **Phase W (0.8.2 – 0.8.6):** the Alert is its own card dropped out of Main at the menu's top row, Main growing back after it, and a live mod's pill bouncing as it shoots the Alert or the menu out; under the Dashboard Status's readings turn out before its actions pop in; one row per system notification with a ticking timer, row taps, swipe-down actions, a finger-following group pull, "Open link" and a name/time header; separate Main and side-bubble placement settings without an X offset; charging stops at full; off-white status ink and lifted Wi-Fi glyphs; the Now bubble swipes like the player; swapped Dashboard toggle colours.
+- **Phase W (0.8.2 – 0.8.7):** the Alert is its own card dropped out of Main at the menu's top row, Main growing back after it, and a live mod's pill bouncing as it shoots the Alert or the menu out, and a swiped-away Alert shooting faster and deeper into Main; under the Dashboard Status's readings turn out before its actions pop in; one row per system notification with a ticking timer, row taps, swipe-down actions, a finger-following group pull, "Open link" and a name/time header; separate Main and side-bubble placement settings without an X offset; charging stops at full; off-white status ink and lifted Wi-Fi glyphs; the Now bubble swipes like the player; swapped Dashboard toggle colours.
 
 ## 0.7: One UI 9 (0.7.0 – 0.7.2)
 

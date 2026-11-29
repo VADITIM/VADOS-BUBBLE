@@ -192,26 +192,30 @@ fun NotificationsHoming(bubble: MainBubble) {
 private fun HomingPill(bubble: MainBubble, card: Rect, index: Int, isLast: Boolean) {
     val travel = remember { Animatable(0f) }
     val isSystem = remember { bubble.systemBounds.values.any { it == card } }
+    /* A swiped-away Alert drifted home on the same slow, held flight as a timed-out one, so the swipe's throw died under the finger; it shoots on at once, faster, and sinks deeper into Main, which takes the hit with a quick dip. */
+    val isFlung = remember { bubble.isHomingFlung }
     LaunchedEffect(Unit) {
         delay(index * HOMING_STAGGER)
-        travel.animateTo(1f, tween(HOMING_MILLISECONDS, easing = androidx.compose.animation.core.LinearEasing))
+        travel.animateTo(1f, tween(if (isFlung) FLUNG_MILLISECONDS else HOMING_MILLISECONDS, easing = androidx.compose.animation.core.LinearEasing))
         if (isLast) {
-            bubble.land()
+            if (isFlung) bubble.absorb() else bubble.land()
             bubble.homing = emptyList()
         }
     }
     if (travel.value >= 1f) return
     Blob(Island.liquid) {
-        val progress = ((travel.value - HOMING_HOLD) / (1f - HOMING_HOLD)).coerceIn(0f, 1f)
+        val hold = if (isFlung) 0f else HOMING_HOLD
+        val progress = ((travel.value - hold) / (1f - hold)).coerceIn(0f, 1f)
         val pill = bubble.target()
         /* A system notice narrowed across the whole flight, so it stayed wide most of the way home; it snaps narrow first and travels as a small pill. */
         val narrow = Curves.powerTwoOut.transform(if (isSystem) (progress / SYSTEM_NARROW_SHARE).coerceAtMost(1f) else progress)
-        val rise = Curves.sweep.transform(progress)
-        val squash = Curves.powerTwoIn.transform(progress)
-        val wide = card.width + (pill.width - card.width) * narrow
-        val tall = card.height + (pill.height - card.height) * squash
+        val rise = (if (isFlung) Curves.powerTwoOut else Curves.sweep).transform(progress)
+        val squash = (if (isFlung) Curves.powerTwoOut else Curves.powerTwoIn).transform(progress)
+        val sink = if (isFlung) FLUNG_SINK else 1f
+        val wide = card.width + (pill.width * sink - card.width) * narrow
+        val tall = card.height + (pill.height * sink - card.height) * squash
         val x = card.center.x + (Island.screenWidth / 2f + pill.shift - card.center.x) * rise
-        val y = card.center.y + (pill.top + pill.height / 2f - card.center.y) * rise
+        val y = card.center.y + (pill.top + pill.height * (if (isFlung) FLUNG_DEPTH else 0.5f) - card.center.y) * rise
         val density = Island.density
         BlobShape(Rect((x - wide / 2f) * density, (y - tall / 2f) * density, (x + wide / 2f) * density, (y + tall / 2f) * density), minOf(tall / 2f, 22f) * density, bubble.border())
     }
@@ -796,6 +800,9 @@ private const val MENU_FADE = 110
 private const val HOMING_STAGGER = 20L
 private const val HOMING_MILLISECONDS = 280
 private const val HOMING_HOLD = 0.1f
+private const val FLUNG_MILLISECONDS = 190
+private const val FLUNG_SINK = 0.6f
+private const val FLUNG_DEPTH = 0.3f
 private const val SYSTEM_NARROW_SHARE = 0.3f
 private const val MENU_DROP = 420
 private const val STACK_INSET = 16f
