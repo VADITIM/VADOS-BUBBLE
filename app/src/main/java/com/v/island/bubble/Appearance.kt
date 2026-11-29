@@ -59,6 +59,7 @@ data class Appearance(
     val hasDividers: Boolean = false,
     val statusIconScales: Map<StatusIcon, Float> = emptyMap(),
     val dashboardShifts: Map<DashboardGroup, Offset> = emptyMap(),
+    val togglesClosedY: Float = 99f,
 ) {
     fun iconScale(icon: StatusIcon): Float = statusIconScales[icon] ?: 1f
 
@@ -113,6 +114,7 @@ data class Appearance(
                 hasDividers = value(Preferences.QUICK_DIVIDERS) != 0,
                 statusIconScales = StatusIcon.entries.associateWith { scale(it.sizeKey) },
                 dashboardShifts = DashboardGroup.entries.associateWith { Offset(value(it.xKey).toFloat(), value(it.yKey).toFloat()) },
+                togglesClosedY = value(Preferences.SHIFT_TOGGLES_CLOSED_Y).toFloat(),
             )
         }
     }

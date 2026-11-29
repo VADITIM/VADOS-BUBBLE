@@ -1334,10 +1334,17 @@ private fun Level(
 @Composable
 private fun KnobRow(dashboard: Dashboard, geometry: PanelGeometry, appearance: Appearance) {
     val windowWide = geometry.knobWide
+    val now = Island.now
+    val isNowExpanded = now.isInPanel && now.isExpanded && Island.media != null
+    val togglesX = Island.appearance.shift(DashboardGroup.Toggles).x
+    val togglesY = animateFloatAsState(
+        if (isNowExpanded) Island.appearance.shift(DashboardGroup.Toggles).y else Island.appearance.togglesClosedY,
+        tween(NowBubble.GROW, easing = Curves.bubble),
+        label = "togglesY",
+    )
     Box(
         Modifier
-            .offset { IntOffset(0, (geometry.knobTop * Island.density).roundToInt()) }
-            .shifted(DashboardGroup.Toggles)
+            .offset { IntOffset((togglesX * Island.density).roundToInt(), ((geometry.knobTop + togglesY.value) * Island.density).roundToInt()) }
             .then(if (geometry.isWide) Modifier.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithContent {
                 val room = WIDE_KNOB_ROOM.dp.toPx()
                 val fade = (WIDE_KNOB_FADE.dp.toPx() / size.width).coerceIn(0f, 0.5f)

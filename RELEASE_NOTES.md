@@ -1,4 +1,8 @@
-# 0.8.10
+# 0.8.11
+
+- **Dashboard toggles:** the toggle row stands at -119 while the Now pill is expanded and at 99 while it is closed, each its own layout value.
+
+## 0.8.10
 
 - **Dashboard layout:** Stats, Battery, the weather line, the data used, connection buttons, sliders, the Now pill and the toggle row can each be shifted live from `tools/dashboard-layout` over adb; scrolling over a value steps it.
 

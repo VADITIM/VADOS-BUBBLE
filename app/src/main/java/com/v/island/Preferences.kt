@@ -119,6 +119,7 @@ object Preferences {
     const val SHIFT_NOW_Y = "shiftNowY"
     const val SHIFT_TOGGLES_X = "shiftTogglesX"
     const val SHIFT_TOGGLES_Y = "shiftTogglesY"
+    const val SHIFT_TOGGLES_CLOSED_Y = "shiftTogglesClosedY"
 
     private const val STORE = "island"
 
@@ -203,7 +204,8 @@ object Preferences {
         SHIFT_NOW_X to 0,
         SHIFT_NOW_Y to 0,
         SHIFT_TOGGLES_X to 0,
-        SHIFT_TOGGLES_Y to 0,
+        SHIFT_TOGGLES_Y to -119,
+        SHIFT_TOGGLES_CLOSED_Y to 99,
     )
 
     /* Long-valued and deliberately outside `defaults`: that map is Int-only and asJson walks all of it, so a byte count listed there would be read back with getInt and throw. */
