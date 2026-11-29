@@ -524,7 +524,7 @@ private fun StatsSection(dashboard: Dashboard, geometry: PanelGeometry, appearan
 
 @Composable
 private fun TransferRow(dashboard: Dashboard, geometry: PanelGeometry, appearance: Appearance, modifier: Modifier) {
-    Row(modifier.height(TRANSFER_TALL.dp), horizontalArrangement = Arrangement.spacedBy(Dashboard.GAP.dp)) {
+    Row(modifier.shifted(DashboardGroup.Data).height(TRANSFER_TALL.dp), horizontalArrangement = Arrangement.spacedBy(Dashboard.GAP.dp)) {
         TransferStrip(dashboard, appearance, Modifier.weight(1f).fillMaxHeight())
         if (Island.connectivity?.isUsb == true) UsbBubble(dashboard, geometry, appearance, Modifier.width(SIDE_WIDE.dp).fillMaxHeight())
     }
@@ -550,7 +550,7 @@ private fun WeatherLine(dashboard: Dashboard, appearance: Appearance) {
     val weather = dashboard.weather
     val accent = LocalAccent.current
     Row(
-        Modifier.fillMaxWidth().height(WEATHER_TALL.dp).graphicsLayer { alpha = shown },
+        Modifier.fillMaxWidth().height(WEATHER_TALL.dp).shifted(DashboardGroup.Weather).graphicsLayer { alpha = shown },
         horizontalArrangement = Arrangement.spacedBy(7.2.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {

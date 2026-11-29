@@ -11,6 +11,8 @@ import com.v.island.vas.Faces
 enum class DashboardGroup(val xKey: String, val yKey: String) {
     Stats(Preferences.SHIFT_STATS_X, Preferences.SHIFT_STATS_Y),
     Battery(Preferences.SHIFT_BATTERY_X, Preferences.SHIFT_BATTERY_Y),
+    Weather(Preferences.SHIFT_WEATHER_X, Preferences.SHIFT_WEATHER_Y),
+    Data(Preferences.SHIFT_DATA_X, Preferences.SHIFT_DATA_Y),
     Connections(Preferences.SHIFT_CONNECTIONS_X, Preferences.SHIFT_CONNECTIONS_Y),
     Sliders(Preferences.SHIFT_SLIDERS_X, Preferences.SHIFT_SLIDERS_Y),
     Now(Preferences.SHIFT_NOW_X, Preferences.SHIFT_NOW_Y),

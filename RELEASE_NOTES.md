@@ -1,6 +1,6 @@
-# 0.8.9
+# 0.8.10
 
-- **Dashboard layout:** Stats, Battery, connection buttons, sliders, the Now pill and the toggle row can each be shifted live from `tools/dashboard-layout` over adb.
+- **Dashboard layout:** Stats, Battery, the weather line, the data used, connection buttons, sliders, the Now pill and the toggle row can each be shifted live from `tools/dashboard-layout` over adb; scrolling over a value steps it.
 
 ## 0.8.8
 

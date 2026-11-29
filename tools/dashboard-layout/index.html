@@ -34,12 +34,14 @@
     <button id="reload">Read from phone</button>
 </header>
 <div class="grid" id="grid"></div>
-<p class="hint">Values are dp offsets from each group's built-in place; the phone updates on every change. Arrow keys move the focused group by 1, Shift + arrow by 10.</p>
+<p class="hint">Values are dp offsets from each group's built-in place; the phone updates on every change. Scroll over a value to raise or lower it (up is +1, Shift + scroll is 10); arrow keys move the focused group by 1, Shift + arrow by 10.</p>
 <script>
     // Mirrors the SHIFT_* keys in Preferences.kt.
     const GROUPS = [
         ["Stats", "shiftStats"],
         ["Battery", "shiftBattery"],
+        ["Weather", "shiftWeather"],
+        ["Data used", "shiftData"],
         ["Connection buttons", "shiftConnections"],
         ["Sliders", "shiftSliders"],
         ["Now pill", "shiftNow"],
@@ -87,6 +89,10 @@
             if (Number.isInteger(value)) send(key, value);
         });
         const step = (direction) => (event) => setValue(key, (parseInt(input.value, 10) || 0) + direction * (event.shiftKey ? 10 : 1));
+        input.addEventListener("wheel", (event) => {
+            event.preventDefault();
+            setValue(key, (parseInt(input.value, 10) || 0) + (event.deltaY < 0 ? 1 : -1) * (event.shiftKey ? 10 : 1));
+        }, { passive: false });
         less.addEventListener("click", step(-1));
         more.addEventListener("click", step(1));
         row.append(name, less, input, more);

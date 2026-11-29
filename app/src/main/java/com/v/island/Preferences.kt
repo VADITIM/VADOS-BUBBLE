@@ -107,6 +107,10 @@ object Preferences {
     const val SHIFT_STATS_Y = "shiftStatsY"
     const val SHIFT_BATTERY_X = "shiftBatteryX"
     const val SHIFT_BATTERY_Y = "shiftBatteryY"
+    const val SHIFT_WEATHER_X = "shiftWeatherX"
+    const val SHIFT_WEATHER_Y = "shiftWeatherY"
+    const val SHIFT_DATA_X = "shiftDataX"
+    const val SHIFT_DATA_Y = "shiftDataY"
     const val SHIFT_CONNECTIONS_X = "shiftConnectionsX"
     const val SHIFT_CONNECTIONS_Y = "shiftConnectionsY"
     const val SHIFT_SLIDERS_X = "shiftSlidersX"
@@ -188,6 +192,10 @@ object Preferences {
         SHIFT_STATS_Y to 0,
         SHIFT_BATTERY_X to 0,
         SHIFT_BATTERY_Y to 0,
+        SHIFT_WEATHER_X to 0,
+        SHIFT_WEATHER_Y to 0,
+        SHIFT_DATA_X to 0,
+        SHIFT_DATA_Y to 0,
         SHIFT_CONNECTIONS_X to 0,
         SHIFT_CONNECTIONS_Y to 0,
         SHIFT_SLIDERS_X to 0,
