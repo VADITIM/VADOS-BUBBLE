@@ -28,7 +28,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import com.v.island.ShizukuShell
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.v.island.vas.Palette
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.max
@@ -237,15 +242,50 @@ fun Avatar(call: Call?, accent: Color, diameter: Float) {
 @Composable
 fun CallFace(appearance: Appearance) {
     val call = Island.call
-    val now = rememberNow(1000)
     val arrival = rememberArrival(Mod.Call)
-    ModRow(appearance, 6.4f) {
+    val padding = (appearance.compactHeight - glyphSize(appearance)) / 2f
+    ModRow(appearance, padding) {
         Box(Modifier.travelled(arrival)) { Avatar(call, call?.accent ?: appearance.accent, glyphSize(appearance)) }
-        BasicText(
-            clockReading(now - (call?.since ?: now)),
-            Modifier.popped(arrival),
-            style = type(0.62f, Palette.textBright, appearance.mainFont, appearance.mainScale, spacing = 0.02f),
-        )
+        VoiceWave(call?.accent ?: appearance.accent, Modifier.size(glyphSize(appearance).dp).popped(arrival))
+    }
+}
+
+@Composable
+fun VoiceWave(accent: Color, modifier: Modifier = Modifier) {
+    var frame by remember { mutableLongStateOf(0L) }
+    val heard = remember { floatArrayOf(0f) }
+    val energy = remember { FloatArray(EQUALIZER_BARS) }
+    DisposableEffect(Unit) {
+        ShizukuShell.listenToVoice(true)
+        onDispose { ShizukuShell.listenToVoice(false) }
+    }
+    LaunchedEffect(Island.isStageHidden) {
+        if (Island.isStageHidden) return@LaunchedEffect
+        while (true) {
+            heard[0] = withContext(Dispatchers.IO) { ShizukuShell.voiceLevel() }
+            withFrameMillis { frame = it }
+        }
+    }
+    Canvas(modifier) {
+        val now = frame.toFloat()
+        val middle = size.height / 2f
+        val step = size.width / EQUALIZER_BARS
+        val thickness = max(2f, step * 0.62f)
+        val dot = max(2f, thickness * 0.7f)
+        for (index in 0 until EQUALIZER_BARS) {
+            val centre = 1f - abs(index - (EQUALIZER_BARS - 1) / 2f) / EQUALIZER_BARS
+            val wobble = 0.6f + 0.4f * sin(now / (90f + index * 23f) + index * 1.7f)
+            val wanted = heard[0] * centre * wobble
+            energy[index] += (wanted - energy[index]) * if (wanted > energy[index]) 0.5f else 0.16f
+            val x = index * step + (step - thickness) / 2f
+            val reach = dot / 2f + max(0f, energy[index] * (middle - 2f) - dot / 2f)
+            drawRoundRect(
+                accent,
+                topLeft = Offset(x, middle - reach),
+                size = Size(thickness, reach * 2f),
+                cornerRadius = CornerRadius(min(thickness / 2f, reach) * 0.6f),
+            )
+        }
     }
 }
 

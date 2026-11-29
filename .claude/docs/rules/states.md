@@ -86,7 +86,7 @@ A mod is something that is simply true for as long as it is true, and it belongs
 |---|---|---|---|
 | **Media** | `playing` / `player` | A song playing. | built |
 | **Clock** | `timing` / `timer` | The clock app's running timer. | built |
-| **Call** | `calling` | A connected call. No Extended view of its own — tapping opens the call in its app. | built |
+| **Call** | `calling` | A connected call: the caller's avatar and, where a timer used to count, a five-bar wave in the call's accent that moves only while the user's own microphone hears them, and rests as dots in silence. The level is read through Shizuku's shell service, because an app's own capture is handed silence while a call holds the microphone. No Extended view of its own — tapping opens the call in its app. | built |
 | **Battery** | Status' own announcement | Charging, running low, nearly out. **Not a mod**: it is the Status bubble's announcement, because that is the bubble already carrying the charge — and it is not the row's, because a charge level taking the bubble away from a song for four seconds is the one thing this arrangement exists to prevent. | built |
 | **Torch** | Clock's own | The flashlight. Lives in the clock bubble, not in the Main row, and has no closed face: while the light burns the bubble stands open at its panel. | built |
 | **Recording** | Clock's own | Screen or voice recording. Clock bubble, whole pill red, white content: it is the one state on this bar that has to be readable from the corner of the eye, and a coloured icon is not. Tap pauses and resumes, hold opens its panel — elapsed, and the button that ends it. | built |

@@ -1,4 +1,8 @@
-# 0.8.17
+# 0.8.18
+
+- **Call mod:** the elapsed time is gone; a soundwave stands in its place and moves only while you speak (your microphone, read through Shizuku).
+
+## 0.8.17
 
 - **Dashboard Now pill:** the icon flies from and to where Main's own leading glyph stands, not Main's centre; the pill's body stays visible around it on the way home; the arrival no longer hangs before the snap.
 

@@ -9,7 +9,78 @@ import java.io.BufferedReader
 
 
 
-class ShellService : IShellService.Stub() {
+class ShellService() : IShellService.Stub() {
+
+    private var hostContext: android.content.Context? = null
+
+    constructor(context: android.content.Context) : this() {
+        hostContext = context
+    }
+
+    @Volatile private var voice = 0f
+    @Volatile private var isListening = false
+    private var listener: Thread? = null
+
+    /* An app's own AudioRecord is handed silence while a call holds the microphone; shell holds CAPTURE_AUDIO_OUTPUT, which is what lets a capture run beside the call's, so the call bubble's voice level is read here. */
+    @Synchronized
+    override fun listenToVoice(isOn: Boolean) {
+        isListening = isOn
+        if (!isOn || listener?.isAlive == true) return
+        listener = Thread(::captureVoice, "voice").also { it.start() }
+    }
+
+    override fun voiceLevel(): Float = voice
+
+    private fun captureVoice() {
+        val record = runCatching {
+            android.media.AudioRecord.Builder()
+                .setContext(shellContext())
+                .setAudioSource(android.media.MediaRecorder.AudioSource.MIC)
+                .setAudioFormat(
+                    android.media.AudioFormat.Builder()
+                        .setSampleRate(VOICE_RATE)
+                        .setChannelMask(android.media.AudioFormat.CHANNEL_IN_MONO)
+                        .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                        .build()
+                )
+                .setBufferSizeInBytes(VOICE_WINDOW * 8)
+                .build()
+        }.getOrElse {
+            Log.w(TAG, "voice capture: ${it.reason()}")
+            return
+        }
+        val samples = ShortArray(VOICE_WINDOW)
+        try {
+            record.startRecording()
+            while (isListening) {
+                val read = record.read(samples, 0, samples.size)
+                if (read <= 0) break
+                var sum = 0.0
+                for (index in 0 until read) sum += samples[index].toDouble() * samples[index]
+                val decibels = 10.0 * kotlin.math.log10(sum / read / (32768.0 * 32768.0) + 1e-12)
+                voice = ((decibels - VOICE_FLOOR) / (VOICE_CEILING - VOICE_FLOOR)).toFloat().coerceIn(0f, 1f)
+            }
+        } catch (error: Throwable) {
+            Log.w(TAG, "voice capture: ${error.reason()}")
+        } finally {
+            voice = 0f
+            runCatching { record.stop() }
+            record.release()
+        }
+    }
+
+    private fun shellContext(): android.content.Context {
+        val base = hostContext ?: Class.forName("android.app.ActivityThread").let { thread ->
+            val current = thread.getMethod("currentActivityThread").invoke(null) ?: thread.getMethod("systemMain").invoke(null)
+            thread.getMethod("getSystemContext").invoke(current) as android.content.Context
+        }
+        return object : android.content.ContextWrapper(base) {
+            override fun getPackageName() = SHELL_PACKAGE
+            override fun getOpPackageName() = SHELL_PACKAGE
+            override fun getAttributionSource(): android.content.AttributionSource =
+                android.content.AttributionSource.Builder(android.os.Process.myUid()).setPackageName(SHELL_PACKAGE).build()
+        }
+    }
 
     override fun execute(command: String): String {
         val process = ProcessBuilder("sh", "-c", command)
@@ -189,5 +260,9 @@ class ShellService : IShellService.Stub() {
         const val AP_STATE_POLL_MILLISECONDS = 100L
         const val RESULT_LISTENER = "android.net.IIntResultListener"
         const val TAG = "IslandBubble"
+        const val VOICE_RATE = 16000
+        const val VOICE_WINDOW = 512
+        const val VOICE_FLOOR = -52.0
+        const val VOICE_CEILING = -14.0
     }
 }
