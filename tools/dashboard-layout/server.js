@@ -8,6 +8,10 @@ const ADB = process.env.ADB || "C:\\Users\\vn\\dependencies\\android-sdk\\platfo
 // Mirrors PREFERENCE_BROADCAST and PANEL_BROADCAST in BubbleService.kt.
 const PREFERENCE_BROADCAST = "com.v.island.SET_PREFERENCE";
 const PANEL_BROADCAST = "com.v.island.TOGGLE_STATUS_PANEL";
+// Mirrors LAYOUT_BROADCAST and LAYOUT_FILE in BubbleService.kt.
+const LAYOUT_BROADCAST = "com.v.island.DUMP_LAYOUT";
+const LAYOUT_FILE = "layout.json";
+const LAYOUT_WAIT = 250;
 
 function adb(argumentsList) {
     return new Promise((resolve, reject) => {
@@ -43,6 +47,12 @@ async function readShifts() {
     return shifts;
 }
 
+async function readLayout() {
+    await adb(["shell", "am", "broadcast", "-a", LAYOUT_BROADCAST]);
+    await new Promise((resolve) => setTimeout(resolve, LAYOUT_WAIT));
+    return JSON.parse(await adb(["shell", "run-as", "com.v.island", "cat", `files/${LAYOUT_FILE}`]));
+}
+
 function body(request) {
     return new Promise((resolve) => {
         let text = "";
@@ -63,6 +73,8 @@ http.createServer(async (request, response) => {
             response.end(fs.readFileSync(path.join(__dirname, "index.html")));
         } else if (request.method === "GET" && request.url === "/shifts") {
             reply(response, 200, await readShifts());
+        } else if (request.method === "GET" && request.url === "/layout") {
+            reply(response, 200, await readLayout());
         } else if (request.method === "POST" && request.url === "/set") {
             const { key, value } = await body(request);
             if (!/^(shift|size)\w+$/.test(key) || !Number.isInteger(value)) return reply(response, 400, { error: "bad key or value" });

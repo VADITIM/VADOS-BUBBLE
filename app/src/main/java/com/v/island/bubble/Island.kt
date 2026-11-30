@@ -11,7 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancel
 
-enum class Region { Shield, Dashboard, Now, Main, Menu, Torch, TorchOff, Clock, Status, Clear, System, Alert, Card }
+enum class Region { Cover, Shield, Dashboard, Now, Main, Menu, Torch, TorchOff, Clock, Status, Clear, System, Alert, Card }
 
 @androidx.compose.runtime.Immutable
 class DarkAlert(val appName: String, val title: String, val text: String, val accent: androidx.compose.ui.graphics.Color, val generation: Int, val isAppending: Boolean, val revealKey: Int)
@@ -29,7 +29,6 @@ interface HostActions {
     fun requestVitals()
     fun requestWeather()
     fun readBatteryExact(): Double
-    fun readDataToday(): String
     fun transferAction(index: Int)
     fun readNotifications(): List<Notice>
     fun dismissNotification(key: String)
@@ -60,6 +59,8 @@ object Island {
     var isLandscape by mutableStateOf(false)
     var isStageHidden by mutableStateOf(false)
     var isLocked by mutableStateOf(false)
+    var isCovered by mutableStateOf(false)
+    var onEscape: () -> Unit = {}
 
     var unread by mutableStateOf(0)
     var media by mutableStateOf<Media?>(null)

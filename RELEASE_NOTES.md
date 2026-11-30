@@ -1,4 +1,38 @@
-# 0.8.19
+# 0.8.26
+
+- **Lock cover:** the fingerprint unlocks through it (the sensor's square is left to Samsung). The escape keeps the cover away until you unlock or the screen goes off. A clock rises in with the date and weather under it, and your notifications drop out of Main above the sensor with every gesture of the Notifications menu; on unlock they fly home into Main and the wallpaper fades.
+
+## 0.8.25
+
+- **Lock cover:** while the phone is locked, your lock wallpaper covers Samsung's lock screen and takes every touch; the fingerprint unlocks as before. Tap the invisible bottom-left corner to drop the cover and use Samsung's lock screen (PIN, pattern, shortcuts) until the screen goes off. A call, an alarm or the camera over the lock screen is not covered.
+
+## 0.8.24
+
+- **Dashboard:** the faint V/AS mark at the foot is gone.
+- **Dashboard Now pill:** swiping past the last tab turns over to the first, and back.
+
+## 0.8.23
+
+- **Dashboard toggles:** follow any expanded Now pill, not only the player, and have their own heights while a call adds its slider (expanded -106, closed -87; without a call -122 and -96), all four set from the layout page.
+- **Main:** when its leading mod leaves (closed, or flown into the Now pill), the next mod travels in from its satellite instead of appearing.
+- **Dashboard Now pill:** going home to a satellite, the satellite pops in with a bounce and Main stays still; every leave flies home on a curve, bowed the way you swiped.
+
+## 0.8.22
+
+- **Dashboard:** opening it makes Main swell and settle the way it does for the Notifications menu, unless its only mod flew down into the Now pill.
+- **Dashboard Now pill:** flies to and from Main more slowly.
+
+## 0.8.21
+
+- **Dashboard:** Main no longer rises to the top edge while the Dashboard is open.
+- **Dashboard Now pill:** the tab dots sit under the pill instead of inside it.
+- **Dashboard layout tool:** shows the phone with every group in its real place; drag a group to move it, the phone following live.
+
+## 0.8.20
+
+- **Settings:** a Mod width slider under Main sets how much wider Main grows while a mod is live (default 40).
+
+## 0.8.19
 
 - **Dashboard Now pill:** when media was a satellite beside another mod, the pill flies from and back to that satellite's place instead of Main's; on landing it disappears at once instead of fading.
 - **Dashboard Now pill tabs:** a tab change pinches the pill towards its middle again. A tap expands any tab like the player: the alarm shows when it rings, the day and the date; uptime shows running apps, the share of time awake and time asleep; the moon shows its age and the next full and new moon.

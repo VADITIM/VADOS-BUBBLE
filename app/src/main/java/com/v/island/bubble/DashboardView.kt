@@ -408,7 +408,6 @@ fun DashboardPanel(dashboard: Dashboard) {
             if (!geometry.isWide) Divider(dashboard, geometry.secondDivider, geometry.width, appearance)
             KnobRow(dashboard, geometry, appearance)
             ModsToggle(dashboard, geometry)
-            Mark(dashboard, geometry)
         }
     }
 }
@@ -456,14 +455,6 @@ private fun WideDivider(dashboard: Dashboard, geometry: PanelGeometry, appearanc
 }
 
 @Composable
-private fun Mark(dashboard: Dashboard, geometry: PanelGeometry) {
-    val shown = appearing(dashboard, 220, isSoloSensitive = false)
-    Box(Modifier.size(geometry.width.dp, geometry.height.dp).padding(bottom = 4.dp).graphicsLayer { alpha = shown }, contentAlignment = Alignment.BottomCenter) {
-        BasicText("V/AS", style = type(0.55f, Color.White.copy(alpha = 0.07f), Faces.mono, spacing = 0.11f))
-    }
-}
-
-@Composable
 private fun ModsToggle(dashboard: Dashboard, geometry: PanelGeometry) {
     val bubble = Island.bubble
     val isCleared = bubble.clearedMods.isNotEmpty()
@@ -499,6 +490,12 @@ private fun Modifier.below(gap: Float): Modifier = layout { measurable, constrai
 private fun Modifier.shifted(group: DashboardGroup): Modifier = offset {
     val shift = Island.appearance.shift(group)
     IntOffset((shift.x * Island.density).roundToInt(), (shift.y * Island.density).roundToInt())
+}.recorded(group)
+
+private fun Modifier.recorded(group: DashboardGroup): Modifier = onGloballyPositioned { coordinates ->
+    val bounds = coordinates.boundsInRoot()
+    val density = Island.density
+    Island.dashboard.groupBounds[group] = Rect(bounds.left / density, bounds.top / density, bounds.right / density, bounds.bottom / density)
 }
 
 @Composable
@@ -576,7 +573,7 @@ private fun WeatherLine(dashboard: Dashboard, appearance: Appearance) {
         horizontalArrangement = Arrangement.spacedBy(7.2.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val style = type(0.78f, Color.White, Faces.clashMedium, appearance.statsScale, spacing = 0.0156f, lineHeight = 1.2f)
+        val style = type(0.66f, Color.White, Faces.mono, appearance.statsScale, lineHeight = 1f)
         HeldReveal(dashboard, if (weather == null) "--°C" else if (weather.condition.isEmpty()) "${weather.celsius.roundToInt()}°C" else "${weather.celsius.roundToInt()}°C · ${weather.condition}", style, accent, isGlyphFirst = false) {
             GlyphIcon(
                 when (weather?.sky) {
@@ -810,11 +807,7 @@ private fun TransferStrip(dashboard: Dashboard, appearance: Appearance, modifier
         verticalArrangement = Arrangement.spacedBy(4.8.dp, Alignment.CenterVertically),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.2.dp)) {
-            if (transfer == null) {
-                HeldReveal(dashboard, dashboard.dataToday, mono, accent, isGlyphFirst = true) {
-                    GlyphIcon(Glyphs.dataToday, Color.White, Modifier.size(15.dp))
-                }
-            } else {
+            if (transfer != null) {
                 GlyphIcon(if (isDone) Glyphs.transferDone else if (transfer.isUpload) Glyphs.upload else Glyphs.download, Color.White, Modifier.size(15.dp))
                 BasicText(if (isDone) "Done" else "${(share * 100f).roundToInt()}%", style = mono)
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
@@ -1325,16 +1318,24 @@ private fun Level(
 private fun KnobRow(dashboard: Dashboard, geometry: PanelGeometry, appearance: Appearance) {
     val windowWide = geometry.knobWide
     val now = Island.now
-    val isNowExpanded = now.isInPanel && now.isExpanded && Island.media != null
+    /* The toggles took their expanded height only with media playing, so an expanded alarm, uptime or moon tab left them at the closed height; any expanded Now pill counts, and a call's extra slider has heights of its own. */
+    val isNowExpanded = now.isInPanel && now.isExpanded
+    val isCall = dashboard.toggles.isCall
     val togglesX = Island.appearance.shift(DashboardGroup.Toggles).x
     val togglesY = animateFloatAsState(
-        if (isNowExpanded) Island.appearance.shift(DashboardGroup.Toggles).y else Island.appearance.togglesClosedY,
+        when {
+            isCall && isNowExpanded -> Island.appearance.togglesCallY
+            isCall -> Island.appearance.togglesCallClosedY
+            isNowExpanded -> Island.appearance.shift(DashboardGroup.Toggles).y
+            else -> Island.appearance.togglesClosedY
+        },
         tween(NowBubble.GROW, easing = Curves.bubble),
         label = "togglesY",
     )
     Box(
         Modifier
             .offset { IntOffset((togglesX * Island.density).roundToInt(), ((geometry.knobTop + togglesY.value) * Island.density).roundToInt()) }
+            .recorded(DashboardGroup.Toggles)
             .then(if (geometry.isWide) Modifier.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithContent {
                 val room = WIDE_KNOB_ROOM.dp.toPx()
                 val fade = (WIDE_KNOB_FADE.dp.toPx() / size.width).coerceIn(0f, 0.5f)

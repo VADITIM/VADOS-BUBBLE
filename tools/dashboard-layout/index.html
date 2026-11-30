@@ -24,6 +24,17 @@
     input:focus { outline: none; border-color: var(--accent); }
     .reset { padding: 2px 10px; font-size: 11px; }
     p.hint { color: var(--muted); font-size: 12px; margin-top: 18px; }
+    main { display: flex; gap: 24px; align-items: flex-start; }
+    main > .side { flex: 1; min-width: 0; }
+    .phone { position: sticky; top: 20px; flex: none; padding: 12px; border: 2px solid var(--edge); border-radius: 44px; background: #050505; }
+    .screen { position: relative; overflow: hidden; border-radius: 32px; background: radial-gradient(120% 70% at 50% 0%, #1b1b1f, #070708); touch-action: none; }
+    .screen.closed::after { content: "Open the Dashboard, then Read from phone"; position: absolute; inset: auto 0 45% 0; text-align: center; color: var(--muted); font-size: 12px; }
+    .hole { position: absolute; width: 11px; height: 11px; border-radius: 50%; background: #000; border: 1px solid var(--edge); transform: translateX(-50%); }
+    .box { position: absolute; border: 1px solid var(--muted); border-radius: 12px; background: rgba(236, 236, 236, 0.06); color: var(--ink); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; display: grid; place-items: center; cursor: grab; user-select: none; }
+    .box:hover { border-color: var(--ink); background: rgba(236, 236, 236, 0.12); }
+    .box.picked { border-color: var(--accent); background: rgba(91, 253, 91, 0.12); color: var(--accent); }
+    .box.dragging { cursor: grabbing; }
+    .readout { margin-top: 10px; text-align: center; color: var(--muted); font-size: 12px; min-height: 17px; }
 </style>
 </head>
 <body>
@@ -33,8 +44,16 @@
     <button id="toggle">Open / close Dashboard</button>
     <button id="reload">Read from phone</button>
 </header>
+<main>
+<section class="phone">
+    <div class="screen" id="screen"></div>
+    <div class="readout" id="readout">drag a group</div>
+</section>
+<div class="side">
 <div class="grid" id="grid"></div>
-<p class="hint">Battery size adds dp to the pill's width and height; it grows left and down. Toggle buttons have two Y values: Y↑ while the Now pill is expanded, Y↓ while it is compact or absent. Values are dp offsets from each group's built-in place; the phone updates on every change. Scroll over a value to raise or lower it (up is +1, Shift + scroll is 10); arrow keys move the focused group by 1, Shift + arrow by 10.</p>
+<p class="hint">Drag any group on the phone to move it; the phone follows while you drag, and the boxes are re-read from it when you let go. The Toggle buttons move the height that stands now: Y↑ while the Now pill is expanded, Y↓ otherwise, and the "call" pair while a call adds its slider. Battery size adds dp to the pill's width and height; it grows left and down. Values are dp offsets from each group's built-in place; the phone updates on every change. Scroll over a value to raise or lower it (up is +1, Shift + scroll is 10); arrow keys move the focused group by 1, Shift + arrow by 10.</p>
+</div>
+</main>
 <script>
     // Mirrors the SHIFT_* keys in Preferences.kt.
     const GROUPS = [
@@ -51,7 +70,7 @@
         ["Battery size", "sizeBattery"],
     ];
     // Mirrors the non-zero shift defaults in Preferences.kt.
-    const DEFAULTS = { shiftTogglesY: -119, shiftTogglesClosedY: 99 };
+    const DEFAULTS = { shiftTogglesY: -122, shiftTogglesClosedY: -96, shiftTogglesCallY: -106, shiftTogglesCallClosedY: -87 };
     const statusLine = document.getElementById("status");
     const inputs = {};
 
@@ -73,6 +92,8 @@
     function setValue(key, value) {
         inputs[key].value = value;
         send(key, value);
+        placeBoxes();
+        refreshLater();
     }
 
     function axisRow(label, key) {
@@ -91,7 +112,10 @@
         inputs[key] = input;
         input.addEventListener("input", () => {
             const value = parseInt(input.value, 10);
-            if (Number.isInteger(value)) send(key, value);
+            if (!Number.isInteger(value)) return;
+            send(key, value);
+            placeBoxes();
+            refreshLater();
         });
         const step = (direction) => (event) => setValue(key, (parseInt(input.value, 10) || 0) + direction * (event.shiftKey ? 10 : 1));
         input.addEventListener("wheel", (event) => {
@@ -105,6 +129,7 @@
     }
 
     const grid = document.getElementById("grid");
+    const cardsByPrefix = {};
     const cards = [
         ...GROUPS.map(([title, prefix]) => [title, prefix, [["X", "X"], ["Y", "Y"]], { ArrowLeft: ["X", -1], ArrowRight: ["X", 1], ArrowUp: ["Y", -1], ArrowDown: ["Y", 1] }]),
         ...SIZES.map(([title, prefix]) => [title, prefix, [["W", "Width"], ["H", "Height"]], { ArrowLeft: ["Width", -1], ArrowRight: ["Width", 1], ArrowUp: ["Height", 1], ArrowDown: ["Height", -1] }]),
@@ -112,6 +137,7 @@
     for (const [title, prefix, axes, moves] of cards) {
         const card = document.createElement("section");
         card.className = "group";
+        cardsByPrefix[prefix] = card;
         card.tabIndex = 0;
         const heading = document.createElement("h2");
         heading.textContent = title;
@@ -125,7 +151,7 @@
         card.append(heading, ...axes.map(([label, suffix]) => axisRow(label, prefix + suffix)));
         if (prefix === "shiftToggles") {
             card.lastChild.firstChild.textContent = "Y↑";
-            card.append(axisRow("Y↓", "shiftTogglesClosedY"));
+            card.append(axisRow("Y↓", "shiftTogglesClosedY"), axisRow("Y↑ call", "shiftTogglesCallY"), axisRow("Y↓ call", "shiftTogglesCallClosedY"));
         }
         card.addEventListener("keydown", (event) => {
             const move = moves[event.key];
@@ -137,6 +163,118 @@
         grid.append(card);
     }
 
+    // Mirrors DashboardGroup in Appearance.kt: the boxes BubbleService.dumpLayout reports, by name.
+    const PREFIXES = { Battery: "shiftBattery", Weather: "shiftWeather", Data: "shiftData", Connections: "shiftConnections", Sliders: "shiftSliders", Now: "shiftNow", Toggles: "shiftToggles" };
+    const NAMES = { Battery: "Battery", Weather: "Weather", Data: "Data used", Connections: "Connections", Sliders: "Sliders", Now: "Now pill", Toggles: "Toggles" };
+    const PHONE_WIDE = 340;
+    const REFRESH_WAIT = 800;
+    const screen = document.getElementById("screen");
+    const readout = document.getElementById("readout");
+    const boxes = {};
+    let layout = null;
+    let bases = {};
+    let scale = 1;
+    let refreshTimer = 0;
+    let isDragging = false;
+
+    const valueOf = (key) => parseInt(inputs[key].value, 10) || 0;
+    const xKeyOf = (group) => PREFIXES[group] + "X";
+    const yKeyOf = (group) => group !== "Toggles" ? PREFIXES[group] + "Y"
+        : "shiftToggles" + (layout.isCall ? "Call" : "") + (layout.isNowExpanded ? "" : "Closed") + "Y";
+
+    function refreshLater() {
+        clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(() => { if (!isDragging) loadLayout(); }, REFRESH_WAIT);
+    }
+
+    function placeBoxes() {
+        if (!layout) return;
+        for (const group in boxes) {
+            const [left, top, right, bottom] = bases[group];
+            const box = boxes[group];
+            box.style.left = `${(left + valueOf(xKeyOf(group))) * scale}px`;
+            box.style.top = `${(top + valueOf(yKeyOf(group))) * scale}px`;
+            box.style.width = `${(right - left) * scale}px`;
+            box.style.height = `${(bottom - top) * scale}px`;
+        }
+    }
+
+    function pick(group) {
+        for (const name in boxes) boxes[name].classList.toggle("picked", name === group);
+        cardsByPrefix[PREFIXES[group]]?.focus({ preventScroll: true });
+        readout.textContent = `${NAMES[group]}  x ${valueOf(xKeyOf(group))}  y ${valueOf(yKeyOf(group))}`;
+    }
+
+    function drawPhone() {
+        scale = PHONE_WIDE / layout.width;
+        screen.style.width = `${PHONE_WIDE}px`;
+        screen.style.height = `${layout.height * scale}px`;
+        screen.classList.toggle("closed", !layout.isOpen);
+        screen.replaceChildren();
+        const hole = document.createElement("div");
+        hole.className = "hole";
+        hole.style.left = "50%";
+        hole.style.top = `${10 * scale}px`;
+        screen.append(hole);
+        for (const name in boxes) delete boxes[name];
+        bases = {};
+        const groups = Object.entries(layout.groups).filter(([group]) => PREFIXES[group]);
+        groups.sort(([, first], [, second]) => (second[2] - second[0]) * (second[3] - second[1]) - (first[2] - first[0]) * (first[3] - first[1]));
+        for (const [group, [left, top, right, bottom]] of groups) {
+            const x = valueOf(xKeyOf(group));
+            const y = valueOf(yKeyOf(group));
+            bases[group] = [left - x, top - y, right - x, bottom - y];
+            const box = document.createElement("div");
+            box.className = "box";
+            box.textContent = NAMES[group];
+            box.addEventListener("pointerdown", (event) => drag(event, group, box));
+            boxes[group] = box;
+            screen.append(box);
+        }
+        placeBoxes();
+    }
+
+    function drag(event, group, box) {
+        event.preventDefault();
+        box.setPointerCapture(event.pointerId);
+        isDragging = true;
+        box.classList.add("dragging");
+        pick(group);
+        const startX = event.clientX;
+        const startY = event.clientY;
+        const fromX = valueOf(xKeyOf(group));
+        const fromY = valueOf(yKeyOf(group));
+        const move = (moved) => {
+            const x = fromX + Math.round((moved.clientX - startX) / scale);
+            const y = fromY + Math.round((moved.clientY - startY) / scale);
+            if (x !== valueOf(xKeyOf(group))) { inputs[xKeyOf(group)].value = x; send(xKeyOf(group), x); }
+            if (y !== valueOf(yKeyOf(group))) { inputs[yKeyOf(group)].value = y; send(yKeyOf(group), y); }
+            placeBoxes();
+            pick(group);
+        };
+        const end = () => {
+            box.removeEventListener("pointermove", move);
+            box.classList.remove("dragging");
+            isDragging = false;
+            refreshLater();
+        };
+        box.addEventListener("pointermove", move);
+        box.addEventListener("pointerup", end, { once: true });
+        box.addEventListener("pointercancel", end, { once: true });
+    }
+
+    async function loadLayout() {
+        try {
+            const response = await fetch("/layout");
+            const reading = await response.json();
+            if (!response.ok) throw new Error(reading.error);
+            layout = reading;
+            drawPhone();
+        } catch (error) {
+            report(error.message, true);
+        }
+    }
+
     async function load() {
         try {
             const response = await fetch("/shifts");
@@ -144,6 +282,7 @@
             if (!response.ok) throw new Error(shifts.error);
             for (const key in inputs) inputs[key].value = shifts[key] ?? DEFAULTS[key] ?? 0;
             report("connected to the phone");
+            await loadLayout();
         } catch (error) {
             report(error.message, true);
         }
@@ -153,6 +292,7 @@
     document.getElementById("toggle").addEventListener("click", async () => {
         const response = await fetch("/dashboard", { method: "POST" });
         report(response.ok ? "Dashboard toggled" : (await response.json()).error, !response.ok);
+        setTimeout(loadLayout, REFRESH_WAIT);
     });
     load();
 </script>

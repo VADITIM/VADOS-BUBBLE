@@ -59,7 +59,9 @@ fun MainBubbleView(bubble: MainBubble) {
         previous[0] = bubble.size
     }
     /* A live mod's pill stood still while the Alert card or the menu rows dropped out of it, so they seemed to come from nowhere; it swells and settles as it shoots them out. */
-    val isShooting = (bubble.size == Size.Notifications || bubble.isAlertCard) && bubble.liveMods.isNotEmpty()
+    /* Opening the Dashboard left a mod that stays in Main standing still while the panel dropped out of it; it swells and settles the same way, unless its only mod flew down into the Now pill. */
+    bubble.noteLeader()
+    val isShooting = (bubble.size == Size.Notifications || bubble.isAlertCard || bubble.size.isClosed && Island.dashboard.isOpen) && bubble.liveMods.isNotEmpty()
     LaunchedEffect(isShooting) { if (isShooting) bubble.land() }
     /* A grown box collapsing on the 1.7 overshoot undershot the closed pill and slammed back, and the reach curve home still bounced too hard, so every return home rides the gentler settle curve; opening had no bounce at all on the grow curve, and the Clock's 1.7 overshoot was a little too much, so it takes a 1.5 one. */
     /* Main shrank to the punch hole on the open curve with its face still drawn, and the first drop sat over it, so the shrink never read; it sweeps down to a bare dot and only its face's return waits for the cards to melt home. */
@@ -74,11 +76,6 @@ fun MainBubbleView(bubble: MainBubble) {
     val held = animateFloatAsState(bubble.holdScale, tween(Durations.HOLD, easing = Curves.bubble), label = "hold")
     val scale = androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { held.value * (1f + bubble.landing) } }
     val shown = animateFloatAsState(if (bubble.isLent) 0f else 1f, if (bubble.isLent) tween(Durations.GROW) else snap(), label = "lent")
-    val rise = animateFloatAsState(
-        if (bubble.isRisen) MainBubble.EDGE_OVER else 0f,
-        if (bubble.isRisen) tween(Durations.CONTENT_DROP, Durations.GROW, Curves.grow) else tween(Durations.CONTENT_DROP, easing = Curves.grow),
-        label = "rise",
-    )
     val centre = Island.screenWidth / 2f
     val topTargets = remember { floatArrayOf(target.top, target.top) }
     if (topTargets[0] != target.top) {
@@ -174,11 +171,7 @@ fun MainBubbleView(bubble: MainBubble) {
                 label = "face",
                 modifier = Modifier.fillMaxSize(),
             ) { face ->
-                Box(Modifier.fillMaxSize().layout { measurable, constraints ->
-                    val drop = (rise.value * Island.density).roundToInt()
-                    val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = (constraints.maxHeight - drop).coerceAtLeast(0)))
-                    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, drop) }
-                }) { FaceContent(face, bubble, appearance) }
+                Box(Modifier.fillMaxSize()) { FaceContent(face, bubble, appearance) }
             }
             }
         }

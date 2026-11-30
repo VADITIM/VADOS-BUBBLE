@@ -677,7 +677,9 @@ invisible bottom-left button drops it for any other way in. The design is
 [`lock-cover.md`](lock-cover.md); read it before any item. Items run in order — each needs the one
 before it on the phone.
 
-- [ ] **L1. The cover: the lock wallpaper over the keyguard, nothing on it yet.** Read
+- [ ] **L1. The cover: the lock wallpaper over the keyguard, nothing on it yet.** Built with L2 in
+      0.8.25; 0.8.26 cut the touch around the sensor after the fingerprint was found acquiring and
+      never authenticating under it. Unverified. Read
       `FLAG_LOCK` (fallback `FLAG_SYSTEM`), allow `MANAGE_EXTERNAL_STORAGE` in `grant.ps1`, crop,
       measure and name `KEYGUARD_SCRIM`, re-read on wallpaper change and screen-on. Laid when the
       keyguard locks (screen still off), gone instantly when it goes. Its full-screen touch proxy
@@ -685,18 +687,18 @@ before it on the phone.
       hole over the sensor. Verified by One UI's clock never flashing on wake, the cover matching
       the wallpaper, no swipe or shade pull reaching the keyguard. `BubbleService.kt`, `Stage.kt`,
       `Island.kt`, `grant.ps1`. Contracts: window (one new, full-screen, lock only), state. Opus.
-- [ ] **L2. The escape.** An invisible `ESCAPE_SIDE` button bottom-left drops the cover and its
+- [ ] **L2. The escape.** Built with L1 in 0.8.25; 0.8.26 stops the cover coming back under the bouncer. Unverified. An invisible `ESCAPE_SIDE` button bottom-left drops the cover and its
       touch window until screen-off or unlock, leaving Samsung's lock screen usable.
       `Stage.kt`, `BubbleService.kt`. Contracts: state, window. Sonnet.
-- [ ] **L3. Clock, date and weather on the cover.** Untouchable, no proxies. `Stage.kt`, a new
+- [ ] **L3. Clock, date and weather on the cover.** Built in 0.8.26, unverified. Untouchable, no proxies. `Stage.kt`, a new
       `bubble/LockCover.kt`. Contracts: state. Sonnet.
-- [ ] **L4. The notifications on the cover: the menu's list with the menu's gestures.** Needs W5.
+- [ ] **L4. The notifications on the cover: the menu's list with the menu's gestures.** Built in 0.8.26, unverified. Needs W5.
       Touch through the cover's own proxy (no `NOTES_PROXIES`), `keepAwake` on touch. Closes compose-rebuild parity
       item 3's notification part. `NotificationsFace.kt`, `LockCover.kt`, `BubbleService.kt`.
       Contracts: state, window (touch), blur. Opus.
-- [ ] **L5. The enter.** On screen-on: clock rises out of a blur, date line follows, notifications
+- [ ] **L5. The enter.** Built in 0.8.26, unverified. On screen-on: clock rises out of a blur, date line follows, notifications
       slung down out of Main. Reset to hidden on screen-off. Contracts: motion, liquid. Opus.
-- [ ] **L6. The exit.** On the keyguard going: notifications fly up into Main and merge, the cover
+- [ ] **L6. The exit.** Built in 0.8.26, unverified. On the keyguard going: notifications fly up into Main and merge, the cover
       fades with the unlock. Clock, date and weather per the open question. Contracts: motion,
       liquid, window. Opus.
 

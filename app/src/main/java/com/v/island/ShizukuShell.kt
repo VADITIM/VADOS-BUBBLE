@@ -68,7 +68,7 @@ object ShizukuShell {
             .daemon(false)
             .processNameSuffix("shell")
             // Shizuku keeps a running user service of the same version alive across a reinstall, and a stale one has no setHotspot to answer — so the version moves whenever the service changes, not only when IShellService gains a method.
-            .version(9)
+            .version(12)
         runCatching { Shizuku.bindUserService(arguments, connection) }
     }
 

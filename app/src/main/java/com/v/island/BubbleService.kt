@@ -15,6 +15,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.FrameLayout
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.geometry.Rect
@@ -45,6 +46,8 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         private const val DARK_BRIGHTNESS = 0.07f
         private const val TAP_MILLIS = 40L
         private const val ROTATION_SETTLE = 600L
+        /* The keyguard locks a moment after the screen goes off, and nothing is broadcast when it does. */
+        private val LOCK_RECHECKS = listOf(300L, 1_000L, 3_000L)
         private val LANDSCAPE_REGIONS = setOf(Region.Dashboard, Region.Clock, Region.Status)
         private const val TOGGLE_SETTLE_MILLIS = 2_500L
         private const val TOGGLE_RECHECK_MILLIS = 400L
@@ -55,6 +58,9 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         const val NOTIFICATIONS_BROADCAST = "com.v.island.TOGGLE_NOTIFICATIONS"
         // Mirrors the broadcast tools/dashboard-layout/server.js sends over adb.
         const val PREFERENCE_BROADCAST = "com.v.island.SET_PREFERENCE"
+        // Mirrors LAYOUT_BROADCAST and LAYOUT_FILE in tools/dashboard-layout/server.js.
+        const val LAYOUT_BROADCAST = "com.v.island.DUMP_LAYOUT"
+        const val LAYOUT_FILE = "layout.json"
 
         private const val BASE_FLAGS =
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -74,6 +80,22 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
 
         fun stopBubbles() {
             instance?.disableSelf()
+        }
+
+        fun dumpLayout() = Island.post {
+            val service = instance ?: return@post
+            val groups = JSONObject()
+            val box = { rect: androidx.compose.ui.geometry.Rect -> JSONArray(listOf(rect.left.toDouble(), rect.top.toDouble(), rect.right.toDouble(), rect.bottom.toDouble())) }
+            Island.dashboard.groupBounds.forEach { (group, rect) -> groups.put(group.name, box(rect)) }
+            if (Island.now.isInPanel) groups.put("Now", box(Island.now.rest()))
+            val layout = JSONObject()
+                .put("width", Island.screenWidth.toDouble())
+                .put("height", Island.screenHeight.toDouble())
+                .put("isOpen", Island.dashboard.isOpen)
+                .put("isNowExpanded", Island.now.isInPanel && Island.now.isExpanded)
+                .put("isCall", Island.dashboard.toggles.isCall)
+                .put("groups", groups)
+            java.io.File(service.filesDir, LAYOUT_FILE).writeText(layout.toString())
         }
 
         fun toggleStatusPanel() = Island.post {
@@ -267,6 +289,9 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
     private lateinit var composeView: ComposeView
     private lateinit var canvasParams: WindowManager.LayoutParams
     private lateinit var proxies: Map<Region, Proxy>
+    private lateinit var cover: LockCover
+    private var isEscaped = false
+    private var wasOccluded = false
     private lateinit var blurPanes: List<View>
     private lateinit var scrimPane: View
     private var scrimRadius = -1
@@ -302,6 +327,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (instance !== this) return
         readFullScreen()
+        reportLock()
     }
 
     override fun onInterrupt() = Unit
@@ -350,6 +376,12 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
             setCanPlayMoveAnimation(false)
         }
         stage.requestedFrameRate = View.REQUESTED_FRAME_RATE_CATEGORY_HIGH
+        cover = LockCover(this, windowManager) { event -> forwardTouch(event, Region.Cover) }
+        cover.attach(screenWidth(), screenHeight())
+        Island.onEscape = {
+            isEscaped = true
+            applyCover()
+        }
         windowManager.addView(stage, canvasParams)
         proxies = listOf(Region.Shield, Region.Dashboard, Region.Now, Region.Clear, Region.System, Region.Torch, Region.TorchOff, Region.Main, Region.Menu, Region.Status, Region.Clock, Region.Alert, Region.Card).associateWith { Proxy(it) }
         proxies.values.forEach { windowManager.addView(it.view, it.params) }
@@ -400,8 +432,21 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
             override fun onReceive(context: Context, intent: Intent) {
                 if (intent.action != Intent.ACTION_SCREEN_ON) Island.setScreenDark(false)
                 if (intent.action == Intent.ACTION_SCREEN_ON) screenOnAt = android.os.SystemClock.elapsedRealtime()
-                if (intent.action == Intent.ACTION_USER_PRESENT) isUserPresent = true
-                if (intent.action == Intent.ACTION_SCREEN_OFF) isUserPresent = false
+                if (intent.action == Intent.ACTION_USER_PRESENT) {
+                    isUserPresent = true
+                    isEscaped = false
+                }
+                if (intent.action == Intent.ACTION_SCREEN_OFF) {
+                    isUserPresent = false
+                    isEscaped = false
+                    cover.readWallpaper()
+                    LOCK_RECHECKS.forEach { delay -> stage.postDelayed({ reportLock() }, delay) }
+                }
+                @Suppress("DEPRECATION")
+                if (intent.action == Intent.ACTION_WALLPAPER_CHANGED) {
+                    cover.readWallpaper()
+                    return
+                }
                 if (intent.action != Intent.ACTION_USER_PRESENT) {
                     isScreenOff = intent.action == Intent.ACTION_SCREEN_OFF
                     applyVisibility()
@@ -412,12 +457,15 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
             registerReceiver(it, IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
                 addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_USER_PRESENT)
+                @Suppress("DEPRECATION")
+                addAction(Intent.ACTION_WALLPAPER_CHANGED)
             })
         }
         panelWatch = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 if (intent.action == PANEL_BROADCAST) toggleStatusPanel()
                 if (intent.action == NOTIFICATIONS_BROADCAST) toggleNotifications()
+                if (intent.action == LAYOUT_BROADCAST) dumpLayout()
                 if (intent.action == PREFERENCE_BROADCAST) {
                     val key = intent.getStringExtra("key") ?: return
                     Preferences.set(preferences, key, intent.getIntExtra("value", Preferences.defaults[key] ?: return))
@@ -427,6 +475,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
             registerReceiver(it, IntentFilter(PANEL_BROADCAST).apply {
                 addAction(NOTIFICATIONS_BROADCAST)
                 addAction(PREFERENCE_BROADCAST)
+                addAction(LAYOUT_BROADCAST)
             }, Context.RECEIVER_EXPORTED)
         }
         reportLock()
@@ -464,6 +513,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
             Island.stop()
             proxies.values.forEach { runCatching { windowManager.removeView(it.view) } }
             runCatching { windowManager.removeView(stage) }
+            cover.detach()
             owner.stop()
         }
         super.onDestroy()
@@ -553,6 +603,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
 
     private fun forwardTouch(event: MotionEvent, region: Region) {
         val action = event.actionMasked
+        cover.keepAwake()
         if (action == MotionEvent.ACTION_DOWN) Island.onTouch(isDown = true, isCancel = false)
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
             Island.onTouch(isDown = false, isCancel = action == MotionEvent.ACTION_CANCEL)
@@ -641,6 +692,24 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
     private fun reportLock() {
         val keyguard = getSystemService(android.app.KeyguardManager::class.java)
         Island.isLocked = keyguard?.isKeyguardLocked == true
+        applyCover()
+    }
+
+    /* An incoming call, a ringing alarm or the camera stands over the keyguard while it is still locked, and the cover hid it and took its touches; an application window on screen while locked means the keyguard is not what is showing. */
+    private fun isOccluded(): Boolean {
+        val isOccluded = Island.isLocked && runCatching { windows.any { it.type == AccessibilityWindowInfo.TYPE_APPLICATION } }.getOrDefault(false)
+        if (isOccluded != wasOccluded) {
+            wasOccluded = isOccluded
+            android.util.Log.d("IslandBubble", "cover occluded=$isOccluded windows=${runCatching { windows.joinToString { "${it.type}:${it.title}" } }.getOrNull()}")
+        }
+        return isOccluded
+    }
+
+    private fun applyCover() {
+        if (!::cover.isInitialized) return
+        val isShown = Island.isLocked && !isEscaped && !isOccluded()
+        cover.show(isShown)
+        Island.isCovered = isShown
     }
 
     private fun wakeScreen() {
@@ -799,19 +868,6 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
     }
 
     override fun readBatteryExact(): Double = BatteryWatch.readExact(this)
-
-    override fun readDataToday(): String {
-        val total = android.net.TrafficStats.getTotalRxBytes() + android.net.TrafficStats.getTotalTxBytes()
-        val day = java.time.LocalDate.now().toEpochDay()
-        var base = preferences.getLong(Preferences.DATA_BASE, total)
-        if (day != preferences.getLong(Preferences.DATA_DAY, -1L) || total < base) {
-            base = total
-            preferences.edit().putLong(Preferences.DATA_DAY, day).putLong(Preferences.DATA_BASE, base).apply()
-        }
-        val megabytes = (total - base) / 1024.0 / 1024.0
-        return if (megabytes >= 1024) String.format(java.util.Locale.ROOT, "%.1f GB", megabytes / 1024)
-        else String.format(java.util.Locale.ROOT, "%.0f MB", megabytes)
-    }
 
     override fun transferAction(index: Int) = IslandNotificationListener.transferAction(index)
 

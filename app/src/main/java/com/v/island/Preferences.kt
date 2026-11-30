@@ -119,6 +119,8 @@ object Preferences {
     const val SHIFT_TOGGLES_X = "shiftTogglesX"
     const val SHIFT_TOGGLES_Y = "shiftTogglesY"
     const val SHIFT_TOGGLES_CLOSED_Y = "shiftTogglesClosedY"
+    const val SHIFT_TOGGLES_CALL_Y = "shiftTogglesCallY"
+    const val SHIFT_TOGGLES_CALL_CLOSED_Y = "shiftTogglesCallClosedY"
     // Mirrors SIZES in tools/dashboard-layout/index.html: dp added to the Battery pill's width and height.
     const val SIZE_BATTERY_WIDTH = "sizeBatteryWidth"
     const val SIZE_BATTERY_HEIGHT = "sizeBatteryHeight"
@@ -205,17 +207,15 @@ object Preferences {
         SHIFT_NOW_X to 0,
         SHIFT_NOW_Y to 0,
         SHIFT_TOGGLES_X to 0,
-        SHIFT_TOGGLES_Y to -119,
-        SHIFT_TOGGLES_CLOSED_Y to 99,
+        SHIFT_TOGGLES_Y to -122,
+        SHIFT_TOGGLES_CLOSED_Y to -96,
+        SHIFT_TOGGLES_CALL_Y to -106,
+        SHIFT_TOGGLES_CALL_CLOSED_Y to -87,
         SIZE_BATTERY_WIDTH to 0,
         SIZE_BATTERY_HEIGHT to 0,
     )
 
-    /* Long-valued and deliberately outside `defaults`: that map is Int-only and asJson walks all of it, so a byte count listed there would be read back with getInt and throw. */
-    const val DATA_DAY = "dataDay"
-    const val DATA_BASE = "dataBaseBytes"
-
-    // Outside `defaults` for the same reason: it is One UI's own refresh mode held while the energy saver has the screen at 60Hz, not a setting of this app's.
+    // Outside `defaults`: Long-valued, and it is One UI's own refresh mode held while the energy saver has the screen at 60Hz, not a setting of this app's.
     const val REFRESH_BEFORE_SAVER = "refreshBeforeSaver"
 
     fun of(context: Context): SharedPreferences =

@@ -32,10 +32,33 @@ class ShellService() : IShellService.Stub() {
     override fun voiceLevel(): Float = voice
 
     private fun captureVoice() {
+        for (source in intArrayOf(2, 3, 4, 7, 6, 9, 5, 1, 10)) {
+            val probe = runCatching {
+                android.media.AudioRecord.Builder().setContext(shellContext()).setAudioSource(source)
+                    .setAudioFormat(android.media.AudioFormat.Builder().setSampleRate(VOICE_RATE).setChannelMask(android.media.AudioFormat.CHANNEL_IN_MONO).setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).build())
+                    .setBufferSizeInBytes(VOICE_WINDOW * 8).build()
+            }.onFailure { Log.i(TAG, "voiceprobe source=$source fails ${it.reason()}") }.getOrNull() ?: continue
+            val buffer = ShortArray(VOICE_WINDOW)
+            var loudest = -120.0
+            runCatching {
+                probe.startRecording()
+                repeat(60) {
+                    val read = probe.read(buffer, 0, buffer.size)
+                    if (read > 0) {
+                        var sum = 0.0
+                        for (index in 0 until read) sum += buffer[index].toDouble() * buffer[index]
+                        loudest = maxOf(loudest, 10.0 * kotlin.math.log10(sum / read / (32768.0 * 32768.0) + 1e-12))
+                    }
+                }
+                probe.stop()
+            }.onFailure { Log.i(TAG, "voiceprobe source=$source read fails ${it.reason()}") }
+            probe.release()
+            Log.i(TAG, "voiceprobe source=$source loudest=$loudest")
+        }
         val record = runCatching {
             android.media.AudioRecord.Builder()
                 .setContext(shellContext())
-                .setAudioSource(android.media.MediaRecorder.AudioSource.MIC)
+                .setAudioSource(android.media.MediaRecorder.AudioSource.VOICE_UPLINK)
                 .setAudioFormat(
                     android.media.AudioFormat.Builder()
                         .setSampleRate(VOICE_RATE)
@@ -50,6 +73,8 @@ class ShellService() : IShellService.Stub() {
             return
         }
         val samples = ShortArray(VOICE_WINDOW)
+        var lastLog = 0L
+        Log.i(TAG, "voiceprobe start state=${record.state}")
         try {
             record.startRecording()
             while (isListening) {
@@ -58,6 +83,7 @@ class ShellService() : IShellService.Stub() {
                 var sum = 0.0
                 for (index in 0 until read) sum += samples[index].toDouble() * samples[index]
                 val decibels = 10.0 * kotlin.math.log10(sum / read / (32768.0 * 32768.0) + 1e-12)
+                if (System.nanoTime() / 500_000_000L != lastLog) { lastLog = System.nanoTime() / 500_000_000L; Log.i(TAG, "voiceprobe read=$read db=$decibels") }
                 voice = ((decibels - VOICE_FLOOR) / (VOICE_CEILING - VOICE_FLOOR)).toFloat().coerceIn(0f, 1f)
             }
         } catch (error: Throwable) {

@@ -19,7 +19,6 @@ object Glyphs {
     val transferHold = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M7 5h3.5v14H7zm6.5 0H17v14h-3.5z", LayerKind.Fill, 0.0f)))
     val transferResume = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M7 4l12 8-12 8z", LayerKind.Fill, 0.0f)))
     val transferStop = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12 19 6.4 17.6 5 12 10.6z", LayerKind.Fill, 0.0f)))
-    val dataToday = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M4 14h3v6H4zm6.5-5h3v11h-3zM17 4h3v16h-3z", LayerKind.Fill, 0.0f)))
     val hotspot = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM7.8 5.8 6.4 4.4a10 10 0 0 0 0 15.2l1.4-1.4a8 8 0 0 1 0-12.4zm9.8-1.4-1.4 1.4a8 8 0 0 1 0 12.4l1.4 1.4a10 10 0 0 0 0-15.2z", LayerKind.Fill, 0.0f)))
     val gps = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 4.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z", LayerKind.Fill, 0.0f)))
     val plane = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z", LayerKind.Fill, 0.0f)))

@@ -182,7 +182,6 @@ fun NowView(now: NowBubble) {
                     else -> RestNow(now, media, skip, appearance, isOpen = true)
                 }
             }
-            if (now.isInPanel) TabDots(now, Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp))
         }
         SkipArrow(skip, Modifier.align(if (skip.arrowSide > 0) Alignment.CenterStart else Alignment.CenterEnd))
         val markRoom = (now.restHeight - MARK_MARGIN).dp
@@ -212,7 +211,16 @@ fun NowView(now: NowBubble) {
             )
         }
     }
+    if (now.isInPanel) TabDots(now, Modifier.layout { measurable, constraints ->
+        val placeable = measurable.measure(Constraints())
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            val rect = frame().rect
+            placeable.place((rect.center.x * Island.density).roundToInt() - placeable.width / 2, ((rect.bottom + TAB_DOTS_GAP) * Island.density).roundToInt())
+        }
+    })
 }
+
+private const val TAB_DOTS_GAP = 7f
 
 private class NowFrame(val rect: Rect, val corner: Float, val anchor: Offset, val scale: Float)
 

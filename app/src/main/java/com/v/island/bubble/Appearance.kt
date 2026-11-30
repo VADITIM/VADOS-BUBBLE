@@ -58,7 +58,9 @@ data class Appearance(
     val hasDividers: Boolean = false,
     val statusIconScales: Map<StatusIcon, Float> = emptyMap(),
     val dashboardShifts: Map<DashboardGroup, Offset> = emptyMap(),
-    val togglesClosedY: Float = 99f,
+    val togglesClosedY: Float = -96f,
+    val togglesCallY: Float = -106f,
+    val togglesCallClosedY: Float = -87f,
     val batteryGrowth: Offset = Offset.Zero,
 ) {
     fun iconScale(icon: StatusIcon): Float = statusIconScales[icon] ?: 1f
@@ -116,6 +118,8 @@ data class Appearance(
                 statusIconScales = StatusIcon.entries.associateWith { scale(it.sizeKey) },
                 dashboardShifts = DashboardGroup.entries.associateWith { Offset(value(it.xKey).toFloat(), value(it.yKey).toFloat()) },
                 togglesClosedY = value(Preferences.SHIFT_TOGGLES_CLOSED_Y).toFloat(),
+                togglesCallY = value(Preferences.SHIFT_TOGGLES_CALL_Y).toFloat(),
+                togglesCallClosedY = value(Preferences.SHIFT_TOGGLES_CALL_CLOSED_Y).toFloat(),
                 batteryGrowth = Offset(value(Preferences.SIZE_BATTERY_WIDTH).toFloat(), value(Preferences.SIZE_BATTERY_HEIGHT).toFloat()),
             )
         }

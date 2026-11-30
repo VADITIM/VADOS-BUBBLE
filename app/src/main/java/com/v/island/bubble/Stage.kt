@@ -7,6 +7,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -25,6 +28,7 @@ fun IslandStage() {
         val isLandscape = Island.isLandscape
         Box(Modifier.fillMaxSize()) {
             BarScrim()
+            if (!isLandscape) LockFace()
             if (!isLandscape) PanelShield(Island.bubble)
             DashboardScrim(Island.dashboard)
             LiquidLayer(
@@ -50,9 +54,21 @@ fun IslandStage() {
                 DarkAlertView()
                 AlertBand(Island.bubble)
             }
+            if (Island.isCovered) CoverEscape()
         }
     }
 }
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.CoverEscape() {
+    Box(
+        Modifier.align(androidx.compose.ui.Alignment.BottomStart)
+            .size(ESCAPE_SIDE.dp)
+            .pointerInput(Unit) { detectTapGestures { Island.onEscape() } },
+    )
+}
+
+private const val ESCAPE_SIDE = 72f
 
 @Composable
 private fun BarScrim() {

@@ -223,7 +223,8 @@ class NowBubble {
     fun releaseTab(across: Float) {
         if (tabJob?.isActive == true) return
         val side = if (across < 0f) 1 else -1
-        if (abs(across) < TAB_SWIPE || tabs.indexOf(shownTab) + side !in tabs.indices) {
+        /* A swipe past the first or last tab sprang back; the tabs loop, so it turns over to the other end. */
+        if (abs(across) < TAB_SWIPE || tabs.size < 2) {
             val fromShift = tabShift
             val fromBall = ballShare
             tabJob = Island.scope.launch(AndroidUiDispatcher.Main) {
@@ -348,7 +349,6 @@ class NowBubble {
         val from = restAnchor()
         val home = home()
         val to = home.centre
-        val shape = rest()
         val offset = to - from
         val reach = offset.getDistance().coerceAtLeast(1f)
         val drop = home.glyph / BALL
@@ -365,27 +365,10 @@ class NowBubble {
             }
         }
         launchFlight {
-            if (thrown != null) {
-                val room = Rect(-from.x, -from.y, Island.screenWidth - from.x, Island.screenHeight - from.y)
-                val shot = Sling.throwShot(thrown, offset, room, BALL / 2f)
-                val closing = { step: Float -> Sling.smoothly(min(1f, step / Sling.THROW_CIRCLE)) }
-                val frames = Sling.frames(
-                    Offset.Zero, shot.hold, offset, 1f, drop, shot.over * THROW_OVER_SHARE, shot.reach, shot.launch, room,
-                ) { step -> (shape.width + (BALL - shape.width) * closing(step)) to (shape.height + (BALL - shape.height) * closing(step)) }
-                coroutineScope {
-                    launch { dropReadings((shot.milliseconds * Sling.THROW_CIRCLE).toInt()) }
-                    run(shot.milliseconds) {
-                        val frame = Sling.at(frames, it)
-                        val point = Offset(frame.x, frame.y) + drift(from, to) * it
-                        place(point)
-                        poseScale = frame.scale
-                        ballShare = closing(it)
-                        entering(point, frame.scale)
-                    }
-                }
-            } else {
+            /* A swiped close flew the sling's throw path, which runs nearly straight at Main; every leave now rolls up, winds back and is pulled home along a curve, bowed the way the swipe went. */
+            run {
                 val away = offset * (-WIND_BACK / reach)
-                val bend = bendOf(offset)
+                val bend = bendOf(offset, thrown, LEAVE_BEND)
                 coroutineScope {
                     launch { dropReadings(ROLL_UP) }
                     launch { run(ROLL_UP, Sling.SHOT_EASE) { ballShare = it } }
@@ -423,12 +406,14 @@ class NowBubble {
     }
 
     private suspend fun melt() {
-        Island.bubble.bump()
+        val isSatellite = Island.media != null && Island.bubble.homeOf(Mod.Media) != null
+        /* Main bumped under a drop that was going home to a satellite beside it, not into it; only the satellite pops then. */
+        if (!isSatellite) Island.bubble.bump()
         isHomeHeld = false
         if (!isInPanel && !isLocked) isLockOpen = false
         /* The caught media face slid its artwork in from the hole as if newly arrived; it stands in place and only the wave pops. */
         Island.bubble.mediaEntrance = MediaEntrance.Placed
-        if (Island.bubble.homeOf(Mod.Media) != null) Island.bubble.placedSatellite = Mod.Media
+        if (isSatellite) Island.bubble.placedSatellite = Mod.Media
         Island.bubble.onModsChanged()
         /* The caught drop faded out over Main for 200 ms, so its art lingered as a ghost after it had landed; it is gone the moment it is caught. */
         land()
@@ -457,7 +442,11 @@ class NowBubble {
         poseY = point.y
     }
 
-    private fun bendOf(offset: Offset): Offset = Offset(-offset.y, offset.x) * (ARC_BEND * if (Random.nextBoolean()) 1f else -1f)
+    private fun bendOf(offset: Offset, thrown: Offset? = null, share: Float = ARC_BEND): Offset {
+        val across = thrown?.let { offset.x * it.y - offset.y * it.x } ?: 0f
+        val side = if (across != 0f) Math.signum(across) else if (Random.nextBoolean()) 1f else -1f
+        return Offset(-offset.y, offset.x) * (share * side)
+    }
 
     private fun curveAt(start: Offset, control: Offset, end: Offset, travel: Float): Offset {
         val rest = 1f - travel
@@ -499,21 +488,21 @@ class NowBubble {
         const val COMPACT_ART_CENTRE = 27.4f
         const val ART_CENTRE = 35.6f
         const val ARC_BEND = 0.16f
-        const val ARRIVE_LAUNCH = 7f
-        const val ARRIVE_DAMPING = 0.5f
-        const val ARRIVE_STIFFNESS = 260f
+        const val ARRIVE_LAUNCH = 3f
+        const val ARRIVE_DAMPING = 0.55f
+        const val ARRIVE_STIFFNESS = 110f
         const val SNAP_SWELL = 1.14f
         const val SWELL_MILLISECONDS = 280
         const val UNROLL_DELAY = 60L
         const val UNROLL_DAMPING = 0.62f
         const val UNROLL_STIFFNESS = 380f
         const val SPRIG_LAG = 90
-        const val ROLL_UP = 240
-        const val WIND_UP = 150
+        const val ROLL_UP = 300
+        const val WIND_UP = 200
         const val WIND_BACK = 10f
         const val WIND_SQUEEZE = 0.9f
-        const val PULL_IN = 300
-        const val THROW_OVER_SHARE = 0.25f
+        const val PULL_IN = 440
+        const val LEAVE_BEND = 0.3f
         const val INSET = 16f
         const val BOTTOM = 20f
         const val PANEL_GAP = 16f

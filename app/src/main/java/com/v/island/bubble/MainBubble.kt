@@ -602,6 +602,22 @@ class MainBubble {
 
     var placedSatellite: Mod? = null
 
+    val satelliteSpots = mutableMapOf<Mod, Float>()
+
+    private var lastLeader: Mod? = null
+
+    /* A satellite that became the leader because the leader left (closed, or flown into the Now pill) appeared in Main at once; it travels over from where its satellite stood, as a swap does. */
+    fun noteLeader() {
+        val live = liveMods
+        val leader = live.firstOrNull()
+        val previous = lastLeader
+        lastLeader = leader
+        if (leader == null || previous == null || leader == previous || previous in live || swapArrival != null) return
+        val spot = satelliteSpots[leader] ?: return
+        if (!size.isClosed) return
+        swapArrival = leader to spot - glyphAligned(layout())
+    }
+
     fun takePlacedSatellite(mod: Mod): Boolean = (placedSatellite == mod).also { if (it) placedSatellite = null }
 
     fun dots(): List<Pair<Mod, Float>> {
@@ -617,8 +633,6 @@ class MainBubble {
         }
     }
 
-    val isRisen: Boolean get() = size.isClosed && Island.dashboard.isOpen && liveMods.isNotEmpty()
-
     /* Main shrank to the punch hole for the menu even over a live mod, so the playing song vanished into a dot; only a Main with nothing live becomes the circle, for the menu as for the Dashboard. */
     val isPunched: Boolean get() = liveMods.isEmpty() && (size == Size.Notifications || isAlertCard || size.isClosed && Island.dashboard.isOpen)
 
@@ -628,9 +642,7 @@ class MainBubble {
     fun target(): Frame {
         if (isPunched) return punchFrame()
         if (size == Size.Notifications || isAlertCard) return frame(closedSizeOf(liveMods.firstOrNull()))
-        val frame = frame()
-        if (!isRisen) return frame
-        return frame.copy(top = -EDGE_OVER, height = appearance.compactHeight + EDGE_OVER)
+        return frame()
     }
 
     /* The circle took its side from the pill height and its top from the Y setting, so a short pill made it narrower than the cutout and hid its border under the hole, and it moved with the settings; it is a fixed ring around the camera. */
@@ -810,6 +822,7 @@ class MainBubble {
     }
 
     fun toClosed() {
+        if (size == Size.Notifications && Island.isCovered && !Island.isStageHidden) return
         android.util.Log.d("IslandBubble", "probe toClosed size=$size mode=$mode", Throwable())
         dwellJob?.cancel()
         swapArrival = null
@@ -923,7 +936,7 @@ class MainBubble {
 
     private fun isNotificationsSettling() = SystemClock.uptimeMillis() - notificationsClosedAt < NOTIFICATIONS_HOMING
 
-    fun openNotifications() {
+    fun openNotifications(isAtThumb: Boolean = false) {
         if (isNotificationsSettling()) return
         val (system, entries) = Island.actions.readNotifications().sortedByDescending { it.postedAt }.partition { it.isSystem }
         systemNotices = system
@@ -934,7 +947,7 @@ class MainBubble {
         expandedGroup = null
         unfoldedApps = emptySet()
         arrival = null
-        isNotificationsPulled = false
+        isNotificationsPulled = isAtThumb
         homing = emptyList()
         becomeExtended()
         face = Face.Notifications
@@ -959,11 +972,11 @@ class MainBubble {
 
     fun fitNotifications() {
         val grownTop = appearance.grab + GROWN_PAD
-        val tall = Island.screenHeight
+        val tall = floor()
         val below = CLEAR_GAP + CLEAR_SIZE + SYSTEM_FOOT + systemOffset()
         val list = if (notificationsList >= 0f) notificationsList else groups.sumOf { group -> rowHeight(group).toDouble() }.toFloat()
         val wanted = if (groups.isEmpty()) NOTIFICATIONS_EMPTY else list + 20f
-        val full = tall - NOTIFICATIONS_TOP - below
+        val full = tall - (if (Island.isCovered) LOCK_CEILING else NOTIFICATIONS_TOP) - below
         val height = min(full, wanted)
         val lowest = tall - height - below
         val highest = min(grownTop, lowest)
@@ -993,7 +1006,9 @@ class MainBubble {
 
     fun systemOffset() = if (systemNotices.isEmpty()) 0f else clearTop() - systemTop()
 
-    fun clearTop() = Island.screenHeight - CLEAR_SIZE - SYSTEM_FOOT
+    fun clearTop() = floor() - CLEAR_SIZE - SYSTEM_FOOT
+
+    private fun floor() = if (Island.isCovered) LOCK_FLOOR else Island.screenHeight
 
     fun openSystem(entry: Notice) {
         Island.actions.openNotification(entry.key)
@@ -1617,8 +1632,6 @@ class MainBubble {
     companion object {
         /* Mirrors GROWN_PAD and --grown-pad in the retired pill.css: a grown bubble hangs this far below the compact one's top. */
         const val GROWN_PAD = 26f
-        /* Mirrors --edge-over in the retired pill.css: how far past the screen's top edge the closed bubble rises while the Dashboard stands open. */
-        const val EDGE_OVER = 20f
         const val GROWN_WIDTH = 340f
         /* The player stood under the Clock and Status row at 304 tall and pushed most of the screen down; it is 30% shorter and rises into that row, swallowing both bubbles while it is open. */
         const val PLAYER_HEIGHT = 213f
@@ -1658,6 +1671,7 @@ class MainBubble {
         const val SWAP_PRESS = 5f
         const val FAR_PUSH = 17f
         const val SATELLITE_SHARE = 0.8f
+        const val SATELLITE_POP_FROM = 0.55f
         const val SATELLITE_GAP = 8f
         const val SATELLITE_GAP_ASIDE = 4f
         const val CHIP_ROOM = 12f
@@ -1679,6 +1693,10 @@ class MainBubble {
         const val NOTIFICATIONS_TOP = 48f
         const val NOTIFICATIONS_EMPTY = 96f
         const val CLEAR_SIZE = 44f
+        /* Mirrors LockCover's sensor hole (30.87 mm up, 15 mm square, 416 ppi, 3 px a dp): on the lock cover the list and its clear button end above the fingerprint sensor, so a press on it never lands on a card. */
+        const val LOCK_FLOOR = 566f
+        /* Under the lock face's clock and date line. */
+        const val LOCK_CEILING = 250f
         const val SYSTEM_ROW = 36f
         const val SYSTEM_PAD = 10f
         const val CLEAR_GAP = 12f

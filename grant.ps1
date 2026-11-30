@@ -22,6 +22,8 @@ $bubble = "$package/$package.BubbleService"
 # The dashboard's weather line reads a last known network location fix off this.
 & $adb shell pm grant $package android.permission.ACCESS_COARSE_LOCATION
 & $adb shell cmd notification allow_listener $listener
+# The lock cover draws the lock wallpaper, and SDK 36 only hands its bitmap to an app with all-files access.
+& $adb shell appops set $package MANAGE_EXTERNAL_STORAGE allow
 
 # The accessibility list is written directly: it is a colon-separated string, and
 # overwriting it would silently switch off every other accessibility service.

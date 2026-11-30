@@ -42,8 +42,7 @@ class Dashboard {
         private set
     var weather by mutableStateOf<Weather?>(null)
         private set
-    var dataToday by mutableStateOf("")
-        private set
+    val groupBounds = mutableMapOf<DashboardGroup, Rect>()
     var exactCharge by mutableDoubleStateOf(-1.0)
         private set
     var soloLevel by mutableStateOf<String?>(null)
@@ -102,7 +101,6 @@ class Dashboard {
         }
         enterJob = Island.scope.launch {
             delay(ENTER_SPAN.toLong())
-            dataToday = Island.actions.readDataToday() + " today"
             areReadingsHeld = false
             releaseToggles()
         }

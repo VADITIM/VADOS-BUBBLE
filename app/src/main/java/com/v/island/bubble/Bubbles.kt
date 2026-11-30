@@ -494,24 +494,33 @@ fun SatellitesView(bubble: MainBubble) {
     val appearance = Island.appearance
     val placements = bubble.satellites()
     val centre = Island.screenWidth / 2f
+    SideEffect {
+        bubble.satelliteSpots.clear()
+        placements.forEach { bubble.satelliteSpots[it.mod] = it.x }
+    }
     placements.forEach { placement ->
         key(placement.mod) {
             val follow = if (bubble.isDragging) androidx.compose.animation.core.snap<Float>() else tween(380, easing = Curves.split)
             val x = animateFloatAsState(placement.x, follow, label = "satellite")
             val width = animateFloatAsState(placement.width, follow, label = "satelliteWidth")
-            val born = remember(placement.mod) { androidx.compose.animation.core.Animatable(if (bubble.takePlacedSatellite(placement.mod)) 1f else 0f) }
+            val isPlaced = remember(placement.mod) { bubble.takePlacedSatellite(placement.mod) }
+            val born = remember(placement.mod) { androidx.compose.animation.core.Animatable(if (isPlaced) 1f else 0f) }
+            val pop = remember(placement.mod) { androidx.compose.animation.core.Animatable(if (isPlaced) MainBubble.SATELLITE_POP_FROM else 1f) }
             androidx.compose.runtime.LaunchedEffect(placement.mod) { born.animateTo(1f, tween(380, easing = Curves.split)) }
+            androidx.compose.runtime.LaunchedEffect(placement.mod) { pop.animateTo(1f, BOLT_POP) }
+
             val height = appearance.compactHeight * MainBubble.SATELLITE_SHARE
             val lift = appearance.grab + (appearance.compactHeight - height) / 2f
             Blob(Island.liquid) {
                 val density = Island.density
                 val at = placement.birth + (x.value - placement.birth) * born.value
-                val wide = width.value
+                val wide = width.value * pop.value
+                val tall = height * pop.value
                 val left = centre + at - wide / 2f
-                val top = lift
+                val top = lift + (height - tall) / 2f
                 BlobShape(
-                    Rect(left * density, top * density, (left + wide) * density, (top + height) * density),
-                    height / 2f * density,
+                    Rect(left * density, top * density, (left + wide) * density, (top + tall) * density),
+                    tall / 2f * density,
                     Color.Transparent,
                     placement.opacity,
                 )
@@ -523,7 +532,11 @@ fun SatellitesView(bubble: MainBubble) {
                         val placeable = measurable.measure(Constraints.fixed((width.value * Island.density).roundToInt().coerceAtLeast(1), (height * Island.density).roundToInt()))
                         layout(placeable.width, placeable.height) { placeable.place(0, 0) }
                     }
-                    .graphicsLayer { alpha = placement.opacity * born.value }
+                    .graphicsLayer {
+                        alpha = placement.opacity * born.value
+                        scaleX = pop.value
+                        scaleY = pop.value
+                    }
                     .clip(CircleShape),
             ) {
                 SatelliteFace(placement.mod, appearance, height)
@@ -754,7 +767,7 @@ private val SYSTEM_TINT_PLAIN = Color(0xFFB8B8C4)
 fun PanelShield(bubble: MainBubble) {
     val isShown = bubble.size == com.v.island.bubble.Size.Notifications || bubble.size == com.v.island.bubble.Size.Player
     SideEffect {
-        if (isShown) Island.regions[Region.Shield] = Rect(0f, 0f, Island.screenWidth, Island.screenHeight)
+        if (isShown && !Island.isCovered) Island.regions[Region.Shield] = Rect(0f, 0f, Island.screenWidth, Island.screenHeight)
         else Island.regions.remove(Region.Shield)
     }
     if (!isShown) return

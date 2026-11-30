@@ -1,7 +1,8 @@
 # The lock cover
 
-Design for replacing One UI's lock screen with our own, without replacing the keyguard. Planned, not
-built; the work is Phase L in `roadmap.md`. When an item lands, the built part moves into
+Design for replacing One UI's lock screen with our own, without replacing the keyguard. Everything below
+is built as of 0.8.26 (`LockCover.kt`, `bubble/LockFace.kt`) and unverified on the phone; Phase L in
+`roadmap.md` tracks it. When an item lands, the built part moves into
 `rules/states.md` (Lock screen) and this file keeps only what is still planned.
 
 ## The idea
@@ -18,11 +19,18 @@ the OS lock screen as it is, for the times the sensor fails.
 
 ## Where it is drawn
 
-- **In the stage, not a window of its own.** The cover is the bottom layer of `IslandStage`, under
-  every bubble. It has to be: the exit throws the notifications into Main through the liquid, and the
-  liquid only reaches what shares its surface (CLAUDE.md, "One window draws").
-- **One full-screen touch window while it stands.** The stage window stays untouchable; the cover
-  adds one touchable proxy over the whole screen, which forwards every `MotionEvent` into the
+- **The wallpaper is a window of its own, under the stage; the elements are in the stage.** The
+  stage goes `INVISIBLE` while the screen is off, and the wallpaper has to be standing before the
+  first lit frame, so it cannot live there — it is a plain `ImageView` in `LockCover`'s window, added
+  before the stage so it sits under it, and it stays visible with the screen off. Everything drawn *on*
+  it stays in `IslandStage`, since the exit throws the notifications into Main through the liquid.
+- **Touch is four windows around the fingerprint sensor.** 0.8.25 made the wallpaper window itself
+  touchable over the whole screen, and on the phone the sensor then logged `onAuthenticationAcquired`
+  and never authenticated: SystemUI has to receive the press itself. The wallpaper window is
+  untouchable now, and four touchable windows (above, below, left and right of the sensor's square,
+  read off `/sys/class/fingerprint/fingerprint/position`: 30.87 mm up, centred, 15 mm square at
+  416 ppi) take the rest. The square reaches the keyguard, so a swipe started exactly on the sensor is
+  still Samsung's. Each of them which forwards every `MotionEvent` into the
   `ComposeView` like any proxy, so Compose hit-tests the notifications, the Now bubble and the escape
   and everything else is swallowed. This is the one deliberate exception to "never widen a touchable
   window" and "no window exists to swallow a gesture": on the lock screen there is no shade swipe,
@@ -50,18 +58,29 @@ the OS lock screen as it is, for the times the sensor fails.
 
 ## What stays Samsung's, and what that costs
 
-- **Fingerprint** has to keep working under a touchable window. The ultrasonic sensor listens while
-  the keyguard is up, and its guide icon is SystemUI's own window above ours (`decisions.md`, device
-  facts), so it is expected to — but whether SystemUI's sensor overlay still gets the press with our
-  full-screen window under it is the first thing L1 verifies on the phone, before anything is built on
-  it. If it does not, the cover leaves a hole over the sensor (its rect measured, the one proxy split
-  around it).
-- **The escape** stands in the bottom-left corner, `ESCAPE_SIDE` square, drawn as nothing. A tap
+- **Fingerprint** needs the press delivered to SystemUI's window, not ours (above). Its guide icon is
+  SystemUI's own full-screen, untouchable window above ours (`FP Iconview`), so it stays visible.
+- **Occlusion.** An incoming call, a ringing alarm or the camera stands over the keyguard while
+  `isKeyguardLocked` still answers yes. The service reads the interactive windows
+  (`canRetrieveWindowContent`, `flagRetrieveInteractiveWindows`) and drops the cover while any
+  `TYPE_APPLICATION` window is on screen; the log line `cover occluded=` lists the windows when it
+  flips.
+- **Locking.** Nothing is broadcast when the keyguard locks after a screen-off, so the lock is read
+  again on every accessibility event and at `LOCK_RECHECKS` after the screen goes off.
+- **The escape** stands in the bottom-left corner, `ESCAPE_SIDE` (72 dp) square, drawn as nothing, a
+  plain tap (a Compose box in `IslandStage`, hit-tested there like everything else). A tap
   takes the cover and its touch window away at once and leaves Samsung's lock screen fully usable:
   swipe, bouncer, shortcuts, everything. The cover stays away until the screen goes off or the
-  keyguard goes, so a failed PIN attempt does not bring it back over the bouncer. Since nothing of
+  keyguard goes, so a failed PIN attempt does not bring it back over the bouncer. In 0.8.25 it was
+  reset whenever `isKeyguardLocked` read false for a moment, and the bouncer's own transitions did
+  that, so the cover came back under the finger; it is reset only by `ACTION_USER_PRESENT` and a
+  screen-off now. It is the topmost child of the stage, so the menu's shield cannot take its tap. Since nothing of
   Samsung's can be touched before the escape, the bouncer never opens under the cover and the
   shortcuts are never hit blind.
+- **The gesture-navigation swipe from the bottom edge** may still reach the keyguard: Launcher's
+  input monitor sees touches whatever window is on top. If it shows the bouncer under the cover, the
+  escape is the way out until the cover hides for the bouncer too.
+- **Samsung's status bar** is under the cover as well; the Clock and Status bubbles stand in for it.
 - **The keyguard's own unlock animation** plays under the cover and is never seen. The swipe cannot
   be rubber-banded (states.md: nothing publishes its progress).
 
@@ -76,30 +95,36 @@ Layout on the 360x780 dp screen, top to bottom:
 | Notifications | A column from under the date down to the Now bubble | the shade the Notifications menu reads |
 | Now bubble | Bottom, `--lock-bottom` clear of the fingerprint sensor | already built |
 
-**The notifications are the Notifications menu's list, laid on the cover** — the same rows, groups
-and gestures (W5's single gesture decider: tap opens, sideways dismisses, down shows the actions, a
-group follows the finger), not a second list that copies them. What differs is the frame it stands
-in and that it has no menu around it.
+**The notifications are the Notifications menu itself, opened on the cover.** `LockFace` opens it
+(`openNotifications(isAtThumb = true)`) when the stage is shown under the cover with anything unread,
+so every row, group and gesture is the menu's. Three things differ while `Island.isCovered`:
+- it cannot be closed: `toClosed` refuses a Notifications menu while the cover stands and the stage
+  is shown, so a tap off the cards or an upward swipe leaves it where it is;
+- its floor is `LOCK_FLOOR` (566 dp, the sensor's top) instead of the screen's bottom, and its
+  ceiling `LOCK_CEILING` (250 dp, under the date line), so neither a card nor the clear button sits
+  on the sensor;
+- the shield registers no proxy: the cover's own windows already forward every touch into the
+  stage, and a full-screen shield proxy would have covered the sensor.
+A tap on a notification opens it through the keyguard, which asks for the unlock under the cover;
+the fingerprint answers it.
 
 ## Motion
 
 **Enter** (screen on, keyguard up): the cover is already there; the elements come in on one stagger.
-The clock rises a few dp out of a blur and sharpens, the date and weather line follows, and the
-notifications are born out of Main as drops and slung down into their slots one after another — the
-exit run forwards, so the two read as one movement.
+The clock rises 14 dp out of a 12 dp blur and sharpens on `Curves.settle` (620 ms), the date and
+weather line follows 90 ms later, and 140 ms in the menu opens and drops out of Main as it does on
+the bar.
 
-**Exit** (the frame the keyguard goes): the notification groups fly up into Main on the Now bubble's
-shot, staggered, each narrowing to a squircle at Main's height, and merge into it through the liquid
-(`states.md`, "On an unlock the list is gone in the frame the keyguard goes" — the spec carried over
-from the WebView). The cover fades with the unlock so the launcher shows through it. The Now bubble's
-mod flies home as it already does. Clock, date and weather: open.
+**Exit** (the keyguard goes, or the escape): the menu closes the way it always does — its cards
+narrow, rise and squash home into Main as liquid (`homing`). The wallpaper fades out over 260 ms so
+the launcher shows through, and the clock and date line fade on `Curves.leave` (240 ms) — the open
+question below is whether they get a movement of their own.
 
 **Screen off while locked:** the elements reset to hidden without animating, ready for the next enter.
 
 ## Open questions
 
 1. The exit of the clock, date and weather — fade, or a movement of their own?
-2. The escape: a plain tap, or a hold, so a pocket touch cannot drop the cover?
-3. Notification privacy: the listener sees full content whatever the lock screen's own privacy
+2. Notification privacy: the listener sees full content whatever the lock screen's own privacy
    setting is. Full content on the cover, or follow Samsung's "hide content" setting?
-4. Does the Clock bubble at the top-left of the bar stay while the large clock is on the cover?
+3. Does the Clock bubble at the top-left of the bar stay while the large clock is on the cover?
