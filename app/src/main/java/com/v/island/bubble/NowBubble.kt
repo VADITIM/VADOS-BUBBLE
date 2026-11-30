@@ -30,7 +30,7 @@ import kotlin.random.Random
 
 enum class NowPhase { Idle, Arriving, Rest, Leaving }
 
-data class NowStand(val isInPanel: Boolean, val isExpanded: Boolean, val isLockOpen: Boolean)
+data class NowStand(val isInPanel: Boolean, val isOnLock: Boolean, val isOpen: Boolean)
 
 /* Mirrors js/lock.js: the media mod leaves Main for its own bubble on the keyguard and in the Dashboard, slung out of Main and thrown home again. */
 @Stable
@@ -45,7 +45,7 @@ class NowBubble {
         private set
     var isHomeHeld by mutableStateOf(false)
         private set
-    private var isLocked = false
+    private var isCovered by mutableStateOf(false)
 
     var poseX by mutableFloatStateOf(0f)
         private set
@@ -87,47 +87,48 @@ class NowBubble {
     /* The leave flips isInPanel before it flies, so every size read off the live flags described the lock-screen bubble while the panel's pill was still the one in the air. */
     private var flown by mutableStateOf<NowStand?>(null)
 
-    private val stand: NowStand get() = flown ?: NowStand(isInPanel, isExpanded, isLockOpen)
+    private val stand: NowStand get() = flown ?: NowStand(isInPanel, !isInPanel && isCovered, if (isInPanel) isExpanded else isLockOpen)
 
-    val isCompact: Boolean get() = stand.isInPanel && !stand.isExpanded
+    /* The lock screen had a player of its own, a wide card that opened into a tall one, while the Dashboard had the small and the bigger pill with its tabs; the lock screen wears the Dashboard's. */
+    val hasTabs: Boolean get() = stand.isInPanel || stand.isOnLock
 
-    fun isStolen(mod: Mod): Boolean = mod == Mod.Media && (isInPanel || isLocked || isHomeHeld)
+    val isCompact: Boolean get() = hasTabs && !stand.isOpen
 
-    val isWanted: Boolean get() = Island.media != null && isLocked || isInPanel
+    fun isStolen(mod: Mod): Boolean = mod == Mod.Media && (isInPanel || isCovered || isHomeHeld)
+
+    val isWanted: Boolean get() = isCovered || isInPanel
 
     val tabs: List<NowTab> get() = if (Island.media != null) NowTab.entries else NowTab.entries - NowTab.Media
 
     val shownTab: NowTab get() = if (tab == NowTab.Media && Island.media == null) NowTab.Alarm else tab
 
-    val isTabFace: Boolean get() = stand.isInPanel && shownTab != NowTab.Media
+    val isTabFace: Boolean get() = hasTabs && shownTab != NowTab.Media
 
     val isShowing: Boolean get() = phase != NowPhase.Idle
 
-    val isOpenFace: Boolean get() = !stand.isInPanel && stand.isLockOpen
-
     val restWidth: Float get() = if (isCompact) COMPACT_WIDTH else Island.screenWidth - INSET * 2f
 
-    val restHeight: Float get() = when {
-        stand.isInPanel -> if (stand.isExpanded) HEIGHT else COMPACT_HEIGHT
-        stand.isLockOpen -> OPEN_HEIGHT
-        else -> HEIGHT
-    }
+    val restHeight: Float get() = if (isCompact) COMPACT_HEIGHT else HEIGHT
 
     val restRadius: Float get() = when {
         isCompact -> COMPACT_RADIUS
-        stand.isInPanel -> PANEL_RADIUS
-        stand.isLockOpen -> OPEN_RADIUS
+        hasTabs -> PANEL_RADIUS
         else -> RADIUS
     }
 
-    val restBottom: Float get() = if (stand.isInPanel) Island.dashboard.nowBottom + Island.appearance.shift(DashboardGroup.Now).y else Island.screenHeight - BOTTOM
+    val restBottom: Float get() = when {
+        stand.isInPanel -> Island.dashboard.nowBottom + Island.appearance.shift(DashboardGroup.Now).y
+        stand.isOnLock -> LOCK_BOTTOM
+        else -> Island.screenHeight - BOTTOM
+    }
+
+    fun lockTop(): Float = LOCK_BOTTOM - if (isLockOpen) HEIGHT else COMPACT_HEIGHT
 
     val restShift: Float get() = if (stand.isInPanel) Island.appearance.shift(DashboardGroup.Now).x else 0f
 
     /* Folding into the leading glyph made a tab change pinch the pill towards its left end; a tab change folds it towards its middle, the flights still by the glyph. */
     val anchor: Offset get() = when {
         isFoldCentred -> Offset(restWidth / 2f, restHeight / 2f)
-        isOpenFace -> Offset(restWidth / 2f, restWidth / 2f)
         isCompact -> Offset(if (isTabFace) TAB_ICON_CENTRE else COMPACT_ART_CENTRE, COMPACT_HEIGHT / 2f)
         else -> Offset(ART_CENTRE, ART_CENTRE)
     }
@@ -161,16 +162,21 @@ class NowBubble {
     fun bodyShown(shape: Rect): Float =
         if (phase == NowPhase.Arriving || phase == NowPhase.Leaving) (1f - enteredShare(shape) / CATCH_ENTERED).coerceIn(0f, 1f) else 0f
 
-    fun onLock(locked: Boolean) {
-        if (isLocked == locked) return
-        isLocked = locked
-        if (!locked && !isInPanel && phase != NowPhase.Idle) {
+    fun onCover(covered: Boolean) {
+        if (isCovered == covered) return
+        val leaving = stand
+        isCovered = covered
+        if (covered && !isInPanel) {
+            tab = if (Island.media != null) NowTab.Media else NowTab.Alarm
+            isLockOpen = false
+        }
+        if (!covered && !isInPanel && phase != NowPhase.Idle) {
             isHomeHeld = true
-            flown = stand
+            flown = leaving
             leave(null)
             return
         }
-        if (!locked && !isInPanel) isLockOpen = false
+        if (!covered && !isInPanel) isLockOpen = false
         Island.bubble.onModsChanged()
         settle()
     }
@@ -187,7 +193,7 @@ class NowBubble {
         if (!isInPanel) return
         val leaving = stand
         isInPanel = false
-        if (isLocked) {
+        if (isCovered) {
             Island.bubble.onModsChanged()
             arrive()
             return
@@ -276,14 +282,6 @@ class NowBubble {
         isFoldCentred = false
         tabShift = 0f
         tabShown = 1f
-    }
-
-    fun open() {
-        if (isInPanel) isExpanded = true else isLockOpen = true
-    }
-
-    fun close() {
-        if (isInPanel) isExpanded = false else isLockOpen = false
     }
 
     private fun launchFlight(work: suspend () -> Unit) {
@@ -410,7 +408,7 @@ class NowBubble {
         /* Main bumped under a drop that was going home to a satellite beside it, not into it; only the satellite pops then. */
         if (!isSatellite) Island.bubble.bump()
         isHomeHeld = false
-        if (!isInPanel && !isLocked) isLockOpen = false
+        if (!isInPanel && !isCovered) isLockOpen = false
         /* The caught media face slid its artwork in from the hole as if newly arrived; it stands in place and only the wave pops. */
         Island.bubble.mediaEntrance = MediaEntrance.Placed
         if (isSatellite) Island.bubble.placedSatellite = Mod.Media
@@ -454,9 +452,9 @@ class NowBubble {
     }
 
     fun hold() {
-        if (isInPanel && shownTab != NowTab.Media) {
-            if (shownTab == NowTab.Alarm) Island.dashboard.openSettings("alarm")
-            if (shownTab == NowTab.Uptime) Island.dashboard.openSettings("vitals")
+        if (hasTabs && shownTab != NowTab.Media) {
+            if (isInPanel && shownTab == NowTab.Alarm) Island.dashboard.openSettings("alarm")
+            if (isInPanel && shownTab == NowTab.Uptime) Island.dashboard.openSettings("vitals")
             return
         }
         Haptics.play(Haptic.Expand)
@@ -464,22 +462,12 @@ class NowBubble {
         if (isInPanel) Island.dashboard.close()
     }
 
-    val canPullPlay: Boolean get() = isInPanel || isLockOpen
-
-    fun flick(down: Float) {
-        if (isInPanel) return
-        Haptics.play(Haptic.Tap)
-        if (isLockOpen || down > 0f) close() else open()
-    }
-
     companion object {
         /* Mirrors LOCK_HEIGHT, LOCK_COMPACT_HEIGHT and LOCK_OPEN_HEIGHT in js/lock.js and --lock-* in pill.css. */
         const val HEIGHT = 124f
         const val COMPACT_HEIGHT = 44f
-        const val OPEN_HEIGHT = 546f
         const val COMPACT_WIDTH = 190f
         const val RADIUS = 34f
-        const val OPEN_RADIUS = 44f
         const val PANEL_RADIUS = 26f
         const val COMPACT_RADIUS = COMPACT_HEIGHT / 2f
         /* Mirrors the leading glyph of each face in NowView.kt and NowTabs.kt: the tab icon, the compact art, the player art; the flight folds into it and steers by it. */
@@ -505,6 +493,8 @@ class NowBubble {
         const val LEAVE_BEND = 0.3f
         const val INSET = 16f
         const val BOTTOM = 20f
+        /* Over the fingerprint sensor's hole, MainBubble.LOCK_FLOOR, by MainBubble.LOCK_GAP. */
+        const val LOCK_BOTTOM = MainBubble.LOCK_FLOOR - MainBubble.LOCK_GAP
         const val PANEL_GAP = 16f
         const val GROW = 340
         const val TAB_SWIPE = 40f
@@ -518,7 +508,6 @@ class NowBubble {
         const val TAB_OUT = 170
         const val TAB_IN = 420
         const val TAB_BACK = 320
-        const val SWIPE = 24f
         const val HOLD_BLOCK = 18f
         const val SPRIG_MILLISECONDS = 460
         const val SPRIG_STAGGER = 80

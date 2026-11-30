@@ -26,7 +26,7 @@ fun IslandStage() {
     val appearance = Island.appearance
     CompositionLocalProvider(LocalAccent provides appearance.accent) {
         val isLandscape = Island.isLandscape
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().pointerInput(Unit) { followUnlock() }) {
             BarScrim()
             if (!isLandscape) LockFace()
             if (!isLandscape) PanelShield(Island.bubble)

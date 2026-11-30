@@ -921,6 +921,13 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
     override fun sleepScreen() {
         performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
     }
+
+    /* The swipe stands the cover aside first, so a secure keyguard's bouncer comes up where it can be seen and typed into. */
+    override fun unlock() {
+        isEscaped = true
+        applyCover()
+        startActivity(Intent(this, UnlockActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+    }
 }
 
 fun Context.pushToIsland(payload: JSONObject, arrivedDark: Boolean = false) = BubbleService.deliver(payload, arrivedDark)

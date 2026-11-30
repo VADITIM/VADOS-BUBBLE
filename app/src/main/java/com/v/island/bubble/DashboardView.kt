@@ -354,7 +354,7 @@ fun DashboardScrim(dashboard: Dashboard) {
     )
     /* Mirrors focusFrost in js/liquid.js: a focused Alert and the open Notifications menu frost the screen through the Dashboard's own pane. */
     val bubble = Island.bubble
-    val isFocused = bubble.size == Size.AlertCentre || bubble.size == Size.Notifications
+    val isFocused = bubble.size == Size.AlertCentre || bubble.size == Size.Notifications && !Island.isCovered
     val focus = animateFloatAsState(if (isFocused) 1f else 0f, tween(FOCUS_RAMP, easing = FastOutSlowInEasing), label = "focus")
     Canvas(Modifier.fillMaxSize()) {
         val stepped = (maxOf(frost.value, focus.value) * FROST_STEPS).roundToInt() / FROST_STEPS.toFloat()

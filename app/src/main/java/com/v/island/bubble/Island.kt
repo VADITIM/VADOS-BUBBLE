@@ -42,6 +42,7 @@ interface HostActions {
     fun setTorch(step: Int)
     fun passTap(x: Float, y: Float)
     fun sleepScreen()
+    fun unlock()
 }
 
 object Island {
@@ -91,6 +92,7 @@ object Island {
     val status = StatusBubble()
     val dashboard = Dashboard()
     val now = NowBubble()
+    val lockSwipe = LockSwipe()
     var frost = 0f
 
     /* Mirrors setScreenDark and paintDarkAlert in js/alert.js: an arrival on a dark screen is read as always-on text on black at a low brightness, not as the Alert the lit screen gets. */

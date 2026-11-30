@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -50,7 +49,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.v.island.vas.Curves
@@ -67,8 +65,8 @@ import kotlin.math.roundToInt
 
 @Composable
 fun NowView(now: NowBubble) {
-    val isLocked = Island.isLocked
-    LaunchedEffect(isLocked) { now.onLock(isLocked) }
+    val isCovered = Island.isCovered
+    LaunchedEffect(isCovered) { now.onCover(isCovered) }
     val isWanted = now.isWanted
     LaunchedEffect(isWanted) { now.settle() }
 
@@ -85,8 +83,13 @@ fun NowView(now: NowBubble) {
     val radius = animateFloatAsState(now.restRadius, if (isStanding) tween(NowBubble.GROW) else snap<Float>(), label = "nowRadius")
     val bottom = animateFloatAsState(now.restBottom, if (isStanding) tween(NowBubble.GROW, easing = Curves.grow) else snap<Float>(), label = "nowBottom")
     val press = animateFloatAsState(if (now.isPressing) 1.03f else 1f, tween(320, easing = Curves.split), label = "nowPress")
+    /* The unlock swipe lifts the pill off its rest; once the cover goes the pill flies home from its rest, so the lift eases out under the flight instead of snapping it down. */
+    val swipe = Island.lockSwipe
+    val lockRise = animateFloatAsState(if (isCovered) swipe.rise(1f) else 0f, if (isCovered) snap() else tween(LOCK_SETTLE, easing = Curves.grow), label = "nowLockRise")
+    val lockScale = animateFloatAsState(if (isCovered) swipe.scale else 1f, if (isCovered) snap() else tween(LOCK_SETTLE, easing = Curves.grow), label = "nowLockScale")
+    val lockFade = animateFloatAsState(if (isCovered) swipe.fade else 1f, if (isCovered) snap() else tween(LOCK_SETTLE, easing = Curves.grow), label = "nowLockFade")
 
-    val isTouchable = (now.phase == NowPhase.Rest || now.phase == NowPhase.Arriving) && (Island.media != null || now.isInPanel)
+    val isTouchable = (now.phase == NowPhase.Rest || now.phase == NowPhase.Arriving) && (Island.media != null || now.hasTabs)
     SideEffect {
         if (isTouchable) Island.regions[Region.Now] = now.rest() else Island.regions.remove(Region.Now)
     }
@@ -98,11 +101,11 @@ fun NowView(now: NowBubble) {
         val wide = width.value
         val tall = height.value
         val share = now.ballShare
-        val scale = now.poseScale * press.value
+        val scale = now.poseScale * press.value * lockScale.value
         val anchor = now.anchor
         val half = NowBubble.BALL / 2f
         val anchorX = Island.screenWidth / 2f + now.restShift - wide / 2f + anchor.x + now.poseX
-        val anchorY = bottom.value - tall + anchor.y + now.poseY
+        val anchorY = bottom.value - tall + anchor.y + now.poseY - lockRise.value
         val left = -anchor.x + (anchor.x - half) * share
         val top = -anchor.y + (anchor.y - half) * share
         val right = wide - anchor.x + (half - wide + anchor.x) * share
@@ -118,10 +121,9 @@ fun NowView(now: NowBubble) {
         val frame = frame()
         val rect = frame.rect
         val density = Island.density
-        BlobShape(Rect(rect.left * density, rect.top * density, rect.right * density, rect.bottom * density), frame.corner * density, Palette.border, now.opacity)
+        BlobShape(Rect(rect.left * density, rect.top * density, rect.right * density, rect.bottom * density), frame.corner * density, Palette.border, now.opacity * lockFade.value)
     }
 
-    val appearance = Island.appearance
     Box(
         Modifier
             .offset {
@@ -130,7 +132,7 @@ fun NowView(now: NowBubble) {
             }
             .layoutAt { frame().rect }
             .graphicsLayer {
-                alpha = now.opacity
+                alpha = now.opacity * lockFade.value
                 clip = true
                 shape = RoundedCornerShape(frame().corner.dp)
             }
@@ -178,8 +180,7 @@ fun NowView(now: NowBubble) {
                 when {
                     now.isTabFace || media == null -> TabNow(now, now.shownTab, isExpanded = !now.isCompact)
                     now.isCompact -> CompactNow(now, media, skip)
-                    !now.isOpenFace -> RestNow(now, media, skip, appearance, isOpen = false)
-                    else -> RestNow(now, media, skip, appearance, isOpen = true)
+                    else -> RestNow(now, media, skip)
                 }
             }
         }
@@ -211,7 +212,7 @@ fun NowView(now: NowBubble) {
             )
         }
     }
-    if (now.isInPanel) TabDots(now, Modifier.layout { measurable, constraints ->
+    if (now.hasTabs) TabDots(now, Modifier.layout { measurable, constraints ->
         val placeable = measurable.measure(Constraints())
         layout(constraints.maxWidth, constraints.maxHeight) {
             val rect = frame().rect
@@ -221,6 +222,8 @@ fun NowView(now: NowBubble) {
 }
 
 private const val TAB_DOTS_GAP = 7f
+
+private const val LOCK_SETTLE = 300
 
 private class NowFrame(val rect: Rect, val corner: Float, val anchor: Offset, val scale: Float)
 
@@ -265,15 +268,14 @@ private fun Art(media: Media, skip: PlayerSwipe, modifier: Modifier, corner: Flo
 }
 
 @Composable
-private fun Labels(now: NowBubble, media: Media, titleSize: Float, artistSize: Float, artistGap: Float, isCentred: Boolean) {
-    val align = if (isCentred) TextAlign.Center else TextAlign.Start
-    val titleStyle = type(titleSize, Palette.textBright, Faces.mono).copy(textAlign = align)
-    val artistStyle = type(artistSize, media.accent, Faces.mono, spacing = 0.08f).copy(textAlign = align)
+private fun Labels(now: NowBubble, media: Media, titleSize: Float, artistSize: Float, artistGap: Float) {
+    val titleStyle = type(titleSize, Palette.textBright, Faces.mono)
+    val artistStyle = type(artistSize, media.accent, Faces.mono, spacing = 0.08f)
     Column(Modifier.fillMaxWidth()) {
         if (now.areLabelsShown) {
             key(now.labelsGeneration, media.title, media.artist) {
-                ScrambleText(media.title, titleStyle, 0, Modifier.fillMaxWidth(), if (isCentred) Alignment.CenterHorizontally else Alignment.Start)
-                ScrambleText(media.artist.uppercase(), artistStyle, 120, Modifier.fillMaxWidth().padding(top = artistGap.dp), if (isCentred) Alignment.CenterHorizontally else Alignment.Start)
+                ScrambleText(media.title, titleStyle, 0, Modifier.fillMaxWidth(), Alignment.Start)
+                ScrambleText(media.artist.uppercase(), artistStyle, 120, Modifier.fillMaxWidth().padding(top = artistGap.dp), Alignment.Start)
             }
         } else {
             BasicText(" ", style = titleStyle)
@@ -299,31 +301,24 @@ private fun CompactNow(now: NowBubble, media: Media, skip: PlayerSwipe) {
 }
 
 @Composable
-private fun RestNow(now: NowBubble, media: Media, skip: PlayerSwipe, appearance: Appearance, isOpen: Boolean) {
+private fun RestNow(now: NowBubble, media: Media, skip: PlayerSwipe) {
     Column(Modifier.fillMaxSize()) {
-        if (isOpen) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Art(media, skip, Modifier.fillMaxWidth().aspectRatio(1f), 24f)
-                Box(Modifier.sprig { now.metaShown }) { Labels(now, media, 1.15f, 0.72f, 5.6f, isCentred = true) }
-            }
-        } else {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 13.6.dp, top = 13.6.dp, end = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Art(media, skip, Modifier.size(44.dp), 8f)
-                Box(Modifier.weight(1f).sprig { now.metaShown }) { Labels(now, media, 0.88f, 0.66f, 3.2f, isCentred = false) }
-                if (now.isInPanel) {
-                    Row(Modifier.sprig { now.metaShown }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        SkipButton(Glyphs.skipPrevious) { Island.actions.mediaControl("previous") }
-                        SkipButton(Glyphs.skipNext) { Island.actions.mediaControl("next") }
-                    }
+        Row(
+            Modifier.fillMaxWidth().padding(start = 13.6.dp, top = 13.6.dp, end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Art(media, skip, Modifier.size(44.dp), 8f)
+            Box(Modifier.weight(1f).sprig { now.metaShown }) { Labels(now, media, 0.88f, 0.66f, 3.2f) }
+            if (now.hasTabs) {
+                Row(Modifier.sprig { now.metaShown }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    SkipButton(Glyphs.skipPrevious) { Island.actions.mediaControl("previous") }
+                    SkipButton(Glyphs.skipNext) { Island.actions.mediaControl("next") }
                 }
             }
         }
         Spacer(Modifier.weight(1f))
-        Timeline(now, media, isOpen)
+        Timeline(now, media)
     }
 }
 
@@ -360,15 +355,15 @@ private fun SkipButton(glyph: Glyph, onTap: () -> Unit) {
 }
 
 @Composable
-private fun Timeline(now: NowBubble, media: Media, isOpen: Boolean) {
+private fun Timeline(now: NowBubble, media: Media) {
     rememberNow(500)
     val position = if (now.isScrubbing) now.scrubPosition
     else media.position + if (media.isPlaying) android.os.SystemClock.elapsedRealtime() - media.receivedAt else 0L
     val ratio = if (media.duration > 0) (position.toFloat() / media.duration).coerceIn(0f, 1f) else 0f
-    val tall = animateFloatAsState(if (now.isScrubbing) 52f else if (isOpen) 44f else 28f, tween(140), label = "waveTall")
+    val tall = animateFloatAsState(if (now.isScrubbing) 52f else 28f, tween(140), label = "waveTall")
     Column(
         Modifier.fillMaxWidth()
-            .padding(start = (if (isOpen) 25.6f else 17.6f).dp, end = (if (isOpen) 25.6f else 17.6f).dp, bottom = (if (isOpen) 22.4f else 14.4f).dp)
+            .padding(start = 17.6.dp, end = 17.6.dp, bottom = 14.4.dp)
             .sprig { now.timelineShown }
             .pointerInput(media.duration) {
                 awaitEachGesture {
@@ -410,7 +405,6 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.followNo
     if (now.phase != NowPhase.Rest) return@awaitEachGesture
     now.isPressing = true
     var isHeld = false
-    var isFlicked = false
     var isPlayPull = false
     var axis = PlayerAxis.None
     var travel = 0f
@@ -437,7 +431,7 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.followNo
         if (!change.pressed) {
             now.isPressing = false
             when {
-                axis == PlayerAxis.Across && now.isInPanel -> now.releaseTab(across)
+                axis == PlayerAxis.Across && now.hasTabs -> now.releaseTab(across)
                 axis == PlayerAxis.Across -> skip.release(scope)
                 isPlayPull && drop > PLAYER_PULL -> {
                     Haptics.play(Haptic.Tap)
@@ -457,16 +451,12 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.followNo
             if (travel <= NowBubble.HOLD_BLOCK) continue
             now.isPressing = false
             axis = if (abs(across) > abs(drop)) PlayerAxis.Across else PlayerAxis.Along
-            isPlayPull = axis == PlayerAxis.Along && drop > 0f && now.canPullPlay && !now.isTabFace
+            isPlayPull = axis == PlayerAxis.Along && drop > 0f && now.hasTabs && !now.isTabFace
         }
         when {
-            axis == PlayerAxis.Across && now.isInPanel -> now.dragTab(across)
+            axis == PlayerAxis.Across && now.hasTabs -> now.dragTab(across)
             axis == PlayerAxis.Across -> skip.follow(scope, across)
             isPlayPull -> skip.pull(scope, drop)
-            !isFlicked && abs(drop) > NowBubble.SWIPE -> {
-                isFlicked = true
-                now.flick(drop)
-            }
         }
     }
     now.isPressing = false

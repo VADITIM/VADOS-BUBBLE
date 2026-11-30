@@ -147,7 +147,17 @@ fun NotificationsMenu(bubble: MainBubble) {
         isDropping = false
     }
     // Every change in the list's height restarted the overshooting drop on the menu's top, so a swipe or an unfold bounced the whole view; only the open drops, and after it the top follows the rows, which animate themselves.
-    val top = animateFloatAsState(frame.top, if (isDropping) tween(MENU_DROP, easing = Curves.open) else androidx.compose.animation.core.snap(), label = "menuTop")
+    /* On the lock screen the cards stand on the Now pill, so opening or closing it moved them in one jump; there they follow it on its own grow. */
+    val isCovered = Island.isCovered
+    val top = animateFloatAsState(
+        frame.top,
+        when {
+            isDropping && !isCovered -> tween(MENU_DROP, easing = Curves.open)
+            isCovered && !isDropping -> tween(NowBubble.GROW, easing = Curves.grow)
+            else -> androidx.compose.animation.core.snap()
+        },
+        label = "menuTop",
+    )
     val left = Island.screenWidth / 2f - frame.width / 2f
     SideEffect {
         if (isOpen) Island.regions[Region.Menu] = Rect(left, frame.top, left + frame.width, frame.top + frame.height)
@@ -158,6 +168,7 @@ fun NotificationsMenu(bubble: MainBubble) {
         Modifier
             .offset { IntOffset((left * Island.density).roundToInt(), (top.value * Island.density).roundToInt()) }
             .size(frame.width.dp, frame.height.dp)
+            .lockLifted(1f)
             .graphicsLayer { alpha = if (isOpen) 1f else 1f - leaving.value }
             .pointerInput(bubble) {
                 awaitEachGesture {
@@ -307,6 +318,8 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     /* Unfolding a folded card mounted its hidden rows as if the menu had just opened, so they dropped out of the punch hole although they were stacked behind the tapped card; they slide down out from under it with their text already written. */
     val isUnfolding = remember { pulledCluster == entry.owner && depth > 0 }
     val isArriving = remember { bubble.arrival == group.id }
+    /* On the lock screen the cards dropped out of Main as if the Notifications menu had been opened there; they are not Main's, so they rise into their places on their own. */
+    val isRising = remember { Island.isCovered }
     // The pull was a 0–1 share of a fixed 150dp, staggered per row, so the rows lagged the finger and the settle jumped the rest; each hidden row opens by the finger's distance against the real heights of the rows above it.
     fun unfolded(): Float {
         if (depth == 0 || pulledCluster != entry.owner) return 1f
@@ -318,7 +331,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     val currentCluster by androidx.compose.runtime.rememberUpdatedState(cluster)
     val dropDelay = ROW_ENTER_DELAY + minOf(maxOf(index, 0), ROW_STAGGER_LIMIT) * ROW_STAGGER
     val delayMilliseconds = if (isUnfolding || isArriving) 0 else dropDelay + DROP_REVEAL_AT
-    val isDropped = index in 0 until DROP_LIMIT && !isUnfolding && !isArriving
+    val isDropped = index in 0 until DROP_LIMIT && !isUnfolding && !isArriving && !isRising
     val slide = remember { Animatable(if (isArriving) -1f else 0f) }
     /* A notice arriving while the menu was open dropped out of Main as if the menu had just opened; it slides in from the left edge and snaps into its place. */
     LaunchedEffect(bubble.arrivalRound) {
@@ -403,6 +416,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     val isOut by remember { androidx.compose.runtime.derivedStateOf { unfolded() >= 1f } }
     val isBacked = (isRevealed || !isDropped) && isOut && bubble.size == Size.Notifications
     val card = remember { arrayOfNulls<Rect>(1) }
+    fun risen() = (if (isRising) drop.value.coerceIn(0f, 1f) else 1f) * Island.lockSwipe.fade
     /* The cards sat on a fixed black at a fixed alpha with nothing blurred behind them, unlike every other pill; they take the settings' fill and lend their box to a blur pane like the liquid does. */
     val isGlassed = (isRevealed || !isDropped) && bubble.size == Size.Notifications
     SideEffect {
@@ -416,13 +430,13 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 val inset = (1f - out) * minOf(depth, STACK_LAYERS) * STACK_INSET
                 val slice = Rect((box.left + inset) * density, box.top * density, (box.right - inset) * density, box.bottom * density)
                 if (slice.height <= 0f || slice.width <= 0f) return@glass null
-                return@glass BlobShape(slice, minOf(ROW_CORNER.value * density, slice.height / 2f), Color.Transparent, (1f - leave.value) * (STACK_SHARE + (1f - STACK_SHARE) * out))
+                return@glass BlobShape(slice, minOf(ROW_CORNER.value * density, slice.height / 2f), Color.Transparent, risen() * (1f - leave.value) * (STACK_SHARE + (1f - STACK_SHARE) * out))
             }
             val bounds = card[0] ?: return@glass null
             val top = maxOf(bounds.top, MainBubble.NOTIFICATIONS_TOP * density)
             val bottom = minOf(bounds.bottom, (bubble.clearTop() - bubble.systemOffset()) * density)
             if (bottom <= top) return@glass null
-            BlobShape(Rect(bounds.left, top, bounds.right, bottom), ROW_CORNER.value * density, Color.Transparent, (1f - leave.value) * (1f - collapse.value))
+            BlobShape(Rect(bounds.left, top, bounds.right, bottom), ROW_CORNER.value * density, Color.Transparent, risen() * (1f - leave.value) * (1f - collapse.value))
         }
     }
     androidx.compose.runtime.DisposableEffect(group.id) { onDispose { Island.glass.remove(group.id) } }
@@ -464,8 +478,9 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 bubble.rowBounds[group.id] = Rect(bounds.left / Island.density, bounds.top / Island.density, bounds.right / Island.density, bounds.bottom / Island.density - stack)
             }
             .graphicsLayer {
-                alpha = 1f - collapse.value
+                alpha = (1f - collapse.value) * if (isRising) drop.value.coerceIn(0f, 1f) else 1f
                 translationX = slide.value * size.width
+                if (isRising) translationY = (1f - drop.value) * ROW_RISE * density
             }
             .drawBehind {
                 val out = unfolded()
@@ -747,6 +762,7 @@ const val DROP_REVEAL = 140
 private const val MENU_TYPE_SHARE = 0.5f
 private const val DROP_LIMIT = 6
 private const val CONTENT_BLUR = 10f
+private const val ROW_RISE = 26f
 
 /* The rows waited for the menu's glass to grow before arriving; the menu has no glass of its own now, so they arrive at once. */
 private const val ROW_ENTER_DELAY = 60

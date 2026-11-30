@@ -1,4 +1,10 @@
-# 0.8.27
+# 0.8.28
+
+- **Lock screen notifications:** stand on their own instead of looking like the Notifications menu: no frost, no clear button, Main stays as it is, and each card rises into place. They stack up from the Now pill and move with it.
+- **Lock screen Now pill:** the Dashboard's small pill, a tap opens the bigger one, with the same tabs. It sits just above the fingerprint sensor and is always there on the lock screen.
+- **Swipe up to unlock:** swipe up anywhere except on a card; the clock, date, cards and Now pill follow your finger. Past the threshold they snap with a bounce and a vibration; let go there to unlock, or to get Samsung's PIN or pattern if the phone needs it.
+
+## 0.8.27
 
 - **Dashboard connections:** the connection grid reaches higher and holds NFC, USB and Quick Share beside the six it had; it scrolls up and down, fades at its top and bottom edges and loops. Settings → Connections lays them out in a small grid: tap one to hide or show it, drag one to move it. Quick Share switches its visibility off and back to what it was; holding it opens Quick Share, holding NFC opens the NFC settings.
 

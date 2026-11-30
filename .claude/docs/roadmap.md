@@ -692,7 +692,10 @@ before it on the phone.
       `Stage.kt`, `BubbleService.kt`. Contracts: state, window. Sonnet.
 - [ ] **L3. Clock, date and weather on the cover.** Built in 0.8.26, unverified. Untouchable, no proxies. `Stage.kt`, a new
       `bubble/LockCover.kt`. Contracts: state. Sonnet.
-- [ ] **L4. The notifications on the cover: the menu's list with the menu's gestures.** Built in 0.8.26, unverified. Needs W5.
+- [ ] **L4!. The notifications on the cover: the menu's list with the menu's gestures.** Built in 0.8.26; 0.8.28 makes them
+      standalone (no frost, no punch hole, no clear button or system notices, rising in place instead of dropping out
+      of Main) and stacks them up from the Now pill, which now wears the Dashboard's small and bigger pill with its
+      tabs and moves the cards when it opens. Unverified. Needs W5.
       Touch through the cover's own proxy (no `NOTES_PROXIES`), `keepAwake` on touch. Closes compose-rebuild parity
       item 3's notification part. `NotificationsFace.kt`, `LockCover.kt`, `BubbleService.kt`.
       Contracts: state, window (touch), blur. Opus.
@@ -701,6 +704,12 @@ before it on the phone.
 - [ ] **L6. The exit.** Built in 0.8.26, unverified. On the keyguard going: notifications fly up into Main and merge, the cover
       fades with the unlock. Clock, date and weather per the open question. Contracts: motion,
       liquid, window. Opus.
+- [ ] **L7. Swipe up to unlock.** Built in 0.8.28, unverified. An upward swipe off the cards lifts the clock, date,
+      cards and Now pill by its distance (each at its own share), shrinking and fading them; past `THRESHOLD` they
+      snap with a bounce and a haptic, and letting go there stands the cover aside and asks the keyguard to dismiss
+      (`UnlockActivity`): a trusted keyguard unlocks, a secure one shows Samsung's PIN or pattern.
+      `bubble/LockSwipe.kt`, `Stage.kt`, `LockFace.kt`, `NowView.kt`, `NotificationsFace.kt`, `BubbleService.kt`.
+      Contracts: motion, state, window (activity over the keyguard). Opus.
 
 Open questions are at the end of `lock-cover.md`.
 

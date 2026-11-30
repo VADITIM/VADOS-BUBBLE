@@ -634,7 +634,7 @@ class MainBubble {
     }
 
     /* Main shrank to the punch hole for the menu even over a live mod, so the playing song vanished into a dot; only a Main with nothing live becomes the circle, for the menu as for the Dashboard. */
-    val isPunched: Boolean get() = liveMods.isEmpty() && (size == Size.Notifications || isAlertCard || size.isClosed && Island.dashboard.isOpen)
+    val isPunched: Boolean get() = liveMods.isEmpty() && (size == Size.Notifications && !Island.isCovered || isAlertCard || size.isClosed && Island.dashboard.isOpen)
 
     /* The Alert grew Main's own glass at the bar's height, over the Status and Clock bubbles, which had to turn out for it; it is a card of its own dropped out of Main below them, and Main stays the circle or the live mod behind it. */
     val isAlertCard: Boolean get() = size == Size.Alert || size == Size.Image || size == Size.AlertCentre
@@ -822,7 +822,7 @@ class MainBubble {
     }
 
     fun toClosed() {
-        if (size == Size.Notifications && Island.isCovered && !Island.isStageHidden) return
+        if (size == Size.Notifications && Island.isCovered && !Island.isStageHidden && groups.isNotEmpty()) return
         android.util.Log.d("IslandBubble", "probe toClosed size=$size mode=$mode", Throwable())
         dwellJob?.cancel()
         swapArrival = null
@@ -939,7 +939,7 @@ class MainBubble {
     fun openNotifications(isAtThumb: Boolean = false) {
         if (isNotificationsSettling()) return
         val (system, entries) = Island.actions.readNotifications().sortedByDescending { it.postedAt }.partition { it.isSystem }
-        systemNotices = system
+        systemNotices = if (Island.isCovered) emptyList() else system
         val byId = LinkedHashMap<String, MutableList<Notice>>()
         entries.forEach { entry -> byId.getOrPut(entry.owner + "  " + entry.title) { mutableListOf() }.add(entry) }
         groups = clustered(byId.map { (id, list) -> NoticeGroup(id, list.first(), list) })
@@ -973,7 +973,7 @@ class MainBubble {
     fun fitNotifications() {
         val grownTop = appearance.grab + GROWN_PAD
         val tall = floor()
-        val below = CLEAR_GAP + CLEAR_SIZE + SYSTEM_FOOT + systemOffset()
+        val below = if (Island.isCovered) 0f else CLEAR_GAP + CLEAR_SIZE + SYSTEM_FOOT + systemOffset()
         val list = if (notificationsList >= 0f) notificationsList else groups.sumOf { group -> rowHeight(group).toDouble() }.toFloat()
         val wanted = if (groups.isEmpty()) NOTIFICATIONS_EMPTY else list + 20f
         val full = tall - (if (Island.isCovered) LOCK_CEILING else NOTIFICATIONS_TOP) - below
@@ -1006,9 +1006,10 @@ class MainBubble {
 
     fun systemOffset() = if (systemNotices.isEmpty()) 0f else clearTop() - systemTop()
 
-    fun clearTop() = floor() - CLEAR_SIZE - SYSTEM_FOOT
+    fun clearTop() = if (Island.isCovered) floor() else floor() - CLEAR_SIZE - SYSTEM_FOOT
 
-    private fun floor() = if (Island.isCovered) LOCK_FLOOR else Island.screenHeight
+    /* The lock screen's cards stood at the foot of the menu's box under the date, like the Notifications menu opened over the keyguard; they stand on their own, stacked up from the Now pill and moved by it. */
+    private fun floor() = if (Island.isCovered) Island.now.lockTop() - LOCK_GAP else Island.screenHeight
 
     fun openSystem(entry: Notice) {
         Island.actions.openNotification(entry.key)
@@ -1693,8 +1694,9 @@ class MainBubble {
         const val NOTIFICATIONS_TOP = 48f
         const val NOTIFICATIONS_EMPTY = 96f
         const val CLEAR_SIZE = 44f
-        /* Mirrors LockCover's sensor hole (30.87 mm up, 15 mm square, 416 ppi, 3 px a dp): on the lock cover the list and its clear button end above the fingerprint sensor, so a press on it never lands on a card. */
+        /* Mirrors LockCover's sensor hole (30.87 mm up, 15 mm square, 416 ppi, 3 px a dp): on the lock cover the Now pill and the cards above it end over the fingerprint sensor, so a press on it never lands on either. */
         const val LOCK_FLOOR = 566f
+        const val LOCK_GAP = 10f
         /* Under the lock face's clock and date line. */
         const val LOCK_CEILING = 250f
         const val SYSTEM_ROW = 36f

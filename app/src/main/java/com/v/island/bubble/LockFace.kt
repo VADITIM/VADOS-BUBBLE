@@ -51,6 +51,7 @@ fun LockFace() {
             }
             return@LaunchedEffect
         }
+        Island.lockSwipe.reset()
         if (Island.dashboard.weather == null) Island.actions.requestWeather()
         launch { clock.animateTo(1f, tween(ENTER_MILLIS, easing = Curves.settle)) }
         delay(LINE_DELAY)
@@ -70,10 +71,17 @@ fun LockFace() {
         }
     }
 
+    val nowTop = Island.now.lockTop()
+    LaunchedEffect(nowTop) { if (Island.isCovered && bubble.size == Size.Notifications) bubble.fitNotifications() }
+
     LaunchedEffect(isCovered) {
-        if (isCovered || !hasMenu) return@LaunchedEffect
-        hasMenu = false
-        if (bubble.size == Size.Notifications) bubble.toClosed()
+        if (isCovered) return@LaunchedEffect
+        if (hasMenu) {
+            hasMenu = false
+            if (bubble.size == Size.Notifications) bubble.toClosed()
+        }
+        delay(LIFT_HELD)
+        Island.lockSwipe.reset()
     }
 
     if (clock.value <= 0f && line.value <= 0f) return
@@ -92,11 +100,11 @@ fun LockFace() {
     ) {
         BasicText(
             SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now)),
-            Modifier.rise(clock.value),
+            Modifier.lockLifted(CLOCK_LIFT).rise(clock.value),
             style = type(CLOCK_SIZE, Color.White, appearance.clockFont, lineHeight = 1.1f),
         )
         Row(
-            Modifier.rise(line.value),
+            Modifier.lockLifted(LINE_LIFT).rise(line.value),
             horizontalArrangement = Arrangement.spacedBy(7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -140,3 +148,7 @@ private const val MENU_DELAY = 140L
 /* Opening is refused while the last close is still flying home, so a wake straight after a screen-off asks again until it is let through. */
 private const val MENU_RETRY = 200L
 private const val MENU_ATTEMPTS = 10
+/* The elements leave from where the unlock swipe lifted them, so the lift stands until they are gone and is cleared before the menu can be opened again off the bar. */
+private const val LIFT_HELD = 600L
+private const val CLOCK_LIFT = 0.6f
+private const val LINE_LIFT = 0.8f

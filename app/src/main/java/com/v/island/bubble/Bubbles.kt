@@ -559,7 +559,7 @@ fun SatellitesView(bubble: MainBubble) {
 /* The clear button hung under the menu and the system notices sat in glass at the foot, so both moved with every refit and stood apart from the entry cards; the button stands in the bottom right corner and the notices are cards like the entries. */
 @Composable
 fun ClearButton(bubble: MainBubble) {
-    val isShown = bubble.size == com.v.island.bubble.Size.Notifications && bubble.groups.isNotEmpty()
+    val isShown = bubble.size == com.v.island.bubble.Size.Notifications && bubble.groups.isNotEmpty() && !Island.isCovered
     val top = bubble.clearTop()
     val left = Island.screenWidth / 2f + MainBubble.GROWN_WIDTH / 2f - MainBubble.CLEAR_SIZE - CORNER_INSET
     val grown = animateFloatAsState(if (isShown) 1f else 0f, if (isShown) spring(dampingRatio = CLEAR_DAMPING, stiffness = CLEAR_STIFFNESS) else tween(180, easing = Curves.leave), label = "clearGrow")

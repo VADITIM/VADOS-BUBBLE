@@ -4,7 +4,7 @@ import android.content.Context
 import android.os.VibrationEffect
 import android.os.VibratorManager
 
-enum class Haptic { Tap, Expand, Dismiss, Release, Toggle }
+enum class Haptic { Tap, Expand, Dismiss, Release, Toggle, Snap }
 
 object Haptics {
     private var context: Context? = null
@@ -19,6 +19,11 @@ object Haptics {
             Haptic.Toggle -> VibrationEffect.startComposition()
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.45f)
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1f, 40)
+                .compose()
+            Haptic.Snap -> VibrationEffect.startComposition()
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1f)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.6f, 70)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.3f, 60)
                 .compose()
             Haptic.Tap -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)
             Haptic.Expand -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK)

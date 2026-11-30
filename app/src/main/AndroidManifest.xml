@@ -116,6 +116,15 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".UnlockActivity"
+            android:showWhenLocked="true"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=".unlock"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <service
             android:name=".BubbleService"
             android:label="VAD/OS - Bubble"

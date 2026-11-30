@@ -1,7 +1,7 @@
 # The lock cover
 
 Design for replacing One UI's lock screen with our own, without replacing the keyguard. Everything below
-is built as of 0.8.26 (`LockCover.kt`, `bubble/LockFace.kt`) and unverified on the phone; Phase L in
+is built as of 0.8.28 (`LockCover.kt`, `bubble/LockFace.kt`) and unverified on the phone; Phase L in
 `roadmap.md` tracks it. When an item lands, the built part moves into
 `rules/states.md` (Lock screen) and this file keeps only what is still planned.
 
@@ -92,17 +92,25 @@ Layout on the 360x780 dp screen, top to bottom:
 |---|---|---|
 | Clock | Centred, large, under the status bar | system time; the Clock bubble's face, bigger |
 | Date and weather | One line under the clock: `Mo. 30. Nov · 4° Bewölkt` with the condition glyph | `WeatherWatch` |
-| Notifications | A column from under the date down to the Now bubble | the shade the Notifications menu reads |
-| Now bubble | Bottom, `--lock-bottom` clear of the fingerprint sensor | already built |
+| Notifications | Stacked up from the Now pill, as high as under the date | the shade the Notifications menu reads |
+| Now bubble | Standing `LOCK_GAP` over the fingerprint sensor (`NowBubble.LOCK_BOTTOM`) | already built |
 
-**The notifications are the Notifications menu itself, opened on the cover.** `LockFace` opens it
-(`openNotifications(isAtThumb = true)`) when the stage is shown under the cover with anything unread,
-so every row, group and gesture is the menu's. Three things differ while `Island.isCovered`:
-- it cannot be closed: `toClosed` refuses a Notifications menu while the cover stands and the stage
-  is shown, so a tap off the cards or an upward swipe leaves it where it is;
-- its floor is `LOCK_FLOOR` (566 dp, the sensor's top) instead of the screen's bottom, and its
-  ceiling `LOCK_CEILING` (250 dp, under the date line), so neither a card nor the clear button sits
-  on the sensor;
+**The Now bubble wears the Dashboard's faces.** While covered it is the small pill (`COMPACT_WIDTH`
+x `COMPACT_HEIGHT`) or, on a tap, the bigger one (full width x `HEIGHT`), with the Dashboard's tabs
+(media, alarm, uptime, moon), its tab dots and its gestures; the old wide lock card and its tall
+open player are gone. It stands whenever the cover does, not only with a song, and flies home into
+Main when the cover goes (unlock, escape, a call over the keyguard).
+
+**The notifications are standalone cards.** They are the Notifications menu's rows and gestures
+(`openNotifications(isAtThumb = true)`), but nothing of the menu shows around them while
+`Island.isCovered`:
+- no frost, Main is not punched to the camera ring, no clear button or count, no system notices;
+- each card rises into its place on the drop spring instead of dropping out of Main;
+- the list's floor is `Island.now.lockTop() - LOCK_GAP`, so the newest card sits just over the Now
+  pill, and opening or closing the pill refits the list and moves the cards on the pill's own grow;
+  the ceiling is `LOCK_CEILING` (250 dp, under the date line);
+- it cannot be closed while cards remain: `toClosed` refuses it while the cover stands; dismissing the
+  last card closes it;
 - the shield registers no proxy: the cover's own windows already forward every touch into the
   stage, and a full-screen shield proxy would have covered the sensor.
 A tap on a notification opens it through the keyguard, which asks for the unlock under the cover;
@@ -115,10 +123,21 @@ The clock rises 14 dp out of a 12 dp blur and sharpens on `Curves.settle` (620 m
 weather line follows 90 ms later, and 140 ms in the menu opens and drops out of Main as it does on
 the bar.
 
-**Exit** (the keyguard goes, or the escape): the menu closes the way it always does — its cards
-narrow, rise and squash home into Main as liquid (`homing`). The wallpaper fades out over 260 ms so
-the launcher shows through, and the clock and date line fade on `Curves.leave` (240 ms) — the open
-question below is whether they get a movement of their own.
+**Swipe up to unlock** (`LockSwipe`): an upward drag that does not start on a card (cards scroll the
+list) is read by the stage ahead of every element. The elements follow it at their own shares —
+clock 0.6, date line 0.8, cards and Now pill 1.0 of `lift`, which is the finger's travel x 0.55 up to
+`THRESHOLD` (150 dp of finger) and x 0.12 past it — while shrinking up to 6 % and fading to 55 %.
+Crossing the threshold kicks a bounce through all of them (a spring with 0.3 damping lifting them
+8 dp and swelling them 3.5 %) with the `Snap` haptic; falling back under it ticks. Let go under it
+and they spring back; let go past it and they rise another 40 dp while the cover stands aside and
+`UnlockActivity` asks the keyguard to dismiss: a trusted keyguard unlocks, a secure one brings up
+Samsung's own PIN or pattern in view, and the fingerprint still works there.
+
+**Exit** (the keyguard goes, the escape, or the swipe): the cards close the way the menu always does
+— they narrow, rise and squash home into Main as liquid (`homing`), from wherever the swipe lifted
+them. The Now pill flies home into Main, its lift easing out under the flight. The wallpaper fades
+out over 260 ms so the launcher shows through, and the clock and date line fade on `Curves.leave`
+(240 ms) from where they were lifted. The lift is cleared 600 ms later.
 
 **Screen off while locked:** the elements reset to hidden without animating, ready for the next enter.
 
