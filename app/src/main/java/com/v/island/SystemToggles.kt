@@ -23,6 +23,8 @@ object SystemToggles {
 
 
 
+    private const val QUICK_SHARE_VISIBILITY = "mcf_quick_share_visibility"
+
     private const val READ_ALL =
         "settings get global wifi_on;" +
             "settings get global bluetooth_on;" +
@@ -40,6 +42,7 @@ object SystemToggles {
             
             
             "settings get system blue_light_filter;" +
+            "settings get global $QUICK_SHARE_VISIBILITY;" +
             "cmd media_session volume --stream 3 --get 2>&1 | grep -m1 'volume is'"
 
     
@@ -81,6 +84,7 @@ object SystemToggles {
     fun read(): JSONObject {
         val answer = JSONObject()
         readCall(answer)
+        host?.let { answer.put("nfc", android.nfc.NfcAdapter.getDefaultAdapter(it)?.isEnabled == true) }
         
         
         val lines = ShizukuShell.run(READ_ALL)?.lines() ?: return answer
@@ -111,7 +115,8 @@ object SystemToggles {
             answer.put("brightness", brightness * 100 / brightnessMax)
         }
         answer.put("augenkomfort", line(11) == "1")
-        volumeOf(line(12)).takeIf { it >= 0 }?.let { answer.put("volume", it) }
+        answer.put("quickshare", line(12).toIntOrNull()?.let { it != 0 } ?: false)
+        volumeOf(line(13)).takeIf { it >= 0 }?.let { answer.put("volume", it) }
         
         
         
@@ -247,6 +252,14 @@ object SystemToggles {
         preferences.edit().remove(Preferences.REFRESH_BEFORE_SAVER).apply()
     }
 
+    private fun quickShareVisibility(isOn: Boolean): Int {
+        val preferences = host?.let(Preferences::of) ?: return if (isOn) 1 else 0
+        if (isOn) return preferences.getInt(Preferences.QUICK_SHARE_BEFORE_OFF, 1)
+        val current = ShizukuShell.run("settings get global $QUICK_SHARE_VISIBILITY")?.trim()?.toIntOrNull() ?: 0
+        if (current != 0) preferences.edit().putInt(Preferences.QUICK_SHARE_BEFORE_OFF, current).apply()
+        return 0
+    }
+
     fun set(name: String, isOn: Boolean): Boolean {
         val one = if (isOn) "1" else "0"
         val command = when (name) {
@@ -287,6 +300,8 @@ object SystemToggles {
                 "com.samsung.android.app.smartcapture/" +
                 "com.samsung.android.app.screenrecorder.view.RecordScreenTile"
             "mic" -> return MicrophoneAccess.set(isOn)
+            "nfc" -> "svc nfc " + if (isOn) "enable" else "disable"
+            "quickshare" -> "settings put global $QUICK_SHARE_VISIBILITY " + quickShareVisibility(isOn)
             else -> return false
         }
         return ShizukuShell.run(command) != null

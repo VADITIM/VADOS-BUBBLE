@@ -55,6 +55,7 @@ class Dashboard {
     var knobShift by mutableFloatStateOf(0f)
         private set
     var pairedTurn by mutableIntStateOf(0)
+    var connectionShift by mutableFloatStateOf(0f)
 
     val draggedLevels = mutableStateMapOf<String, Float>()
     val turns = mutableStateMapOf<String, Int>()
@@ -63,12 +64,15 @@ class Dashboard {
     var isControlTouch = false
     var isLevelTouch = false
     var isKnobSwiped = false
+    var isConnectionSwiped = false
+    var isConnectionTouch = false
 
     private var heldToggles: Toggles? = null
     private var enterJob: Job? = null
     private var leaveJob: Job? = null
     private var followJob: Job? = null
     private var glideJob: Job? = null
+    private var connectionGlideJob: Job? = null
     private var soloJob: Job? = null
 
     private val isMoving: Boolean get() = enterJob?.isActive == true || isLeaving
@@ -117,6 +121,7 @@ class Dashboard {
         enterJob?.cancel()
         followJob?.cancel()
         glideJob?.cancel()
+        connectionGlideJob?.cancel()
         areReadingsHeld = false
         draggedLevels.clear()
         leaveJob = Island.scope.launch {
@@ -253,6 +258,26 @@ class Dashboard {
         }
     }
 
+    fun stopConnectionGlide() {
+        connectionGlideJob?.cancel()
+    }
+
+    fun glideConnections(speed: Float) {
+        var velocity = speed.coerceIn(-KNOB_FLING_CAP, KNOB_FLING_CAP)
+        if (abs(velocity) < KNOB_STILL) return
+        connectionGlideJob?.cancel()
+        connectionGlideJob = Island.scope.launch(AndroidUiDispatcher.Main) {
+            var last = withFrameMillis { it }
+            while (isActive && abs(velocity) >= KNOB_STILL) {
+                val now = withFrameMillis { it }
+                val step = minOf(32L, now - last).toFloat()
+                last = now
+                connectionShift += velocity * step
+                velocity *= KNOB_FRICTION.pow(step / 16f)
+            }
+        }
+    }
+
     fun tapGround(at: Offset) {
         var nearest: DashboardControl? = null
         var closest = QUICK_GRACE
@@ -304,7 +329,8 @@ class Dashboard {
         const val KNOB_ROW_GAP = 12f
         const val KNOB_COPIES = 3
         val KNOBS = listOf("augenkomfort", "modus", "dim", "recording", "rotate", "mic", "saver", "comdirect")
-        val MODES = listOf("hotspot", "plane", "mobile", "gps", "wifi", "bluetooth")
+        /* Mirrors CONNECTIONS in panel.html and Preferences.CONNECTIONS_DEFAULT: every connection button there is, in its default order. */
+        val CONNECTIONS = listOf("hotspot", "plane", "mobile", "gps", "wifi", "bluetooth", "nfc", "usb", "quickshare")
         val KNOB_CYCLE = KNOBS.size * (KNOB_SIZE + KNOB_ROW_GAP)
         const val KNOB_DRAG_SLOP = 8f
         const val TAP_SLOP = 12f
@@ -318,7 +344,7 @@ class Dashboard {
         const val BATTERY_FOLLOW = 1000L
         const val COMDIRECT = "de.comdirect.app"
         private val ALWAYS_AVAILABLE = setOf("usb", "hotspot", "recording", "comdirect")
-        private val HOLD_OPENS = mapOf("gps" to "com.life360.android.safetymapd")
+        private val HOLD_OPENS = mapOf("gps" to "com.life360.android.safetymapd", "quickshare" to "com.samsung.android.app.sharelive")
         /* Half smoothstep and half straight: the ends of a bar are where a person fine-tunes, so they get more travel per percent than the middle. */
         private const val LEVEL_EASE = 0.6f
 

@@ -86,6 +86,7 @@ class MainActivity : Activity() {
         .put("statusBar", StatusBarPolicy.read())
         .put("preferences", Preferences.asJson(preferences))
         .put("defaults", JSONObject(Preferences.defaults as Map<*, *>))
+        .put("connections", Preferences.connections(preferences))
 
     
 
@@ -284,6 +285,9 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun setPreference(key: String, value: Int) = Preferences.set(preferences, key, value)
+
+        @JavascriptInterface
+        fun setConnections(order: String) = preferences.edit().putString(Preferences.CONNECTIONS, order).apply()
 
         
         @JavascriptInterface

@@ -33,6 +33,9 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.key
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -133,8 +136,6 @@ private class PanelGeometry(screenWidth: Float, val screenHeight: Float, nowTall
     val levelsCentre = if (isWide) height / 2f else systemTop + systemTall / 2f - raise
     /* The expanded Now pill pushed the toggles down by its extra height, off the foot of the screen; it grows into the room between the sliders and the toggles instead. */
     val nowRest = if (isWide) knobTop - NowBubble.PANEL_GAP else min(knobTop - NowBubble.PANEL_GAP, (levelsCentre + LEVELS_TALL / 2f + knobTop + max(nowTall, NowBubble.COMPACT_HEIGHT)) / 2f)
-
-    fun modeCentre(row: Int) = gridTop + row * (gridRow + Dashboard.GAP) + gridRow / 2f
 }
 
 private enum class PopKind { Plain, Turning, Knob, Level, Top }
@@ -154,11 +155,14 @@ private fun Modifier.pop(dashboard: Dashboard, centre: Float, panelTall: Float, 
     val rank = ((1f - abs(fromCentre)) * Dashboard.RANK_STEPS).roundToInt()
     val side = if (fromCentre < 0f) -1f else 1f
     val roll = remember(generation) { PopRoll() }
+    val isBornSettled = remember { dashboard.isOpen && !dashboard.areReadingsHeld }
+    val bornGeneration = remember { generation }
     val pull = (fromCentre * Dashboard.PULL + side * Dashboard.PULL_FLOOR) * if (kind == PopKind.Knob) roll.strength else 1f
-    val progress = remember { Animatable(0f) }
+    val progress = remember { Animatable(if (isBornSettled) 1f else 0f) }
     var isLeaving by remember { mutableStateOf(false) }
     val shownTurn = remember { floatArrayOf(0f, 0f) }
     LaunchedEffect(generation) {
+        if (isBornSettled && generation == bornGeneration) return@LaunchedEffect
         if (dashboard.isOpen) {
             shownTurn[1] = if (progress.value > 0.001f) shownTurn[0] + 360f else 0f
             isLeaving = false
@@ -301,7 +305,7 @@ private fun Modifier.control(
 private suspend fun PointerInputScope.ground(dashboard: Dashboard) = awaitEachGesture {
     val down = awaitFirstDown(requireUnconsumed = false)
     val isFromControl = dashboard.isControlTouch
-    val isFromLevel = dashboard.isLevelTouch
+    val isFromLevel = dashboard.isLevelTouch || dashboard.isConnectionTouch
     var isPushed = false
     var travel = 0f
     val trail = ArrayList<Triple<Float, Float, Long>>()
@@ -325,6 +329,7 @@ private suspend fun PointerInputScope.ground(dashboard: Dashboard) = awaitEachGe
     }
     dashboard.isControlTouch = false
     dashboard.isLevelTouch = false
+    dashboard.isConnectionTouch = false
 }
 
 /* Mirrors FOCUS_RAMP in js/liquid.js. */
@@ -924,19 +929,15 @@ private fun SystemSection(dashboard: Dashboard, geometry: PanelGeometry, appeara
         Column(
             (if (geometry.isWide) Modifier.shifted(DashboardGroup.Connections).padding(start = ((gridScale - 1f) * geometry.gridWide / 2f).dp, end = ((gridScale - 1f) * geometry.gridWide / 2f + WIDE_GRID_SHIFT - Dashboard.GAP).dp).width(geometry.gridWide.dp)
             else Modifier.weight(1f).shifted(DashboardGroup.Connections))
-                .fillMaxHeight()
+                .offset(y = (-GRID_RISE / 2f).dp)
+                .requiredHeight((GRID_TALL + GRID_RISE).dp)
                 .graphicsLayer {
                     scaleX = gridScale
                     scaleY = gridScale
                 },
-            verticalArrangement = Arrangement.spacedBy(Dashboard.GAP.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Dashboard.MODES.chunked(2).forEachIndexed { row, pair ->
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(geometry.gridSpread.dp)) {
-                    pair.forEach { name -> ModeButton(dashboard, name, geometry.modeCentre(row), geometry, appearance) }
-                }
-            }
+            Connections(dashboard, geometry, appearance)
         }
         Box(
             Modifier
@@ -946,6 +947,93 @@ private fun SystemSection(dashboard: Dashboard, geometry: PanelGeometry, appeara
                 .graphicsLayer { translationY = lift.value * density },
         ) {
             Levels(dashboard, geometry)
+        }
+    }
+}
+
+@Composable
+private fun Connections(dashboard: Dashboard, geometry: PanelGeometry, appearance: Appearance) {
+    val names = appearance.connections
+    if (names.isEmpty()) return
+    val windowTall = GRID_TALL + GRID_RISE
+    val pitch = geometry.gridRow + Dashboard.GAP
+    val rowCount = (names.size + 1) / 2
+    val isLooping = rowCount * pitch > windowTall
+    val firstRow by remember(pitch) { derivedStateOf { floor(-dashboard.connectionShift / pitch).toInt() } }
+    val rows = if (isLooping) firstRow..firstRow + (windowTall / pitch).toInt() + 1 else 0 until rowCount
+    val restTop = if (isLooping) 0f else (windowTall - rowCount * pitch + Dashboard.GAP) / 2f
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .requiredHeight(windowTall.dp)
+            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .drawWithContent {
+                val fade = (CONNECTION_FADE.dp.toPx() / size.height).coerceIn(0f, 0.5f)
+                val room = CONNECTION_FADE.dp.toPx()
+                clipRect(-room, 0f, size.width + room, size.height) {
+                    this@drawWithContent.drawContent()
+                    drawRect(
+                        Brush.verticalGradient(0f to Color.Transparent, fade to Color.Black, 1f - fade to Color.Black, 1f to Color.Transparent),
+                        topLeft = Offset(-room, 0f),
+                        size = androidx.compose.ui.geometry.Size(size.width + room * 2f, size.height),
+                        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                    )
+                }
+            }
+            .then(if (isLooping) Modifier.pointerInput(dashboard, pitch) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    dashboard.isConnectionTouch = true
+                    dashboard.stopConnectionGlide()
+                    dashboard.isConnectionSwiped = false
+                    val from = down.position.y
+                    var start = dashboard.connectionShift
+                    var isSwiped = false
+                    var lastY = from
+                    var lastAt = down.uptimeMillis
+                    var speed = 0f
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        val y = change.position.y
+                        if (!isSwiped) {
+                            if (abs(y - from) / density < Dashboard.KNOB_DRAG_SLOP) continue
+                            isSwiped = true
+                            dashboard.isConnectionSwiped = true
+                            start = dashboard.connectionShift - (y - from) / density
+                        }
+                        val span = change.uptimeMillis - lastAt
+                        if (span > 0) speed = (y - lastY) / density / span
+                        lastY = y
+                        lastAt = change.uptimeMillis
+                        change.consume()
+                        dashboard.connectionShift = start + (y - from) / density
+                    }
+                    if (isSwiped) dashboard.glideConnections(speed)
+                }
+            } else Modifier),
+    ) {
+        for (row in rows) {
+            key(row) {
+                Row(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .offset {
+                            val top = restTop + row * pitch + if (isLooping) dashboard.connectionShift else 0f
+                            IntOffset(0, (top * density).roundToInt())
+                        },
+                    horizontalArrangement = Arrangement.spacedBy(geometry.gridSpread.dp),
+                ) {
+                    val centre = geometry.gridTop - GRID_RISE + restTop + (row - rows.first) * pitch + geometry.gridRow / 2f
+                    for (column in 0 until 2) {
+                        val index = row * 2 + column
+                        if (!isLooping && index >= names.size) break
+                        val name = names[Math.floorMod(index, names.size)]
+                        key(column, name) { ModeButton(dashboard, name, "$row-$column", centre, geometry, appearance) }
+                    }
+                }
+            }
         }
     }
 }
@@ -975,6 +1063,9 @@ private fun ringReading(dashboard: Dashboard, name: String): String {
         }
         "plane" -> if (switches["plane"] == true) "offline" else ""
         "gps" -> if (switches["gps"] == true) "GPS" else ""
+        "nfc" -> if (switches["nfc"] == true) "NFC" else ""
+        "usb" -> if (switches["usb"] == true) "file transfer" else ""
+        "quickshare" -> if (switches["quickshare"] == true) "visible" else ""
         else -> ""
     }
 }
@@ -986,11 +1077,13 @@ private fun modeGlyph(name: String, isOn: Boolean): Glyph = when (name) {
     "gps" -> Glyphs.gps
     "wifi" -> if (isOn) Island.status.wifiGlyph(Island.connectivity) else Glyphs.wifiOff
     "bluetooth" -> Glyphs.bluetooth
+    "nfc" -> Glyphs.nfc
+    "quickshare" -> Glyphs.quickShare
     else -> Glyphs.usb
 }
 
 @Composable
-private fun ModeButton(dashboard: Dashboard, name: String, centre: Float, geometry: PanelGeometry, appearance: Appearance) {
+private fun ModeButton(dashboard: Dashboard, name: String, slot: String, centre: Float, geometry: PanelGeometry, appearance: Appearance) {
     val accent = Palette.toggles.getValue(name)
     val isOn = dashboard.isOn(name)
     val isAvailable = dashboard.isAvailable(name)
@@ -1004,7 +1097,10 @@ private fun ModeButton(dashboard: Dashboard, name: String, centre: Float, geomet
             .size(GRID_COLUMN.dp, ((GRID_TALL - Dashboard.GAP * 2f) / 3f).dp)
             .pop(dashboard, centre, geometry.height, PopKind.Turning)
             .graphicsLayer { alpha = if (isAvailable) 1f else 0.4f }
-            .control(dashboard, "mode-$name", 0.96f, isEnabled = isAvailable, onHold = { dashboard.holdMode(name) }) { dashboard.press(name) },
+            .control(dashboard, "mode-$slot", 0.96f, isEnabled = isAvailable, onHold = { dashboard.holdMode(name) }) {
+                if (dashboard.isConnectionSwiped) return@control
+                dashboard.press(name)
+            },
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -1565,6 +1661,8 @@ private const val VITALS_TALL = 80f
 private const val TRANSFER_TALL = 50f
 private const val SIDE_WIDE = 150f
 private const val GRID_TALL = 233f
+private const val GRID_RISE = 64f
+private const val CONNECTION_FADE = 26f
 private const val GRID_ICON = 60f
 private const val GRID_COLUMN = 80f
 private const val RING_SIZE = 78f

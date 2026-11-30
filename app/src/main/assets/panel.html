@@ -620,6 +620,40 @@
     text-transform: uppercase;
   }
   .field > div + .swipe-strip { margin-top: 0.35rem; }
+
+  .connection-grid {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.4rem;
+    margin-top: 0.4rem;
+  }
+  .connection-chip {
+    position: relative;
+    padding: 0.62rem 0.3rem;
+    font-size: 0.64rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    color: var(--text-body);
+    background: var(--sunken-deep);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    corner-shape: squircle;
+    user-select: none;
+    touch-action: none;
+    transition: opacity 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  }
+  .connection-chip.is-hidden { opacity: 0.35; border-style: dashed; }
+  .connection-chip.is-dragging {
+    z-index: 2;
+    color: var(--text-bright);
+    background: var(--raised);
+    border-color: var(--section-color);
+    transition: none;
+  }
   .field > div > .swipe-strip .swipe-chip { padding: 0.4rem 0.75rem; font-size: 0.78rem; }
 
 </style>
@@ -796,6 +830,8 @@
     { group: 'Alerts', key: 'lockNotes', name: 'Lock screen notifications', min: 0, max: 1,
       labels: ['Off', 'On'] },
 
+    { group: 'Connections', key: 'connections', name: 'Dashboard connections', connections: true },
+
     { group: 'Other', key: 'quickDividers', name: 'Dashboard dividers', min: 0, max: 1,
       labels: ['Off', 'On'] },
     { group: 'Other', key: 'sidePills', name: 'Clock and status pills', min: 0, max: 1,
@@ -931,7 +967,85 @@
     return { slider, buttons, apply };
   }
 
-  function buildFields(preferences, defaults) {
+  // Mirrors Dashboard.CONNECTIONS and Preferences.CONNECTIONS_DEFAULT: every connection button the Dashboard has, in its default order.
+  const CONNECTIONS = [['hotspot', 'Hotspot'], ['plane', 'Flight'], ['mobile', 'Mobile'], ['gps', 'Location'], ['wifi', 'Wi-Fi'],
+    ['bluetooth', 'Bluetooth'], ['nfc', 'NFC'], ['usb', 'USB'], ['quickshare', 'Quick Share']];
+
+  function buildConnections(container, field, order) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'field';
+    const head = document.createElement('div');
+    head.className = 'field-head';
+    const name = document.createElement('span');
+    name.textContent = field.name;
+    const hint = document.createElement('span');
+    hint.className = 'value';
+    hint.textContent = 'tap hides, drag moves';
+    head.append(name, hint);
+    const grid = document.createElement('div');
+    grid.className = 'connection-grid';
+    wrapper.append(head, grid);
+    container.appendChild(wrapper);
+
+    const shown = order.split(',').filter(entry => CONNECTIONS.some(([key]) => key === entry));
+    const keys = [...shown, ...CONNECTIONS.map(([key]) => key).filter(key => !shown.includes(key))];
+    const save = () => Panel.setConnections([...grid.children]
+      .filter(chip => !chip.classList.contains('is-hidden')).map(chip => chip.dataset.key).join(','));
+
+    for (const key of keys) {
+      const chip = document.createElement('div');
+      chip.className = 'connection-chip';
+      chip.dataset.key = key;
+      chip.textContent = CONNECTIONS.find(([entry]) => entry === key)[1];
+      chip.classList.toggle('is-hidden', !shown.includes(key));
+      grid.appendChild(chip);
+
+      let from = null;
+      chip.addEventListener('pointerdown', event => {
+        const box = chip.getBoundingClientRect();
+        from = { x: event.clientX, y: event.clientY, grabX: event.clientX - box.left, grabY: event.clientY - box.top, isDragging: false };
+        chip.setPointerCapture(event.pointerId);
+      });
+      chip.addEventListener('pointermove', event => {
+        if (!from) return;
+        if (!from.isDragging) {
+          if (Math.hypot(event.clientX - from.x, event.clientY - from.y) < 8) return;
+          from.isDragging = true;
+          chip.classList.add('is-dragging');
+          Panel.triggerHaptic();
+        }
+        chip.style.visibility = 'hidden';
+        const under = document.elementFromPoint(event.clientX, event.clientY);
+        chip.style.visibility = '';
+        const target = under && under.closest('.connection-chip');
+        if (target && target !== chip && target.parentElement === grid) {
+          const chips = [...grid.children];
+          grid.insertBefore(chip, chips.indexOf(target) > chips.indexOf(chip) ? target.nextSibling : target);
+          Panel.triggerHaptic();
+        }
+        const area = grid.getBoundingClientRect();
+        const left = event.clientX - area.left - from.grabX - chip.offsetLeft;
+        const top = event.clientY - area.top - from.grabY - chip.offsetTop;
+        chip.style.transform = `translate(${left}px, ${top}px)`;
+      });
+      const release = () => {
+        if (!from) return;
+        if (from.isDragging) {
+          chip.classList.remove('is-dragging');
+          chip.style.transform = '';
+        } else {
+          chip.classList.toggle('is-hidden');
+          Panel.triggerHaptic();
+        }
+        from = null;
+        save();
+      };
+      chip.addEventListener('pointerup', release);
+      chip.addEventListener('pointercancel', release);
+    }
+  }
+
+  function buildFields(preferences, defaults, connections) {
     const modules = new Map();
     for (const field of FIELDS) {
       const root = document.getElementById(field.screen === 'debug' ? 'debug-fields' : 'fields');
@@ -948,6 +1062,10 @@
         module.append(label, container);
         root.appendChild(module);
         modules.set(field.group, container);
+      }
+      if (field.connections) {
+        buildConnections(container, field, connections);
+        continue;
       }
       if (field.colorWheel) {
         buildColorWheel(container, preferences, defaults);
@@ -1542,7 +1660,7 @@
   
 
   const initialState = JSON.parse(Panel.readState());
-  buildFields(initialState.preferences, initialState.defaults);
+  buildFields(initialState.preferences, initialState.defaults, initialState.connections);
   buildGroupNav();
   applyGroupFilter();
   buildStates();

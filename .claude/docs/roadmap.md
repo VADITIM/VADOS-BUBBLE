@@ -704,6 +704,18 @@ before it on the phone.
 
 Open questions are at the end of `lock-cover.md`.
 
+### L·x — Dashboard connections scroll in a loop (2026-11-30)
+
+- [ ] **Connections: taller, scrolling, looping, set from Settings.** Built, unverified on the
+      phone. `DashboardView.kt` `Connections` (window `GRID_TALL + GRID_RISE`, `CONNECTION_FADE`
+      edges, rows composed only while in view, `Dashboard.connectionShift` + `glideConnections`),
+      `pop()` lets a row born after the open stand in place; `Dashboard.CONNECTIONS` adds `nfc`
+      (`svc nfc`, read from `NfcAdapter`), `usb` and `quickshare` (global
+      `mcf_quick_share_visibility`, restored from `QUICK_SHARE_BEFORE_OFF`). Order and visibility
+      are the String preference `connections`, mirrored by `CONNECTIONS` in `panel.html`'s
+      Connections grid (tap hides, drag moves). Contracts: mirrored constant (the three lists),
+      the push-to-close gesture (`isConnectionTouch`). Model: Opus.
+
 ## Content marking
 
 Added 2026-08-28.

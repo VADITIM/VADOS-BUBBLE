@@ -20,6 +20,11 @@ object Glyphs {
     val transferResume = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M7 4l12 8-12 8z", LayerKind.Fill, 0.0f)))
     val transferStop = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12 19 6.4 17.6 5 12 10.6z", LayerKind.Fill, 0.0f)))
     val hotspot = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM7.8 5.8 6.4 4.4a10 10 0 0 0 0 15.2l1.4-1.4a8 8 0 0 1 0-12.4zm9.8-1.4-1.4 1.4a8 8 0 0 1 0 12.4l1.4 1.4a10 10 0 0 0 0-15.2z", LayerKind.Fill, 0.0f)))
+    val nfc = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M7 3.5h10a3.5 3.5 0 0 1 3.5 3.5v10a3.5 3.5 0 0 1-3.5 3.5H7A3.5 3.5 0 0 1 3.5 17V7A3.5 3.5 0 0 1 7 3.5zM8.5 15.5v-7l7 7v-7", LayerKind.Stroke, 1.8f)))
+    val quickShare = Glyph(0f, 0f, 24f, 24f, listOf(
+        GlyphLayer("M18 2.5a2.75 2.75 0 1 1 0 5.5 2.75 2.75 0 0 1 0-5.5zM6 9.25a2.75 2.75 0 1 1 0 5.5 2.75 2.75 0 0 1 0-5.5zM18 16a2.75 2.75 0 1 1 0 5.5 2.75 2.75 0 0 1 0-5.5z", LayerKind.Fill, 0f),
+        GlyphLayer("M8.4 10.6l7.2-4.2M8.4 13.4l7.2 4.2", LayerKind.Stroke, 1.8f),
+    ))
     val gps = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 4.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z", LayerKind.Fill, 0.0f)))
     val plane = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z", LayerKind.Fill, 0.0f)))
     val zen = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 0 1 8 8 8 8 0 0 1-8 8 8 8 0 0 1-8-8 8 8 0 0 1 8-8zM7.5 11h9v2h-9z", LayerKind.Fill, 0.0f)))

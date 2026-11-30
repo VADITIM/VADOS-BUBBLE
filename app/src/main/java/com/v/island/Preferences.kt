@@ -218,6 +218,16 @@ object Preferences {
     // Outside `defaults`: Long-valued, and it is One UI's own refresh mode held while the energy saver has the screen at 60Hz, not a setting of this app's.
     const val REFRESH_BEFORE_SAVER = "refreshBeforeSaver"
 
+    // Outside `defaults` too: Quick Share's own visibility (contacts or everyone) held while the Dashboard has it switched off.
+    const val QUICK_SHARE_BEFORE_OFF = "quickShareBeforeOff"
+
+    // Mirrors CONNECTIONS in panel.html and Dashboard.CONNECTIONS: the Dashboard's connection buttons that are shown, in order, comma-separated; a String, so it lives outside the Int `defaults`.
+    const val CONNECTIONS = "connections"
+    const val CONNECTIONS_DEFAULT = "hotspot,plane,mobile,gps,wifi,bluetooth,nfc,usb,quickshare"
+
+    fun connections(preferences: SharedPreferences): String =
+        preferences.getString(CONNECTIONS, null) ?: CONNECTIONS_DEFAULT
+
     fun of(context: Context): SharedPreferences =
         context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
 

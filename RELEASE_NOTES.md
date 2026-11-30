@@ -1,4 +1,8 @@
-# 0.8.26
+# 0.8.27
+
+- **Dashboard connections:** the connection grid reaches higher and holds NFC, USB and Quick Share beside the six it had; it scrolls up and down, fades at its top and bottom edges and loops. Settings → Connections lays them out in a small grid: tap one to hide or show it, drag one to move it. Quick Share switches its visibility off and back to what it was; holding it opens Quick Share, holding NFC opens the NFC settings.
+
+## 0.8.26
 
 - **Lock cover:** the fingerprint unlocks through it (the sensor's square is left to Samsung). The escape keeps the cover away until you unlock or the screen goes off. A clock rises in with the date and weather under it, and your notifications drop out of Main above the sensor with every gesture of the Notifications menu; on unlock they fly home into Main and the wallpaper fades.
 

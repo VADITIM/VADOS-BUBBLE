@@ -782,6 +782,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
             "plane" -> android.provider.Settings.ACTION_AIRPLANE_MODE_SETTINGS
             "hotspot" -> "com.android.settings.WIFI_TETHER_SETTINGS"
             "usb" -> "android.settings.USB_SETTINGS"
+            "nfc" -> android.provider.Settings.ACTION_NFC_SETTINGS
             "battery" -> android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS
             "alarm" -> android.provider.AlarmClock.ACTION_SHOW_ALARMS
             else -> android.provider.Settings.ACTION_SETTINGS

@@ -62,6 +62,7 @@ data class Appearance(
     val togglesCallY: Float = -106f,
     val togglesCallClosedY: Float = -87f,
     val batteryGrowth: Offset = Offset.Zero,
+    val connections: List<String> = Dashboard.CONNECTIONS,
 ) {
     fun iconScale(icon: StatusIcon): Float = statusIconScales[icon] ?: 1f
 
@@ -121,6 +122,7 @@ data class Appearance(
                 togglesCallY = value(Preferences.SHIFT_TOGGLES_CALL_Y).toFloat(),
                 togglesCallClosedY = value(Preferences.SHIFT_TOGGLES_CALL_CLOSED_Y).toFloat(),
                 batteryGrowth = Offset(value(Preferences.SIZE_BATTERY_WIDTH).toFloat(), value(Preferences.SIZE_BATTERY_HEIGHT).toFloat()),
+                connections = Preferences.connections(preferences).split(',').filter { it in Dashboard.CONNECTIONS }.distinct(),
             )
         }
     }

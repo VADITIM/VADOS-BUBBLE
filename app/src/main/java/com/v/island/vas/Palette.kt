@@ -48,6 +48,8 @@ object Palette {
         "mic" to Color(0xFF30D158),
         "saver" to Color(0xFFFFD60A),
         "usb" to Color(0xFFAC8E68),
+        "nfc" to Color(0xFF40C8E0),
+        "quickshare" to Color(0xFFFF6482),
     )
 
     fun parse(css: String?, fallback: Color): Color {
