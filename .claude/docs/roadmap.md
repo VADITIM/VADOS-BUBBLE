@@ -672,23 +672,26 @@ from the user before work starts; the questions are at the end of this phase.
 
 ## Phase L — the lock cover (2026-11-30)
 
-Our own lock screen over Samsung's keyguard, which keeps unlocking. The design is
+Our own lock screen over Samsung's keyguard: it takes every touch, the fingerprint unlocks, and an
+invisible bottom-left button drops it for any other way in. The design is
 [`lock-cover.md`](lock-cover.md); read it before any item. Items run in order — each needs the one
 before it on the phone.
 
 - [ ] **L1. The cover: the lock wallpaper over the keyguard, nothing on it yet.** Read
       `FLAG_LOCK` (fallback `FLAG_SYSTEM`), allow `MANAGE_EXTERNAL_STORAGE` in `grant.ps1`, crop,
       measure and name `KEYGUARD_SCRIM`, re-read on wallpaper change and screen-on. Laid when the
-      keyguard locks (screen still off), gone instantly when it goes. Verified by One UI's clock
-      never flashing on wake and the cover matching the wallpaper. `BubbleService.kt`, `Stage.kt`,
-      `Island.kt`, `grant.ps1`. Contracts: window (none new), state. Opus.
-- [ ] **L2. The cover steps aside for the bouncer.** Measure SystemUI's bouncer view ids, fade the
-      cover and its elements out while it stands, back on cancel. `BubbleService.kt` (accessibility
-      events), `Stage.kt`. Contracts: state, motion. Sonnet.
+      keyguard locks (screen still off), gone instantly when it goes. Its full-screen touch proxy
+      swallows everything. **First check: the fingerprint still unlocks under it**; if not, cut a
+      hole over the sensor. Verified by One UI's clock never flashing on wake, the cover matching
+      the wallpaper, no swipe or shade pull reaching the keyguard. `BubbleService.kt`, `Stage.kt`,
+      `Island.kt`, `grant.ps1`. Contracts: window (one new, full-screen, lock only), state. Opus.
+- [ ] **L2. The escape.** An invisible `ESCAPE_SIDE` button bottom-left drops the cover and its
+      touch window until screen-off or unlock, leaving Samsung's lock screen usable.
+      `Stage.kt`, `BubbleService.kt`. Contracts: state, window. Sonnet.
 - [ ] **L3. Clock, date and weather on the cover.** Untouchable, no proxies. `Stage.kt`, a new
       `bubble/LockCover.kt`. Contracts: state. Sonnet.
 - [ ] **L4. The notifications on the cover: the menu's list with the menu's gestures.** Needs W5.
-      One proxy per group (`NOTES_PROXIES`), `keepAwake` on touch. Closes compose-rebuild parity
+      Touch through the cover's own proxy (no `NOTES_PROXIES`), `keepAwake` on touch. Closes compose-rebuild parity
       item 3's notification part. `NotificationsFace.kt`, `LockCover.kt`, `BubbleService.kt`.
       Contracts: state, window (touch), blur. Opus.
 - [ ] **L5. The enter.** On screen-on: clock rises out of a blur, date line follows, notifications

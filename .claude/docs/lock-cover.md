@@ -6,21 +6,31 @@ built; the work is Phase L in `roadmap.md`. When an item lands, the built part m
 
 ## The idea
 
-The keyguard stays Samsung's and keeps doing everything it does: fingerprint, face, swipe to unlock,
-the bouncer, the shade pull. We only stop the user from *seeing* it. A **cover** — the lock wallpaper,
-drawn exactly as the keyguard draws it — stands over the keyguard while it is up, and our own elements
-stand on the cover: clock, date, weather, notifications, the Now bubble.
+The cover replaces the lock screen entirely: it is seen *and* it takes every touch. The keyguard stays
+Samsung's only underneath — it still holds the lock and the fingerprint still opens it — but nothing
+of it is reached by hand while the cover stands. A **cover** is the lock wallpaper, drawn exactly as
+the keyguard draws it, with our own elements on it: clock, date, weather, notifications, the Now
+bubble.
+
+**Fingerprint is the unlock.** Every other way in — PIN, pattern, Samsung's own swipe — goes through
+the **escape**: an invisible button in the bottom-left corner that takes the cover away and leaves
+the OS lock screen as it is, for the times the sensor fails.
 
 ## Where it is drawn
 
 - **In the stage, not a window of its own.** The cover is the bottom layer of `IslandStage`, under
   every bubble. It has to be: the exit throws the notifications into Main through the liquid, and the
   liquid only reaches what shares its surface (CLAUDE.md, "One window draws").
-- **Untouchable.** The stage window already is. Every swipe on the cover's empty wallpaper falls
-  through to the keyguard underneath, so the unlock swipe, the shade pull and the long press are
-  Samsung's without us forwarding anything. Only the elements get proxies, exactly as big as they are
-  (the shade-swipe rule): the notification groups as `NOTES_PROXIES` did, the Now bubble as today.
-  Clock, date and weather get none.
+- **One full-screen touch window while it stands.** The stage window stays untouchable; the cover
+  adds one touchable proxy over the whole screen, which forwards every `MotionEvent` into the
+  `ComposeView` like any proxy, so Compose hit-tests the notifications, the Now bubble and the escape
+  and everything else is swallowed. This is the one deliberate exception to "never widen a touchable
+  window" and "no window exists to swallow a gesture": on the lock screen there is no shade swipe,
+  unlock swipe or long press to keep, because the cover replaces all of them. The accessibility
+  overlay ranks above the status bar, so the shade cannot be pulled while locked either. It replaces
+  `NOTES_PROXIES` on the keyguard. It is removed in the frame the keyguard goes or the escape is used.
+- **The screen is held on by our touches.** The keyguard sees none of them, so its timeout runs;
+  every touch goes through `keepAwake()`.
 - **Standing before the screen lights.** The cover is laid as soon as the keyguard locks, while the
   screen is still off, so the first lit frame is already ours and One UI's clock never flashes. Its
   elements are hidden at that point and enter on `ACTION_SCREEN_ON`.
@@ -40,16 +50,18 @@ stand on the cover: clock, date, weather, notifications, the Now bubble.
 
 ## What stays Samsung's, and what that costs
 
-- **Fingerprint** works untouched: the sensor listens whenever the keyguard is up, whatever is drawn
-  above it. Its guide icon is SystemUI's own window above ours (`decisions.md`, device facts), so it
-  stays visible and marks where to press.
-- **The bouncer** (PIN, pattern) appears under the cover after an unlock swipe. The cover has to step
-  aside for it: the accessibility service sees SystemUI's window change, the bouncer's view ids are
-  measured on the phone, and the cover and its elements fade out while it stands and come back if it
-  is cancelled.
-- **The lock screen shortcuts** (phone, camera at the bottom corners) are invisible under the cover
-  but still answer a touch there. Turned off in Settings → Lock screen → Shortcuts, or kept as blind
-  targets on purpose — see the questions.
+- **Fingerprint** has to keep working under a touchable window. The ultrasonic sensor listens while
+  the keyguard is up, and its guide icon is SystemUI's own window above ours (`decisions.md`, device
+  facts), so it is expected to — but whether SystemUI's sensor overlay still gets the press with our
+  full-screen window under it is the first thing L1 verifies on the phone, before anything is built on
+  it. If it does not, the cover leaves a hole over the sensor (its rect measured, the one proxy split
+  around it).
+- **The escape** stands in the bottom-left corner, `ESCAPE_SIDE` square, drawn as nothing. A tap
+  takes the cover and its touch window away at once and leaves Samsung's lock screen fully usable:
+  swipe, bouncer, shortcuts, everything. The cover stays away until the screen goes off or the
+  keyguard goes, so a failed PIN attempt does not bring it back over the bouncer. Since nothing of
+  Samsung's can be touched before the escape, the bouncer never opens under the cover and the
+  shortcuts are never hit blind.
 - **The keyguard's own unlock animation** plays under the cover and is never seen. The swipe cannot
   be rubber-banded (states.md: nothing publishes its progress).
 
@@ -87,7 +99,7 @@ mod flies home as it already does. Clock, date and weather: open.
 ## Open questions
 
 1. The exit of the clock, date and weather — fade, or a movement of their own?
-2. The shortcuts: turned off in Samsung's settings, or drawn by us over their spots?
+2. The escape: a plain tap, or a hold, so a pocket touch cannot drop the cover?
 3. Notification privacy: the listener sees full content whatever the lock screen's own privacy
    setting is. Full content on the cover, or follow Samsung's "hide content" setting?
 4. Does the Clock bubble at the top-left of the bar stay while the large clock is on the cover?
