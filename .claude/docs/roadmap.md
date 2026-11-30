@@ -670,6 +670,35 @@ from the user before work starts; the questions are at the end of this phase.
    colours swapped (glyph in the toggle's own colour, ring in the accent)?
 8. **W12 — the count and +N chips**: dropped, or moved (into the 10%, or beside the icon)?
 
+## Phase L — the lock cover (2026-11-30)
+
+Our own lock screen over Samsung's keyguard, which keeps unlocking. The design is
+[`lock-cover.md`](lock-cover.md); read it before any item. Items run in order — each needs the one
+before it on the phone.
+
+- [ ] **L1. The cover: the lock wallpaper over the keyguard, nothing on it yet.** Read
+      `FLAG_LOCK` (fallback `FLAG_SYSTEM`), allow `MANAGE_EXTERNAL_STORAGE` in `grant.ps1`, crop,
+      measure and name `KEYGUARD_SCRIM`, re-read on wallpaper change and screen-on. Laid when the
+      keyguard locks (screen still off), gone instantly when it goes. Verified by One UI's clock
+      never flashing on wake and the cover matching the wallpaper. `BubbleService.kt`, `Stage.kt`,
+      `Island.kt`, `grant.ps1`. Contracts: window (none new), state. Opus.
+- [ ] **L2. The cover steps aside for the bouncer.** Measure SystemUI's bouncer view ids, fade the
+      cover and its elements out while it stands, back on cancel. `BubbleService.kt` (accessibility
+      events), `Stage.kt`. Contracts: state, motion. Sonnet.
+- [ ] **L3. Clock, date and weather on the cover.** Untouchable, no proxies. `Stage.kt`, a new
+      `bubble/LockCover.kt`. Contracts: state. Sonnet.
+- [ ] **L4. The notifications on the cover: the menu's list with the menu's gestures.** Needs W5.
+      One proxy per group (`NOTES_PROXIES`), `keepAwake` on touch. Closes compose-rebuild parity
+      item 3's notification part. `NotificationsFace.kt`, `LockCover.kt`, `BubbleService.kt`.
+      Contracts: state, window (touch), blur. Opus.
+- [ ] **L5. The enter.** On screen-on: clock rises out of a blur, date line follows, notifications
+      slung down out of Main. Reset to hidden on screen-off. Contracts: motion, liquid. Opus.
+- [ ] **L6. The exit.** On the keyguard going: notifications fly up into Main and merge, the cover
+      fades with the unlock. Clock, date and weather per the open question. Contracts: motion,
+      liquid, window. Opus.
+
+Open questions are at the end of `lock-cover.md`.
+
 ## Content marking
 
 Added 2026-08-28.
