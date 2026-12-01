@@ -264,7 +264,7 @@ fun NotificationsFace(bubble: MainBubble, appearance: Appearance) {
                 if (!Island.isCovered) return@drawWithContent
                 val top = origin[1]
                 drawRect(
-                    Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = (LOCK_FADE_GONE - top) * density, endY = (LOCK_FADE_CLEAR - top) * density),
+                    Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = (lockFadeGone() - top) * density, endY = (lockFadeGone() + LOCK_FADE_SPAN - top) * density),
                     blendMode = BlendMode.DstIn,
                 )
                 val floor = bubble.clearTop()
@@ -402,7 +402,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     var trashSide by remember { androidx.compose.runtime.mutableIntStateOf(1) }
     var fullHeight by remember { mutableStateOf(0f) }
     val isExpanded = bubble.expandedGroup == group.id
-    val ceiling = if (Island.isCovered) LOCK_ROW_CEILING else Island.screenHeight * ROW_CEILING_SHARE
+    val ceiling = Island.screenHeight * ROW_CEILING_SHARE
     val isCut = !isExpanded && fullHeight > ceiling
     var isResizing by remember { mutableStateOf(false) }
     var seenExpanded by remember { mutableStateOf(isExpanded) }
@@ -551,12 +551,14 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
             .border(1.dp, Palette.textBright.copy(alpha = if (!isBacked) 0f else if (Island.isCovered) LOCK_EDGE else ROW_EDGE), RoundedCornerShape(ROW_CORNER))
             .pointerInput(group.id) {
                 // A downward swipe anywhere above the row's centre opened the actions, so scrolling the list from a card's upper half opened them by accident; only a pull that starts on the icon opens them, down to open and up to close.
+                /* The icon alone was too small a target to pull from; the whole strip down the card's left edge where it stands, and the same strip on the right, open the actions. */
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     val holdAt = down.uptimeMillis + Durations.HOLD
                     val startX = down.position.x / density
                     val startY = down.position.y / density
-                    val isOnIcon = startX < ICON_LEFT + ICON_SIZE + ICON_GRAB && startY > ROW_PADDING - ICON_GRAB && startY < ROW_PADDING + ICON_SIZE + ICON_GRAB
+                    val edge = ICON_LEFT + ICON_SIZE + ICON_GRAB
+                    val isOnEdge = startX < edge || startX > size.width / density - edge
                     val isOpen = bubble.expandedGroup == group.id
                     val clusterIds = currentCluster
                     val isFoldedHead = depth == 0 && currentHidden > 0
@@ -589,8 +591,8 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                         if (gesture == RowGesture.Undecided) {
                             gesture = when {
                                 abs(across) > SWIPE_SLOP && abs(across) > abs(vertical) -> RowGesture.Across
-                                isOnIcon && !isOpen && vertical > SWIPE_SLOP -> RowGesture.Actions
-                                isOnIcon && isOpen && vertical < -SWIPE_SLOP -> RowGesture.Actions
+                                isOnEdge && !isOpen && vertical > SWIPE_SLOP -> RowGesture.Actions
+                                isOnEdge && isOpen && vertical < -SWIPE_SLOP -> RowGesture.Actions
                                 vertical > SWIPE_SLOP && isFoldedHead -> RowGesture.Pull
                                 vertical < -SWIPE_SLOP && isUnfoldedHead -> RowGesture.Pull
                                 abs(vertical) > SWIPE_SLOP -> RowGesture.Scroll
@@ -857,25 +859,27 @@ private const val LIST_FOOT = 8f
 private const val STACK_SHARE = 0.68f
 private const val ROW_PRESS_DARKEN = 0.12f
 private const val ROW_EDGE = 0.07f
-/* On the lock cover the cards reach the top of the screen behind the clock; they are whole up to LOCK_FADE_CLEAR and gone at LOCK_FADE_GONE, the blur behind each following its centre. */
-private const val LOCK_FADE_CLEAR = 470f
-private const val LOCK_FADE_GONE = 90f
-private const val LOCK_DEPTH_BLUR = 10f
+/* The cards were still half there beside the clock's lower row, so they read as lying across it; they are gone at the clock's bottom edge and whole LOCK_FADE_SPAN below it. */
+private const val LOCK_FADE_SPAN = 110f
+private const val LOCK_FADE_FALLBACK = 228f
+/* At 10 the faded cards turned to smears that drew the eye more than the clear ones; the blur is a hint of depth. */
+private const val LOCK_DEPTH_BLUR = 3f
 
 /* Cards scrolled down past the sensor's floor were sliced off at a hard edge under the stack; they fade out over LOCK_FOOT_FADE below it as they do toward the top. */
 private const val LOCK_FOOT_FADE = 48f
-/* The cards kept the menu's near-black fill on the wallpaper, so the stack read as heavy black slabs; on the lock cover they are a light frost over the blur with a brighter hairline, and long bodies fold away under a lower ceiling. */
+/* The cards kept the menu's near-black fill on the wallpaper, so the stack read as heavy black slabs; on the lock cover they are a light frost over the blur with a brighter hairline */
 private val LOCK_FILL = Color.White.copy(alpha = 0.1f)
 private const val LOCK_EDGE = 0.12f
-private const val LOCK_ROW_CEILING = 112f
 
 private fun cardFill(): Color = if (Island.isCovered) LOCK_FILL else Island.appearance.pillFill
 
 private fun listFoot(): Float = if (Island.isCovered) LOCK_FOOT_FADE else LIST_FOOT
 
+private fun lockFadeGone(): Float = if (lockClockBottom > 0f) lockClockBottom else LOCK_FADE_FALLBACK
+
 private fun heightFade(bubble: MainBubble, centre: Float): Float {
     if (!Island.isCovered) return 1f
-    val top = ((centre - LOCK_FADE_GONE) / (LOCK_FADE_CLEAR - LOCK_FADE_GONE)).coerceIn(0f, 1f)
+    val top = ((centre - lockFadeGone()) / LOCK_FADE_SPAN).coerceIn(0f, 1f)
     val bottom = ((bubble.clearTop() + LOCK_FOOT_FADE - centre) / LOCK_FOOT_FADE).coerceIn(0f, 1f)
     return top * bottom
 }

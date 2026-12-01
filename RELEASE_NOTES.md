@@ -1,4 +1,8 @@
-# 0.8.32
+# 0.8.33
+
+- **Lock screen notifications:** cards are fully faded by the time they reach the bottom of the clock, with only a faint blur. Long messages are no longer cut off at the bottom of their card. Letting go of a scroll snaps the list to its top or bottom, so the oldest and newest cards are one swipe away. Pulling down anywhere along a card's left or right edge opens its actions, not just on the icon.
+
+## 0.8.32
 
 - **Lock screen clock:** higher up; every digit takes the same width, so a 1 no longer shrinks the hours; a changing digit rolls up through a soft blur.
 - **Lock screen notifications:** swiping a card sideways or pulling it no longer cuts it off at an invisible box. Cards fade out sooner toward the clock and blur the further they are from the middle.

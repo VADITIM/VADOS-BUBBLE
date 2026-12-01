@@ -1495,6 +1495,16 @@ class MainBubble {
     }
 
     private fun flingNotifications(speed: Float) {
+        /* On the lock cover a fling stopped wherever it ran out, so the oldest or newest cards took several throws to reach; a release there snaps the list to its top or its bottom, whichever way it was thrown or is nearer. */
+        if (Island.isCovered) {
+            val max = notificationsScroll.maxValue
+            val isToEnd = if (abs(speed) >= FLING_FLOOR) speed > 0f else notificationsScroll.value * 2 > max
+            isAtEnd = isToEnd
+            flingJob = Island.scope.launch {
+                notificationsScroll.animateScrollTo(if (isToEnd) max else 0, androidx.compose.animation.core.spring(dampingRatio = LOCK_SNAP_DAMPING, stiffness = LOCK_SNAP_STIFFNESS))
+            }
+            return
+        }
         if (abs(speed) < FLING_FLOOR) return
         flingJob = Island.scope.launch {
             notificationsScroll.scroll {
@@ -1666,6 +1676,8 @@ class MainBubble {
         const val LOCK_GAP = 10f
         /* The cards were held under the date line and read as a box; they reach the top of the screen, fading as they rise, behind the clock. */
         const val LOCK_CEILING = 0f
+        private const val LOCK_SNAP_DAMPING = 0.86f
+        private const val LOCK_SNAP_STIFFNESS = 320f
         const val SYSTEM_ROW = 36f
         const val SYSTEM_PAD = 10f
         const val CLEAR_GAP = 12f

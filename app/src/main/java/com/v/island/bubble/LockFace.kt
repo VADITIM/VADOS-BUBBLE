@@ -30,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.v.island.vas.Curves
@@ -41,6 +43,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
+
+var lockClockBottom by androidx.compose.runtime.mutableFloatStateOf(0f)
+    private set
 
 @Composable
 fun LockFace() {
@@ -134,7 +139,10 @@ fun LockFace() {
     val timeCell = remember(measurer) { digitCell(measurer, timeStyle) }
     val digitCell = remember(measurer) { digitCell(measurer, digitStyle) }
     Row(
-        Modifier.offset(x = CLOCK_LEFT.dp, y = CLOCK_TOP.dp).lockLifted(CLOCK_LIFT).rise(clock.value),
+        Modifier.offset(x = CLOCK_LEFT.dp, y = CLOCK_TOP.dp)
+            .onGloballyPositioned { lockClockBottom = (it.positionInRoot().y + it.size.height) / Island.density }
+            .lockLifted(CLOCK_LIFT)
+            .rise(clock.value),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column {
