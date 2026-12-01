@@ -48,7 +48,11 @@ class ClockBubble {
 
     val isOpen: Boolean get() = !isCornered && owner == NowMod.Recording && isRecordingOpen
 
-    val isShowingDate: Boolean get() = Island.appearance.isClockToPill && Island.isCovered && !Island.lockSwipe.isArmed && !isCornered && owner == null
+    var isTypingTime by mutableStateOf(false)
+
+    val isShowingDate: Boolean get() = Island.appearance.isClockToPill && Island.isCovered && !isCornered && owner == null
+
+    val isDateFace: Boolean get() = isShowingDate || isTypingTime && !isCornered && owner == null
 
     fun target(): Frame {
         val appearance = Island.appearance

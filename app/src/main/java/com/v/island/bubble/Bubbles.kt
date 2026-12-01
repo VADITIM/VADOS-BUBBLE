@@ -7,6 +7,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.foundation.layout.width
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -180,6 +182,20 @@ private const val TAP_SLOP = 12f
 @Composable
 fun ClockView(clock: ClockBubble) {
     val appearance = Island.appearance
+    var wasDate by remember { mutableStateOf(false) }
+    val isDate = clock.isShowingDate
+    LaunchedEffect(isDate) {
+        if (isDate) {
+            wasDate = true
+            return@LaunchedEffect
+        }
+        if (!wasDate) return@LaunchedEffect
+        wasDate = false
+        if (Island.isCovered) return@LaunchedEffect
+        clock.isTypingTime = true
+        kotlinx.coroutines.delay(TIME_TYPING)
+        clock.isTypingTime = false
+    }
     val target = clock.target()
     FloatingBubble(
         Region.Clock, target, Palette.border,
@@ -188,8 +204,8 @@ fun ClockView(clock: ClockBubble) {
         isBare = isBarePill() && !clock.isNowStanding,
     ) {
         AnimatedContent(
-            targetState = if (clock.isCornered) 0 else if (clock.isOpen) 2 else if (clock.isNowStanding) 1 else if (clock.isShowingDate) 3 else 0,
-            transitionSpec = { (fadeIn(tween(200, 120)) + scaleIn(tween(Durations.POP_IN, 120, Curves.enter), 0.6f)).togetherWith(fadeOut(tween(160)) + scaleOut(tween(160), 0.6f)) using SizeTransform(clip = false) { _, _ -> snap() } },
+            targetState = if (clock.isCornered) 0 else if (clock.isOpen) 2 else if (clock.isNowStanding) 1 else if (clock.isDateFace) 3 else 0,
+            transitionSpec = { if (initialState == 3 && targetState == 0) EnterTransition.None.togetherWith(ExitTransition.None) using SizeTransform(clip = false) { _, _ -> snap() } else (fadeIn(tween(200, 120)) + scaleIn(tween(Durations.POP_IN, 120, Curves.enter), 0.6f)).togetherWith(fadeOut(tween(160)) + scaleOut(tween(160), 0.6f)) using SizeTransform(clip = false) { _, _ -> snap() } },
             contentAlignment = Alignment.Center,
             label = "clock",
             modifier = Modifier.fillMaxSize(),
@@ -315,15 +331,22 @@ private fun ClockFace(clock: ClockBubble, appearance: Appearance) {
 private fun LockDateFace(clock: ClockBubble, appearance: Appearance) {
     val now = rememberNow(1000)
     val calendar = java.util.Calendar.getInstance().apply { timeInMillis = now }
-    val date = dateText(appearance.dateFormat, calendar)
     val style = type(0.68f, Color.White, appearance.clockFont, appearance.clockScale * bareGrow(), weight = FontWeight.Medium, lineHeight = 1.2f)
+    val isDate = clock.isShowingDate
+    val text = if (isDate) dateText(appearance.dateFormat, calendar) else "${calendar.get(java.util.Calendar.HOUR_OF_DAY)}:${calendar.get(java.util.Calendar.MINUTE).toString().padStart(2, '0')}"
     val measurer = rememberTextMeasurer()
-    val wide = measurer.measure(date, style).size.width / Island.density
-    SideEffect { clock.dateWidth = wide + 22.4f }
-    BasicText(date, Modifier.graphicsLayer { alpha = 1f - Sling.smoothly((Island.lockSwipe.travel / (LockSwipe.THRESHOLD * DATE_GIVE)).coerceIn(0f, 1f)) }, style = style, softWrap = false)
+    val wide = measurer.measure(text, style).size.width / Island.density
+    val digit = type(SECONDS_SIZE, Color.White, appearance.clockFont, appearance.clockScale * bareGrow(), weight = FontWeight.Medium, lineHeight = SECONDS_LINE)
+    val seconds = SECONDS_GAP + measurer.measure("0", digit).size.width / Island.density
+    if (isDate) SideEffect { clock.dateWidth = wide + 22.4f }
+    Box(Modifier.offset(x = if (isDate) 0.dp else (-seconds / 2f).dp)) {
+        ScrambleText(text, style, 0, Modifier.width(wide.dp))
+    }
 }
 
-private const val DATE_GIVE = 0.5f
+/* Mirrors the stagger and spin of ScrambleText in Type.kt for a time of up to five characters, so the pill hands over to its own clock face once the time is typed. */
+const val TIME_TYPING = 520L
+
 
 /* Mirrors the seconds' popOut and popIn in the retired js/clock.js; the turn is the small rotation the pop arrives with. */
 private const val SECONDS_POP_OUT = 160

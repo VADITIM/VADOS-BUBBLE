@@ -61,46 +61,11 @@ fun lockClockDrawn(): androidx.compose.ui.geometry.Rect {
     val clock = lockClock
     if (clock.isEmpty) return clock
     val swipe = Island.lockSwipe
-    if (Island.appearance.isClockToPill) {
-        val flight = clockFlight(0f)
-        val left = clock.left + flight.x
-        val top = clock.bottom - lockDigits.height + flight.y
-        return androidx.compose.ui.geometry.Rect(left, top, left + lockDigits.width * flight.scale, top + lockDigits.height * flight.scale)
-    }
     val top = clock.top - swipe.faceRise(CLOCK_LIFT)
     val scale = 1f - swipe.faceDrive * CLOCK_SHRINK + swipe.bounce * LockSwipe.BOUNCE_SCALE
     val close = (swipe.faceDrive + swipe.bounce * ROW_BOUNCE) * ROW_CLOSE
     val digitsTop = top + clock.height - lockDigits.height
     return androidx.compose.ui.geometry.Rect(clock.left, top, maxOf(clock.right - lockDigits.width * (1f - scale), clock.left), digitsTop + (lockDigits.height - close) * scale)
-}
-
-private class ClockFlight(val x: Float, val y: Float, val scale: Float)
-
-private fun clockFlight(popped: Float): ClockFlight {
-    val swipe = Island.lockSwipe
-    val reach = (swipe.travel / LockSwipe.THRESHOLD).coerceIn(0f, 1f)
-    val move = Sling.smoothly((reach / FLIGHT_ARRIVE).coerceIn(0f, 1f))
-    val shrink = Sling.smoothly(((reach - FLIGHT_SHRINK_FROM) / (FLIGHT_ARRIVE - FLIGHT_SHRINK_FROM)).coerceIn(0f, 1f))
-    val digits = lockDigits
-    if (digits.height <= 0f) return ClockFlight(0f, 0f, 1f)
-    val pill = Island.clock.target()
-    val fitted = pill.height * FLIGHT_FILL / digits.height
-    val scale = (1f + (fitted - 1f) * shrink) * (1f - popped * POP_SHRINK)
-    val restLeft = lockClock.left
-    val restTop = lockClock.bottom - digits.height
-    val targetLeft = pill.shift + pill.width / 2f - digits.width * scale / 2f
-    val targetTop = pill.top + pill.height / 2f - digits.height * scale / 2f
-    return ClockFlight((targetLeft - restLeft) * move, (targetTop - restTop) * move, scale)
-}
-
-private fun androidx.compose.ui.graphics.GraphicsLayerScope.clockFlown(popped: Float) {
-    val flight = clockFlight(popped)
-    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
-    translationX = flight.x * density
-    translationY = (flight.y + Island.lockSwipe.faceRise(CLOCK_LIFT)) * density
-    scaleX = flight.scale
-    scaleY = flight.scale
-    alpha = 1f - popped
 }
 
 @Composable
@@ -212,8 +177,6 @@ fun LockFace() {
     val measurer = rememberTextMeasurer()
     val timeCell = remember(measurer) { digitCell(measurer, timeStyle) }
     val digitCell = remember(measurer) { digitCell(measurer, digitStyle) }
-    val isClockToPill = appearance.isClockToPill
-    val popped = androidx.compose.animation.core.animateFloatAsState(if (isClockToPill && swipe.isArmed) 1f else 0f, tween(POP_MILLISECONDS, easing = Curves.leave), label = "clockPop")
     Column(
         /* The date stood on a line of its own under the weather; it shares the weather's line and the clock moves up with it. */
         Modifier.offset(x = CLOCK_LEFT.dp, y = (appearance.grab + appearance.compactHeight + LINE_GAP).dp)
@@ -224,8 +187,8 @@ fun LockFace() {
             .rise(1f - focus)
             .graphicsLayer { translationY = -swipe.faceRise(CLOCK_LIFT) * density },
     ) {
-        WaveText(date, style, 0, time, gone, fadeFrom, Modifier.padding(start = DATE_INSET.dp, bottom = DATE_GAP.dp))
-        Row(Modifier.onSizeChanged { lockDigits = androidx.compose.ui.geometry.Size(it.width / Island.density, it.height / Island.density) }.graphicsLayer { if (isClockToPill) clockFlown(popped.value) else clockPulled() }, verticalAlignment = Alignment.CenterVertically) {
+        WaveText(date, style, 0, time, gone, fadeFrom, Modifier.padding(start = DATE_INSET.dp, bottom = DATE_GAP.dp).graphicsLayer { if (appearance.isClockToPill) alpha = 0f })
+        Row(Modifier.onSizeChanged { lockDigits = androidx.compose.ui.geometry.Size(it.width / Island.density, it.height / Island.density) }.graphicsLayer { clockPulled() }, verticalAlignment = Alignment.CenterVertically) {
             val clockTime = { clock.value }
             Column {
                 DigitRow(hours, timeStyle, timeCell, 0, clockTime, gone, fadeFrom, Modifier.graphicsLayer { rowPulled(0, ROW_CLOSE) })
@@ -345,11 +308,6 @@ private fun Modifier.rise(shown: Float): Modifier = this
     }
 
 private const val CLOCK_LEFT = 24f
-private const val FLIGHT_ARRIVE = 0.8f
-private const val FLIGHT_SHRINK_FROM = 0.2f
-private const val FLIGHT_FILL = 0.8f
-private const val POP_SHRINK = 0.6f
-private const val POP_MILLISECONDS = 140
 private const val CLOCK_SIZE = 5.6f
 private const val CLOCK_LINE = 0.8f
 private const val SECONDS_SHARE = 0.4f

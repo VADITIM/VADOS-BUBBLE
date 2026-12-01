@@ -1,4 +1,8 @@
-# 0.8.62
+# 0.8.63
+
+- **Lock clock into pill (experimental, Settings → Clock):** reworked. On the lock screen the Clock pill holds the date and the lock screen's own date is gone; the unlock pull moves the clock and weather up and out as it does without the setting. Once the lock screen is left, the pill's date types itself over into the time in the symbol typewriter.
+
+## 0.8.62
 
 - **Player:** the title, artist and times in Main's opened player carry the same small dark backdrop behind each character as the lock clock, date and weather.
 - **Small media pill:** its timeline wave sits on the pill's bottom edge instead of inside it.
