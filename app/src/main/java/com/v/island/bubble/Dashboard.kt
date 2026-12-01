@@ -52,6 +52,8 @@ class Dashboard {
     var soloGeneration by mutableIntStateOf(0)
         private set
     var nowBottom by mutableFloatStateOf(0f)
+    var compactNowBottom by mutableFloatStateOf(0f)
+    var openNowBottom by mutableFloatStateOf(0f)
     var knobShift by mutableFloatStateOf(0f)
         private set
     var pairedTurn by mutableIntStateOf(0)

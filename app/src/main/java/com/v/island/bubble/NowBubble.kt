@@ -118,11 +118,15 @@ class NowBubble {
 
     val restBottom: Float get() = when {
         stand.isInPanel -> Island.dashboard.nowBottom + Island.appearance.shift(DashboardGroup.Now).y
-        stand.isOnLock -> LOCK_BOTTOM
+        stand.isOnLock -> lockBottom(stand.isOpen)
         else -> Island.screenHeight - BOTTOM
     }
 
-    fun lockTop(): Float = LOCK_BOTTOM - if (isLockOpen) HEIGHT else COMPACT_HEIGHT
+    /* The lock screen's pill stood over the fingerprint sensor, higher than the Dashboard's, so the same bubble had two homes; it stands where the Dashboard puts it, and the cards take the room it left. */
+    private fun lockBottom(isOpen: Boolean): Float =
+        (if (isOpen) Island.dashboard.openNowBottom else Island.dashboard.compactNowBottom) + Island.appearance.shift(DashboardGroup.Now).y
+
+    fun lockTop(): Float = lockBottom(isLockOpen) - if (isLockOpen) HEIGHT else COMPACT_HEIGHT
 
     val restShift: Float get() = if (stand.isInPanel) Island.appearance.shift(DashboardGroup.Now).x else 0f
 
@@ -493,8 +497,6 @@ class NowBubble {
         const val LEAVE_BEND = 0.3f
         const val INSET = 16f
         const val BOTTOM = 20f
-        /* Over the fingerprint sensor's hole, MainBubble.LOCK_FLOOR, by MainBubble.LOCK_GAP. */
-        const val LOCK_BOTTOM = MainBubble.LOCK_FLOOR - MainBubble.LOCK_GAP
         const val PANEL_GAP = 16f
         const val GROW = 340
         const val TAB_SWIPE = 40f

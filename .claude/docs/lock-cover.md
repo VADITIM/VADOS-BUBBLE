@@ -1,7 +1,7 @@
 # The lock cover
 
 Design for replacing One UI's lock screen with our own, without replacing the keyguard. Everything below
-is built as of 0.8.28 (`LockCover.kt`, `bubble/LockFace.kt`) and unverified on the phone; Phase L in
+is built as of 0.8.29 (`LockCover.kt`, `bubble/LockFace.kt`) and unverified on the phone; Phase L in
 `roadmap.md` tracks it. When an item lands, the built part moves into
 `rules/states.md` (Lock screen) and this file keeps only what is still planned.
 
@@ -90,10 +90,10 @@ Layout on the 360x780 dp screen, top to bottom:
 
 | Element | Where | Reads from |
 |---|---|---|
-| Clock | Centred, large, under the status bar | system time; the Clock bubble's face, bigger |
-| Date and weather | One line under the clock: `Mo. 30. Nov · 4° Bewölkt` with the condition glyph | `WeatherWatch` |
-| Notifications | Stacked up from the Now pill, as high as under the date | the shade the Notifications menu reads |
-| Now bubble | Standing `LOCK_GAP` over the fingerprint sensor (`NowBubble.LOCK_BOTTOM`) | already built |
+| Date and weather | One centred line at the very top, `LINE_GAP` under Main at the punch hole: `Mo. 30. Nov · 4° Bewölkt` with the condition glyph | `WeatherWatch` |
+| Clock | Top-left (`CLOCK_LEFT` 24, `CLOCK_TOP` 112): `HH:mm` large with the seconds stacked top to bottom on its right, as the Clock pill wears them; every character that changes slides up and fades out while the new one slides in from below (`TickText`) | system time |
+| Notifications | Stacked up from `LOCK_FLOOR - LOCK_GAP` (556, just over the sensor) to the top of the screen (`LOCK_CEILING` 0), drawn under the clock and date, fading as they rise: whole below `LOCK_FADE_CLEAR` (430), gone at `LOCK_FADE_GONE` (40) | the shade the Notifications menu reads |
+| Now bubble | Where the Dashboard stands it (`Dashboard.compactNowBottom` / `openNowBottom`, plus the Now layout shift), under the cards; an open pill that reaches above the floor lifts the cards with it | already built |
 
 **The Now bubble wears the Dashboard's faces.** While covered it is the small pill (`COMPACT_WIDTH`
 x `COMPACT_HEIGHT`) or, on a tap, the bigger one (full width x `HEIGHT`), with the Dashboard's tabs
@@ -106,9 +106,11 @@ Main when the cover goes (unlock, escape, a call over the keyguard).
 `Island.isCovered`:
 - no frost, Main is not punched to the camera ring, no clear button or count, no system notices;
 - each card rises into its place on the drop spring instead of dropping out of Main;
-- the list's floor is `Island.now.lockTop() - LOCK_GAP`, so the newest card sits just over the Now
-  pill, and opening or closing the pill refits the list and moves the cards on the pill's own grow;
-  the ceiling is `LOCK_CEILING` (250 dp, under the date line);
+- the list's floor is `min(LOCK_FLOOR, Island.now.lockTop()) - LOCK_GAP`, so the newest card sits just
+  over the sensor and only the open pill pushes the cards up, on its own grow; the ceiling is the top of
+  the screen, and each card fades by its height (`heightFade`, the blur behind it by its centre);
+- the right-edge pull that dropped the Notifications menu to thumb height is gone, on the cover and
+  off it;
 - it cannot be closed while cards remain: `toClosed` refuses it while the cover stands; dismissing the
   last card closes it;
 - the shield registers no proxy: the cover's own windows already forward every touch into the

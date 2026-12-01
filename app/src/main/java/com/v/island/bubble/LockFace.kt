@@ -1,18 +1,26 @@
 package com.v.island.bubble
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -20,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.v.island.vas.Curves
 import com.v.island.vas.Faces
@@ -85,44 +95,64 @@ fun LockFace() {
     }
 
     if (clock.value <= 0f && line.value <= 0f) return
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            now = System.currentTimeMillis()
-            delay(60_000L - now % 60_000L)
-        }
-    }
+    val now = rememberNow(1000)
     val appearance = Island.appearance
     val weather = Island.dashboard.weather
-    Column(
-        Modifier.fillMaxWidth().offset(y = CLOCK_TOP.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Row(
+        Modifier.fillMaxWidth()
+            .offset(y = (appearance.grab + appearance.compactHeight + LINE_GAP).dp)
+            .lockLifted(LINE_LIFT)
+            .rise(line.value),
+        horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicText(
-            SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now)),
-            Modifier.lockLifted(CLOCK_LIFT).rise(clock.value),
-            style = type(CLOCK_SIZE, Color.White, appearance.clockFont, lineHeight = 1.1f),
-        )
-        Row(
-            Modifier.lockLifted(LINE_LIFT).rise(line.value),
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val date = SimpleDateFormat("EEE d. MMM", Locale.getDefault()).format(Date(now))
-            val style = type(LINE_SIZE, Palette.textBright, Faces.mono, lineHeight = 1f)
-            BasicText(date, style = style)
-            if (weather != null) {
-                BasicText("·", style = style)
-                GlyphIcon(
-                    when (weather.sky) {
-                        "clear" -> Glyphs.weatherClear
-                        "rain" -> Glyphs.weatherRain
-                        else -> Glyphs.weatherCloud
+        val date = SimpleDateFormat("EEE d. MMM", Locale.getDefault()).format(Date(now))
+        val style = type(LINE_SIZE, Palette.textBright, Faces.mono, lineHeight = 1f)
+        BasicText(date, style = style)
+        if (weather != null) {
+            BasicText("·", style = style)
+            GlyphIcon(
+                when (weather.sky) {
+                    "clear" -> Glyphs.weatherClear
+                    "rain" -> Glyphs.weatherRain
+                    else -> Glyphs.weatherCloud
+                },
+                Palette.textBright,
+                Modifier.size(15.dp),
+            )
+            BasicText(if (weather.condition.isEmpty()) "${weather.celsius.roundToInt()}°" else "${weather.celsius.roundToInt()}° ${weather.condition}", style = style)
+        }
+    }
+    val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now))
+    val seconds = SimpleDateFormat("ss", Locale.getDefault()).format(Date(now))
+    val timeStyle = type(CLOCK_SIZE, Color.White, appearance.clockFont, weight = FontWeight.Medium, lineHeight = 1f)
+    val digitStyle = type(CLOCK_SIZE * SECONDS_SHARE, Color.White, appearance.clockFont, weight = FontWeight.Medium, lineHeight = SECONDS_LINE)
+    Row(
+        Modifier.offset(x = CLOCK_LEFT.dp, y = CLOCK_TOP.dp).lockLifted(CLOCK_LIFT).rise(clock.value),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TickText(time, timeStyle)
+        Column(Modifier.padding(start = SECONDS_GAP.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            TickText(seconds.substring(0, 1), digitStyle)
+            TickText(seconds.substring(1, 2), digitStyle)
+        }
+    }
+}
+
+@Composable
+private fun TickText(text: String, style: TextStyle) {
+    Row {
+        text.forEachIndexed { index, character ->
+            key(index) {
+                AnimatedContent(
+                    character,
+                    transitionSpec = {
+                        (slideInVertically(tween(TICK_IN, easing = Curves.settle)) { (it * TICK_TRAVEL).roundToInt() } + fadeIn(tween(TICK_IN))) togetherWith
+                            (slideOutVertically(tween(TICK_OUT, easing = Curves.leave)) { -(it * TICK_TRAVEL).roundToInt() } + fadeOut(tween(TICK_OUT))) using
+                            SizeTransform(clip = false)
                     },
-                    Palette.textBright,
-                    Modifier.size(15.dp),
-                )
-                BasicText(if (weather.condition.isEmpty()) "${weather.celsius.roundToInt()}°" else "${weather.celsius.roundToInt()}° ${weather.condition}", style = style)
+                    label = "lockTick",
+                ) { shown -> BasicText(shown.toString(), style = style) }
             }
         }
     }
@@ -135,8 +165,16 @@ private fun Modifier.rise(shown: Float): Modifier = this
         translationY = RISE * (1f - shown) * density
     }
 
-private const val CLOCK_TOP = 96f
-private const val CLOCK_SIZE = 5.5f
+private const val CLOCK_TOP = 112f
+private const val CLOCK_LEFT = 24f
+private const val CLOCK_SIZE = 4.6f
+private const val SECONDS_SHARE = 0.4f
+private const val SECONDS_LINE = 0.9f
+private const val SECONDS_GAP = 6f
+private const val TICK_IN = 360
+private const val TICK_OUT = 200
+private const val TICK_TRAVEL = 0.45f
+private const val LINE_GAP = 8f
 private const val LINE_SIZE = 0.85f
 private const val RISE = 14f
 private const val RISE_BLUR = 12f

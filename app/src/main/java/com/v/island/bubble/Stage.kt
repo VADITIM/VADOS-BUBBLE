@@ -28,7 +28,6 @@ fun IslandStage() {
         val isLandscape = Island.isLandscape
         Box(Modifier.fillMaxSize().pointerInput(Unit) { followUnlock() }) {
             BarScrim()
-            if (!isLandscape) LockFace()
             if (!isLandscape) PanelShield(Island.bubble)
             DashboardScrim(Island.dashboard)
             LiquidLayer(
@@ -47,6 +46,7 @@ fun IslandStage() {
                 ClearButton(Island.bubble)
                 MainBubbleView(Island.bubble)
                 NotificationsMenu(Island.bubble)
+                LockFace()
                 AlertCard(Island.bubble)
                 NotificationsHoming(Island.bubble)
                 TorchView(Island.bubble)

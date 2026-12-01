@@ -381,7 +381,13 @@ fun DashboardPanel(dashboard: Dashboard) {
     val geometry = PanelGeometry(screenWidth, screenHeight, nowTall.value)
     /* The Now rest was read off the geometry mid-animation, so every frame of the panel making room retargeted the pill's own tween and it crawled downwards while the Dashboard recomposed under it; the rest is the settled layout's. */
     val nowRest = remember(screenWidth, screenHeight, nowTallTarget) { PanelGeometry(screenWidth, screenHeight, nowTallTarget).nowRest }
-    SideEffect { dashboard.nowBottom = geometry.top + nowRest }
+    val compactRest = remember(screenWidth, screenHeight) { PanelGeometry(screenWidth, screenHeight, NowBubble.COMPACT_HEIGHT).let { it.top + it.nowRest } }
+    val openRest = remember(screenWidth, screenHeight) { PanelGeometry(screenWidth, screenHeight, NowBubble.HEIGHT).let { it.top + it.nowRest } }
+    SideEffect {
+        dashboard.nowBottom = geometry.top + nowRest
+        dashboard.compactNowBottom = compactRest
+        dashboard.openNowBottom = openRest
+    }
     var hasOpened by remember { mutableStateOf(false) }
     if (isOpen) hasOpened = true
     // Every open built the whole panel from nothing on the main thread, so the first frames of the open ran 30 to 90 ms; it now stays composed and hidden after the first open.

@@ -80,7 +80,6 @@ import com.v.island.vas.pressable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -777,24 +776,6 @@ fun PanelShield(bubble: MainBubble) {
                 val probe = awaitFirstDown(requireUnconsumed = false)
                 android.util.Log.d("IslandBubble", "probe shield x=${probe.position.x / Island.density} y=${probe.position.y / Island.density}")
                 probe.consume()
-                val fromX = probe.position.x / Island.density
-                val fromY = probe.position.y / Island.density
-                if (bubble.pullsNotifications(fromX, fromY)) {
-                    var hasDropped = false
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == probe.id } ?: break
-                        change.consume()
-                        if (!change.pressed) break
-                        val down = (change.position.y / Island.density - fromY) * if (bubble.isNotificationsPulled) -1f else 1f
-                        if (!hasDropped && down > MainBubble.PULL_TRIGGER && down > abs(change.position.x / Island.density - fromX)) {
-                            hasDropped = true
-                            bubble.dropNotifications()
-                        }
-                    }
-                    if (!hasDropped) bubble.onOutsideTap()
-                    return@awaitEachGesture
-                }
                 /* The shield closed the open panel only once the finger lifted, so a tap outside felt late; it closes on the touch and swallows the rest of the gesture. */
                 bubble.onOutsideTap()
                 while (true) {

@@ -2,9 +2,12 @@ package com.v.island
 
 import android.app.WallpaperManager
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.view.Gravity
 import android.view.MotionEvent
@@ -108,9 +111,17 @@ class LockCover(
     fun readWallpaper() {
         reader.execute {
             val wallpaper = WallpaperManager.getInstance(context)
-            val drawable: Drawable? = runCatching { wallpaper.getDrawable(WallpaperManager.FLAG_LOCK) ?: wallpaper.getDrawable(WallpaperManager.FLAG_SYSTEM) }
-                .onFailure { android.util.Log.w("IslandBubble", "cover could not read the wallpaper: $it") }
-                .getOrNull()
+            /* getDrawable handed back a downsampled, recompressed copy, so the cover's wallpaper read blurred and blocky beside Samsung's; the stored file is decoded whole instead. */
+            val bitmap = runCatching {
+                val file = wallpaper.getWallpaperFile(WallpaperManager.FLAG_LOCK) ?: wallpaper.getWallpaperFile(WallpaperManager.FLAG_SYSTEM)
+                file?.use { descriptor ->
+                    BitmapFactory.decodeFileDescriptor(descriptor.fileDescriptor, null, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888; inScaled = false })
+                }
+            }.onFailure { android.util.Log.w("IslandBubble", "cover could not read the wallpaper file: $it") }.getOrNull()
+            val drawable: Drawable? = bitmap?.let { BitmapDrawable(context.resources, it) }
+                ?: runCatching { wallpaper.getDrawable(WallpaperManager.FLAG_LOCK) ?: wallpaper.getDrawable(WallpaperManager.FLAG_SYSTEM) }
+                    .onFailure { android.util.Log.w("IslandBubble", "cover could not read the wallpaper: $it") }
+                    .getOrNull()
             view.post { image.setImageDrawable(drawable) }
         }
     }

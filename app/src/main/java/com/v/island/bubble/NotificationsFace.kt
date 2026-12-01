@@ -251,7 +251,7 @@ fun NotificationsFace(bubble: MainBubble, appearance: Appearance) {
         val origin = remember { FloatArray(2) }
         Column(Modifier.fillMaxWidth().weight(1f).layout { measurable, constraints ->
             val menu = bubble.menuFrame()
-            val above = ((menu.top + MainBubble.MENU_LIST_TOP - MainBubble.NOTIFICATIONS_TOP).coerceAtLeast(0f) * density).roundToInt()
+            val above = ((menu.top + MainBubble.MENU_LIST_TOP - bubble.listCeiling()).coerceAtLeast(0f) * density).roundToInt()
             val below = ((bubble.clearTop() - bubble.systemOffset() - menu.top - menu.height + LIST_FOOT).coerceAtLeast(0f) * density).roundToInt()
             val side = (Island.screenWidth * density).roundToInt()
             bubble.listOverflow = above + below
@@ -284,7 +284,7 @@ fun NotificationsFace(bubble: MainBubble, appearance: Appearance) {
             }
         }.verticalScroll(bubble.notificationsScroll, enabled = false).layout { measurable, constraints ->
             val menu = bubble.menuFrame()
-            val above = ((menu.top + MainBubble.MENU_LIST_TOP - MainBubble.NOTIFICATIONS_TOP).coerceAtLeast(0f) * density).roundToInt()
+            val above = ((menu.top + MainBubble.MENU_LIST_TOP - bubble.listCeiling()).coerceAtLeast(0f) * density).roundToInt()
             val below = ((bubble.clearTop() - bubble.systemOffset() - menu.top - menu.height + LIST_FOOT).coerceAtLeast(0f) * density).roundToInt()
             val side = (Island.screenWidth * density).roundToInt()
             val placeable = measurable.measure(constraints.copy(minHeight = 0, minWidth = constraints.minWidth - side * 2, maxWidth = constraints.maxWidth - side * 2))
@@ -417,6 +417,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     val isBacked = (isRevealed || !isDropped) && isOut && bubble.size == Size.Notifications
     val card = remember { arrayOfNulls<Rect>(1) }
     fun risen() = (if (isRising) drop.value.coerceIn(0f, 1f) else 1f) * Island.lockSwipe.fade
+    var rowTop by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     /* The cards sat on a fixed black at a fixed alpha with nothing blurred behind them, unlike every other pill; they take the settings' fill and lend their box to a blur pane like the liquid does. */
     val isGlassed = (isRevealed || !isDropped) && bubble.size == Size.Notifications
     SideEffect {
@@ -430,13 +431,13 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 val inset = (1f - out) * minOf(depth, STACK_LAYERS) * STACK_INSET
                 val slice = Rect((box.left + inset) * density, box.top * density, (box.right - inset) * density, box.bottom * density)
                 if (slice.height <= 0f || slice.width <= 0f) return@glass null
-                return@glass BlobShape(slice, minOf(ROW_CORNER.value * density, slice.height / 2f), Color.Transparent, risen() * (1f - leave.value) * (STACK_SHARE + (1f - STACK_SHARE) * out))
+                return@glass BlobShape(slice, minOf(ROW_CORNER.value * density, slice.height / 2f), Color.Transparent, risen() * (1f - leave.value) * (STACK_SHARE + (1f - STACK_SHARE) * out) * heightFade(box.center.y))
             }
             val bounds = card[0] ?: return@glass null
-            val top = maxOf(bounds.top, MainBubble.NOTIFICATIONS_TOP * density)
+            val top = maxOf(bounds.top, bubble.listCeiling() * density)
             val bottom = minOf(bounds.bottom, (bubble.clearTop() - bubble.systemOffset()) * density)
             if (bottom <= top) return@glass null
-            BlobShape(Rect(bounds.left, top, bounds.right, bottom), ROW_CORNER.value * density, Color.Transparent, risen() * (1f - leave.value) * (1f - collapse.value))
+            BlobShape(Rect(bounds.left, top, bounds.right, bottom), ROW_CORNER.value * density, Color.Transparent, risen() * (1f - leave.value) * (1f - collapse.value) * heightFade((top + bottom) / 2f / density))
         }
     }
     androidx.compose.runtime.DisposableEffect(group.id) { onDispose { Island.glass.remove(group.id) } }
@@ -474,6 +475,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
             .padding(start = 5.6.dp, end = 5.6.dp, bottom = if (isLast) 0.dp else if (isClusterEnd) CLUSTER_GAP.dp else CLUSTER_SEAM.dp)
             .onGloballyPositioned { at ->
                 val bounds = at.boundsInRoot()
+                rowTop = bounds.top / Island.density
                 val stack = if (hidden > 0) CLUSTER_SEAM + minOf(hidden, STACK_LAYERS) * STACK_PEEK else 0f
                 bubble.rowBounds[group.id] = Rect(bounds.left / Island.density, bounds.top / Island.density, bounds.right / Island.density, bounds.bottom / Island.density - stack)
             }
@@ -481,6 +483,15 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 alpha = (1f - collapse.value) * if (isRising) drop.value.coerceIn(0f, 1f) else 1f
                 translationX = slide.value * size.width
                 if (isRising) translationY = (1f - drop.value) * ROW_RISE * density
+            }
+            .graphicsLayer { compositingStrategy = if (Island.isCovered) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
+            .drawWithContent {
+                drawContent()
+                if (!Island.isCovered) return@drawWithContent
+                drawRect(
+                    Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = (LOCK_FADE_GONE - rowTop) * density, endY = (LOCK_FADE_CLEAR - rowTop) * density),
+                    blendMode = BlendMode.DstIn,
+                )
             }
             .drawBehind {
                 val out = unfolded()
@@ -835,6 +846,12 @@ private const val LIST_FOOT = 8f
 private const val STACK_SHARE = 0.68f
 private const val ROW_PRESS_DARKEN = 0.12f
 private const val ROW_EDGE = 0.07f
+/* On the lock cover the cards reach the top of the screen behind the clock; they are whole up to LOCK_FADE_CLEAR and gone at LOCK_FADE_GONE, the blur behind each following its centre. */
+private const val LOCK_FADE_CLEAR = 430f
+private const val LOCK_FADE_GONE = 40f
+
+private fun heightFade(centre: Float): Float =
+    if (!Island.isCovered) 1f else ((centre - LOCK_FADE_GONE) / (LOCK_FADE_CLEAR - LOCK_FADE_GONE)).coerceIn(0f, 1f)
 private const val CLUSTER_SEAM = 2.4f
 
 /* Cards of one app squared their touching corners to 7 and rounded them back as the cluster folded and unfolded, which flickered mid-motion; every card keeps the one radius. */

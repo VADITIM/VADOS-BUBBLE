@@ -101,10 +101,6 @@ class MainBubble {
     var notificationsDrop by mutableFloatStateOf(0f)
     var isNotificationsPulled = false
         private set
-    private var notificationsRoom = 0f
-    private var isMenuPull = false
-    private var hasDroppedMenu = false
-        private set
     private var alertWanted by mutableFloatStateOf(ALERT_HEIGHT)
     private var notificationsList = -1f
     var accent by mutableStateOf(Color.White)
@@ -957,31 +953,17 @@ class MainBubble {
         Island.scope.launch { notificationsScroll.scrollTo(notificationsScroll.maxValue) }
     }
 
-    fun pullsNotifications(x: Float, y: Float): Boolean {
-        if (size != Size.Notifications || notificationsRoom < PULL_ROOM) return false
-        val tall = Island.screenHeight * ALERT_ZONE_HEIGHT_PART
-        return x >= Island.screenWidth - ALERT_ZONE_WIDTH && abs(y - Island.screenHeight / 2f) <= tall / 2f
-    }
-
-    /* The pull down was once per opening, so a menu dropped to thumb height was stuck there; the same strip lifts it back with a pull up. */
-    fun dropNotifications() {
-        isNotificationsPulled = !isNotificationsPulled
-        Haptics.play(Haptic.Release)
-        fitNotifications()
-    }
-
     fun fitNotifications() {
         val grownTop = appearance.grab + GROWN_PAD
         val tall = floor()
         val below = if (Island.isCovered) 0f else CLEAR_GAP + CLEAR_SIZE + SYSTEM_FOOT + systemOffset()
         val list = if (notificationsList >= 0f) notificationsList else groups.sumOf { group -> rowHeight(group).toDouble() }.toFloat()
         val wanted = if (groups.isEmpty()) NOTIFICATIONS_EMPTY else list + 20f
-        val full = tall - (if (Island.isCovered) LOCK_CEILING else NOTIFICATIONS_TOP) - below
+        val full = tall - listCeiling() - below
         val height = min(full, wanted)
         val lowest = tall - height - below
         val highest = min(grownTop, lowest)
         val top = (if (isNotificationsPulled) lowest else highest).roundToInt().toFloat()
-        notificationsRoom = lowest - highest
         notificationsHeight = height
         notificationsDrop = top - grownTop
         android.util.Log.d("IslandBubble", "probe fit list=$list wanted=$wanted full=$full height=$height top=$top tall=$tall below=$below scrollMax=${notificationsScroll.maxValue}")
@@ -1009,7 +991,9 @@ class MainBubble {
     fun clearTop() = if (Island.isCovered) floor() else floor() - CLEAR_SIZE - SYSTEM_FOOT
 
     /* The lock screen's cards stood at the foot of the menu's box under the date, like the Notifications menu opened over the keyguard; they stand on their own, stacked up from the Now pill and moved by it. */
-    private fun floor() = if (Island.isCovered) Island.now.lockTop() - LOCK_GAP else Island.screenHeight
+    private fun floor() = if (Island.isCovered) min(LOCK_FLOOR, Island.now.lockTop()) - LOCK_GAP else Island.screenHeight
+
+    fun listCeiling() = if (Island.isCovered) LOCK_CEILING else NOTIFICATIONS_TOP
 
     fun openSystem(entry: Notice) {
         Island.actions.openNotification(entry.key)
@@ -1197,10 +1181,8 @@ class MainBubble {
             return
         }
         android.util.Log.d("IslandBubble", "probe onDown x=$x y=$y holds=${holds(x, y)} mode=$mode size=$size closedInTouch=$closedInTouch")
-        isMenuPull = pullsNotifications(x, y)
-        hasDroppedMenu = false
         isOffCards = size == Size.Notifications && rowBounds.values.none { it.contains(androidx.compose.ui.geometry.Offset(x, y)) }
-        if (mode == Mode.Extended && size == Size.Notifications && !holds(x, y) && !isMenuPull) {
+        if (mode == Mode.Extended && size == Size.Notifications && !holds(x, y)) {
             toClosed()
             closedInTouch = true
             return
@@ -1273,24 +1255,10 @@ class MainBubble {
             grantHoldWander()
             /* A swipe on the player to skip, pause or close still let the hold run out and opened the app; a panel touch that travels is a gesture, never a hold. */
             if (panelMod() != null && hypot(x - startX, y - startY) > HOLD_BLOCK) endHold()
-            if (hasDroppedMenu) return
-            if (isMenuPull) {
-                val down = if (isNotificationsPulled) startY - y else y - startY
-                val across = abs(x - startX)
-                if (down > PULL_TRIGGER && down > across) {
-                    hasDroppedMenu = true
-                    hasMoved = true
-                    endHold()
-                    dropNotifications()
-                    return
-                }
-                if (hypot(across, down) < SCROLL_SLOP || down > across) return
-                isMenuPull = false
-            }
             // The list only scrolled from a band along its right edge, so a drag anywhere else did nothing and the menu read as stuck; it scrolls from anywhere once the drag is clearly vertical.
             /* A list that fit its menu could not scroll, so an upward drag on it fell through to the swipe that closes the panel and the menu shut under the finger; the menu always scrolls, rubber-banding when there is nothing to scroll. */
             /* A drag on the frost beside the cards scrolled the list like a drag on a card, so the menu could not be swiped shut anywhere; off the cards an upward swipe closes it and the list stays put. */
-            if (size == Size.Notifications && isOffCards && !isMenuPull) {
+            if (size == Size.Notifications && isOffCards) {
                 if (hypot(x - startX, y - startY) > SCROLL_SLOP) {
                     hasMoved = true
                     endHold()
@@ -1688,17 +1656,16 @@ class MainBubble {
         const val DOT_GAP = 5f
         const val GONE_GRACE = 900L
         const val NOTIFICATIONS_HOMING = 380L
-        const val PULL_ROOM = 24f
         private const val HOMING_FLOOR = 8f
         private const val HOMING_LIMIT = 6
         const val NOTIFICATIONS_TOP = 48f
         const val NOTIFICATIONS_EMPTY = 96f
         const val CLEAR_SIZE = 44f
-        /* Mirrors LockCover's sensor hole (30.87 mm up, 15 mm square, 416 ppi, 3 px a dp): on the lock cover the Now pill and the cards above it end over the fingerprint sensor, so a press on it never lands on either. */
+        /* Mirrors LockCover's sensor hole (30.87 mm up, 15 mm square, 416 ppi, 3 px a dp): on the lock cover the cards end over the fingerprint sensor. */
         const val LOCK_FLOOR = 566f
         const val LOCK_GAP = 10f
-        /* Under the lock face's clock and date line. */
-        const val LOCK_CEILING = 250f
+        /* The cards were held under the date line and read as a box; they reach the top of the screen, fading as they rise, behind the clock. */
+        const val LOCK_CEILING = 0f
         const val SYSTEM_ROW = 36f
         const val SYSTEM_PAD = 10f
         const val CLEAR_GAP = 12f

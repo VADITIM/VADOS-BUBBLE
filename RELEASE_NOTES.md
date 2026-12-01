@@ -1,4 +1,13 @@
-# 0.8.28
+# 0.8.29
+
+- **Lock screen clock:** top-left with a gap above it, the seconds stacked on its right like the Clock pill; each digit that changes slides up and fades while the new one slides in.
+- **Lock screen date and weather:** one line at the very top, under the punch hole.
+- **Lock screen notifications:** the newest card sits just above the fingerprint sensor and the stack can reach the top of the screen, fading the higher it goes and passing under the clock.
+- **Lock screen Now pill:** stands where it does on the Dashboard.
+- **Lock screen wallpaper:** read at full resolution instead of a compressed copy.
+- **Notifications:** pulling down on the right edge no longer drops the list, on the lock screen or in the Notifications menu.
+
+## 0.8.28
 
 - **Lock screen notifications:** stand on their own instead of looking like the Notifications menu: no frost, no clear button, Main stays as it is, and each card rises into place. They stack up from the Now pill and move with it.
 - **Lock screen Now pill:** the Dashboard's small pill, a tap opens the bigger one, with the same tabs. It sits just above the fingerprint sensor and is always there on the lock screen.
