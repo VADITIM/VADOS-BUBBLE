@@ -116,7 +116,7 @@ fun LockFace() {
         Modifier.fillMaxWidth()
             .offset(y = (appearance.grab + appearance.compactHeight + LINE_GAP).dp)
             .rise(1f - focus)
-            .graphicsLayer { translationY = -swipe.rise(WEATHER_LIFT) * density },
+            .graphicsLayer { translationY = -swipe.faceRise(WEATHER_LIFT) * density },
         horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -148,7 +148,7 @@ fun LockFace() {
                 lockClock = androidx.compose.ui.geometry.Rect(bounds.left / Island.density, bounds.top / Island.density, bounds.right / Island.density, bounds.bottom / Island.density)
             }
             .rise(1f - focus)
-            .graphicsLayer { translationY = -swipe.rise(CLOCK_LIFT) * density },
+            .graphicsLayer { translationY = -swipe.faceRise(CLOCK_LIFT) * density },
     ) {
         WaveText(date, style, 0, time, gone, Modifier.padding(start = DATE_INSET.dp, bottom = DATE_GAP.dp))
         Row(Modifier.graphicsLayer { clockPulled() }, verticalAlignment = Alignment.CenterVertically) {
@@ -168,7 +168,7 @@ fun LockFace() {
 /* The clock lifted and dimmed as one block under the unlock pull; it shrinks toward its corner, its rows close up on the ones above them until the snap, and past the snap its figures roll out from the seconds to the hours instead of fading. */
 private fun androidx.compose.ui.graphics.GraphicsLayerScope.clockPulled() {
     val swipe = Island.lockSwipe
-    val scale = 1f - swipe.drive * CLOCK_SHRINK + swipe.bounce * LockSwipe.BOUNCE_SCALE
+    val scale = 1f - swipe.faceDrive * CLOCK_SHRINK + swipe.bounce * LockSwipe.BOUNCE_SCALE
     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
     scaleX = scale
     scaleY = scale
@@ -176,7 +176,7 @@ private fun androidx.compose.ui.graphics.GraphicsLayerScope.clockPulled() {
 
 private fun androidx.compose.ui.graphics.GraphicsLayerScope.rowPulled(row: Int, close: Float) {
     val swipe = Island.lockSwipe
-    translationY = -row * (swipe.drive + swipe.bounce * ROW_BOUNCE) * close * density
+    translationY = -row * (swipe.faceDrive + swipe.bounce * ROW_BOUNCE) * close * density
 }
 
 /* Turnaround's figures are proportional, so an hour of ones stood half as wide as the minutes under it and the seconds sat off its edge; every figure takes the widest figure's cell. */
@@ -261,9 +261,9 @@ private const val SECONDS_SHARE = 0.4f
 private const val SECONDS_LINE = 0.76f
 private const val DATE_INSET = 4f
 private const val DATE_GAP = 2f
-private const val CLOCK_SHRINK = 0.22f
-private const val ROW_CLOSE = 8f
-private const val SECONDS_OPEN = 10f
+private const val CLOCK_SHRINK = 0.3f
+private const val ROW_CLOSE = 12f
+private const val SECONDS_OPEN = 14f
 private const val ROW_BOUNCE = 0.4f
 private const val LEAVE_STAGGER = 18L
 private const val LEAVE_CHAR_MILLIS = 300L

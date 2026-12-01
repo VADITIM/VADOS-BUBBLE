@@ -48,6 +48,15 @@ class LockSwipe {
     /* A weak but quick pull just past the threshold was carried on by the commit and sent the clock, date and weather off at once; they wait out LEAVE_GAP past the threshold and leave over the commit's longer run. */
     val gone: Float get() = ((travel - THRESHOLD - LEAVE_GAP) / PAST_SPAN).coerceIn(0f, 1f)
 
+    /* The clock, date and weather finished their lift and shrink at the threshold and stood still through the gap before their leave, so the pull read as cut short; their effect runs over the whole reach to the leave. */
+    val faceDrive: Float get() = (travel / (THRESHOLD + LEAVE_GAP)).coerceIn(0f, 1f) + gone * PAST_DRIVE
+
+    fun faceRise(share: Float): Float {
+        val reach = travel.coerceAtLeast(0f)
+        val end = THRESHOLD + LEAVE_GAP
+        return (if (reach <= end) reach * FOLLOW else end * FOLLOW + (reach - end) * PAST_FOLLOW) * share + bounce * BOUNCE_RISE
+    }
+
     val drive: Float get() = progress + beyond * PAST_DRIVE
 
     private val lift: Float get() {
