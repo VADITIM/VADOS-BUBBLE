@@ -1,4 +1,9 @@
-# 0.8.41
+# 0.8.42
+
+- **Swipe to unlock:** the snap when the swipe arms bounces as strongly as before again; only the shorter swipe stays.
+- **System notices:** their icons no longer show before the pill under them has landed, and stay inside their circle.
+
+## 0.8.41
 
 - **Always-on alert:** the lock screen no longer draws over a notification that woke the phone dark; it enters once the alert is lifted.
 - **Lock screen notifications:** on wake the cards rise and fade in from below, one after another, instead of bouncing out of Main. Unlocking still sends them home into Main.

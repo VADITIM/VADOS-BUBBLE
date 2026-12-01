@@ -706,7 +706,7 @@ before it on the phone.
 - [ ] **L6. The exit.** Built in 0.8.26, unverified. On the keyguard going: notifications fly up into Main and merge, the cover
       fades with the unlock. Clock, date and weather per the open question. Contracts: motion,
       liquid, window. Opus.
-- [ ] **L7!. Swipe up to unlock.** Built in 0.8.28; 0.8.41 lowers `THRESHOLD` to 100 dp and softens the armed kick. Unverified. An upward swipe off the cards lifts the clock, date,
+- [ ] **L7!. Swipe up to unlock.** Built in 0.8.28; 0.8.41 lowers `THRESHOLD` to 100 dp; the armed kick is unchanged. Unverified. An upward swipe off the cards lifts the clock, date,
       cards and Now pill by its distance (each at its own share), shrinking and fading them; past `THRESHOLD` they
       snap with a bounce and a haptic, and letting go there stands the cover aside and asks the keyguard to dismiss
       (`UnlockActivity`): a trusted keyguard unlocks, a secure one shows Samsung's PIN or pattern.

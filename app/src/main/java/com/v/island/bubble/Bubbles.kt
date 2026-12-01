@@ -689,9 +689,11 @@ fun SystemPill(bubble: MainBubble) {
                         .clip(RoundedCornerShape(SYSTEM_OUTER.dp))
                         .background(if (isShown && isRevealed) Island.appearance.pillFill else Color.Transparent)
                         .padding(start = SYSTEM_ICON_INSET.dp, end = 12.dp)
+                        .clipToBounds()
+                        /* The fade shared a layer with the blur, and the notices' icons stood drawn before the silhouette under them had landed; the fade is its own layer, outside the blur. */
+                        .graphicsLayer { alpha = reveal.value * (1f - leave.value) }
                         .graphicsLayer {
                             val hazy = maxOf(1f - reveal.value, leave.value)
-                            alpha = reveal.value * (1f - leave.value)
                             scaleX = 1f - SYSTEM_LEAVE_SHRINK * leave.value
                             scaleY = scaleX
                             translationY = -SYSTEM_LEAVE_RISE * leave.value * density
@@ -700,9 +702,10 @@ fun SystemPill(bubble: MainBubble) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
-                    Box(Modifier.size(26.dp).background(tint.copy(alpha = 0.22f), CircleShape), contentAlignment = Alignment.Center) {
+                    val isRevealing by remember { androidx.compose.runtime.derivedStateOf { reveal.value > 0f } }
+                    Box(Modifier.size(26.dp).clip(CircleShape).background(tint.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
                         val badge = entry.icon ?: entry.appIcon
-                        if (badge != null) androidx.compose.foundation.Image(badge, null, Modifier.size(15.dp), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(tint))
+                        if (badge != null && isRevealing) androidx.compose.foundation.Image(badge, null, Modifier.size(15.dp).clipToBounds(), contentScale = androidx.compose.ui.layout.ContentScale.Fit, colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(tint))
                     }
                     ScrambleText(entry.title.ifEmpty { entry.appName }, type(0.72f, Palette.textBright, Island.appearance.headingFont, Island.appearance.headingScale), (SYSTEM_DROP_AFTER + index * SYSTEM_STAGGER + SYSTEM_REVEAL_AT).toInt(), Modifier.weight(1f))
                     val timer = entry.timer

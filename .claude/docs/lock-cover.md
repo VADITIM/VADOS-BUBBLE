@@ -148,8 +148,8 @@ alert is read alone; lifting the dark brings the cover up and the lock screen en
 list) is read by the stage ahead of every element. The elements follow it at their own shares —
 clock 0.6, date line 0.8, cards and Now pill 1.0 of `lift`, which is the finger's travel x 0.55 up to
 `THRESHOLD` (100 dp of finger) and x 0.12 past it — while shrinking up to 6 % and fading to 55 %.
-Crossing the threshold kicks a bounce through all of them (a spring with 0.5 damping lifting them
-5 dp and swelling them 2 %) with the `Snap` haptic; falling back under it ticks. Let go under it
+Crossing the threshold kicks a bounce through all of them (a spring with 0.3 damping lifting them
+8 dp and swelling them 3.5 %) with the `Snap` haptic; falling back under it ticks. Let go under it
 and they spring back; let go past it and they rise another 40 dp while the cover stands aside and
 `UnlockActivity` asks the keyguard to dismiss: a trusted keyguard unlocks, a secure one brings up
 Samsung's own PIN or pattern in view, and the fingerprint still works there.
