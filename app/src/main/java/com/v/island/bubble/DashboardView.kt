@@ -1384,7 +1384,7 @@ private fun Level(
                             dashboard.enterSolo(name)
                         }
                         change.consume()
-                        val position = (start + travelled / tall * 100f).coerceIn(0f, 100f)
+                        val position = (start + travelled / (tall * LEVEL_REACH) * 100f).coerceIn(0f, 100f)
                         dashboard.dragLevel(name, position)
                         val isAtEndNow = position <= 0f || position >= 100f
                         if (isAtEndNow && !isAtEnd) Haptics.play(Haptic.Release)
@@ -1746,6 +1746,7 @@ private const val SIDE_WIDE = 150f
 private const val GRID_TALL = 233f
 private const val GRID_RISE = 64f
 private const val LEVEL_GLYPH_TRAVEL = 320
+private const val LEVEL_REACH = 0.65f
 private const val LEVEL_GLYPH_SIZE = 30f
 private const val LEVEL_GLYPH_HELD = 1.3f
 private const val CONNECTION_FADE = 26f
