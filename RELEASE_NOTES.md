@@ -1,4 +1,9 @@
-# 0.8.54
+# 0.8.55
+
+- **Unlock swipe:** the clock, date and weather start leaving at the snap, not before. Each character rises out of its place and is sliced off at its top instead of fading.
+- **Lock screen:** the clock, date and weather characters carry a small dark backdrop.
+
+## 0.8.54
 
 - **Lock screen wallpaper:** a stronger zoom out and a slower fade in on wake.
 

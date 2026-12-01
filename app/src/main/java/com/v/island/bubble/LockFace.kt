@@ -31,6 +31,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.text.TextStyle
@@ -116,7 +120,8 @@ fun LockFace() {
     val appearance = Island.appearance
     val weather = Island.dashboard.weather
     val swipe = Island.lockSwipe
-    val style = type(LINE_SIZE, Palette.textBright, Faces.mono, lineHeight = 1f)
+    val backdrop = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = BACKDROP_ALPHA), androidx.compose.ui.geometry.Offset.Zero, BACKDROP_BLUR * LocalDensity.current.density)
+    val style = type(LINE_SIZE, Palette.textBright, Faces.mono, lineHeight = 1f).copy(shadow = backdrop)
     val time = { line.value }
     val gone = { swipe.gone }
     if (weather != null) Row(
@@ -134,7 +139,7 @@ fun LockFace() {
                 else -> Glyphs.weatherCloud
             },
             Palette.textBright,
-            Modifier.size(15.dp).graphicsLayer { waveIn(lineWave(time(), 0) * (1f - leaveWave(gone(), 0))) },
+            Modifier.leaveUp { leaveWave(gone(), 0) }.size(15.dp).graphicsLayer { waveIn(lineWave(time(), 0)) },
         )
         WaveText(if (weather.condition.isEmpty()) "${weather.celsius.roundToInt()}°" else "${weather.celsius.roundToInt()}° ${weather.condition}", style, 1, time, gone)
     }
@@ -143,8 +148,8 @@ fun LockFace() {
     val hours = SimpleDateFormat("HH", Locale.getDefault()).format(moment)
     val minutes = SimpleDateFormat("mm", Locale.getDefault()).format(moment)
     val seconds = SimpleDateFormat("ss", Locale.getDefault()).format(moment)
-    val timeStyle = type(CLOCK_SIZE, Color.White, Faces.turnaround, lineHeight = CLOCK_LINE)
-    val digitStyle = type(CLOCK_SIZE * SECONDS_SHARE, Color.White, Faces.turnaround, lineHeight = SECONDS_LINE)
+    val timeStyle = type(CLOCK_SIZE, Color.White, Faces.turnaround, lineHeight = CLOCK_LINE).copy(shadow = backdrop)
+    val digitStyle = type(CLOCK_SIZE * SECONDS_SHARE, Color.White, Faces.turnaround, lineHeight = SECONDS_LINE).copy(shadow = backdrop)
     val measurer = rememberTextMeasurer()
     val timeCell = remember(measurer) { digitCell(measurer, timeStyle) }
     val digitCell = remember(measurer) { digitCell(measurer, digitStyle) }
@@ -192,7 +197,7 @@ private fun digitCell(measurer: TextMeasurer, style: TextStyle): Int = ('0'..'9'
 @Composable
 private fun DigitRow(text: String, style: TextStyle, cell: Int, first: Int, time: () -> Float, gone: () -> Float, modifier: Modifier) {
     Row(modifier) {
-        text.forEachIndexed { index, character -> key(index) { Digit(character, style, cell, (LAST_DIGIT - first - index) * CARRY_STAGGER) { clockWave(time(), first + index) * (1f - clockLeave(gone(), LAST_DIGIT - first - index)) } } }
+        text.forEachIndexed { index, character -> key(index) { Digit(character, style, cell, (LAST_DIGIT - first - index) * CARRY_STAGGER, { clockLeave(gone(), LAST_DIGIT - first - index) }) { clockWave(time(), first + index) } } }
     }
 }
 
@@ -215,13 +220,13 @@ private fun androidx.compose.ui.graphics.GraphicsLayerScope.waveIn(shown: Float)
 private fun WaveText(text: String, style: TextStyle, first: Int, time: () -> Float, gone: () -> Float, modifier: Modifier = Modifier) {
     Row(modifier) {
         text.forEachIndexed { index, character ->
-            BasicText(character.toString(), Modifier.graphicsLayer { waveIn(lineWave(time(), first + index) * (1f - leaveWave(gone(), index))) }, style = style)
+            BasicText(character.toString(), Modifier.leaveUp { leaveWave(gone(), index) }.graphicsLayer { waveIn(lineWave(time(), first + index)) }, style = style)
         }
     }
 }
 
 @Composable
-private fun Digit(character: Char, style: TextStyle, cell: Int, carry: Long, enter: () -> Float) {
+private fun Digit(character: Char, style: TextStyle, cell: Int, carry: Long, leave: () -> Float, enter: () -> Float) {
     var shown by remember { mutableStateOf(character) }
     var leaving by remember { mutableStateOf<Char?>(null) }
     val roll = remember { Animatable(1f) }
@@ -236,7 +241,7 @@ private fun Digit(character: Char, style: TextStyle, cell: Int, carry: Long, ent
         leaving = null
     }
     val width = with(LocalDensity.current) { cell.toDp() }
-    Box(Modifier.width(width).tick { 1f - enter() }, contentAlignment = Alignment.Center) {
+    Box(Modifier.leaveUp(leave).width(width).tick { 1f - enter() }, contentAlignment = Alignment.Center) {
         leaving?.let { BasicText(it.toString(), Modifier.tick { -roll.value }, style = style) }
         BasicText(shown.toString(), Modifier.tick { 1f - roll.value }, style = style)
     }
@@ -252,6 +257,23 @@ private fun Modifier.tick(away: () -> Float): Modifier = graphicsLayer {
     val radius = off * TICK_BLUR * density
     renderEffect = if (radius > 0.5f) BlurEffect(radius, radius, TileMode.Decal) else null
 }
+
+/* The characters left by fading where they stood, then through a soft line, and read as dissolving; each rises out of its own place and is sliced off whole at its own top, drawn with LEAVE_ROOM around it so its backdrop is not clipped at rest. */
+private fun Modifier.leaveUp(leave: () -> Float): Modifier = this
+    .layout { measurable, constraints ->
+        val room = LEAVE_ROOM.dp.roundToPx()
+        val placeable = measurable.measure(constraints.offset(room * 2, room * 2))
+        layout(placeable.width - room * 2, placeable.height - room * 2) { placeable.place(-room, -room) }
+    }
+    .graphicsLayer {
+        translationY = -leave() * (size.height - LEAVE_ROOM.dp.toPx() * 2f) * LEAVE_TRAVEL
+    }
+    .drawWithContent {
+        val room = LEAVE_ROOM.dp.toPx()
+        val lifted = leave() * (size.height - room * 2f) * LEAVE_TRAVEL
+        if (lifted <= 0f) drawContent() else clipRect(top = room + lifted) { this@drawWithContent.drawContent() }
+    }
+    .padding(LEAVE_ROOM.dp)
 
 private fun Modifier.rise(shown: Float): Modifier = this
     /* The blur's default edge clipped the clock, date and weather to their own boxes, so figures rolling or lifting out under the unlock pull were cut off; the edge is unbounded. */
@@ -275,6 +297,10 @@ private const val SECONDS_OPEN = 14f
 private const val ROW_BOUNCE = 0.4f
 private const val LEAVE_STAGGER = 18L
 private const val LEAVE_CHAR_MILLIS = 1500L
+private const val LEAVE_ROOM = 10f
+private const val LEAVE_TRAVEL = 1.3f
+private const val BACKDROP_ALPHA = 0.35f
+private const val BACKDROP_BLUR = 6f
 private const val LEAVE_SPAN = 16 * LEAVE_STAGGER + LEAVE_CHAR_MILLIS
 private const val CLOCK_LEAVE_STAGGER = 50L
 private const val SECONDS_GAP = 10f

@@ -160,10 +160,11 @@ list) is read by the stage ahead of every element. `travel` is the finger's rise
 - **Clock:** shrinks toward its top-left corner by `drive x CLOCK_SHRINK` (0.22), rises with the date at 0.6 of
   `lift` (travel x 0.55 to the threshold, x 0.12 past it); the minutes close on the hours by
   `drive x ROW_CLOSE` (8 dp) while the lower second moves away from the upper by `drive x SECONDS_OPEN`
-  (10 dp). It never fades as a block: past the snap its figures roll out through their tick blur, right to
-  left from the last second to the first hour (`clockLeave`, `CLOCK_LEAVE_STAGGER` 50 ms apart, 300 ms each).
-- **Date and weather:** stand until the snap, then play their enter wave backwards, left to right, over
-  `beyond` (`leaveWave`, 18 ms apart, 300 ms each); pulled back under, they come back. The date rises
+  (10 dp). It never fades: from the snap its figures rise out of their places and are sliced off at their
+  own tops (`leaveUp`), right to left from the last second to the first hour (`clockLeave`, `CLOCK_LEAVE_STAGGER` 50 ms apart).
+- **Date and weather:** stand until the snap, then leave left to right the same way, each character rising
+  and sliced at its top (`leaveWave`, `leaveUp`); pulled back under, they come back. Every clock, date and
+  weather character carries a small black backdrop (a text shadow, `BACKDROP_ALPHA` 0.35, `BACKDROP_BLUR` 6 dp). The date rises
   with the clock; the weather, under the punch hole, only at `WEATHER_LIFT` (0.15) of `lift`.
 - **Now pill:** drawn back like a sling (`nowDraw`): down by 0.4 of travel (0.06 past the threshold),
   across with the finger's sideways drift by 0.3, squeezed to `Sling.DRAW_SQUEEZE` (`NowView.frame` folds it about its centre whenever the pull's fold exceeds the flight's `ballShare`; 0.8.50 compared the fold against a share that already held it, so it still folded toward the left glyph). Its readings

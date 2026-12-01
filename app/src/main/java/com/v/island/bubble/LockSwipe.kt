@@ -45,7 +45,7 @@ class LockSwipe {
 
     val beyond: Float get() = ((travel - THRESHOLD) / PAST_SPAN).coerceIn(0f, 1f)
 
-    /* A strong pull or its commit carried the clock, date and weather off in a blink; their leave follows the pull from LEAVE_FROM over LEAVE_REACH but never runs out faster than LEAVE_FASTEST. */
+    /* A strong pull or its commit carried the clock, date and weather off in a blink; their leave follows the pull from the snap over LEAVE_REACH but never runs out faster than LEAVE_FASTEST. */
     var gone by mutableFloatStateOf(0f)
         private set
     private var goneJob: Job? = null
@@ -165,7 +165,7 @@ class LockSwipe {
     companion object {
         const val THRESHOLD = 130f
         const val FACE_REACH = 190f
-        const val LEAVE_FROM = 100f
+        const val LEAVE_FROM = THRESHOLD
         const val LEAVE_REACH = 200f
         const val LEAVE_FASTEST = 900f
         const val LEAVE_RETURN = 4f
