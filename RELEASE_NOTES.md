@@ -1,4 +1,8 @@
-# 0.8.50
+# 0.8.51
+
+- **Unlock swipe:** the date rises with the clock, and the weather rises only a little under the punch hole. The clock no longer fades; past the snap its figures roll out one by one from the last second to the first hour. The Now pill no longer drifts left while drawn: it narrows around its middle and goes the way you pull.
+
+## 0.8.50
 
 - **Unlock swipe:** the Now pill follows your finger sideways and narrows around its middle instead of sliding left. A swipe that starts on the notifications unlocks too when the list is already at its end. Past the snap the notifications' content fades out and only their pills carry on into Main.
 

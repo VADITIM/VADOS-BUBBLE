@@ -101,7 +101,7 @@ fun NowView(now: NowBubble) {
     fun frame(): NowFrame {
         val wide = width.value
         val tall = height.value
-        val share = maxOf(now.ballShare, swipe.nowFold)
+        val share = now.ballShare
         val scale = now.poseScale * press.value * swipe.nowScale
         val draw = swipe.nowDraw
         val anchor = now.anchor
@@ -113,7 +113,7 @@ fun NowView(now: NowBubble) {
         val right = wide - anchor.x + (half - wide + anchor.x) * share
         val lower = tall - anchor.y + (half - tall + anchor.y) * share
         val corner = radius.value + (half - radius.value) * maxOf(share, swipe.nowFold)
-        /* The pull folded the pill toward its leading glyph, so it slid left whichever way it was drawn; the pull folds it around its centre. */
+        /* The pull folded the pill toward its leading glyph, so it slid left whichever way it was drawn; the share already held the pull's fold, so the centred fold never ran, and now only the flight's fold leads with the glyph. */
         val fold = swipe.nowFold
         if (fold > share) {
             val centreX = anchorX - anchor.x + wide / 2f

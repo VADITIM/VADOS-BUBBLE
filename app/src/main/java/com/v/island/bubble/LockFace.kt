@@ -115,7 +115,8 @@ fun LockFace() {
     if (weather != null) Row(
         Modifier.fillMaxWidth()
             .offset(y = (appearance.grab + appearance.compactHeight + LINE_GAP).dp)
-            .rise(1f - focus),
+            .rise(1f - focus)
+            .graphicsLayer { translationY = -swipe.rise(WEATHER_LIFT) * density },
         horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -146,32 +147,31 @@ fun LockFace() {
                 val bounds = at.boundsInRoot()
                 lockClock = androidx.compose.ui.geometry.Rect(bounds.left / Island.density, bounds.top / Island.density, bounds.right / Island.density, bounds.bottom / Island.density)
             }
-            .rise(1f - focus),
+            .rise(1f - focus)
+            .graphicsLayer { translationY = -swipe.rise(CLOCK_LIFT) * density },
     ) {
         WaveText(date, style, 0, time, gone, Modifier.padding(start = DATE_INSET.dp, bottom = DATE_GAP.dp))
         Row(Modifier.graphicsLayer { clockPulled() }, verticalAlignment = Alignment.CenterVertically) {
             val clockTime = { clock.value }
             Column {
-                DigitRow(hours, timeStyle, timeCell, 0, clockTime, Modifier.graphicsLayer { rowPulled(0, ROW_CLOSE) })
-                DigitRow(minutes, timeStyle, timeCell, 2, clockTime, Modifier.graphicsLayer { rowPulled(1, ROW_CLOSE) })
+                DigitRow(hours, timeStyle, timeCell, 0, clockTime, gone, Modifier.graphicsLayer { rowPulled(0, ROW_CLOSE) })
+                DigitRow(minutes, timeStyle, timeCell, 2, clockTime, gone, Modifier.graphicsLayer { rowPulled(1, ROW_CLOSE) })
             }
             Column(Modifier.padding(start = SECONDS_GAP.dp)) {
-                DigitRow(seconds.substring(0, 1), digitStyle, digitCell, 4, clockTime, Modifier.graphicsLayer { rowPulled(0, -SECONDS_OPEN) })
-                DigitRow(seconds.substring(1, 2), digitStyle, digitCell, 5, clockTime, Modifier.graphicsLayer { rowPulled(1, -SECONDS_OPEN) })
+                DigitRow(seconds.substring(0, 1), digitStyle, digitCell, 4, clockTime, gone, Modifier.graphicsLayer { rowPulled(0, -SECONDS_OPEN) })
+                DigitRow(seconds.substring(1, 2), digitStyle, digitCell, 5, clockTime, gone, Modifier.graphicsLayer { rowPulled(1, -SECONDS_OPEN) })
             }
         }
     }
 }
 
-/* The clock lifted and dimmed as one block under the unlock pull; it shrinks toward its corner and rises, its rows close up on the ones above them until the snap, and only a pull past the snap fades it. */
+/* The clock lifted and dimmed as one block under the unlock pull; it shrinks toward its corner, its rows close up on the ones above them until the snap, and past the snap its figures roll out from the seconds to the hours instead of fading. */
 private fun androidx.compose.ui.graphics.GraphicsLayerScope.clockPulled() {
     val swipe = Island.lockSwipe
     val scale = 1f - swipe.drive * CLOCK_SHRINK + swipe.bounce * LockSwipe.BOUNCE_SCALE
     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
     scaleX = scale
     scaleY = scale
-    translationY = -swipe.rise(CLOCK_LIFT) * density
-    alpha = swipe.fade
 }
 
 private fun androidx.compose.ui.graphics.GraphicsLayerScope.rowPulled(row: Int, close: Float) {
@@ -183,9 +183,9 @@ private fun androidx.compose.ui.graphics.GraphicsLayerScope.rowPulled(row: Int, 
 private fun digitCell(measurer: TextMeasurer, style: TextStyle): Int = ('0'..'9').maxOf { measurer.measure(it.toString(), style).size.width }
 
 @Composable
-private fun DigitRow(text: String, style: TextStyle, cell: Int, first: Int, time: () -> Float, modifier: Modifier) {
+private fun DigitRow(text: String, style: TextStyle, cell: Int, first: Int, time: () -> Float, gone: () -> Float, modifier: Modifier) {
     Row(modifier) {
-        text.forEachIndexed { index, character -> key(index) { Digit(character, style, cell, (LAST_DIGIT - first - index) * CARRY_STAGGER) { clockWave(time(), first + index) } } }
+        text.forEachIndexed { index, character -> key(index) { Digit(character, style, cell, (LAST_DIGIT - first - index) * CARRY_STAGGER) { clockWave(time(), first + index) * (1f - clockLeave(gone(), LAST_DIGIT - first - index)) } } }
     }
 }
 
@@ -194,6 +194,8 @@ private fun clockWave(time: Float, index: Int): Float = Curves.settle.transform(
 
 /* The date line rose as one block; it comes up character by character in a quick wave. */
 private fun lineWave(time: Float, index: Int): Float = Curves.settle.transform(((time * LINE_SPAN - index * CHAR_STAGGER) / CHAR_MILLIS).coerceIn(0f, 1f))
+
+private fun clockLeave(time: Float, order: Int): Float = Curves.settle.transform(((time * LEAVE_SPAN - order * CLOCK_LEAVE_STAGGER) / LEAVE_CHAR_MILLIS).coerceIn(0f, 1f))
 
 private fun leaveWave(time: Float, index: Int): Float = Curves.settle.transform(((time * LEAVE_SPAN - index * LEAVE_STAGGER) / LEAVE_CHAR_MILLIS).coerceIn(0f, 1f))
 
@@ -266,6 +268,7 @@ private const val ROW_BOUNCE = 0.4f
 private const val LEAVE_STAGGER = 18L
 private const val LEAVE_CHAR_MILLIS = 300L
 private const val LEAVE_SPAN = 16 * LEAVE_STAGGER + LEAVE_CHAR_MILLIS
+private const val CLOCK_LEAVE_STAGGER = 50L
 private const val SECONDS_GAP = 10f
 private const val LAST_DIGIT = 5
 private const val CARRY_STAGGER = 50L
@@ -296,3 +299,4 @@ private const val MENU_ATTEMPTS = 10
 /* The elements leave from where the unlock swipe lifted them, so the lift stands until they are gone and is cleared before the menu can be opened again off the bar. */
 private const val LIFT_HELD = 600L
 private const val CLOCK_LIFT = 0.6f
+private const val WEATHER_LIFT = 0.15f
