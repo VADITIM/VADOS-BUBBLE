@@ -252,7 +252,7 @@ fun NotificationsFace(bubble: MainBubble, appearance: Appearance) {
         Column(Modifier.fillMaxWidth().weight(1f).layout { measurable, constraints ->
             val menu = bubble.menuFrame()
             val above = ((menu.top + MainBubble.MENU_LIST_TOP - bubble.listCeiling()).coerceAtLeast(0f) * density).roundToInt()
-            val below = ((bubble.clearTop() - bubble.systemOffset() - menu.top - menu.height + LIST_FOOT).coerceAtLeast(0f) * density).roundToInt()
+            val below = ((bubble.clearTop() - bubble.systemOffset() - menu.top - menu.height + listFoot()).coerceAtLeast(0f) * density).roundToInt()
             val side = (Island.screenWidth * density).roundToInt()
             bubble.listOverflow = above + below
             val placeable = measurable.measure(constraints.copy(minHeight = constraints.minHeight + above + below, maxHeight = constraints.maxHeight + above + below, minWidth = constraints.minWidth + side * 2, maxWidth = constraints.maxWidth + side * 2))
@@ -285,7 +285,7 @@ fun NotificationsFace(bubble: MainBubble, appearance: Appearance) {
         }.verticalScroll(bubble.notificationsScroll, enabled = false).layout { measurable, constraints ->
             val menu = bubble.menuFrame()
             val above = ((menu.top + MainBubble.MENU_LIST_TOP - bubble.listCeiling()).coerceAtLeast(0f) * density).roundToInt()
-            val below = ((bubble.clearTop() - bubble.systemOffset() - menu.top - menu.height + LIST_FOOT).coerceAtLeast(0f) * density).roundToInt()
+            val below = ((bubble.clearTop() - bubble.systemOffset() - menu.top - menu.height + listFoot()).coerceAtLeast(0f) * density).roundToInt()
             val side = (Island.screenWidth * density).roundToInt()
             val placeable = measurable.measure(constraints.copy(minHeight = 0, minWidth = constraints.minWidth - side * 2, maxWidth = constraints.maxWidth - side * 2))
             layout(placeable.width + side * 2, placeable.height + above + below) { placeable.place(side, above) }
@@ -387,7 +387,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     var trashSide by remember { androidx.compose.runtime.mutableIntStateOf(1) }
     var fullHeight by remember { mutableStateOf(0f) }
     val isExpanded = bubble.expandedGroup == group.id
-    val ceiling = Island.screenHeight * ROW_CEILING_SHARE
+    val ceiling = if (Island.isCovered) LOCK_ROW_CEILING else Island.screenHeight * ROW_CEILING_SHARE
     val isCut = !isExpanded && fullHeight > ceiling
     var isResizing by remember { mutableStateOf(false) }
     var seenExpanded by remember { mutableStateOf(isExpanded) }
@@ -431,13 +431,13 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 val inset = (1f - out) * minOf(depth, STACK_LAYERS) * STACK_INSET
                 val slice = Rect((box.left + inset) * density, box.top * density, (box.right - inset) * density, box.bottom * density)
                 if (slice.height <= 0f || slice.width <= 0f) return@glass null
-                return@glass BlobShape(slice, minOf(ROW_CORNER.value * density, slice.height / 2f), Color.Transparent, risen() * (1f - leave.value) * (STACK_SHARE + (1f - STACK_SHARE) * out) * heightFade(box.center.y))
+                return@glass BlobShape(slice, minOf(ROW_CORNER.value * density, slice.height / 2f), Color.Transparent, risen() * (1f - leave.value) * (STACK_SHARE + (1f - STACK_SHARE) * out) * heightFade(bubble, box.center.y))
             }
             val bounds = card[0] ?: return@glass null
             val top = maxOf(bounds.top, bubble.listCeiling() * density)
-            val bottom = minOf(bounds.bottom, (bubble.clearTop() - bubble.systemOffset()) * density)
+            val bottom = minOf(bounds.bottom, (bubble.clearTop() - bubble.systemOffset() + listFoot()) * density)
             if (bottom <= top) return@glass null
-            BlobShape(Rect(bounds.left, top, bounds.right, bottom), ROW_CORNER.value * density, Color.Transparent, risen() * (1f - leave.value) * (1f - collapse.value) * heightFade((top + bottom) / 2f / density))
+            BlobShape(Rect(bounds.left, top, bounds.right, bottom), ROW_CORNER.value * density, Color.Transparent, risen() * (1f - leave.value) * (1f - collapse.value) * heightFade(bubble, (top + bottom) / 2f / density))
         }
     }
     androidx.compose.runtime.DisposableEffect(group.id) { onDispose { Island.glass.remove(group.id) } }
@@ -492,6 +492,11 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                     Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = (LOCK_FADE_GONE - rowTop) * density, endY = (LOCK_FADE_CLEAR - rowTop) * density),
                     blendMode = BlendMode.DstIn,
                 )
+                val floor = bubble.clearTop()
+                drawRect(
+                    Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = (floor - rowTop) * density, endY = (floor + LOCK_FOOT_FADE - rowTop) * density),
+                    blendMode = BlendMode.DstIn,
+                )
             }
             .drawBehind {
                 val out = unfolded()
@@ -500,7 +505,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 val half = size.height / 2f
                 val top = androidx.compose.ui.geometry.CornerRadius(minOf(ROW_CORNER.toPx() * out, half))
                 val bottom = androidx.compose.ui.geometry.CornerRadius(minOf(ROW_CORNER.toPx(), half))
-                val fill = Island.appearance.pillFill
+                val fill = cardFill()
                 drawPath(androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(inset, 0f, size.width - inset, size.height, top, top, bottom, bottom)) }, fill.copy(alpha = fill.alpha * (STACK_SHARE + (1f - STACK_SHARE) * out)))
             },
     ) {
@@ -532,12 +537,12 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 val fade = ROW_FADE * density
                 drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - fade, endY = size.height), topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - fade), blendMode = BlendMode.DstIn)
             }
-            .background(if (!isBacked) Color.Transparent else if (isPressing) Island.appearance.pillFill.copy(alpha = minOf(1f, Island.appearance.pillFill.alpha + ROW_PRESS_DARKEN)) else Island.appearance.pillFill)
+            .background(if (!isBacked) Color.Transparent else if (isPressing) cardFill().copy(alpha = minOf(1f, cardFill().alpha + ROW_PRESS_DARKEN)) else cardFill())
             .onGloballyPositioned { at ->
                 card[0] = at.boundsInRoot()
                 Island.onBlobsDrawn()
             }
-            .border(1.dp, Palette.textBright.copy(alpha = if (isBacked) ROW_EDGE else 0f), RoundedCornerShape(ROW_CORNER))
+            .border(1.dp, Palette.textBright.copy(alpha = if (!isBacked) 0f else if (Island.isCovered) LOCK_EDGE else ROW_EDGE), RoundedCornerShape(ROW_CORNER))
             .pointerInput(group.id) {
                 // A downward swipe anywhere above the row's centre opened the actions, so scrolling the list from a card's upper half opened them by accident; only a pull that starts on the icon opens them, down to open and up to close.
                 awaitEachGesture {
@@ -756,7 +761,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                     .padding(horizontal = (STACK_INSET * layer).dp)
                     .height(STACK_PEEK.dp)
                     .clip(RoundedCornerShape(bottomStart = STACK_PEEK.dp, bottomEnd = STACK_PEEK.dp))
-                    .background(if ((isRevealed || !isDropped) && isOut) Island.appearance.pillFill.copy(alpha = Island.appearance.pillFill.alpha * STACK_SHARE) else Color.Transparent),
+                    .background(if ((isRevealed || !isDropped) && isOut) cardFill().copy(alpha = cardFill().alpha * STACK_SHARE) else Color.Transparent),
             )
         }
         }
@@ -850,8 +855,23 @@ private const val ROW_EDGE = 0.07f
 private const val LOCK_FADE_CLEAR = 430f
 private const val LOCK_FADE_GONE = 40f
 
-private fun heightFade(centre: Float): Float =
-    if (!Island.isCovered) 1f else ((centre - LOCK_FADE_GONE) / (LOCK_FADE_CLEAR - LOCK_FADE_GONE)).coerceIn(0f, 1f)
+/* Cards scrolled down past the sensor's floor were sliced off at a hard edge under the stack; they fade out over LOCK_FOOT_FADE below it as they do toward the top. */
+private const val LOCK_FOOT_FADE = 48f
+/* The cards kept the menu's near-black fill on the wallpaper, so the stack read as heavy black slabs; on the lock cover they are a light frost over the blur with a brighter hairline, and long bodies fold away under a lower ceiling. */
+private val LOCK_FILL = Color.White.copy(alpha = 0.1f)
+private const val LOCK_EDGE = 0.12f
+private const val LOCK_ROW_CEILING = 112f
+
+private fun cardFill(): Color = if (Island.isCovered) LOCK_FILL else Island.appearance.pillFill
+
+private fun listFoot(): Float = if (Island.isCovered) LOCK_FOOT_FADE else LIST_FOOT
+
+private fun heightFade(bubble: MainBubble, centre: Float): Float {
+    if (!Island.isCovered) return 1f
+    val top = ((centre - LOCK_FADE_GONE) / (LOCK_FADE_CLEAR - LOCK_FADE_GONE)).coerceIn(0f, 1f)
+    val bottom = ((bubble.clearTop() + LOCK_FOOT_FADE - centre) / LOCK_FOOT_FADE).coerceIn(0f, 1f)
+    return top * bottom
+}
 private const val CLUSTER_SEAM = 2.4f
 
 /* Cards of one app squared their touching corners to 7 and rounded them back as the cluster folded and unfolded, which flickered mid-motion; every card keeps the one radius. */

@@ -123,15 +123,20 @@ fun LockFace() {
             BasicText(if (weather.condition.isEmpty()) "${weather.celsius.roundToInt()}°" else "${weather.celsius.roundToInt()}° ${weather.condition}", style = style)
         }
     }
-    val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now))
-    val seconds = SimpleDateFormat("ss", Locale.getDefault()).format(Date(now))
-    val timeStyle = type(CLOCK_SIZE, Color.White, appearance.clockFont, weight = FontWeight.Medium, lineHeight = 1f)
+    val moment = Date(now)
+    val hours = SimpleDateFormat("HH", Locale.getDefault()).format(moment)
+    val minutes = SimpleDateFormat("mm", Locale.getDefault()).format(moment)
+    val seconds = SimpleDateFormat("ss", Locale.getDefault()).format(moment)
+    val timeStyle = type(CLOCK_SIZE, Color.White, appearance.clockFont, weight = FontWeight.Medium, lineHeight = CLOCK_LINE)
     val digitStyle = type(CLOCK_SIZE * SECONDS_SHARE, Color.White, appearance.clockFont, weight = FontWeight.Medium, lineHeight = SECONDS_LINE)
     Row(
         Modifier.offset(x = CLOCK_LEFT.dp, y = CLOCK_TOP.dp).lockLifted(CLOCK_LIFT).rise(clock.value),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TickText(time, timeStyle)
+        Column {
+            TickText(hours, timeStyle)
+            TickText(minutes, timeStyle)
+        }
         Column(Modifier.padding(start = SECONDS_GAP.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             TickText(seconds.substring(0, 1), digitStyle)
             TickText(seconds.substring(1, 2), digitStyle)
@@ -168,9 +173,10 @@ private fun Modifier.rise(shown: Float): Modifier = this
 private const val CLOCK_TOP = 112f
 private const val CLOCK_LEFT = 24f
 private const val CLOCK_SIZE = 4.6f
+private const val CLOCK_LINE = 0.92f
 private const val SECONDS_SHARE = 0.4f
 private const val SECONDS_LINE = 0.9f
-private const val SECONDS_GAP = 6f
+private const val SECONDS_GAP = 10f
 private const val TICK_IN = 360
 private const val TICK_OUT = 200
 private const val TICK_TRAVEL = 0.45f

@@ -690,9 +690,9 @@ before it on the phone.
 - [ ] **L2. The escape.** Built with L1 in 0.8.25; 0.8.26 stops the cover coming back under the bouncer. Unverified. An invisible `ESCAPE_SIDE` button bottom-left drops the cover and its
       touch window until screen-off or unlock, leaving Samsung's lock screen usable.
       `Stage.kt`, `BubbleService.kt`. Contracts: state, window. Sonnet.
-- [ ] **L3!. Clock, date and weather on the cover.** Built in 0.8.26; 0.8.29 puts the date line at the very top under the punch hole and the clock top-left with stacked seconds and a slide-and-fade tick. Unverified. Untouchable, no proxies. `Stage.kt`, a new
+- [ ] **L3!!. Clock, date and weather on the cover.** Built in 0.8.26; 0.8.29 puts the date line at the very top under the punch hole and the clock top-left with stacked seconds and a slide-and-fade tick; 0.8.30 stacks hours over minutes with the seconds between them on the right. Unverified. Untouchable, no proxies. `Stage.kt`, a new
       `bubble/LockCover.kt`. Contracts: state. Sonnet.
-- [ ] **L4!!. The notifications on the cover: the menu's list with the menu's gestures.** Built in 0.8.26; 0.8.29 floors them
+- [ ] **L4!!!. The notifications on the cover: the menu's list with the menu's gestures.** Built in 0.8.26; 0.8.30 gives them a light frost and a bottom fade past the floor; 0.8.29 floors them
       just over the sensor, lets them reach the top of the screen behind the clock fading as they rise, moves the Now pill
       to its Dashboard height, drops the right-edge pull and decodes the wallpaper whole; 0.8.28 makes them
       standalone (no frost, no punch hole, no clear button or system notices, rising in place instead of dropping out
