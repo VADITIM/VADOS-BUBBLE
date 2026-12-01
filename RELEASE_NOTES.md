@@ -1,4 +1,8 @@
-# 0.8.37
+# 0.8.38
+
+- **Lock screen notifications:** pulling down on a card's left or right edge opens its actions again. Fading cards blur less, the fade at the bottom is longer, and cards near the bottom are no longer sliced off before they have faded. On wake only the cards you can see drop out of Main; the ones behind the fades are simply there.
+
+## 0.8.37
 
 - **Lock screen:** notification cards wear the same background as every other pill. Waking the phone drops them out of Main the way the Notifications menu opens, and the Now pill slings out of Main as it does into the Dashboard; unlocking sends both home into Main. Turning the screen off no longer plays anything: everything is put back at once, so each wake enters fresh.
 

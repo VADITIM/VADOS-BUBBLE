@@ -342,9 +342,11 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     }
     val currentHidden by androidx.compose.runtime.rememberUpdatedState(hidden)
     val currentCluster by androidx.compose.runtime.rememberUpdatedState(cluster)
-    val dropDelay = ROW_ENTER_DELAY + minOf(maxOf(index, 0), ROW_STAGGER_LIMIT) * ROW_STAGGER
+    val dropDelay = if (Island.isCovered) ROW_ENTER_DELAY else ROW_ENTER_DELAY + minOf(maxOf(index, 0), ROW_STAGGER_LIMIT) * ROW_STAGGER
     val delayMilliseconds = if (isUnfolding || isArriving) 0 else dropDelay + DROP_REVEAL_AT
-    val isDropped = index in 0 until DROP_LIMIT && !isUnfolding && !isArriving
+    /* On the lock screen the cards behind the fades dropped out of Main like the clear ones, popping into places nobody could see; there a card drops only if it stands in the clear band once laid out, the rest are simply there. */
+    var isDropped by remember { mutableStateOf(!isUnfolding && !isArriving && (Island.isCovered || index in 0 until DROP_LIMIT)) }
+    var isPlaced by remember { mutableStateOf(!Island.isCovered) }
     val slide = remember { Animatable(if (isArriving) -1f else 0f) }
     /* A notice arriving while the menu was open dropped out of Main as if the menu had just opened; it slides in from the left edge and snaps into its place. */
     LaunchedEffect(bubble.arrivalRound) {
@@ -418,9 +420,24 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
         if (isUnfolding || isArriving) {
             reveal.snapTo(1f)
             iconPop.snapTo(1f)
+            isPlaced = true
             return@LaunchedEffect
         }
-        delay(dropDelay.toLong())
+        var wait = dropDelay.toLong()
+        if (!isPlaced) {
+            androidx.compose.runtime.withFrameNanos { }
+            val centre = bubble.rowBounds[group.id]?.center?.y
+            isPlaced = true
+            if (centre == null || heightFade(bubble, centre) < DROP_SHOWN) {
+                isDropped = false
+                reveal.snapTo(1f)
+                iconPop.snapTo(1f)
+                drop.snapTo(1f)
+                return@LaunchedEffect
+            }
+            wait = ROW_ENTER_DELAY + ((centre - lockClearTop()).coerceAtLeast(0f) / LOCK_STAGGER_SPAN * ROW_STAGGER).toLong()
+        }
+        delay(wait)
         launch { delay(DROP_REVEAL_AT.toLong()); reveal.animateTo(1f, tween(DROP_REVEAL, easing = Curves.powerTwoOut)) }
         launch { delay(DROP_REVEAL_AT + ICON_POP_AFTER); iconPop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = ICON_POP_DAMPING, stiffness = ICON_POP_STIFFNESS)) }
         drop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = DROP_DAMPING, stiffness = DROP_STIFFNESS))
@@ -454,7 +471,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
         }
     }
     androidx.compose.runtime.DisposableEffect(group.id) { onDispose { Island.glass.remove(group.id) } }
-    if (isDropped && !isRevealed) Blob(Island.liquid) {
+    if (isDropped && isPlaced && !isRevealed) Blob(Island.liquid) {
         val card = bubble.rowBounds[group.id] ?: return@Blob null
         val menu = bubble.menuFrame()
         if (card.top > menu.top + menu.height) return@Blob null
@@ -586,12 +603,12 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                         vertical += change.positionChange().y / density
                         tracker.addPosition(change.uptimeMillis, Offset(0f, vertical * density))
                         if (gesture == RowGesture.Undecided) {
-                            /* The edge strips and a folded app's head took every vertical drag for the actions or the unfold, so a third of each card and every folded app could not scroll the list; a drag scrolls unless the finger rested first. */
+                            /* Waiting for a rested finger before the edge pull meant a plain pull on the edge only scrolled, so the actions could not be opened at all; the edge's pull opens them at once again, and only the folded head waits for a rest so a drag over it still scrolls. */
                             val isRested = change.uptimeMillis - down.uptimeMillis > PULL_REST
                             gesture = when {
                                 abs(across) > SWIPE_SLOP && abs(across) > abs(vertical) -> RowGesture.Across
-                                isRested && isOnEdge && !isOpen && vertical > SWIPE_SLOP -> RowGesture.Actions
-                                isRested && isOnEdge && isOpen && vertical < -SWIPE_SLOP -> RowGesture.Actions
+                                isOnEdge && !isOpen && vertical > SWIPE_SLOP -> RowGesture.Actions
+                                isOnEdge && isOpen && vertical < -SWIPE_SLOP -> RowGesture.Actions
                                 isRested && vertical > SWIPE_SLOP && isFoldedHead -> RowGesture.Pull
                                 isRested && vertical < -SWIPE_SLOP && isUnfoldedHead -> RowGesture.Pull
                                 abs(vertical) > SWIPE_SLOP -> RowGesture.Scroll
@@ -826,6 +843,8 @@ private const val ICON_SIZE = 40f
 private const val ICON_GRAB = 8f
 private const val ACTIONS_PULL = 26f
 private const val PULL_REST = 180L
+private const val DROP_SHOWN = 0.5f
+private const val LOCK_STAGGER_SPAN = 90f
 private const val NAME_SHARE = 0.9f
 private const val NAME_FADE_SHARE = 0.05f
 private const val UNFOLD_TEXT_FROM = 0.5f
@@ -867,15 +886,16 @@ private const val ROW_EDGE = 0.07f
 /* The cards were still half there beside the clock's lower row, so they read as lying across it; they are gone at the clock's bottom edge and whole LOCK_FADE_SPAN below it. */
 private const val LOCK_FADE_SPAN = 110f
 private const val LOCK_FADE_FALLBACK = 228f
-/* At 10 the faded cards turned to smears that drew the eye more than the clear ones; the blur is a hint of depth. */
-private const val LOCK_DEPTH_BLUR = 3f
+/* At 3 the fading cards still read as smudged rather than distant; the blur is a bare hint of depth. */
+private const val LOCK_DEPTH_BLUR = 1.2f
 
 /* Cards scrolled down past the sensor's floor were sliced off at a hard edge under the stack; they fade out over LOCK_FOOT_FADE below it as they do toward the top. */
-private const val LOCK_FOOT_FADE = 48f
+private const val LOCK_FOOT_FADE = 120f
 /* The lock cover's cards wore a white frost of their own and read as a different kind of pill; they take the fill every other pill takes. */
 private fun cardFill(): Color = Island.appearance.pillFill
 
-private fun listFoot(): Float = if (Island.isCovered) LOCK_FOOT_FADE else LIST_FOOT
+/* The list and its blur panes ended where the bottom fade did, so a card whose middle had not yet faded was sliced across its lower half; on the cover they reach a whole card's height past the fade. */
+private fun listFoot(): Float = if (Island.isCovered) LOCK_FOOT_FADE + Island.screenHeight * ROW_CEILING_SHARE else LIST_FOOT
 
 /* The list's viewport reached the top of the screen behind the clock, so a list shorter than that had nothing to scroll and every drag rubber-banded back; on the cover it ends where the cards are whole again. */
 fun lockClearTop() = lockFadeGone() + LOCK_FADE_SPAN
