@@ -1,14 +1,16 @@
 package com.v.island.bubble
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,7 +49,7 @@ fun LockFace() {
     val isShown = isCovered && !Island.isStageHidden
     val clock = remember { Animatable(0f) }
     val line = remember { Animatable(0f) }
-    var hasMenu by remember { androidx.compose.runtime.mutableStateOf(false) }
+    var hasMenu by remember { mutableStateOf(false) }
 
     LaunchedEffect(isShown) {
         if (!isShown) {
@@ -128,38 +130,63 @@ fun LockFace() {
     val seconds = SimpleDateFormat("ss", Locale.getDefault()).format(moment)
     val timeStyle = type(CLOCK_SIZE, Color.White, Faces.turnaround, lineHeight = CLOCK_LINE)
     val digitStyle = type(CLOCK_SIZE * SECONDS_SHARE, Color.White, Faces.turnaround, lineHeight = SECONDS_LINE)
+    val measurer = rememberTextMeasurer()
+    val timeCell = remember(measurer) { digitCell(measurer, timeStyle) }
+    val digitCell = remember(measurer) { digitCell(measurer, digitStyle) }
     Row(
         Modifier.offset(x = CLOCK_LEFT.dp, y = CLOCK_TOP.dp).lockLifted(CLOCK_LIFT).rise(clock.value),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column {
-            TickText(hours, timeStyle)
-            TickText(minutes, timeStyle)
+            DigitRow(hours, timeStyle, timeCell)
+            DigitRow(minutes, timeStyle, timeCell)
         }
-        Column(Modifier.padding(start = SECONDS_GAP.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            TickText(seconds.substring(0, 1), digitStyle)
-            TickText(seconds.substring(1, 2), digitStyle)
+        Column(Modifier.padding(start = SECONDS_GAP.dp)) {
+            DigitRow(seconds.substring(0, 1), digitStyle, digitCell)
+            DigitRow(seconds.substring(1, 2), digitStyle, digitCell)
         }
     }
 }
 
+/* Turnaround's figures are proportional, so an hour of ones stood half as wide as the minutes under it and the seconds sat off its edge; every figure takes the widest figure's cell. */
+private fun digitCell(measurer: TextMeasurer, style: TextStyle): Int = ('0'..'9').maxOf { measurer.measure(it.toString(), style).size.width }
+
 @Composable
-private fun TickText(text: String, style: TextStyle) {
+private fun DigitRow(text: String, style: TextStyle, cell: Int) {
     Row {
-        text.forEachIndexed { index, character ->
-            key(index) {
-                AnimatedContent(
-                    character,
-                    transitionSpec = {
-                        (slideInVertically(tween(TICK_IN, easing = Curves.settle)) { (it * TICK_TRAVEL).roundToInt() } + fadeIn(tween(TICK_IN))) togetherWith
-                            (slideOutVertically(tween(TICK_OUT, easing = Curves.leave)) { -(it * TICK_TRAVEL).roundToInt() } + fadeOut(tween(TICK_OUT))) using
-                            SizeTransform(clip = false)
-                    },
-                    label = "lockTick",
-                ) { shown -> BasicText(shown.toString(), style = style) }
-            }
-        }
+        text.forEachIndexed { index, character -> key(index) { Digit(character, style, cell) } }
     }
+}
+
+@Composable
+private fun Digit(character: Char, style: TextStyle, cell: Int) {
+    var shown by remember { mutableStateOf(character) }
+    var leaving by remember { mutableStateOf<Char?>(null) }
+    val roll = remember { Animatable(1f) }
+    LaunchedEffect(character) {
+        if (character == shown) return@LaunchedEffect
+        leaving = shown
+        shown = character
+        roll.snapTo(0f)
+        roll.animateTo(1f, spring(dampingRatio = TICK_DAMPING, stiffness = TICK_STIFFNESS))
+        leaving = null
+    }
+    val width = with(LocalDensity.current) { cell.toDp() }
+    Box(Modifier.width(width), contentAlignment = Alignment.Center) {
+        leaving?.let { BasicText(it.toString(), Modifier.tick { -roll.value }, style = style) }
+        BasicText(shown.toString(), Modifier.tick { 1f - roll.value }, style = style)
+    }
+}
+
+/* The figures slid a short way and cross-faded flat, so a tick read as a flicker; each rolls a full figure's height through a blur, the old one leaving upward as the new one settles in from below. */
+private fun Modifier.tick(away: () -> Float): Modifier = graphicsLayer {
+    val distance = away()
+    val off = kotlin.math.abs(distance).coerceAtMost(1f)
+    translationY = distance * size.height * TICK_TRAVEL
+    alpha = 1f - off
+    scaleY = 1f - off * TICK_SQUASH
+    val radius = off * TICK_BLUR * density
+    renderEffect = if (radius > 0.5f) BlurEffect(radius, radius, TileMode.Decal) else null
 }
 
 private fun Modifier.rise(shown: Float): Modifier = this
@@ -169,16 +196,18 @@ private fun Modifier.rise(shown: Float): Modifier = this
         translationY = RISE * (1f - shown) * density
     }
 
-private const val CLOCK_TOP = 112f
+private const val CLOCK_TOP = 66f
 private const val CLOCK_LEFT = 24f
 private const val CLOCK_SIZE = 4.6f
 private const val CLOCK_LINE = 0.92f
 private const val SECONDS_SHARE = 0.4f
 private const val SECONDS_LINE = 0.9f
 private const val SECONDS_GAP = 10f
-private const val TICK_IN = 360
-private const val TICK_OUT = 200
-private const val TICK_TRAVEL = 0.45f
+private const val TICK_DAMPING = 0.78f
+private const val TICK_STIFFNESS = 260f
+private const val TICK_TRAVEL = 0.7f
+private const val TICK_SQUASH = 0.2f
+private const val TICK_BLUR = 6f
 private const val LINE_GAP = 8f
 private const val LINE_SIZE = 0.85f
 private const val RISE = 14f

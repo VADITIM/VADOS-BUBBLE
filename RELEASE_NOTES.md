@@ -1,4 +1,9 @@
-# 0.8.31
+# 0.8.32
+
+- **Lock screen clock:** higher up; every digit takes the same width, so a 1 no longer shrinks the hours; a changing digit rolls up through a soft blur.
+- **Lock screen notifications:** swiping a card sideways or pulling it no longer cuts it off at an invisible box. Cards fade out sooner toward the clock and blur the further they are from the middle.
+
+## 0.8.31
 
 - **Lock screen clock:** set in Turnaround.
 - **Dashboard sliders:** a light tick when brightness or volume reaches its lowest or highest point.

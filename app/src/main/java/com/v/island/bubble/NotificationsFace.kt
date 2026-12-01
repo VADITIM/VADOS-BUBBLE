@@ -257,7 +257,22 @@ fun NotificationsFace(bubble: MainBubble, appearance: Appearance) {
             bubble.listOverflow = above + below
             val placeable = measurable.measure(constraints.copy(minHeight = constraints.minHeight + above + below, maxHeight = constraints.maxHeight + above + below, minWidth = constraints.minWidth + side * 2, maxWidth = constraints.maxWidth + side * 2))
             layout(placeable.width - side * 2, placeable.height - above - below) { placeable.place(-side, -above) }
-        }.onGloballyPositioned { at ->
+        }.graphicsLayer { compositingStrategy = if (Island.isCovered) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
+            /* Each card masked its own fade in an offscreen layer of its own size, so a card swiped sideways or pulled past its row was cut off at the row's box; the fade is masked once over the whole list. */
+            .drawWithContent {
+                drawContent()
+                if (!Island.isCovered) return@drawWithContent
+                val top = origin[1]
+                drawRect(
+                    Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = (LOCK_FADE_GONE - top) * density, endY = (LOCK_FADE_CLEAR - top) * density),
+                    blendMode = BlendMode.DstIn,
+                )
+                val floor = bubble.clearTop()
+                drawRect(
+                    Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = (floor - top) * density, endY = (floor + LOCK_FOOT_FADE - top) * density),
+                    blendMode = BlendMode.DstIn,
+                )
+            }.onGloballyPositioned { at ->
             val position = at.positionInRoot()
             origin[0] = position.x / Island.density
             origin[1] = position.y / Island.density
@@ -484,20 +499,6 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 translationX = slide.value * size.width
                 if (isRising) translationY = (1f - drop.value) * ROW_RISE * density
             }
-            .graphicsLayer { compositingStrategy = if (Island.isCovered) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
-            .drawWithContent {
-                drawContent()
-                if (!Island.isCovered) return@drawWithContent
-                drawRect(
-                    Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = (LOCK_FADE_GONE - rowTop) * density, endY = (LOCK_FADE_CLEAR - rowTop) * density),
-                    blendMode = BlendMode.DstIn,
-                )
-                val floor = bubble.clearTop()
-                drawRect(
-                    Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = (floor - rowTop) * density, endY = (floor + LOCK_FOOT_FADE - rowTop) * density),
-                    blendMode = BlendMode.DstIn,
-                )
-            }
             .drawBehind {
                 val out = unfolded()
                 if (depth == 0 || out >= 1f) return@drawBehind
@@ -526,7 +527,12 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
         Column {
         Row(
         Modifier.fillMaxWidth()
-            .graphicsLayer { translationX = offset() * density }
+            .graphicsLayer {
+                translationX = offset() * density
+                /* On the lock cover the cards only faded toward the clock and the sensor, so the far ones read as flat ghosts; they also blur the further they are from the clear band. */
+                val radius = if (Island.isCovered) (1f - heightFade(bubble, rowTop + size.height / 2f / density)) * LOCK_DEPTH_BLUR * density else 0f
+                renderEffect = if (radius > 0.5f) androidx.compose.ui.graphics.BlurEffect(radius, radius, androidx.compose.ui.graphics.TileMode.Decal) else null
+            }
             .animateContentSize(if (isResizing) tween(ROW_RESIZE, easing = SMOOTH) else androidx.compose.animation.core.snap())
             .heightIn(max = if (isExpanded) androidx.compose.ui.unit.Dp.Infinity else ceiling.dp)
             .clip(RoundedCornerShape(ROW_CORNER))
@@ -852,8 +858,9 @@ private const val STACK_SHARE = 0.68f
 private const val ROW_PRESS_DARKEN = 0.12f
 private const val ROW_EDGE = 0.07f
 /* On the lock cover the cards reach the top of the screen behind the clock; they are whole up to LOCK_FADE_CLEAR and gone at LOCK_FADE_GONE, the blur behind each following its centre. */
-private const val LOCK_FADE_CLEAR = 430f
-private const val LOCK_FADE_GONE = 40f
+private const val LOCK_FADE_CLEAR = 470f
+private const val LOCK_FADE_GONE = 90f
+private const val LOCK_DEPTH_BLUR = 10f
 
 /* Cards scrolled down past the sensor's floor were sliced off at a hard edge under the stack; they fade out over LOCK_FOOT_FADE below it as they do toward the top. */
 private const val LOCK_FOOT_FADE = 48f
