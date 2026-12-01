@@ -1,4 +1,12 @@
-# 0.8.44
+# 0.8.45
+
+- **Lock screen notifications:** the cut around the clock grows with how far a card has gone into it instead of switching on, and the Now pill notches cards the same way. The card's icon, name and text now move into their places around the cut instead of fading between two layouts; a name too long for its room fades out.
+- **Lock screen scroll:** the cards use the whole screen, fading only just before the top and bottom edges, and can be pulled three times as far past either end. Let go at an end, the cards bounce one after another from that end.
+- **Folded cards:** a card wrapped around the clock or the Now pill no longer opens its actions or unfolds its app on a pull; it only scrolls.
+- **Unlock:** swipe up from the bottom edge, as on iOS; an upward drag anywhere else no longer unlocks.
+- **Edge gestures:** Samsung's edge gestures and One Hand Operation+ handles work on the lock screen.
+
+## 0.8.44
 
 - **Lock screen notifications:** a card reaching the clock keeps its size and has the clock's corner cut out of it instead of narrowing; its text runs beside the clock and under it, and the icon sinks to the card's foot with the app name next to it.
 - **Lock screen fade:** cards scrolled down stay whole until just above the Now pill, and their blur no longer stands on there once they have faded.

@@ -152,6 +152,12 @@ class MainBubble {
     var arrivalRound by mutableIntStateOf(0)
         private set
     var isAtEnd = true
+    var endBounceRound by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+    var endBounceOrder: Map<String, Int> = emptyMap()
+        private set
+    var endBounceSpeed = 0f
+        private set
     var listOverflow = 0
     private var gate = DragGate()
     private var closedInTouch = false
@@ -1455,6 +1461,7 @@ class MainBubble {
         if (scrollMode != ScrollMode.Along || size != Size.Notifications) return
         if (notificationsOverscroll != 0f) {
             scrollMode = ScrollMode.Undecided
+            bounceCards(notificationsOverscroll > 0f, -kotlin.math.sign(notificationsOverscroll) * abs(notificationsOverscroll) / Island.density * END_KICK_GAIN)
             bounceNotifications()
             return
         }
@@ -1462,7 +1469,16 @@ class MainBubble {
         scrollMode = ScrollMode.Undecided
     }
 
-    private fun rubberReach() = Island.screenHeight * Island.density * RUBBER_REACH
+    /* The lock screen's list could only be pulled a short way past its ends, so the cards never reached the clock or the Now pill to flow around them; on the cover it gives LOCK_RUBBER_SHARE times as far. */
+    private fun rubberReach() = Island.screenHeight * Island.density * RUBBER_REACH * if (Island.isCovered) LOCK_RUBBER_SHARE else 1f
+
+    private fun bounceCards(isTopEnd: Boolean, speed: Float) {
+        val ids = groups.map { it.id }.toSet()
+        val visible = rowBounds.entries.filter { it.key in ids && it.value.bottom > 0f && it.value.top < Island.screenHeight }.sortedBy { it.value.top }
+        endBounceOrder = (if (isTopEnd) visible else visible.reversed()).mapIndexed { index, entry -> entry.key to index }.toMap()
+        endBounceSpeed = kotlin.math.sign(speed) * abs(speed).coerceIn(END_KICK_MIN, END_KICK_MAX)
+        endBounceRound++
+    }
 
     private fun rubber(distance: Float): Float = (1f - 1f / (distance * RUBBER_GIVE / rubberReach() + 1f)) * rubberReach()
 
@@ -1526,12 +1542,18 @@ class MainBubble {
         val stops = groups.mapNotNull { group -> rowTops[group.id]?.let { top -> top + (rowHeights[group.id] ?: 0f) - viewport } } + listOf(0f, ceiling)
         val target = stops.map { it.coerceIn(0f, ceiling) }.minByOrNull { abs(it - projected) } ?: return
         if (abs(target - from) < 1f) return
+        val isEndHit = (target <= 0f && projected < 0f) || (target >= ceiling && projected > ceiling)
         flingJob = Island.scope.launch {
             notificationsScroll.scroll {
                 var last = from
+                var hasHit = false
                 animate(from, target, speed, androidx.compose.animation.core.spring(dampingRatio = SNAP_DAMPING, stiffness = SNAP_STIFFNESS)) { value, _ ->
                     scrollBy(value - last)
                     last = value
+                    if (isEndHit && !hasHit && abs(value - target) < END_HIT * Island.density) {
+                        hasHit = true
+                        bounceCards(target <= 0f, (if (target <= 0f) 1f else -1f) * abs(projected - target) / Island.density * END_KICK_GAIN)
+                    }
                 }
             }
         }
@@ -1713,6 +1735,11 @@ class MainBubble {
         private const val SNAP_DAMPING = 0.86f
         private const val SNAP_STIFFNESS = 180f
         private const val RUBBER_REACH = 0.18f
+        private const val LOCK_RUBBER_SHARE = 3f
+        private const val END_KICK_GAIN = 4f
+        private const val END_KICK_MIN = 140f
+        private const val END_KICK_MAX = 700f
+        private const val END_HIT = 4f
         private const val RUBBER_GIVE = 0.55f
         private const val RUBBER_DAMPING = 0.82f
         private const val RUBBER_STIFFNESS = 420f

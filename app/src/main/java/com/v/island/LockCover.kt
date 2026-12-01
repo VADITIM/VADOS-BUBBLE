@@ -60,11 +60,13 @@ class LockCover(
         val sensorY = height - (SENSOR_FROM_BOTTOM_MM * PIXELS_PER_MM).roundToInt()
         val half = (SENSOR_SIDE_MM * PIXELS_PER_MM / 2f).roundToInt()
         val hole = Rect(sensorX - half, sensorY - half, sensorX + half, sensorY + half)
+        /* The cover's windows reached both side edges, so Samsung's edge gestures and One Hand Operation+'s handles never heard a touch on the lock screen; a strip down either edge is left to the windows under the cover. */
+        val strip = (EDGE_STRIP_DP * context.resources.displayMetrics.density).roundToInt()
         val rects = listOf(
-            Rect(0, 0, width, hole.top),
-            Rect(0, hole.bottom, width, height),
-            Rect(0, hole.top, hole.left, hole.bottom),
-            Rect(hole.right, hole.top, width, hole.bottom),
+            Rect(strip, 0, width - strip, hole.top),
+            Rect(strip, hole.bottom, width - strip, height),
+            Rect(strip, hole.top, hole.left, hole.bottom),
+            Rect(hole.right, hole.top, width - strip, hole.bottom),
             hole,
         )
         blockers.forEachIndexed { index, (blocker, layout) ->
@@ -162,6 +164,7 @@ class LockCover(
         /* How much darker the keyguard draws the lock wallpaper than the bitmap is; measured against Samsung's own lock screen with the escape. */
         private const val KEYGUARD_SCRIM = 0f
         private const val SENSOR_INDEX = 4
+        private const val EDGE_STRIP_DP = 18f
         private const val AWAKE_MILLIS = 10_000L
         private const val FADE_MILLIS = 260L
         /* Measured on the phone: /sys/class/fingerprint/fingerprint/position reads 30.87 mm from the bottom edge, centred, a 14.8 mm active square; the panel is 416 ppi. Mirrored in MainBubble.LOCK_FLOOR. */

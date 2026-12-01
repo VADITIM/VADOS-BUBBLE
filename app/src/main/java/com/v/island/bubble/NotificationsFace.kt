@@ -474,6 +474,14 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     val isOut by remember { androidx.compose.runtime.derivedStateOf { unfolded() >= 1f } }
     val isBacked = (isRevealed || !isDropped) && isOut && bubble.size == Size.Notifications
     val card = remember { arrayOfNulls<Rect>(1) }
+    fun cut() = cutOf(group.id, bubble.expandedGroup == group.id, (card[0]?.height ?: 0f) / Island.density)
+    val endBounce = remember { Animatable(0f) }
+    /* A throw or a pull let go at either end stopped the list as one block; each card bounces on, one after the other from the end that was hit. */
+    LaunchedEffect(bubble.endBounceRound) {
+        val order = bubble.endBounceOrder[group.id] ?: return@LaunchedEffect
+        delay(order * END_BOUNCE_STAGGER)
+        endBounce.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = END_BOUNCE_DAMPING, stiffness = END_BOUNCE_STIFFNESS), initialVelocity = bubble.endBounceSpeed)
+    }
     fun risen() = Island.lockSwipe.fade
     var rowTop by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var baseBottom by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
@@ -500,9 +508,9 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 return@glass BlobShape(clipped, minOf(ROW_CORNER.value * density, clipped.height / 2f), Color.Transparent, risen() * rise.value * (1f - leave.value) * (STACK_SHARE + (1f - STACK_SHARE) * out) * focused(glassShown(clipped.height / density)))
             }
             val bounds = card[0] ?: return@glass null
-            val cut = cutOf(group.id, isExpanded)
+            val cut = cut()
             val beside = if (cut.height > 0f) Rect(bounds.left + cut.width * density, bounds.top, bounds.right, minOf(bounds.bottom, bounds.top + (cut.height + ROW_CORNER.value) * density)) else bounds
-            val clipped = clipGlass(bubble, beside, group.id) ?: return@glass null
+            val clipped = clipGlass(bubble, avoidNotch(beside, bounds, cut), group.id) ?: return@glass null
             BlobShape(clipped, minOf(ROW_CORNER.value * density, clipped.height / 2f), Color.Transparent, risen() * rise.value * (1f - leave.value) * (1f - collapse.value) * focused(glassShown(clipped.height / density)))
         }
         /* A blur pane is a rounded rectangle, so a card cut around the clock lends its box to two: the part beside the clock and the full-width part under it. */
@@ -510,9 +518,9 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
             if (!isGlassed || unfolded() < 1f) return@glass null
             val density = Island.density
             val bounds = card[0] ?: return@glass null
-            val cut = cutOf(group.id, isExpanded)
+            val cut = cut()
             if (cut.height <= 0f || bounds.top + cut.height * density >= bounds.bottom) return@glass null
-            val clipped = clipGlass(bubble, Rect(bounds.left, bounds.top + cut.height * density, bounds.right, bounds.bottom), group.id) ?: return@glass null
+            val clipped = clipGlass(bubble, avoidNotch(Rect(bounds.left, bounds.top + cut.height * density, bounds.right, bounds.bottom), bounds, cut), group.id) ?: return@glass null
             BlobShape(clipped, minOf(ROW_CORNER.value * density, clipped.height / 2f), Color.Transparent, risen() * rise.value * (1f - leave.value) * (1f - collapse.value) * focused(glassShown(clipped.height / density)))
         }
     }
@@ -551,7 +559,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
             .graphicsLayer {
                 val focus = Island.lockFocus
                 val entering = 1f - rise.value
-                translationY = entering * LOCK_RISE * density
+                translationY = (entering * LOCK_RISE + endBounce.value) * density
                 alpha = rise.value
                 if (focus.cardId == group.id) translationY += (focus.cardBottom() - baseBottom) * focus.progress * density
                 else alpha *= (1f - focus.progress).coerceIn(0f, 1f)
@@ -631,14 +639,20 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 drawContent()
                 if (!isCut) return@drawWithContent
                 val fade = ROW_FADE * density
-                drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Black.copy(alpha = cutOf(group.id, isExpanded).shown)), startY = size.height - fade, endY = size.height), topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - fade), blendMode = BlendMode.DstIn)
+                drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Black.copy(alpha = cut().blend)), startY = size.height - fade, endY = size.height), topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - fade), blendMode = BlendMode.DstIn)
             }
             .drawWithContent {
-                val cut = cutOf(group.id, isExpanded)
-                val outline = cardOutline(size, cut.width.dp.toPx(), cut.height.dp.toPx(), ROW_CORNER.toPx())
+                val cut = cut()
+                val notch = if (cut.notch.isEmpty) Rect.Zero else Rect(cut.notch.left.dp.toPx(), cut.notch.top.dp.toPx(), cut.notch.right.dp.toPx(), cut.notch.bottom.dp.toPx())
+                val outline = cardOutline(size, cut.width.dp.toPx(), cut.height.dp.toPx(), ROW_CORNER.toPx(), notch)
                 if (isBacked) drawPath(outline, if (isPressing) cardFill().copy(alpha = minOf(1f, cardFill().alpha + ROW_PRESS_DARKEN)) else cardFill())
-                drawContent()
-                if (cut.shown > 0f) drawWrapped(measurer, wrapped, cut, reveal.value * (1f - leave.value))
+                if (notch.isEmpty) {
+                    drawContent()
+                    if (cut.blend > 0f) drawWrapped(measurer, wrapped, cut, reveal.value * (1f - leave.value) * cut.blend)
+                } else clipPath(outline) {
+                    this@drawWithContent.drawContent()
+                    if (cut.blend > 0f) drawWrapped(measurer, wrapped, cut, reveal.value * (1f - leave.value) * cut.blend)
+                }
                 if (isBacked) drawPath(outline, Palette.textBright.copy(alpha = ROW_EDGE), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
             }
             .onGloballyPositioned { at ->
@@ -651,8 +665,11 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     if (Island.lockFocus.isBlocking(group.id)) return@awaitEachGesture
-                    val cut = cutOf(group.id, bubble.expandedGroup == group.id)
+                    val cut = cut()
                     if (down.position.x / density < cut.width && down.position.y / density < cut.height) return@awaitEachGesture
+                    if (cut.notch.contains(Offset(down.position.x / density, down.position.y / density))) return@awaitEachGesture
+                    /* A card folded around the clock or the Now pill opened its actions or unfolded its app from a pull meant to scroll it past them; while it is folded a pull only scrolls. */
+                    val isWrapped = cut.width > 0f || !cut.notch.isEmpty
                     val holdAt = down.uptimeMillis + Durations.HOLD
                     val startX = down.position.x / density
                     val startY = down.position.y / density
@@ -692,10 +709,10 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                             val isRested = change.uptimeMillis - down.uptimeMillis > PULL_REST
                             gesture = when {
                                 abs(across) > SWIPE_SLOP && abs(across) > abs(vertical) -> RowGesture.Across
-                                isOnEdge && !isOpen && vertical > SWIPE_SLOP -> RowGesture.Actions
-                                isOnEdge && isOpen && vertical < -SWIPE_SLOP -> RowGesture.Actions
-                                isRested && vertical > SWIPE_SLOP && isFoldedHead -> RowGesture.Pull
-                                isRested && vertical < -SWIPE_SLOP && isUnfoldedHead -> RowGesture.Pull
+                                !isWrapped && isOnEdge && !isOpen && vertical > SWIPE_SLOP -> RowGesture.Actions
+                                !isWrapped && isOnEdge && isOpen && vertical < -SWIPE_SLOP -> RowGesture.Actions
+                                !isWrapped && isRested && vertical > SWIPE_SLOP && isFoldedHead -> RowGesture.Pull
+                                !isWrapped && isRested && vertical < -SWIPE_SLOP && isUnfoldedHead -> RowGesture.Pull
                                 abs(vertical) > SWIPE_SLOP -> RowGesture.Scroll
                                 else -> RowGesture.Undecided
                             }
@@ -768,7 +785,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
             .padding(horizontal = 12.dp, vertical = ROW_PADDING.dp)
             .graphicsLayer {
                 val hazy = maxOf(1f - reveal.value, leave.value)
-                alpha = reveal.value * (1f - leave.value) * ((unfolded() - UNFOLD_TEXT_FROM) / (1f - UNFOLD_TEXT_FROM)).coerceIn(0f, 1f) * (1f - cutOf(group.id, bubble.expandedGroup == group.id).shown)
+                alpha = reveal.value * (1f - leave.value) * ((unfolded() - UNFOLD_TEXT_FROM) / (1f - UNFOLD_TEXT_FROM)).coerceIn(0f, 1f) * (1f - cut().blend)
                 scaleX = 1f - ROW_LEAVE_SHRINK * leave.value
                 scaleY = scaleX
                 translationY = -ROW_LEAVE_RISE * leave.value * density
@@ -970,19 +987,24 @@ private const val LIST_FOOT = 8f
 private const val STACK_SHARE = 0.68f
 private const val ROW_PRESS_DARKEN = 0.12f
 private const val ROW_EDGE = 0.07f
-/* The cards faded out at the clock's bottom edge, so the whole upper half of the screen stood empty; they wrap around the clock now and fade only at the status bar, gone at its bottom edge and whole LOCK_TOP_FADE below it. */
-private const val LOCK_TOP_FADE = 40f
 /* At 1.2 the cards under the status bar read as smudged once they reached it; the blur is half that. */
 private const val LOCK_DEPTH_BLUR = 0.6f
-/* A card nearing the clock crossfades into its cut-around layout over WRAP_SPAN, before the cut reaches it at the clock's bottom edge plus WRAP_GAP. */
-private const val WRAP_SPAN = 56f
+/* The cut opened at the clock's full width the moment a card touched it, so a card near the clock either wrapped or did not with nothing between; the cut's width grows with how deep the card has gone over CUT_RAMP, from nothing. */
+private const val CUT_RAMP = 72f
+private const val CUT_BLEND_IN = 6f
 private const val WRAP_GAP = 14f
+private const val WRAP_SINK = 28f
+private const val WRAP_SOFT = 10f
+private const val NAME_FADE = 16f
+private const val END_BOUNCE_DAMPING = 0.42f
+private const val END_BOUNCE_STIFFNESS = 260f
+private const val END_BOUNCE_STAGGER = 300L
 /* Mirrors the list's own paddings: the outer column's 6.4 and each row's 5.6. */
 private const val LIST_INSET = 6.4f + 5.6f
 
-/* Cards scrolled past the floor faded over 120 dp from the sensor down, so a card well clear of the Now pill was already half gone; they fade only over the LOCK_EDGE_FADE right above the Now pill. */
-private const val LOCK_EDGE_FADE = 40f
-private const val LOCK_NOW_GAP = 6f
+/* The list stopped at the status bar and above the Now pill, so the cards could never use the screen and flow past the clock or the pill; it runs the whole screen, fading over LOCK_EDGE_FADE and gone LOCK_EDGE_GAP before either edge. */
+private const val LOCK_EDGE_FADE = 48f
+private const val LOCK_EDGE_GAP = 6f
 private const val CUT_PANE = "#cut"
 
 /* The lock cover's cards wore a white frost of their own and read as a different kind of pill; they take the fill every other pill takes. */
@@ -991,16 +1013,16 @@ private fun cardFill(): Color = Island.appearance.pillFill
 /* The list and its blur panes ended where the bottom fade did, so a card whose middle had not yet faded was sliced across its lower half; on the cover they reach a whole card's height past the fade. */
 private fun listFoot(): Float = if (Island.isCovered) (lockFootGone() - Island.bubble.clearTop()).coerceAtLeast(0f) + Island.screenHeight * ROW_CEILING_SHARE else LIST_FOOT
 
-private fun lockFootGone(): Float = Island.now.lockTop() - LOCK_NOW_GAP
+private fun lockFootGone(): Float = Island.screenHeight - LOCK_EDGE_GAP
 
 /* The list's viewport reached the top of the screen behind the clock, so a list shorter than that had nothing to scroll and every drag rubber-banded back; on the cover it ends where the cards are whole again. */
-fun lockClearTop() = lockFadeGone() + LOCK_TOP_FADE
+fun lockClearTop() = lockFadeGone() + LOCK_EDGE_FADE
 
-private fun lockFadeGone(): Float = Island.appearance.grab + Island.appearance.compactHeight
+private fun lockFadeGone(): Float = LOCK_EDGE_GAP
 
 private fun heightFade(bubble: MainBubble, centre: Float): Float {
     if (!Island.isCovered) return 1f
-    return ((centre - lockFadeGone()) / LOCK_TOP_FADE).coerceIn(0f, 1f) * footFade(bubble, centre)
+    return ((centre - lockFadeGone()) / LOCK_EDGE_FADE).coerceIn(0f, 1f) * footFade(bubble, centre)
 }
 
 private fun footFade(bubble: MainBubble, centre: Float): Float {
@@ -1012,31 +1034,67 @@ private fun footFade(bubble: MainBubble, centre: Float): Float {
 private fun clipGlass(bubble: MainBubble, rect: Rect, id: String): Rect? {
     val density = Island.density
     val isHeld = Island.lockFocus.cardId == id && Island.lockFocus.progress > 0f
-    val ceiling = if (Island.isCovered) lockFadeGone() + LOCK_TOP_FADE / 2f else bubble.listCeiling()
+    val ceiling = if (Island.isCovered) lockFadeGone() + LOCK_EDGE_FADE / 2f else bubble.listCeiling()
     val floor = if (Island.isCovered && !isHeld) lockFootGone() - LOCK_EDGE_FADE / 2f else bubble.clearTop() - bubble.systemOffset() + listFoot()
     val clipped = Rect(rect.left, maxOf(rect.top, ceiling * density), rect.right, minOf(rect.bottom, floor * density))
     return if (clipped.height <= 0f || clipped.width <= 0f) null else clipped
 }
 
+/* A blur pane is a rounded rectangle, so the part of a card beside the Now pill's notch goes without one rather than blurring the notch. */
+private fun avoidNotch(rect: Rect, bounds: Rect, cut: Cut): Rect {
+    if (cut.notch.isEmpty) return rect
+    val density = Island.density
+    val corner = ROW_CORNER.value * density
+    return if (cut.notch.top < 0f) Rect(rect.left, maxOf(rect.top, bounds.top + cut.notch.bottom * density - corner), rect.right, rect.bottom)
+    else Rect(rect.left, rect.top, rect.right, minOf(rect.bottom, bounds.top + cut.notch.top * density + corner))
+}
+
 private fun glassShown(height: Float): Float = if (Island.isCovered) (height / (ROW_CORNER.value * 2f)).coerceIn(0f, 1f) else 1f
 
-private class Cut(val width: Float, val height: Float, val shown: Float)
+private class Cut(val width: Float, val height: Float, val blend: Float, val notch: Rect)
 
-private val NO_CUT = Cut(0f, 0f, 0f)
+private val NO_CUT = Cut(0f, 0f, 0f, Rect.Zero)
 
 private val cardTops = androidx.compose.runtime.mutableStateMapOf<String, Float>()
 
-/* A card reaching the clock only narrowed, so its text rewrapped taller and was cut off at its height cap; the card keeps its box and its height, the clock's corner is cut out of it, and the content is laid out around the cut. */
-private fun cutOf(id: String, isExpanded: Boolean): Cut {
-    val clock = lockClock
-    if (!Island.isCovered || clock.isEmpty || isExpanded) return NO_CUT
+private fun smooth(value: Float): Float {
+    val clamped = value.coerceIn(0f, 1f)
+    return clamped * clamped * (3f - 2f * clamped)
+}
+
+/* A card reaching the clock only narrowed, so its text rewrapped taller and was cut off at its height cap; the card keeps its box and its height and the clock's corner and the Now pill are cut out of it. */
+private fun cutOf(id: String, isExpanded: Boolean, cardHeight: Float): Cut {
+    if (!Island.isCovered || isExpanded) return NO_CUT
     val top = cardTops[id] ?: return NO_CUT
     val release = 1f - Island.lockFocus.progress.coerceIn(0f, 1f)
-    val reach = ((clock.bottom + WRAP_GAP + WRAP_SPAN - top) / WRAP_SPAN).coerceIn(0f, 1f)
-    val shown = reach * reach * (3f - 2f * reach) * release
-    if (shown <= 0f) return NO_CUT
     val cardLeft = Island.screenWidth / 2f - MainBubble.GROWN_WIDTH / 2f + LIST_INSET
-    return Cut((clock.right + WRAP_GAP - cardLeft).coerceAtLeast(0f), (clock.bottom + WRAP_GAP - top).coerceAtLeast(0f) * release, shown)
+    val clock = lockClock
+    var width = 0f
+    var height = 0f
+    if (!clock.isEmpty) {
+        val depth = (clock.bottom + WRAP_GAP - top) * release
+        if (depth > 0f) {
+            height = depth
+            width = (clock.right + WRAP_GAP - cardLeft).coerceAtLeast(0f) * smooth(depth / CUT_RAMP)
+        }
+    }
+    var notch = Rect.Zero
+    val now = Island.now
+    if (now.isShowing && cardHeight > 0f) {
+        val from = maxOf(top, now.lockTop() - WRAP_GAP)
+        val to = minOf(top + cardHeight, now.lockTop() + now.restHeight + WRAP_GAP)
+        val depth = (to - from) * release
+        if (depth > 0f) {
+            val half = (now.restWidth / 2f + WRAP_GAP) * smooth(depth / CUT_RAMP)
+            val centre = Island.screenWidth / 2f - cardLeft
+            val isFromTop = from <= top + 0.5f
+            val isFromBottom = to >= top + cardHeight - 0.5f
+            val localTop = if (isFromBottom && !isFromTop) cardHeight - depth else from - top
+            notch = Rect(centre - half, localTop - if (isFromTop) ROW_CORNER.value else 0f, centre + half, localTop + depth + if (isFromBottom) ROW_CORNER.value else 0f)
+        }
+    }
+    if (width <= 0f && notch.isEmpty) return NO_CUT
+    return Cut(width, height, smooth(minOf(height, width) / CUT_BLEND_IN), notch)
 }
 private const val CLUSTER_SEAM = 2.4f
 
@@ -1058,7 +1116,15 @@ private class WrapText(
     val letterStyle: androidx.compose.ui.text.TextStyle,
 )
 
-private fun cardOutline(size: androidx.compose.ui.geometry.Size, cutWidth: Float, cutHeight: Float, radius: Float): androidx.compose.ui.graphics.Path {
+private fun cardOutline(size: androidx.compose.ui.geometry.Size, cutWidth: Float, cutHeight: Float, radius: Float, notch: Rect): androidx.compose.ui.graphics.Path {
+    val outline = cutOutline(size, cutWidth, cutHeight, radius)
+    if (notch.isEmpty) return outline
+    val round = androidx.compose.ui.geometry.CornerRadius(minOf(radius, notch.width / 2f, notch.height / 2f))
+    val hole = androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(notch, round)) }
+    return androidx.compose.ui.graphics.Path().apply { op(outline, hole, androidx.compose.ui.graphics.PathOperation.Difference) }
+}
+
+private fun cutOutline(size: androidx.compose.ui.geometry.Size, cutWidth: Float, cutHeight: Float, radius: Float): androidx.compose.ui.graphics.Path {
     val path = androidx.compose.ui.graphics.Path()
     val width = size.width
     val height = size.height
@@ -1082,30 +1148,75 @@ private fun cardOutline(size: androidx.compose.ui.geometry.Size, cutWidth: Float
     return path
 }
 
-/* The content laid out around the clock's cut: while the part under the cut can hold the icon's row, the icon sinks to the card's foot with the name beside it and the text runs from the top, beside the cut and then under it; once it cannot, the card reads as a narrow card beside the clock. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawWrapped(measurer: androidx.compose.ui.text.TextMeasurer, text: WrapText, cut: Cut, shown: Float) {
+/* The card's content crossfaded between its own layout and a second one drawn around the cut, so nothing moved, it only faded; one layout is drawn that equals the card's own with no cut and follows the cut continuously, the icon sinking to the card's foot with the name beside it, or sliding out to the cut's right when there is no room under it. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawWrapped(measurer: androidx.compose.ui.text.TextMeasurer, text: WrapText, cut: Cut, alpha: Float) {
     val sideX = WRAP_PAD.dp.toPx()
     val sideY = ROW_PADDING.dp.toPx()
     val icon = ICON_SIZE.dp.toPx()
     val iconGap = ICON_GAP.dp.toPx()
+    val footGap = WRAP_FOOT_GAP.dp.toPx()
+    val soft = WRAP_SOFT.dp.toPx()
     val cutWidth = cut.width.dp.toPx()
-    val cutHeight = cut.height.dp.toPx()
-    val room = ((size.height - cutHeight - icon - sideY * 2f) / WRAP_FOOT_BLEND.dp.toPx()).coerceIn(0f, 1f)
-    val foot = room * room * (3f - 2f * room)
-    val alpha = shown * cut.shown
-    if (foot > 0f) {
-        val iconTop = size.height - sideY - icon
-        drawBadge(measurer, text, Offset(sideX, iconTop), icon, alpha * foot)
-        drawHeader(measurer, text, sideX + icon + iconGap, iconTop + icon / 2f, alpha * foot, isCentred = true)
-        flowBody(measurer, text, sideY, iconTop - WRAP_FOOT_GAP.dp.toPx(), alpha * foot) { top -> if (top < cutHeight) cutWidth + sideX else sideX }
+    val cutBottom = cut.height.dp.toPx()
+    val right = size.width - sideX
+    val footTop = (size.height - sideY - icon).coerceAtLeast(sideY)
+    val fits = smooth((size.height - cutBottom - icon - sideY * 2f) / WRAP_FOOT_BLEND.dp.toPx())
+    val sink = smooth(cutBottom / WRAP_SINK.dp.toPx()) * fits
+    val iconLeft = sideX + cutWidth * (1f - fits)
+    val iconTop = sideY + (footTop - sideY) * sink
+    val columnLeft = iconLeft + icon + iconGap
+    fun beside(top: Float, height: Float, from: Float, to: Float, edge: Float, base: Float): Float {
+        val share = smooth((minOf(top + height, to) - maxOf(top, from)) / minOf(height, soft))
+        return base + (maxOf(base, edge) - base) * share
     }
-    if (foot < 1f) {
-        val left = cutWidth + sideX
-        drawBadge(measurer, text, Offset(left, sideY), icon, alpha * (1f - foot))
-        val textLeft = left + icon + iconGap
-        val headed = drawHeader(measurer, text, textLeft, sideY, alpha * (1f - foot), isCentred = false)
-        flowBody(measurer, text, headed, size.height - sideY, alpha * (1f - foot)) { textLeft }
+    drawBadge(measurer, text, Offset(iconLeft, iconTop), icon, alpha)
+    val age = if (text.age.isEmpty()) null else measurer.measure(text.age, text.ageStyle, softWrap = false, maxLines = 1)
+    val name = if (text.name.isEmpty()) null else measurer.measure(text.name, text.nameStyle, softWrap = false, maxLines = 1)
+    val headerHeight = if (name != null) maxOf(name.size.height, age?.size?.height ?: 0).toFloat() else 0f
+    val headerTop = sideY + (iconTop + icon / 2f - headerHeight / 2f - sideY) * sink
+    var bandTop = headerTop
+    var bandBottom = headerTop
+    if (name != null) {
+        val headerLeft = beside(headerTop, headerHeight, 0f, cutBottom, cutWidth + sideX, columnLeft)
+        if (age != null) drawText(age, topLeft = Offset(right - age.size.width, headerTop + (headerHeight - age.size.height) / 2f), alpha = alpha)
+        drawFaded(name, Offset(headerLeft, headerTop), (right - headerLeft - (age?.size?.width ?: 0) - footGap).coerceAtLeast(0f), alpha)
+        bandTop = headerTop - (headerTop - (iconTop - footGap)) * sink
+        bandBottom = headerTop + headerHeight + HEADER_GAP.dp.toPx()
     }
+    val base = columnLeft + (sideX - columnLeft) * sink
+    var isFirst = true
+    val place: (Float, Float) -> FloatArray = { from, height ->
+        val top = if (name != null && from + height > bandTop && from < bandBottom) bandBottom else from
+        var left = beside(top, height, 0f, cutBottom, cutWidth + sideX, base)
+        left = beside(top, height, iconTop - footGap * sink, iconTop + icon, columnLeft, left)
+        var lineRight = right
+        if (name == null && age != null && isFirst) {
+            val nudge = 2.dp.toPx()
+            drawText(age, topLeft = Offset(right - age.size.width, top + nudge + (iconTop + icon / 2f - age.size.height / 2f - top - nudge) * sink), alpha = alpha)
+            lineRight = right - (age.size.width + footGap) * (1f - sink)
+        }
+        isFirst = false
+        floatArrayOf(top, left, lineRight)
+    }
+    val bottom = size.height - sideY
+    var top = sideY
+    if (text.title.isNotEmpty()) top = flowParagraph(measurer, text.title, text.titleStyle, top, bottom, alpha, place) + BODY_GAP.dp.toPx()
+    text.lines.forEach { line -> top = flowParagraph(measurer, line, text.bodyStyle, top, bottom, alpha, place) + LINE_GAP.dp.toPx() }
+}
+
+/* The name was cut off where the age began; text that runs out of room fades. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFaded(layout: androidx.compose.ui.text.TextLayoutResult, at: Offset, reach: Float, alpha: Float) {
+    if (layout.size.width <= reach) {
+        drawText(layout, topLeft = at, alpha = alpha)
+        return
+    }
+    if (reach <= 0f) return
+    val box = Rect(at.x, at.y, at.x + reach, at.y + layout.size.height)
+    drawContext.canvas.saveLayer(box, androidx.compose.ui.graphics.Paint())
+    clipRect(box.left, box.top, box.right, box.bottom) { drawText(layout, topLeft = at, alpha = alpha) }
+    val fade = minOf(NAME_FADE.dp.toPx(), reach)
+    drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = box.right - fade, endX = box.right), Offset(box.right - fade, box.top), androidx.compose.ui.geometry.Size(fade, box.height), blendMode = BlendMode.DstIn)
+    drawContext.canvas.restore()
 }
 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBadge(measurer: androidx.compose.ui.text.TextMeasurer, text: WrapText, at: Offset, side: Float, alpha: Float) {
@@ -1130,34 +1241,15 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBadge(measurer:
     }
 }
 
-/* Returns where the text under the header starts. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawHeader(measurer: androidx.compose.ui.text.TextMeasurer, text: WrapText, left: Float, top: Float, alpha: Float, isCentred: Boolean): Float {
-    val right = size.width - WRAP_PAD.dp.toPx()
-    val age = if (text.age.isEmpty()) null else measurer.measure(text.age, text.ageStyle, softWrap = false, maxLines = 1)
-    val name = if (text.name.isEmpty()) null else measurer.measure(text.name, text.nameStyle, softWrap = false, maxLines = 1)
-    val height = maxOf(name?.size?.height ?: 0, age?.size?.height ?: 0).toFloat()
-    val lineTop = if (isCentred) top - height / 2f else top
-    if (age != null) drawText(age, topLeft = Offset(right - age.size.width, lineTop + (height - age.size.height) / 2f), alpha = alpha)
-    if (name != null) {
-        val reach = (right - left - (age?.size?.width ?: 0) - WRAP_FOOT_GAP.dp.toPx()).coerceAtLeast(0f)
-        clipRect(left, lineTop, left + reach, lineTop + height) { drawText(name, topLeft = Offset(left, lineTop), alpha = alpha) }
-    }
-    return if (height > 0f) lineTop + height + HEADER_GAP.dp.toPx() else top
-}
-
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.flowBody(measurer: androidx.compose.ui.text.TextMeasurer, text: WrapText, from: Float, bottom: Float, alpha: Float, leftAt: (Float) -> Float) {
-    var top = from
-    if (text.title.isNotEmpty()) top = flowParagraph(measurer, text.title, text.titleStyle, top, bottom, alpha, leftAt) + BODY_GAP.dp.toPx()
-    text.lines.forEach { line -> top = flowParagraph(measurer, line, text.bodyStyle, top, bottom, alpha, leftAt) + LINE_GAP.dp.toPx() }
-}
-
-/* Each line is broken at the width free at its own height, so the lines beside the cut stop at it and the ones under it run the card's full width; a line that no longer fits fades by how much of it is left. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.flowParagraph(measurer: androidx.compose.ui.text.TextMeasurer, paragraph: String, style: androidx.compose.ui.text.TextStyle, from: Float, bottom: Float, alpha: Float, leftAt: (Float) -> Float): Float {
-    val right = size.width - WRAP_PAD.dp.toPx()
+/* Each line is broken at the width free at its own height, so the lines beside the cut or the icon stop at them and the rest run the card's full width; a line that no longer fits fades by how much of it is left. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.flowParagraph(measurer: androidx.compose.ui.text.TextMeasurer, paragraph: String, style: androidx.compose.ui.text.TextStyle, from: Float, bottom: Float, alpha: Float, place: (Float, Float) -> FloatArray): Float {
+    val lineHeight = measurer.measure("A", style).getLineBottom(0)
     var offset = 0
     var top = from
     while (offset < paragraph.length && top < bottom) {
-        val left = leftAt(top)
+        val (lineTop, left, right) = place(top, lineHeight)
+        top = lineTop
+        if (top >= bottom) break
         val width = (right - left).roundToInt().coerceAtLeast(1)
         val layout = measurer.measure(paragraph.substring(offset, minOf(paragraph.length, offset + WRAP_CHUNK)), style, constraints = androidx.compose.ui.unit.Constraints(maxWidth = width))
         val height = layout.getLineBottom(0)

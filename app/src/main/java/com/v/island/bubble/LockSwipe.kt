@@ -11,7 +11,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
@@ -93,6 +92,7 @@ class LockSwipe {
         const val COMMIT_PUSH = 40f
         const val COMMIT_MILLISECONDS = 260
         const val SLOP = 14f
+        const val EDGE = 48f
     }
 }
 
@@ -104,12 +104,11 @@ fun Modifier.lockLifted(share: Float): Modifier = graphicsLayer {
     alpha = swipe.fade
 }
 
-/* Every touch on the cover reaches the stage, and the cards, the Now pill and the menu each read their own; the unlock swipe is read ahead of all of them and taken only once it is clearly upward and did not start on a card, which scrolls the list instead. */
+/* An upward swipe anywhere off the cards unlocked, so a drag meant for the list or the Now pill that started beside them took the phone out of the lock screen; only a swipe that starts at the bottom edge unlocks, and it is read ahead of everything else. */
 suspend fun PointerInputScope.followUnlock() = awaitEachGesture {
     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
     if (!Island.isCovered || Island.isStageHidden) return@awaitEachGesture
-    val start = Offset(down.position.x / density, down.position.y / density)
-    if (Island.bubble.rowBounds.values.any { it.contains(start) }) return@awaitEachGesture
+    if (down.position.y / density < Island.screenHeight - LockSwipe.EDGE) return@awaitEachGesture
     var isClaimed = false
     while (true) {
         val event = awaitPointerEvent(PointerEventPass.Initial)
