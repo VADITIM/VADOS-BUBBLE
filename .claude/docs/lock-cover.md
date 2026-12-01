@@ -29,8 +29,13 @@ the OS lock screen as it is, for the times the sensor fails.
   and never authenticated: SystemUI has to receive the press itself. The wallpaper window is
   untouchable now, and four touchable windows (above, below, left and right of the sensor's square,
   read off `/sys/class/fingerprint/fingerprint/position`: 30.87 mm up, centred, 15 mm square at
-  416 ppi) take the rest. The square reaches the keyguard, so a swipe started exactly on the sensor is
-  still Samsung's. Each of them which forwards every `MotionEvent` into the
+  416 ppi) take the rest. The square reaches the keyguard; so that a swipe started on it still pulls the unlock, while the
+  cover stands the accessibility service observes the touchscreen without consuming it (`watchSensor`:
+  `motionEventSources` and the hidden `setObservedMotionEventSources` set to `SOURCE_TOUCHSCREEN`, reachable
+  because the phone's `hidden_api_policy` is 1), and a touch whose down lands on the open square is also
+  forwarded to the stage (`onMotionEvent`), so the keyguard and the unlock swipe both see it. If a down on
+  the four windows never reaches them within `SENSOR_WATCH_CHECK` (500 ms), the observing is consuming
+  touches and is switched off until the service restarts. Each of them which forwards every `MotionEvent` into the
   `ComposeView` like any proxy, so Compose hit-tests the notifications, the Now bubble and the escape
   and everything else is swallowed. This is the one deliberate exception to "never widen a touchable
   window" and "no window exists to swallow a gesture": on the lock screen there is no shade swipe,

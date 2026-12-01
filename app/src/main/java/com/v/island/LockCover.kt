@@ -51,7 +51,9 @@ class LockCover(
 
     var isShown = false
         private set
-    private var isSensorClosed = false
+    var isSensorClosed = false
+        private set
+    private var areas: List<Rect> = emptyList()
     private var isScreenOn = true
     private var reveal: AnimatorSet? = null
 
@@ -75,6 +77,7 @@ class LockCover(
             Rect(hole.right, hole.top, width - strip, hole.bottom),
             hole,
         )
+        areas = rects
         blockers.forEachIndexed { index, (blocker, layout) ->
             val rect = rects[index]
             layout.x = rect.left
@@ -140,6 +143,10 @@ class LockCover(
             start()
         }
     }
+
+    fun isOnSensor(x: Float, y: Float): Boolean = areas.getOrNull(SENSOR_INDEX)?.contains(x.toInt(), y.toInt()) == true
+
+    fun isOnBlockers(x: Float, y: Float): Boolean = isShown && areas.take(SENSOR_INDEX).any { it.contains(x.toInt(), y.toInt()) }
 
     fun closeSensor(isClosed: Boolean) {
         if (isSensorClosed == isClosed) return

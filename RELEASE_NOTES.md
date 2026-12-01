@@ -1,4 +1,8 @@
-# 0.8.55
+# 0.8.56
+
+- **Unlock swipe:** a swipe that starts on the fingerprint sensor also pulls the unlock, and the sensor still reads the finger. If the phone turns out to swallow touches this way, it switches itself off.
+
+## 0.8.55
 
 - **Unlock swipe:** the clock, date and weather start leaving at the snap, not before. Each character rises out of its place and is sliced off at its top instead of fading.
 - **Lock screen:** the clock, date and weather characters carry a small dark backdrop.
