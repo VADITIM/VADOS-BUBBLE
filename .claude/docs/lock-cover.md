@@ -116,10 +116,11 @@ Main when the cover goes (unlock, escape, a call over the keyguard).
 - the shield registers no proxy: the cover's own windows already forward every touch into the
   stage, and a full-screen shield proxy would have covered the sensor.
 A tap on a card focuses it (`LockFocus`, 0.8.39): the keyguard never let a notification opened under it
-through. The card rises to `CARD_GAP` (12) under Main on a spring (0.82, 240) while the clock and date line
-sink out, the other cards and the Now pill fade to nothing and stop taking touches, and the list's top fade
-gives way so the card stands whole; 180 ms in, `UnlockPill` expands out of the sensor's centre (232 x 96,
-spring 0.55) with the app's icon at its left and a ring around the sensor that pulses. The notification is
+through. The card drops to `CARD_GAP` (12) above the screen's bottom edge on a spring (0.82, 240) while the clock
+and date line sink out, the other cards and the Now pill fade to nothing and stop taking touches, and the
+list's bottom fade gives way so the card stands whole; 180 ms in, `UnlockPill` expands (132 x 60, spring
+0.55), centred `PILL_RISE` (32) above the sensor so Samsung's fingerprint mark stays clear, with a pulsing
+ring at its middle and no icon. The notification is
 opened on `ACTION_USER_PRESENT`, so the exit homes only the focused card. A second tap on it revokes the
 focus; dismissing it does too. While focused on a trusted keyguard (`isDeviceLocked` false, extended
 unlock) the sensor reads nothing, so a fifth cover window takes the sensor's square, and holding the pill
@@ -131,8 +132,11 @@ screen-off clears the focus with everything else.
 ## Motion
 
 **Enter** (screen on, keyguard up): the cover is already there; the elements come in on one stagger.
-The clock rises 14 dp out of a 12 dp blur and sharpens on `Curves.settle` (620 ms), the date and
-weather line follows 90 ms later, and 140 ms in the menu opens and drops out of Main as it does on
+The clock's six figures roll up into place the way a tick rolls one (`tick`: a figure's height, through a
+blur, squashed), each on `Curves.settle` over 560 ms, 70 ms apart from the first hour to the last second
+(`clockWave`); the date and weather line starts 90 ms later and rises 10 dp and fades in character by
+character, 16 ms apart, 380 ms each (`lineWave`, the weather glyph counted as one character); leaving plays
+both waves backwards in 240 ms, and 140 ms in the menu opens and drops out of Main as it does on
 the bar.
 
 **Swipe up to unlock** (`LockSwipe`): an upward drag that does not start on a card (cards scroll the

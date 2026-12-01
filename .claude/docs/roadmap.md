@@ -690,7 +690,7 @@ before it on the phone.
 - [ ] **L2. The escape.** Built with L1 in 0.8.25; 0.8.26 stops the cover coming back under the bouncer. Unverified. An invisible `ESCAPE_SIDE` button bottom-left drops the cover and its
       touch window until screen-off or unlock, leaving Samsung's lock screen usable.
       `Stage.kt`, `BubbleService.kt`. Contracts: state, window. Sonnet.
-- [ ] **L3!!!. Clock, date and weather on the cover.** Built in 0.8.26; 0.8.29 puts the date line at the very top under the punch hole and the clock top-left with stacked seconds and a slide-and-fade tick; 0.8.30 stacks hours over minutes with the seconds between them on the right; 0.8.31 sets it in Turnaround; 0.8.32 raises it, gives every figure the same cell and rolls changes through a blur. Unverified. Untouchable, no proxies. `Stage.kt`, a new
+- [ ] **L3!!!!. Clock, date and weather on the cover.** Built in 0.8.26; 0.8.29 puts the date line at the very top under the punch hole and the clock top-left with stacked seconds and a slide-and-fade tick; 0.8.30 stacks hours over minutes with the seconds between them on the right; 0.8.31 sets it in Turnaround; 0.8.32 raises it, gives every figure the same cell and rolls changes through a blur. Unverified. Untouchable, no proxies. `Stage.kt`, a new
       `bubble/LockCover.kt`. Contracts: state. Sonnet.
 - [ ] **L4!!!!!!!!!!. The notifications on the cover: the menu's list with the menu's gestures.** Built in 0.8.26; 0.8.38 restores the edge pull, lightens the fade blur, lengthens the bottom fade without slicing cards and drops only the visible cards on wake; 0.8.37 gives the cards the pills' fill, drops them out of Main on wake, homes them on unlock and resets everything at once on screen off so each wake enters fresh; 0.8.36 slows the scroll, snaps it to card edges, lets a drag anywhere on the cards scroll and lengthens a long card's fade; 0.8.35 fits the scroll viewport below the clock so a short list still scrolls, and fades long cards at the cap instead of slicing them; 0.8.34 drops the end snap, which threw every scroll back to the bottom, for the free fling; 0.8.33 ends the fade at the clock's bottom, softens the blur, drops the lower fold, snaps the scroll to its ends and opens actions from either edge; 0.8.32 masks the fade over the whole list so swiped or pulled cards are not cut, fades sooner and blurs with distance; 0.8.30 gives them a light frost and a bottom fade past the floor; 0.8.29 floors them
       just over the sensor, lets them reach the top of the screen behind the clock fading as they rise, moves the Now pill
@@ -712,8 +712,8 @@ before it on the phone.
       (`UnlockActivity`): a trusted keyguard unlocks, a secure one shows Samsung's PIN or pattern.
       `bubble/LockSwipe.kt`, `Stage.kt`, `LockFace.kt`, `NowView.kt`, `NotificationsFace.kt`, `BubbleService.kt`.
       Contracts: motion, state, window (activity over the keyguard). Opus.
-- [ ] **L8. Tap a lock card to open it after the unlock.** Built in 0.8.39, unverified. A tap on a cover
-      card focuses it (`LockFocus`): it rises to just under Main, the clock, date, other cards and Now pill
+- [ ] **L8!. Tap a lock card to open it after the unlock.** Built in 0.8.39; 0.8.40 holds the card at the bottom and shrinks the pill. Unverified. A tap on a cover
+      card focuses it (`LockFocus`): it drops to the bottom of the screen, the clock, date, other cards and Now pill
       fade out, and a pill expands at the fingerprint sensor (`UnlockPill`). The notification opens on
       `ACTION_USER_PRESENT`; a second tap on the card revokes it. With extended unlock (`!isDeviceLocked`) the
       sensor's square is taken by a fifth cover window, and holding the pill 0.2 s stands the cover aside and

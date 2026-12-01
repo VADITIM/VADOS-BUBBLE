@@ -1,4 +1,9 @@
-# 0.8.39
+# 0.8.40
+
+- **Lock screen clock and date:** each figure of the clock rolls up into place through a blur, one after another from the hours to the seconds; the date and weather rise in a quick wave, character by character.
+- **Lock screen notifications:** a tapped card now moves down to the bottom of the screen. The pill at the fingerprint sensor is smaller, has no icon, and stands a little higher so Samsung's fingerprint mark stays clear.
+
+## 0.8.39
 
 - **Lock screen notifications:** tapping a card no longer tries to open it behind the lock. The card rises to just under the top, the clock and everything else step back, and a pill expands over the fingerprint sensor. Unlock and the app opens; tap the card again to cancel. When extended unlock keeps the sensor from reading, holding a finger on the pill for a moment unlocks instead.
 

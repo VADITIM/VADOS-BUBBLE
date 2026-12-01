@@ -1,6 +1,7 @@
 package com.v.island.bubble
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
@@ -62,16 +63,16 @@ fun LockFace() {
                 clock.snapTo(0f)
                 line.snapTo(0f)
             } else {
-                launch { line.animateTo(0f, tween(LEAVE_MILLIS, easing = Curves.leave)) }
-                clock.animateTo(0f, tween(LEAVE_MILLIS, easing = Curves.leave))
+                launch { line.animateTo(0f, tween(LEAVE_MILLIS, easing = LinearEasing)) }
+                clock.animateTo(0f, tween(LEAVE_MILLIS, easing = LinearEasing))
             }
             return@LaunchedEffect
         }
         Island.lockSwipe.reset()
         if (Island.dashboard.weather == null) Island.actions.requestWeather()
-        launch { clock.animateTo(1f, tween(ENTER_MILLIS, easing = Curves.settle)) }
+        launch { clock.animateTo(1f, tween(CLOCK_SPAN.toInt(), easing = LinearEasing)) }
         delay(LINE_DELAY)
-        line.animateTo(1f, tween(ENTER_MILLIS, easing = Curves.settle))
+        line.animateTo(1f, tween(LINE_SPAN.toInt(), easing = LinearEasing))
     }
 
     LaunchedEffect(isShown, Island.unread) {
@@ -111,15 +112,16 @@ fun LockFace() {
         Modifier.fillMaxWidth()
             .offset(y = (appearance.grab + appearance.compactHeight + LINE_GAP).dp)
             .lockLifted(LINE_LIFT)
-            .rise(line.value * (1f - focus)),
+            .rise(1f - focus),
         horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val date = SimpleDateFormat("EEE d. MMM", Locale.getDefault()).format(Date(now))
         val style = type(LINE_SIZE, Palette.textBright, Faces.mono, lineHeight = 1f)
-        BasicText(date, style = style)
+        val time = { line.value }
+        WaveText(date, style, 0, time)
         if (weather != null) {
-            BasicText("·", style = style)
+            WaveText("·", style, date.length, time)
             GlyphIcon(
                 when (weather.sky) {
                     "clear" -> Glyphs.weatherClear
@@ -127,9 +129,9 @@ fun LockFace() {
                     else -> Glyphs.weatherCloud
                 },
                 Palette.textBright,
-                Modifier.size(15.dp),
+                Modifier.size(15.dp).graphicsLayer { waveIn(lineWave(time(), date.length + 1)) },
             )
-            BasicText(if (weather.condition.isEmpty()) "${weather.celsius.roundToInt()}°" else "${weather.celsius.roundToInt()}° ${weather.condition}", style = style)
+            WaveText(if (weather.condition.isEmpty()) "${weather.celsius.roundToInt()}°" else "${weather.celsius.roundToInt()}° ${weather.condition}", style, date.length + 2, time)
         }
     }
     val moment = Date(now)
@@ -145,16 +147,17 @@ fun LockFace() {
         Modifier.offset(x = CLOCK_LEFT.dp, y = CLOCK_TOP.dp)
             .onGloballyPositioned { lockClockBottom = (it.positionInRoot().y + it.size.height) / Island.density }
             .lockLifted(CLOCK_LIFT)
-            .rise(clock.value * (1f - focus)),
+            .rise(1f - focus),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val time = { clock.value }
         Column {
-            DigitRow(hours, timeStyle, timeCell)
-            DigitRow(minutes, timeStyle, timeCell)
+            DigitRow(hours, timeStyle, timeCell, 0, time)
+            DigitRow(minutes, timeStyle, timeCell, 2, time)
         }
         Column(Modifier.padding(start = SECONDS_GAP.dp)) {
-            DigitRow(seconds.substring(0, 1), digitStyle, digitCell)
-            DigitRow(seconds.substring(1, 2), digitStyle, digitCell)
+            DigitRow(seconds.substring(0, 1), digitStyle, digitCell, 4, time)
+            DigitRow(seconds.substring(1, 2), digitStyle, digitCell, 5, time)
         }
     }
 }
@@ -163,14 +166,34 @@ fun LockFace() {
 private fun digitCell(measurer: TextMeasurer, style: TextStyle): Int = ('0'..'9').maxOf { measurer.measure(it.toString(), style).size.width }
 
 @Composable
-private fun DigitRow(text: String, style: TextStyle, cell: Int) {
+private fun DigitRow(text: String, style: TextStyle, cell: Int, first: Int, time: () -> Float) {
     Row {
-        text.forEachIndexed { index, character -> key(index) { Digit(character, style, cell) } }
+        text.forEachIndexed { index, character -> key(index) { Digit(character, style, cell) { clockWave(time(), first + index) } } }
+    }
+}
+
+/* The clock rose as one block out of a blur and read as pasted on; each figure rolls up into place the way a tick rolls it, one after another from the hours to the seconds. */
+private fun clockWave(time: Float, index: Int): Float = Curves.settle.transform(((time * CLOCK_SPAN - index * DIGIT_STAGGER) / DIGIT_MILLIS).coerceIn(0f, 1f))
+
+/* The date line rose as one block; it comes up character by character in a quick wave. */
+private fun lineWave(time: Float, index: Int): Float = Curves.settle.transform(((time * LINE_SPAN - index * CHAR_STAGGER) / CHAR_MILLIS).coerceIn(0f, 1f))
+
+private fun androidx.compose.ui.graphics.GraphicsLayerScope.waveIn(shown: Float) {
+    alpha = shown
+    translationY = CHAR_RISE * (1f - shown) * density
+}
+
+@Composable
+private fun WaveText(text: String, style: TextStyle, first: Int, time: () -> Float) {
+    Row {
+        text.forEachIndexed { index, character ->
+            BasicText(character.toString(), Modifier.graphicsLayer { waveIn(lineWave(time(), first + index)) }, style = style)
+        }
     }
 }
 
 @Composable
-private fun Digit(character: Char, style: TextStyle, cell: Int) {
+private fun Digit(character: Char, style: TextStyle, cell: Int, enter: () -> Float) {
     var shown by remember { mutableStateOf(character) }
     var leaving by remember { mutableStateOf<Char?>(null) }
     val roll = remember { Animatable(1f) }
@@ -183,7 +206,7 @@ private fun Digit(character: Char, style: TextStyle, cell: Int) {
         leaving = null
     }
     val width = with(LocalDensity.current) { cell.toDp() }
-    Box(Modifier.width(width), contentAlignment = Alignment.Center) {
+    Box(Modifier.width(width).tick { 1f - enter() }, contentAlignment = Alignment.Center) {
         leaving?.let { BasicText(it.toString(), Modifier.tick { -roll.value }, style = style) }
         BasicText(shown.toString(), Modifier.tick { 1f - roll.value }, style = style)
     }
@@ -223,7 +246,14 @@ private const val LINE_GAP = 8f
 private const val LINE_SIZE = 0.85f
 private const val RISE = 14f
 private const val RISE_BLUR = 12f
-private const val ENTER_MILLIS = 620
+private const val DIGIT_STAGGER = 70L
+private const val DIGIT_MILLIS = 560L
+private const val CLOCK_SPAN = 5 * DIGIT_STAGGER + DIGIT_MILLIS
+private const val CHAR_STAGGER = 16L
+private const val CHAR_MILLIS = 380L
+private const val LINE_CHARS = 40
+private const val LINE_SPAN = LINE_CHARS * CHAR_STAGGER + CHAR_MILLIS
+private const val CHAR_RISE = 10f
 private const val LEAVE_MILLIS = 240
 private const val LINE_DELAY = 90L
 /* The notifications drop out of Main once the clock has begun to rise, so the two read as one entry rather than one stamp. */

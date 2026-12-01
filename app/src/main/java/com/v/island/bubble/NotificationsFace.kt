@@ -265,12 +265,12 @@ fun NotificationsFace(bubble: MainBubble, appearance: Appearance) {
                 if (!Island.isCovered) return@drawWithContent
                 val top = origin[1]
                 drawRect(
-                    Brush.verticalGradient(listOf(Color.Black.copy(alpha = Island.lockFocus.progress.coerceIn(0f, 1f)), Color.Black), startY = (lockFadeGone() - top) * density, endY = (lockFadeGone() + LOCK_FADE_SPAN - top) * density),
+                    Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = (lockFadeGone() - top) * density, endY = (lockFadeGone() + LOCK_FADE_SPAN - top) * density),
                     blendMode = BlendMode.DstIn,
                 )
                 val floor = bubble.clearTop()
                 drawRect(
-                    Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = (floor - top) * density, endY = (floor + LOCK_FOOT_FADE - top) * density),
+                    Brush.verticalGradient(listOf(Color.Black, Color.Black.copy(alpha = Island.lockFocus.progress.coerceIn(0f, 1f))), startY = (floor - top) * density, endY = (floor + LOCK_FOOT_FADE - top) * density),
                     blendMode = BlendMode.DstIn,
                 )
             }.onGloballyPositioned { at ->
@@ -450,7 +450,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     val card = remember { arrayOfNulls<Rect>(1) }
     fun risen() = Island.lockSwipe.fade
     var rowTop by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    var baseTop by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var baseBottom by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     /* A card held up for the fingerprint stands over the clock's fade, and the others step back out of its way. */
     fun focused(fade: Float): Float {
         val focus = Island.lockFocus
@@ -504,10 +504,10 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 val floor = if (depth in 1..STACK_LAYERS && out < 1f) (STACK_PEEK + CLUSTER_SEAM) * density else 0f
                 layout(placeable.width, maxOf(placeable.height * (1f - collapse.value) * out, floor).roundToInt()) { placeable.place(0, 0) }
             }
-            .onGloballyPositioned { baseTop = it.positionInRoot().y / Island.density }
+            .onGloballyPositioned { baseBottom = (it.positionInRoot().y + it.size.height) / Island.density }
             .graphicsLayer {
                 val focus = Island.lockFocus
-                if (focus.cardId == group.id) translationY = (focus.cardTop() - baseTop) * focus.progress * density
+                if (focus.cardId == group.id) translationY = (focus.cardBottom() - baseBottom) * focus.progress * density
                 else alpha = (1f - focus.progress).coerceIn(0f, 1f)
             }
             /* The row clipped on both axes to hide what a fold or a collapse had taken off its height, so a card swiped out was sliced at the list's side; it clips only top and bottom. */

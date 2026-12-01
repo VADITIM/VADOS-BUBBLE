@@ -5,14 +5,11 @@ import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -23,13 +20,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.v.island.vas.Curves
@@ -96,7 +91,7 @@ class LockFocus {
         Island.actions.swipeUnlock()
     }
 
-    fun cardTop(): Float = Island.appearance.grab + Island.appearance.compactHeight + CARD_GAP
+    fun cardBottom(): Float = Island.screenHeight - CARD_GAP
 
     /* Mirrors LockCover's sensor hole: 30.87 mm up from the bottom edge, centred, at 416 ppi. */
     fun sensorCentre(): Float = Island.screenHeight - SENSOR_FROM_BOTTOM_MM * PIXELS_PER_MM / Island.density
@@ -118,8 +113,6 @@ fun UnlockPill() {
     val hold = remember { Animatable(0f) }
     val pulse = remember { Animatable(0f) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var icon by remember { mutableStateOf(target?.head?.let { it.appIcon ?: it.icon }) }
-    if (target != null) icon = target.head.let { it.appIcon ?: it.icon }
     val isShown = target != null && Island.isCovered && !Island.isStageHidden
     LaunchedEffect(isShown) {
         if (!isShown) {
@@ -138,7 +131,7 @@ fun UnlockPill() {
     }
     if (shown.value <= 0.001f) return
     val centreX = Island.screenWidth / 2f
-    val centreY = focus.sensorCentre()
+    val centreY = focus.sensorCentre() - PILL_RISE
     fun pill(): Rect {
         val grow = shown.value.coerceAtLeast(0f)
         val wide = PILL_HEIGHT + (PILL_WIDTH - PILL_HEIGHT) * grow
@@ -178,9 +171,6 @@ fun UnlockPill() {
             }
             .graphicsLayer { alpha = ((shown.value - CONTENT_FROM) / (1f - CONTENT_FROM)).coerceIn(0f, 1f) },
     ) {
-        icon?.let {
-            Image(it, null, Modifier.align(Alignment.CenterStart).padding(start = ICON_INSET.dp).size(ICON_SIZE.dp).clip(CircleShape), contentScale = ContentScale.Crop)
-        }
         Canvas(Modifier.align(Alignment.Center).size((RING_RADIUS * 2f + RING_STROKE * 2f + PULSE_REACH * 2f).dp)) {
             val radius = RING_RADIUS * density
             val stroke = RING_STROKE * density
@@ -192,9 +182,10 @@ fun UnlockPill() {
     }
 }
 
-private const val PILL_WIDTH = 232f
-/* Mirrors LockCover.SENSOR_SIDE_MM: the pill stands a little taller than the sensor's 15 mm square, so the finger lands inside it either way. */
-private const val PILL_HEIGHT = 96f
+private const val PILL_WIDTH = 132f
+private const val PILL_HEIGHT = 60f
+/* The pill stood centred on the sensor and covered Samsung's own fingerprint mark; it stands a third of its old 96 dp height higher. */
+private const val PILL_RISE = 32f
 private const val PILL_DELAY = 180L
 private const val PILL_DAMPING = 0.55f
 private const val PILL_STIFFNESS = 260f
@@ -203,12 +194,10 @@ private const val CONTENT_FROM = 0.45f
 private const val PULSE_AFTER = 420L
 private const val PULSE_MILLIS = 1100
 private const val PULSE_REST = 700L
-private const val PULSE_REACH = 10f
+private const val PULSE_REACH = 7f
 private const val PULSE_ALPHA = 0.5f
-private const val RING_RADIUS = 34f
+private const val RING_RADIUS = 20f
 private const val RING_STROKE = 2.5f
 private const val RING_ALPHA = 0.25f
 private const val HOLD_MILLIS = 200L
 private const val HOLD_RETURN = 180
-private const val ICON_INSET = 18f
-private const val ICON_SIZE = 36f
