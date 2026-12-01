@@ -1,4 +1,8 @@
-# 0.8.33
+# 0.8.34
+
+- **Lock screen notifications:** the list scrolls freely again and carries on after a flick, stopping at the oldest or newest card; letting go no longer throws it back to the bottom.
+
+## 0.8.33
 
 - **Lock screen notifications:** cards are fully faded by the time they reach the bottom of the clock, with only a faint blur. Long messages are no longer cut off at the bottom of their card. Letting go of a scroll snaps the list to its top or bottom, so the oldest and newest cards are one swipe away. Pulling down anywhere along a card's left or right edge opens its actions, not just on the icon.
 
