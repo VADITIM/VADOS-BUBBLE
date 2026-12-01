@@ -1,4 +1,9 @@
-# 0.8.43
+# 0.8.44
+
+- **Lock screen notifications:** a card reaching the clock keeps its size and has the clock's corner cut out of it instead of narrowing; its text runs beside the clock and under it, and the icon sinks to the card's foot with the app name next to it.
+- **Lock screen fade:** cards scrolled down stay whole until just above the Now pill, and their blur no longer stands on there once they have faded.
+
+## 0.8.43
 
 - **Lock screen notifications:** scrolled up, the cards narrow beside the clock and wrap around it to its right, their text reflowing to the narrower width; scrolled back down they widen again.
 - **Lock screen fade:** the cards fade out only at the status bar, from wherever they reach into it rather than all at once, and blur half as much.
