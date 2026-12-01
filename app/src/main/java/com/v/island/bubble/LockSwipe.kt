@@ -22,7 +22,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-class NowWound(val draw: Offset, val scale: Float, val thrown: Offset?)
+class NowWound(val draw: Offset, val scale: Float, val fold: Float, val thrown: Offset?)
 
 @Stable
 class LockSwipe {
@@ -34,6 +34,9 @@ class LockSwipe {
     var isArmed by mutableStateOf(false)
         private set
     private var isNowTaken by mutableStateOf(false)
+    private var takenFace = 1f
+    private var tension by mutableFloatStateOf(1f)
+    private var tensionJob: Job? = null
     private var thrown: Offset? = null
     private var job: Job? = null
     private var bounceJob: Job? = null
@@ -58,8 +61,13 @@ class LockSwipe {
     val nowDraw: Offset get() {
         if (isNowTaken) return Offset.Zero
         val pull = if (travel <= THRESHOLD) travel * DRAW_SHARE else THRESHOLD * DRAW_SHARE + (travel - THRESHOLD) * DRAW_PAST
-        return Offset(-across * ACROSS_SHARE * (travel / THRESHOLD).coerceIn(-1f, 1f), pull - bounce * BOUNCE_RISE)
+        return Offset(-across * ACROSS_SHARE * tension * (travel / THRESHOLD).coerceIn(-1f, 1f), pull * tension - bounce * BOUNCE_RISE)
     }
+
+    /* The pill stood whole and full width while it was drawn back, so the shot began from a pill rather than a drop; its readings go and it folds toward its glyph with the pull. */
+    val nowFace: Float get() = if (isNowTaken) takenFace else 1f - Sling.smoothly((travel / (THRESHOLD * FACE_SPAN)).coerceIn(0f, 1f))
+
+    val nowFold: Float get() = if (isNowTaken) 0f else Sling.smoothly(progress) * NOW_FOLD
 
     val nowScale: Float get() = if (isNowTaken) 1f else 1f - (1f - Sling.DRAW_SQUEEZE) * (travel / THRESHOLD).coerceIn(-1f, 1f) + bounce * BOUNCE_SCALE
 
@@ -67,6 +75,8 @@ class LockSwipe {
         job?.cancel()
         travel = rise.coerceAtLeast(0f)
         across = sideways
+        /* A sling held drawn kept its full pull however long it was held; after HOLD_EASE_AFTER the pull relaxes to TENSION_HELD. */
+        if (tensionJob == null) tensionJob = Island.scope.launch { animate(1f, TENSION_HELD, animationSpec = tween(TENSION_MILLISECONDS, HOLD_EASE_AFTER, Curves.grow)) { value, _ -> tension = value } }
         val armed = travel >= THRESHOLD
         if (armed == isArmed) return
         isArmed = armed
@@ -85,13 +95,16 @@ class LockSwipe {
             return
         }
         isArmed = false
+        tensionJob?.cancel()
+        tensionJob = null
         job = Island.scope.launch { animate(from, 0f, animationSpec = spring(BACK_DAMPING, BACK_STIFFNESS)) { value, _ -> travel = value } }
     }
 
     /* The Now pill flew home from its rest after the unlock, so the pull that drew it back read as unrelated to the shot; the flight takes over the drawn-back pill and the throw the finger let go with. */
     fun takeNow(): NowWound? {
         if (!isArmed || isNowTaken) return null
-        val wound = NowWound(nowDraw, nowScale, thrown)
+        val wound = NowWound(nowDraw, nowScale, nowFold, thrown)
+        takenFace = nowFace
         isNowTaken = true
         return wound
     }
@@ -104,6 +117,10 @@ class LockSwipe {
         bounce = 0f
         isArmed = false
         isNowTaken = false
+        takenFace = 1f
+        tensionJob?.cancel()
+        tensionJob = null
+        tension = 1f
         thrown = null
     }
 
@@ -130,8 +147,25 @@ class LockSwipe {
         const val DRAW_PAST = 0.06f
         const val ACROSS_SHARE = 0.3f
         const val COMMIT_MILLISECONDS = 260
+        const val FACE_SPAN = 0.6f
+        const val NOW_FOLD = 0.85f
+        const val HOLD_EASE_AFTER = 600
+        const val TENSION_MILLISECONDS = 400
+        const val TENSION_HELD = 0.55f
+        const val CARDS_LIFT = 1.4f
+        const val CARDS_SHRINK = 0.2f
         const val SLOP = 14f
     }
+}
+
+/* The cards dimmed away under the pull, so nothing was left to merge into Main on the unlock; they rise and shrink toward Main with the pull and never fade. */
+fun Modifier.lockCardsPulled(): Modifier = graphicsLayer {
+    val swipe = Island.lockSwipe
+    val scale = 1f - swipe.drive * LockSwipe.CARDS_SHRINK + swipe.bounce * LockSwipe.BOUNCE_SCALE
+    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+    translationY = -swipe.rise(LockSwipe.CARDS_LIFT) * density
+    scaleX = scale
+    scaleY = scale
 }
 
 fun Modifier.lockLifted(share: Float): Modifier = graphicsLayer {

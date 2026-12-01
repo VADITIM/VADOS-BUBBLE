@@ -1,4 +1,8 @@
-# 0.8.48
+# 0.8.49
+
+- **Unlock swipe:** the hours and minutes close up further while the two seconds move apart. The date and weather now wait for the snap before leaving. The Now pill's readings fade and it narrows toward its icon as you pull, and holding the pull for more than 0.6 s eases its draw. The notifications rise and shrink with the pull instead of fading, and merge into Main on unlock.
+
+## 0.8.48
 
 - **Lock screen clock:** bigger, with the hours, minutes and seconds closer together. The date moved above the time; the weather stays centred at the top.
 - **Unlock:** swipe up from anywhere off the cards again, not only from the bottom edge.

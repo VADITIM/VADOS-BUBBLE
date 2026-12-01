@@ -51,7 +51,7 @@ fun TabNow(now: NowBubble, tab: NowTab, isExpanded: Boolean) {
                 Box(Modifier.size(18.dp).popIn(TAB_ICON_DELAY), contentAlignment = Alignment.Center) { TabIcon(tab, clock, 17f) }
             }
             Row(
-                Modifier.weight(1f).risen { now.metaShown },
+                Modifier.weight(1f).risen { now.metaShown * Island.lockSwipe.nowFace },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -77,7 +77,7 @@ fun TabNow(now: NowBubble, tab: NowTab, isExpanded: Boolean) {
                     contentAlignment = Alignment.Center,
                 ) { TabIcon(tab, clock, 24f) }
             }
-            Column(Modifier.weight(1f).risen { now.metaShown }) {
+            Column(Modifier.weight(1f).risen { now.metaShown * Island.lockSwipe.nowFace }) {
                 if (now.areLabelsShown) key(tab, now.tabGeneration, now.labelsGeneration) {
                     ScrambleText(reading.headline, headlineStyle, TAB_TEXT_DELAY, Modifier.fillMaxWidth())
                     ScrambleText(reading.caption, captionStyle, TAB_TEXT_DELAY + TAB_DETAIL_LAG, Modifier.fillMaxWidth().padding(top = 3.2.dp))
@@ -89,7 +89,7 @@ fun TabNow(now: NowBubble, tab: NowTab, isExpanded: Boolean) {
         }
         Spacer(Modifier.weight(1f))
         Row(
-            Modifier.fillMaxWidth().padding(start = 17.6.dp, end = 17.6.dp, bottom = 18.dp).risen { now.timelineShown },
+            Modifier.fillMaxWidth().padding(start = 17.6.dp, end = 17.6.dp, bottom = 18.dp).risen { now.timelineShown * Island.lockSwipe.nowFace },
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             reading.facts.forEachIndexed { index, (label, value) ->
@@ -178,7 +178,7 @@ private fun readingOf(tab: NowTab, vitals: Vitals?, clock: Long): TabReading = w
 @Composable
 fun TabDots(now: NowBubble, modifier: Modifier) {
     val tabs = now.tabs
-    Row(modifier.graphicsLayer { alpha = now.metaShown.coerceIn(0f, 1f) }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(modifier.graphicsLayer { alpha = (now.metaShown * Island.lockSwipe.nowFace).coerceIn(0f, 1f) }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         tabs.forEach { each ->
             Box(Modifier.size(3.dp).graphicsLayer { alpha = if (each == now.shownTab) 0.9f else 0.25f }.background(Color.White, CircleShape))
         }

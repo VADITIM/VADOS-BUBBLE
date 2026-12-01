@@ -404,7 +404,9 @@ class NowBubble {
         if (wound != null) {
             place(wound.draw)
             poseScale = wound.scale
+            ballShare = wound.fold
         }
+        val fold = wound?.fold ?: 0f
         val entering = { at: Offset, scale: Float ->
             val centre = from + at
             val half = BALL * scale / 2f
@@ -424,7 +426,7 @@ class NowBubble {
                 val bend = bendOf(offset, aim, LEAVE_BEND)
                 coroutineScope {
                     launch { dropReadings(ROLL_UP) }
-                    launch { run(ROLL_UP, Sling.SHOT_EASE) { ballShare = it } }
+                    launch { run(ROLL_UP, Sling.SHOT_EASE) { ballShare = fold + (1f - fold) * it } }
                     if (wound == null) run(WIND_UP, Sling.DRAW_EASE) {
                         place(away * it)
                         poseScale = 1f - (1f - WIND_SQUEEZE) * it

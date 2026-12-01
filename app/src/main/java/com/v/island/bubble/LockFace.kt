@@ -111,7 +111,7 @@ fun LockFace() {
     val swipe = Island.lockSwipe
     val style = type(LINE_SIZE, Palette.textBright, Faces.mono, lineHeight = 1f)
     val time = { line.value }
-    val gone = { swipe.drive / (1f + LockSwipe.PAST_DRIVE) }
+    val gone = { swipe.beyond }
     if (weather != null) Row(
         Modifier.fillMaxWidth()
             .offset(y = (appearance.grab + appearance.compactHeight + LINE_GAP).dp)
@@ -152,12 +152,12 @@ fun LockFace() {
         Row(Modifier.graphicsLayer { clockPulled() }, verticalAlignment = Alignment.CenterVertically) {
             val clockTime = { clock.value }
             Column {
-                DigitRow(hours, timeStyle, timeCell, 0, clockTime, Modifier.graphicsLayer { rowPulled(0) })
-                DigitRow(minutes, timeStyle, timeCell, 2, clockTime, Modifier.graphicsLayer { rowPulled(1) })
+                DigitRow(hours, timeStyle, timeCell, 0, clockTime, Modifier.graphicsLayer { rowPulled(0, ROW_CLOSE) })
+                DigitRow(minutes, timeStyle, timeCell, 2, clockTime, Modifier.graphicsLayer { rowPulled(1, ROW_CLOSE) })
             }
             Column(Modifier.padding(start = SECONDS_GAP.dp)) {
-                DigitRow(seconds.substring(0, 1), digitStyle, digitCell, 4, clockTime, Modifier.graphicsLayer { rowPulled(0) })
-                DigitRow(seconds.substring(1, 2), digitStyle, digitCell, 5, clockTime, Modifier.graphicsLayer { rowPulled(1) })
+                DigitRow(seconds.substring(0, 1), digitStyle, digitCell, 4, clockTime, Modifier.graphicsLayer { rowPulled(0, -SECONDS_OPEN) })
+                DigitRow(seconds.substring(1, 2), digitStyle, digitCell, 5, clockTime, Modifier.graphicsLayer { rowPulled(1, -SECONDS_OPEN) })
             }
         }
     }
@@ -174,9 +174,9 @@ private fun androidx.compose.ui.graphics.GraphicsLayerScope.clockPulled() {
     alpha = swipe.fade
 }
 
-private fun androidx.compose.ui.graphics.GraphicsLayerScope.rowPulled(row: Int) {
+private fun androidx.compose.ui.graphics.GraphicsLayerScope.rowPulled(row: Int, close: Float) {
     val swipe = Island.lockSwipe
-    translationY = -row * (swipe.drive * ROW_CLOSE + swipe.bounce * ROW_BOUNCE) * density
+    translationY = -row * (swipe.drive + swipe.bounce * ROW_BOUNCE) * close * density
 }
 
 /* Turnaround's figures are proportional, so an hour of ones stood half as wide as the minutes under it and the seconds sat off its edge; every figure takes the widest figure's cell. */
@@ -260,11 +260,12 @@ private const val SECONDS_LINE = 0.76f
 private const val DATE_INSET = 4f
 private const val DATE_GAP = 2f
 private const val CLOCK_SHRINK = 0.22f
-private const val ROW_CLOSE = 14f
-private const val ROW_BOUNCE = 6f
+private const val ROW_CLOSE = 8f
+private const val SECONDS_OPEN = 10f
+private const val ROW_BOUNCE = 0.4f
 private const val LEAVE_STAGGER = 18L
 private const val LEAVE_CHAR_MILLIS = 300L
-private const val LEAVE_SPAN = 20 * LEAVE_STAGGER + LEAVE_CHAR_MILLIS
+private const val LEAVE_SPAN = 16 * LEAVE_STAGGER + LEAVE_CHAR_MILLIS
 private const val SECONDS_GAP = 10f
 private const val LAST_DIGIT = 5
 private const val CARRY_STAGGER = 50L

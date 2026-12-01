@@ -101,7 +101,7 @@ fun NowView(now: NowBubble) {
     fun frame(): NowFrame {
         val wide = width.value
         val tall = height.value
-        val share = now.ballShare
+        val share = maxOf(now.ballShare, swipe.nowFold)
         val scale = now.poseScale * press.value * swipe.nowScale
         val draw = swipe.nowDraw
         val anchor = now.anchor
@@ -296,7 +296,7 @@ private fun CompactNow(now: NowBubble, media: Media, skip: PlayerSwipe) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Art(media, skip, Modifier.size(26.dp), 8f)
-        Box(Modifier.weight(1f).sprig { now.metaShown }) {
+        Box(Modifier.weight(1f).sprig { now.metaShown * Island.lockSwipe.nowFace }) {
             if (now.areLabelsShown) key(now.labelsGeneration, media.title) {
                 ScrambleText(media.title, type(0.74f, Palette.textBright, Faces.mono), 0, Modifier.fillMaxWidth())
             }
@@ -313,9 +313,9 @@ private fun RestNow(now: NowBubble, media: Media, skip: PlayerSwipe) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Art(media, skip, Modifier.size(44.dp), 8f)
-            Box(Modifier.weight(1f).sprig { now.metaShown }) { Labels(now, media, 0.88f, 0.66f, 3.2f) }
+            Box(Modifier.weight(1f).sprig { now.metaShown * Island.lockSwipe.nowFace }) { Labels(now, media, 0.88f, 0.66f, 3.2f) }
             if (now.hasTabs) {
-                Row(Modifier.sprig { now.metaShown }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.sprig { now.metaShown * Island.lockSwipe.nowFace }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     SkipButton(Glyphs.skipPrevious) { Island.actions.mediaControl("previous") }
                     SkipButton(Glyphs.skipNext) { Island.actions.mediaControl("next") }
                 }
@@ -368,7 +368,7 @@ private fun Timeline(now: NowBubble, media: Media) {
     Column(
         Modifier.fillMaxWidth()
             .padding(start = 17.6.dp, end = 17.6.dp, bottom = 14.4.dp)
-            .sprig { now.timelineShown }
+            .sprig { now.timelineShown * Island.lockSwipe.nowFace }
             .pointerInput(media.duration) {
                 awaitEachGesture {
                     val down = awaitFirstDown()

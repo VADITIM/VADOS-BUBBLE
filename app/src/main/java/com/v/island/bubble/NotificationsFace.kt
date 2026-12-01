@@ -171,7 +171,7 @@ fun NotificationsMenu(bubble: MainBubble) {
         Modifier
             .offset { IntOffset((left * Island.density).roundToInt(), (top.value * Island.density).roundToInt()) }
             .size(frame.width.dp, frame.height.dp)
-            .lockLifted(1f)
+            .lockCardsPulled()
             .graphicsLayer { alpha = if (isOpen) 1f else 1f - leaving.value }
             .pointerInput(bubble) {
                 awaitEachGesture {
@@ -481,7 +481,6 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
         delay(order * END_BOUNCE_STAGGER)
         endBounce.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = END_BOUNCE_DAMPING, stiffness = END_BOUNCE_STIFFNESS), initialVelocity = bubble.endBounceSpeed)
     }
-    fun risen() = Island.lockSwipe.fade
     var rowTop by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var baseBottom by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     /* A card held up for the fingerprint stands over the clock's fade, and the others step back out of its way. */
@@ -504,13 +503,13 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 val slice = Rect((box.left + inset) * density, box.top * density, (box.right - inset) * density, box.bottom * density)
                 if (slice.height <= 0f || slice.width <= 0f) return@glass null
                 val clipped = clipGlass(bubble, slice, group.id) ?: return@glass null
-                return@glass BlobShape(clipped, minOf(ROW_CORNER.value * density, clipped.height / 2f), Color.Transparent, risen() * rise.value * (1f - leave.value) * (STACK_SHARE + (1f - STACK_SHARE) * out) * focused(glassShown(clipped.height / density)))
+                return@glass BlobShape(clipped, minOf(ROW_CORNER.value * density, clipped.height / 2f), Color.Transparent, rise.value * (1f - leave.value) * (STACK_SHARE + (1f - STACK_SHARE) * out) * focused(glassShown(clipped.height / density)))
             }
             val bounds = card[0] ?: return@glass null
             val cut = cut()
             val beside = if (cut.height > 0f) Rect(bounds.left + cut.width * density, bounds.top, bounds.right, minOf(bounds.bottom, bounds.top + (cut.height + ROW_CORNER.value) * density)) else bounds
             val clipped = clipGlass(bubble, avoidNotch(beside, bounds, cut), group.id) ?: return@glass null
-            BlobShape(clipped, minOf(ROW_CORNER.value * density, clipped.height / 2f), Color.Transparent, risen() * rise.value * (1f - leave.value) * (1f - collapse.value) * focused(glassShown(clipped.height / density)))
+            BlobShape(clipped, minOf(ROW_CORNER.value * density, clipped.height / 2f), Color.Transparent, rise.value * (1f - leave.value) * (1f - collapse.value) * focused(glassShown(clipped.height / density)))
         }
         /* A blur pane is a rounded rectangle, so a card cut around the clock lends its box to two: the part beside the clock and the full-width part under it. */
         Island.glass[group.id + CUT_PANE] = glass@{
@@ -520,7 +519,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
             val cut = cut()
             if (cut.height <= 0f || bounds.top + cut.height * density >= bounds.bottom) return@glass null
             val clipped = clipGlass(bubble, avoidNotch(Rect(bounds.left, bounds.top + cut.height * density, bounds.right, bounds.bottom), bounds, cut), group.id) ?: return@glass null
-            BlobShape(clipped, minOf(ROW_CORNER.value * density, clipped.height / 2f), Color.Transparent, risen() * rise.value * (1f - leave.value) * (1f - collapse.value) * focused(glassShown(clipped.height / density)))
+            BlobShape(clipped, minOf(ROW_CORNER.value * density, clipped.height / 2f), Color.Transparent, rise.value * (1f - leave.value) * (1f - collapse.value) * focused(glassShown(clipped.height / density)))
         }
     }
     androidx.compose.runtime.DisposableEffect(group.id) {

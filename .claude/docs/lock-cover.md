@@ -152,19 +152,25 @@ list) is read by the stage ahead of every element. `travel` is the finger's rise
 `progress` runs to `THRESHOLD` (100 dp), `beyond` over the next `PAST_SPAN` (120), and `drive` is
 `progress + beyond x PAST_DRIVE` (0.6).
 - **Clock:** shrinks toward its top-left corner by `drive x CLOCK_SHRINK` (0.22), rises at 0.6 of
-  `lift` (travel x 0.55 to the threshold, x 0.12 past it), and each row closes on the one above it by
-  `drive x ROW_CLOSE` (14 dp) — the minutes on the hours, the lower second on the upper. Only `beyond`
-  fades it.
-- **Date and weather:** play their enter wave backwards, left to right, over `drive` (`leaveWave`,
-  18 ms apart, 300 ms each, gone once the commit ends); pulled back under, they come back.
+  `lift` (travel x 0.55 to the threshold, x 0.12 past it); the minutes close on the hours by
+  `drive x ROW_CLOSE` (8 dp) while the lower second moves away from the upper by `drive x SECONDS_OPEN`
+  (10 dp). Only `beyond` fades it.
+- **Date and weather:** stand until the snap, then play their enter wave backwards, left to right, over
+  `beyond` (`leaveWave`, 18 ms apart, 300 ms each); pulled back under, they come back.
 - **Now pill:** drawn back like a sling (`nowDraw`): down by 0.4 of travel (0.06 past the threshold),
-  across against the finger's sideways drift by 0.3, squeezed to `Sling.DRAW_SQUEEZE`. It never fades.
+  across against the finger's sideways drift by 0.3, squeezed to `Sling.DRAW_SQUEEZE`. Its readings
+  (`metaShown`, `timelineShown`) fade out over the first 60 % of the threshold (`nowFace`) and it folds
+  toward its glyph to `NOW_FOLD` (0.85) of the drop by the threshold (`nowFold`). A pull held past
+  `HOLD_EASE_AFTER` (600 ms) relaxes its draw to `TENSION_HELD` (0.55) over 400 ms. It never fades.
   Let go under the threshold, `travel` springs back to rest under-damped (0.38, 520), so the pill shoots
   past its rest and settles as if slung. Let go past it and the finger's throw (`Sling.throwOf` over
   the trail) is kept; when the cover goes `NowBubble.leave` takes the drawn-back pill as it stands
-  (`takeNow`), skips its own wind-up, bows its path the way the finger threw and flies home in 440 to
+  (`takeNow`, fold and faded readings included), skips its own wind-up, bows its path the way the finger threw and flies home in 440 to
   300 ms by the throw's speed.
-- **Cards and the reader pill:** rise at 1.0 of `lift`, shrink by `drive x 6 %`, fade with `beyond`.
+- **Cards:** rise at `CARDS_LIFT` (1.4) of `lift` and shrink toward their top centre by
+  `drive x CARDS_SHRINK` (0.2) (`lockCardsPulled`); they never fade, and on the unlock they home into
+  Main from there as the Now pill does.
+- **Reader pill:** rises at 1.0 of `lift`, shrinks by `drive x 6 %`, fades with `beyond`.
 
 Crossing the threshold kicks a bounce through all of them (a spring with 0.3 damping lifting them
 8 dp and swelling them 3.5 %, the clock's rows closing another 6 dp) with the `Snap` haptic; falling
