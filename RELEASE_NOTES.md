@@ -1,4 +1,10 @@
-# 0.8.46
+# 0.8.47
+
+- **Lock screen Now pill:** on wake it pops in where it stands as a circle, unrolls to its width, and its contents snap in near the end. It no longer flies out of Main.
+- **Dashboard on the lock screen:** opening or closing it moves the Now pill to its new place instead of flying it out of Main again.
+- **Wake-up:** the status bar animates in when the screen turns on. The clock types itself in character by character, Main pops and unrolls the same way the Now pill does, and each status icon pops in with its own random spin.
+
+## 0.8.46
 
 - **Lock screen notifications:** cards further down the list now cut a notch around the Now pill too, and the notch follows the pill as it expands.
 - **Lock screen fade:** a card's blur stops where the fade begins, so cards visibly fade out at the top and bottom instead of standing there frosted.

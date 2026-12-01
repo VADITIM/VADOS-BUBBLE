@@ -164,7 +164,14 @@ out over 260 ms so the launcher shows through, and the clock and date line fade 
 
 **Exit** homes the cards that stood between `lockClearTop()` and `LOCK_FLOOR` (`isMenuCovered`), since by the time the cover goes the menu's box no longer stands where they were.
 
-**Screen off while locked:** nothing animates. Hiding the stage closes the menu with no homing (`MainBubble.vanish()`), lands the Now pill at home (`NowBubble.vanish()`) and bumps `Island.stageRound`, which rebuilds the whole stage at rest, because any animation running when the display went off froze and played out on the next wake. Showing the stage again calls `NowBubble.settle()`, so every wake is a fresh enter: the Now pill slings out of Main as it does into the Dashboard, on an arc whose depth and peak are drawn at random each time, and the cards rise in from below.
+**Screen off while locked:** nothing animates. Hiding the stage closes the menu with no homing (`MainBubble.vanish()`), lands the Now pill at home (`NowBubble.vanish()`) and bumps `Island.stageRound`, which rebuilds the whole stage at rest, because any animation running when the display went off froze and played out on the next wake. Showing the stage again calls `NowBubble.settle()`, so every wake is a fresh enter, and the cards rise in from below.
+
+**Wake entrance** (`Wake.kt`): hiding the stage for the screen going off sets `Island.isWaking` before the rebuild; showing it again clears the flag after `WAKE_SPAN` (and at once for a dark arrival), so only what was composed for the wake enters this way. Every step waits for `isStageHidden` to drop, since the rebuild runs while the screen is still off.
+- **Now pill** (`NowBubble.popIn`): on the cover `arrive()` no longer slings it out of Main. It pops up where it stands as a circle (`poseScale` 0 → 1 on `Curves.enter`, 300 ms, folded at its middle), unrolls to its width (`ballShare` 1 → 0 on `Curves.grow`, 380 ms), and at 80 % of the width its face springs in with an overshoot (`tabShown`, `metaShown`, `timelineShown`; damping 0.45, stiffness 520). The sequence is `unrollIn`.
+- **Dashboard on the cover:** opening or closing it only moves the standing pill between the two homes; it is slung or popped only if it was not showing.
+- **Main:** the same `unrollIn`. Its body and clip pop from the centre as a circle `height` wide, the drawn width runs from `height` to the frame's width, and the face springs in from 60 % scale.
+- **Clock:** each character of the time and the two stacked seconds appears in turn, typewriter-style, 55 ms apart from 120 ms (`typedOnWake`).
+- **Status:** each slot pops in from nothing around its own centre, with its own random turn of 25–80° either way, 60 ms apart from 140 ms, on a spring with 0.5 damping (`poppedOnWake`).
 
 ## Open questions
 

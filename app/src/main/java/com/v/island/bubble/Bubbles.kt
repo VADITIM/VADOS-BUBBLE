@@ -252,6 +252,7 @@ private fun ClockFace(clock: ClockBubble, appearance: Appearance) {
                 type(0.68f * grow, ink, appearance.clockFont, clockScale, weight = FontWeight.Medium, lineHeight = 1.5f - 0.3f * corner.value),
                 isAway,
                 0,
+                isTypedOnWake = true,
             )
             Box(
                 Modifier.graphicsLayer {
@@ -266,14 +267,14 @@ private fun ClockFace(clock: ClockBubble, appearance: Appearance) {
                     PopText(":$seconds", type(0.68f * CORNER_GROW, ink, appearance.clockFont, clockScale, weight = FontWeight.Medium, lineHeight = 1.2f), 0)
                 } else {
                     Column(Modifier.offset(x = SECONDS_GAP.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        BasicText(seconds.substring(0, 1), Modifier.popAway(isAway, time.length), style = digit)
+                        BasicText(seconds.substring(0, 1), Modifier.popAway(isAway, time.length).typedOnWake(time.length), style = digit)
                         BasicText(
                             seconds.substring(1, 2),
                             Modifier.layout { measurable, constraints ->
                                 val placeable = measurable.measure(constraints)
                                 val pull = SECONDS_PULL.dp.roundToPx()
                                 layout(placeable.width, placeable.height - pull) { placeable.place(0, -pull) }
-                            }.popAway(isAway, time.length + 1),
+                            }.popAway(isAway, time.length + 1).typedOnWake(time.length + 1),
                             style = digit,
                         )
                     }
@@ -380,7 +381,7 @@ fun StatusView(status: StatusBubble) {
             ) {
                 status.slots().forEachIndexed { index, slot ->
                     key(slot.name) {
-                        Box(Modifier.padding(start = if (index == 0) 0.dp else if (slot is StatusSlot.Battery) 4.dp else 1.dp)) {
+                        Box(Modifier.padding(start = if (index == 0) 0.dp else if (slot is StatusSlot.Battery) 4.dp else 1.dp).poppedOnWake(index)) {
                             StatusSlotView(slot, appearance, Island.isMainOpen || isCornered, index * 2)
                         }
                     }

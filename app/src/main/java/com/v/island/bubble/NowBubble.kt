@@ -191,6 +191,8 @@ class NowBubble {
         tab = if (Island.media != null) NowTab.Media else NowTab.Alarm
         isLockOpen = false
         Island.bubble.onModsChanged()
+        /* Opening the Dashboard on the lock screen slung the pill already standing there out of Main again; it only moves to the Dashboard's place. */
+        if (isCovered && phase != NowPhase.Idle) return
         arrive()
     }
 
@@ -200,7 +202,7 @@ class NowBubble {
         isInPanel = false
         if (isCovered) {
             Island.bubble.onModsChanged()
-            arrive()
+            if (phase == NowPhase.Idle) arrive()
             return
         }
         if (phase == NowPhase.Idle) {
@@ -311,6 +313,7 @@ class NowBubble {
 
     /* The flight crept out of Main on a stretched sling and opened round its centre while the face sat elsewhere, which read as lag; it leaves Main fast on an arc and one under-damped spring carries it onto its glyph and past it, so it never hangs in the air before the snap, then it unrolls to the right. */
     private fun arrive() {
+        if (isCovered) return popIn()
         val to = restAnchor()
         val home = home()
         val from = home.centre
@@ -342,6 +345,34 @@ class NowBubble {
                 if (!hasLanded) landing()
             }
         }
+    }
+
+    /* The lock screen's pill was slung out of Main on every wake as if it had just left it; on the cover it pops up where it stands as a circle, unrolls to its width, and its face snaps in near the end. */
+    private fun popIn() {
+        launchFlight {
+            unrollIn(
+                { poseScale = it.coerceAtLeast(POP_FLOOR) },
+                { ballShare = 1f - it },
+                {
+                    tabShown = it
+                    metaShown = it
+                    timelineShown = it
+                },
+            )
+            isFoldCentred = false
+            labelsGeneration += 1
+            areLabelsShown = true
+        }
+        phase = NowPhase.Rest
+        opacity = 1f
+        place(Offset.Zero)
+        isFoldCentred = true
+        ballShare = 1f
+        poseScale = POP_FLOOR
+        tabShown = 0f
+        metaShown = 0f
+        timelineShown = 0f
+        areLabelsShown = false
     }
 
     private suspend fun settleIn() = coroutineScope {
@@ -498,6 +529,7 @@ class NowBubble {
         const val ARRIVE_DAMPING = 0.55f
         const val ARRIVE_STIFFNESS = 110f
         const val SNAP_SWELL = 1.14f
+        const val POP_FLOOR = 0.01f
         const val SWELL_MILLISECONDS = 280
         const val UNROLL_DELAY = 60L
         const val UNROLL_DAMPING = 0.62f

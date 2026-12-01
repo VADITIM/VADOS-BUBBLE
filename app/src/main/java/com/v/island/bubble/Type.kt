@@ -250,11 +250,11 @@ fun Modifier.popAway(isAway: Boolean, order: Int): Modifier {
 }
 
 @Composable
-fun AwayText(text: String, style: TextStyle, isAway: Boolean, firstOrder: Int, modifier: Modifier = Modifier) {
+fun AwayText(text: String, style: TextStyle, isAway: Boolean, firstOrder: Int, modifier: Modifier = Modifier, isTypedOnWake: Boolean = false) {
     androidx.compose.foundation.layout.Row(modifier) {
         text.forEachIndexed { index, character ->
             androidx.compose.runtime.key(index) {
-                BasicText(character.toString(), Modifier.popAway(isAway, firstOrder + index), style = style, maxLines = 1, softWrap = false)
+                BasicText(character.toString(), Modifier.popAway(isAway, firstOrder + index).then(if (isTypedOnWake) Modifier.typedOnWake(firstOrder + index) else Modifier), style = style, maxLines = 1, softWrap = false)
             }
         }
     }

@@ -77,6 +77,21 @@ fun MainBubbleView(bubble: MainBubble) {
     val scale = androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { held.value * (1f + bubble.landing) } }
     val shown = animateFloatAsState(if (bubble.isLent) 0f else 1f, if (bubble.isLent) tween(Durations.GROW) else snap(), label = "lent")
     val centre = Island.screenWidth / 2f
+    val wakePop = remember { androidx.compose.runtime.mutableFloatStateOf(if (Island.isWaking) 0f else 1f) }
+    val wakeWiden = remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+    val wakeFace = remember { androidx.compose.runtime.mutableFloatStateOf(if (Island.isWaking) 0f else 1f) }
+    val isWaking = remember { Island.isWaking }
+    LaunchedEffect(Island.isStageHidden) {
+        if (!isWaking || Island.isStageHidden) return@LaunchedEffect
+        if (!Island.isWaking) {
+            wakePop.floatValue = 1f
+            wakeFace.floatValue = 1f
+            return@LaunchedEffect
+        }
+        wakeWiden.floatValue = 0f
+        unrollIn({ wakePop.floatValue = it }, { wakeWiden.floatValue = it }, { wakeFace.floatValue = it })
+    }
+    fun shownWidth() = height.value + (width.value - height.value) * wakeWiden.value
     val topTargets = remember { floatArrayOf(target.top, target.top) }
     if (topTargets[0] != target.top) {
         topTargets[1] = topTargets[0]
@@ -87,13 +102,14 @@ fun MainBubbleView(bubble: MainBubble) {
         val density = Island.density
         // Main coming back down from past the screen edge as the Dashboard left overshot its resting top on the settle curve and bared the punch hole above it; the overshoot is taken as extra height upward so the top edge never passes its rest.
         val cover = if (topTargets[1] < topTargets[0]) (top.value - topTargets[0]).coerceAtLeast(0f) else 0f
-        val grownWidth = width.value * scale.value * (1f + bubble.bumpStretch)
-        val grownHeight = height.value * scale.value * (1f - bubble.bumpStretch * MainBubble.BUMP_SQUASH) + cover
+        val pop = wakePop.value.coerceAtLeast(0.01f)
+        val grownWidth = shownWidth() * scale.value * pop * (1f + bubble.bumpStretch)
+        val grownHeight = (height.value * scale.value * (1f - bubble.bumpStretch * MainBubble.BUMP_SQUASH) + cover) * pop
         val left = centre + shift.value - grownWidth / 2f + bubble.drag.x
-        val upper = top.value - cover + bubble.drag.y + bubble.bumpLift
+        val upper = top.value - cover + bubble.drag.y + bubble.bumpLift + height.value * scale.value * (1f - pop) / 2f
         BlobShape(
             Rect(left * density, upper * density, (left + grownWidth) * density, (upper + grownHeight) * density),
-            radius.value * scale.value * density,
+            radius.value * scale.value * pop * density,
             bubble.border(),
             shown.value,
         )
@@ -134,20 +150,21 @@ fun MainBubbleView(bubble: MainBubble) {
                     val density = Island.density
                     val placeable = measurable.measure(
                         androidx.compose.ui.unit.Constraints.fixed(
-                            (width.value * density).roundToInt().coerceAtLeast(1),
+                            (shownWidth() * density).roundToInt().coerceAtLeast(1),
                             (height.value * density).roundToInt().coerceAtLeast(1),
                         ),
                     )
                     layout(placeable.width, placeable.height) {
-                        val left = (centre + shift.value - width.value / 2f - padLeft) * density
+                        val left = (centre + shift.value - shownWidth() / 2f - padLeft) * density
                         placeable.place(left.roundToInt(), ((top.value - padTop) * density).roundToInt())
                     }
                 }
                 .graphicsLayer {
-                    scaleX = scale.value * (1f + bubble.bumpStretch)
-                    scaleY = scale.value * (1f - bubble.bumpStretch * MainBubble.BUMP_SQUASH)
+                    val pop = wakePop.value.coerceAtLeast(0f)
+                    scaleX = scale.value * pop * (1f + bubble.bumpStretch)
+                    scaleY = scale.value * pop * (1f - bubble.bumpStretch * MainBubble.BUMP_SQUASH)
                     alpha = shown.value * faceShown.value
-                    transformOrigin = TransformOrigin(0.5f, 0f)
+                    transformOrigin = if (pop < 1f) TransformOrigin.Center else TransformOrigin(0.5f, 0f)
                     translationX = bubble.drag.x * Island.density
                     translationY = (bubble.drag.y + bubble.bumpLift) * Island.density
                     clip = true
@@ -164,6 +181,11 @@ fun MainBubbleView(bubble: MainBubble) {
                     ),
                 )
                 layout(constraints.maxWidth, constraints.maxHeight) { placeable.place((constraints.maxWidth - placeable.width) / 2, 0) }
+            }.graphicsLayer {
+                val face = wakeFace.value
+                alpha = face.coerceIn(0f, 1f)
+                scaleX = WAKE_FACE_FLOOR + (1f - WAKE_FACE_FLOOR) * face
+                scaleY = scaleX
             }) {
             AnimatedContent(
                 targetState = bubble.mainFace,
@@ -181,6 +203,7 @@ fun MainBubbleView(bubble: MainBubble) {
 private val ALERT_SIZES = setOf(Size.Alert, Size.AlertCentre, Size.Image)
 private val LONG_SIZES = setOf(Size.Player, Size.TimerPanel, Size.TripPanel, Size.TransferPanel, Size.Picture, Size.AlertCentre)
 const val LONG_GROW = 460
+private const val WAKE_FACE_FLOOR = 0.6f
 private const val MENU_FACE_OUT = 100
 private const val MENU_FACE_IN = 180
 private const val MENU_FACE_RETURN = 300

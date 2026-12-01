@@ -575,7 +575,10 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
 
     private fun applyVisibility() {
         val isHidden = isHidden()
-        if (isHidden && !Island.isStageHidden) Island.stageRound += 1
+        if (isHidden && !Island.isStageHidden) {
+            Island.isWaking = isScreenOff
+            Island.stageRound += 1
+        }
         stage.visibility = if (isHidden) View.INVISIBLE else View.VISIBLE
         stage.requestedFrameRate = if (isHidden) View.REQUESTED_FRAME_RATE_CATEGORY_LOW else View.REQUESTED_FRAME_RATE_CATEGORY_HIGH
         Island.isStageHidden = isHidden
@@ -588,6 +591,11 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
             Island.lockFocus.clear()
         } else {
             requestPaneSync()
+            if (Island.isScreenDark) Island.isWaking = false
+            if (Island.isWaking) Island.scope.launch {
+                kotlinx.coroutines.delay(com.v.island.bubble.WAKE_SPAN)
+                Island.isWaking = false
+            }
             Island.now.settle()
         }
         proxies.values.forEach { proxy ->
