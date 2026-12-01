@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.zIndex
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -40,7 +41,8 @@ fun IslandStage() {
             )
             if (!isLandscape) SatellitesView(Island.bubble)
             DashboardPanel(Island.dashboard)
-            if (!isLandscape) NowView(Island.now)
+            /* The lock list reaches the whole screen and stood over the Now pill, so the pill took no taps on the lock screen; on the cover it stands over the list. */
+            if (!isLandscape) Box(Modifier.fillMaxSize().zIndex(if (Island.isCovered) 1f else 0f)) { NowView(Island.now) }
             ClockView(Island.clock)
             StatusView(Island.status)
             if (!isLandscape) {

@@ -43,6 +43,7 @@ class NowBubble {
         private set
     var isLockOpen by mutableStateOf(false)
         private set
+    var frameRect by mutableStateOf(androidx.compose.ui.geometry.Rect.Zero)
     var isHomeHeld by mutableStateOf(false)
         private set
     private var isCovered by mutableStateOf(false)

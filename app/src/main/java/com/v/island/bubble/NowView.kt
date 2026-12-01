@@ -93,7 +93,10 @@ fun NowView(now: NowBubble) {
     SideEffect {
         if (isTouchable) Island.regions[Region.Now] = now.rest() else Island.regions.remove(Region.Now)
     }
-    if (!now.isShowing || media == null && !now.isTabFace) return
+    if (!now.isShowing || media == null && !now.isTabFace) {
+        SideEffect { now.frameRect = Rect.Zero }
+        return
+    }
     if (media != null) skip.FollowTrack(media, isCarrying = true)
 
     /* The pill folded into a ball around its own centre and flew from there, so the icon slid off the drop and the face never led the flight; the shape now folds into and moves with the face's leading glyph. */
@@ -128,6 +131,8 @@ fun NowView(now: NowBubble) {
         Modifier
             .offset {
                 val rect = frame().rect
+                /* The lock cards cut their notch at the pill's resting box, so an expanding or lifted pill ran over them; they follow the box it is drawn in. */
+                now.frameRect = rect
                 IntOffset((rect.left * Island.density).roundToInt(), (rect.top * Island.density).roundToInt())
             }
             .layoutAt { frame().rect }

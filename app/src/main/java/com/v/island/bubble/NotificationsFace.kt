@@ -328,11 +328,9 @@ fun NotificationsFace(bubble: MainBubble, appearance: Appearance) {
                 },
                 Modifier.fillMaxWidth().graphicsLayer { translationY = bubble.notificationsOverscroll }.onSizeChanged { bubble.reportNotificationsList(it.height / Island.density) },
             ) { measurables, constraints ->
-                val listTop = bubble.menuFrame().top + MainBubble.MENU_LIST_TOP - bubble.notificationsScroll.value / density + bubble.notificationsOverscroll / density
                 var y = 0
-                val placeables = measurables.mapIndexed { index, measurable ->
+                val placeables = measurables.map { measurable ->
                     val placeable = measurable.measure(constraints.copy(minHeight = 0))
-                    if (Island.isCovered) shown.getOrNull(index)?.let { cardTops[it.id] = listTop + y / density }
                     y += placeable.height
                     placeable
                 }
@@ -474,7 +472,8 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     val isOut by remember { androidx.compose.runtime.derivedStateOf { unfolded() >= 1f } }
     val isBacked = (isRevealed || !isDropped) && isOut && bubble.size == Size.Notifications
     val card = remember { arrayOfNulls<Rect>(1) }
-    fun cut() = cutOf(group.id, bubble.expandedGroup == group.id, (card[0]?.height ?: 0f) / Island.density)
+    val cardHeight = remember { FloatArray(1) }
+    fun cut() = cutOf(group.id, bubble.expandedGroup == group.id, cardHeight[0])
     val endBounce = remember { Animatable(0f) }
     /* A throw or a pull let go at either end stopped the list as one block; each card bounces on, one after the other from the end that was hit. */
     LaunchedEffect(bubble.endBounceRound) {
@@ -657,6 +656,11 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
             }
             .onGloballyPositioned { at ->
                 card[0] = at.boundsInRoot()
+                /* A card's top was counted off the list's children by index, and a row lays out more than one child, so the cards further down took another card's top and never met the Now pill; each card reports where it really stands. */
+                if (Island.isCovered) {
+                    cardHeight[0] = at.size.height / Island.density
+                    cardTops[group.id] = at.positionInRoot().y / Island.density
+                }
                 Island.onBlobsDrawn()
             }
             .pointerInput(group.id) {
@@ -998,7 +1002,7 @@ private const val WRAP_SOFT = 10f
 private const val NAME_FADE = 16f
 private const val END_BOUNCE_DAMPING = 0.42f
 private const val END_BOUNCE_STIFFNESS = 260f
-private const val END_BOUNCE_STAGGER = 300L
+private const val END_BOUNCE_STAGGER = 25L
 /* Mirrors the list's own paddings: the outer column's 6.4 and each row's 5.6. */
 private const val LIST_INSET = 6.4f + 5.6f
 
@@ -1030,12 +1034,12 @@ private fun footFade(bubble: MainBubble, centre: Float): Float {
     return ((lockFootGone() - centre) / LOCK_EDGE_FADE).coerceIn(0f, 1f)
 }
 
-/* A card's blur pane took the card's fade as a whole, so a card reaching the status bar or the Now pill dimmed all over instead of from its edge, and one faded out over the Now pill left its blur standing there; the pane is cut at the middle of either fade band and only thins out once less than its corners is left. */
+/* A blur pane cannot fade, so one reaching into a fade band stood there sharp while the card over it faded and the card read as not fading at all; the pane ends where either fade begins and only thins out once less than its corners is left. */
 private fun clipGlass(bubble: MainBubble, rect: Rect, id: String): Rect? {
     val density = Island.density
     val isHeld = Island.lockFocus.cardId == id && Island.lockFocus.progress > 0f
-    val ceiling = if (Island.isCovered) lockFadeGone() + LOCK_EDGE_FADE / 2f else bubble.listCeiling()
-    val floor = if (Island.isCovered && !isHeld) lockFootGone() - LOCK_EDGE_FADE / 2f else bubble.clearTop() - bubble.systemOffset() + listFoot()
+    val ceiling = if (Island.isCovered) lockClearTop() else bubble.listCeiling()
+    val floor = if (Island.isCovered && !isHeld) lockFootGone() - LOCK_EDGE_FADE else bubble.clearTop() - bubble.systemOffset() + listFoot()
     val clipped = Rect(rect.left, maxOf(rect.top, ceiling * density), rect.right, minOf(rect.bottom, floor * density))
     return if (clipped.height <= 0f || clipped.width <= 0f) null else clipped
 }
@@ -1079,14 +1083,14 @@ private fun cutOf(id: String, isExpanded: Boolean, cardHeight: Float): Cut {
         }
     }
     var notch = Rect.Zero
-    val now = Island.now
-    if (now.isShowing && cardHeight > 0f) {
-        val from = maxOf(top, now.lockTop() - WRAP_GAP)
-        val to = minOf(top + cardHeight, now.lockTop() + now.restHeight + WRAP_GAP)
+    val pill = Island.now.frameRect
+    if (Island.now.isShowing && !pill.isEmpty && cardHeight > 0f) {
+        val from = maxOf(top, pill.top - WRAP_GAP)
+        val to = minOf(top + cardHeight, pill.bottom + WRAP_GAP)
         val depth = (to - from) * release
         if (depth > 0f) {
-            val half = (now.restWidth / 2f + WRAP_GAP) * smooth(depth / CUT_RAMP)
-            val centre = Island.screenWidth / 2f - cardLeft
+            val half = (pill.width / 2f + WRAP_GAP) * smooth(depth / CUT_RAMP)
+            val centre = pill.center.x - cardLeft
             val isFromTop = from <= top + 0.5f
             val isFromBottom = to >= top + cardHeight - 0.5f
             val localTop = if (isFromBottom && !isFromTop) cardHeight - depth else from - top

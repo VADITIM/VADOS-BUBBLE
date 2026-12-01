@@ -1,4 +1,11 @@
-# 0.8.45
+# 0.8.46
+
+- **Lock screen notifications:** cards further down the list now cut a notch around the Now pill too, and the notch follows the pill as it expands.
+- **Lock screen fade:** a card's blur stops where the fade begins, so cards visibly fade out at the top and bottom instead of standing there frosted.
+- **Now pill:** takes taps on the lock screen again.
+- **End bounce:** the cards bounce 25 ms apart instead of 300 ms.
+
+## 0.8.45
 
 - **Lock screen notifications:** the cut around the clock grows with how far a card has gone into it instead of switching on, and the Now pill notches cards the same way. The card's icon, name and text now move into their places around the cut instead of fading between two layouts; a name too long for its room fades out.
 - **Lock screen scroll:** the cards use the whole screen, fading only just before the top and bottom edges, and can be pulled three times as far past either end. Let go at an end, the cards bounce one after another from that end.
