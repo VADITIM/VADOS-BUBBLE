@@ -49,6 +49,7 @@ class LockSwipe {
     var gone by mutableFloatStateOf(0f)
         private set
     private var goneJob: Job? = null
+    private var isLeaving = false
 
     private fun chaseGone() {
         if (goneJob?.isActive == true) return
@@ -58,7 +59,8 @@ class LockSwipe {
                 val now = androidx.compose.runtime.withFrameNanos { it }
                 val step = (now - last) / 1_000_000f / LEAVE_FASTEST
                 last = now
-                val target = ((travel - LEAVE_FROM) / LEAVE_REACH).coerceIn(0f, 1f)
+                /* A pull past the snap drove the leave at full strength, so the first hour shot off the moment the finger moved on; the held pull moves it at PULL_EFFECT and the release finishes it at the leave's own pace. */
+                val target = if (isLeaving) 1f else ((travel - LEAVE_FROM) / LEAVE_REACH).coerceIn(0f, 1f) * PULL_EFFECT
                 gone = if (target > gone) minOf(target, gone + step) else maxOf(target, gone - step * LEAVE_RETURN)
                 if (gone == target && travel <= 0f) break
             }
@@ -121,6 +123,7 @@ class LockSwipe {
         chaseGone()
         if (isArmed && Island.isCovered) {
             thrown = velocity
+            isLeaving = true
             job = Island.scope.launch { animate(from, maxOf(from, LEAVE_FROM + LEAVE_REACH), animationSpec = tween(COMMIT_MILLISECONDS, easing = Curves.leave)) { value, _ -> travel = value } }
             Island.actions.unlock()
             return
@@ -145,6 +148,7 @@ class LockSwipe {
         bounceJob?.cancel()
         goneJob?.cancel()
         gone = 0f
+        isLeaving = false
         travel = 0f
         across = 0f
         bounce = 0f
@@ -168,6 +172,7 @@ class LockSwipe {
         const val LEAVE_FROM = THRESHOLD
         const val LEAVE_REACH = 200f
         const val LEAVE_FASTEST = 900f
+        const val PULL_EFFECT = 0.1f
         const val LEAVE_RETURN = 4f
         const val FOLLOW = 0.55f
         const val PAST_FOLLOW = 0.12f

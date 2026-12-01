@@ -1,4 +1,8 @@
-# 0.8.64
+# 0.8.65
+
+- **Lock screen:** the clock, date and weather leave with their snappy timing again. Pulling on past the snap moves them at a tenth of the strength, and letting go finishes the leave quickly with its staggers.
+
+## 0.8.64
 
 - **Lock screen:** the clock, date and weather no longer fade under the status bar; each character rises whole past the top of the screen. The leave starts slowly and gathers speed, so a short pull past the snap barely moves them.
 - **Lock clock into pill (experimental):** the date in the Clock pill types over into the time in place, and the seconds pop in after; the clock is no longer drawn a second time.

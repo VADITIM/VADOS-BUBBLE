@@ -228,10 +228,9 @@ private fun clockWave(time: Float, index: Int): Float = Curves.settle.transform(
 /* The date line rose as one block; it comes up character by character in a quick wave. */
 private fun lineWave(time: Float, index: Int): Float = Curves.settle.transform(((time * LINE_SPAN - index * CHAR_STAGGER) / CHAR_MILLIS).coerceIn(0f, 1f))
 
-/* The settle curve threw every character most of its way on the first stretch past the snap, so a short pull flung them; the leave starts slow and gathers speed. */
-private fun clockLeave(time: Float, order: Int): Float = Curves.powerTwoIn.transform(((time * LEAVE_SPAN - order * CLOCK_LEAVE_STAGGER) / LEAVE_CHAR_MILLIS).coerceIn(0f, 1f))
+private fun clockLeave(time: Float, order: Int): Float = Curves.settle.transform(((time * LEAVE_SPAN - order * CLOCK_LEAVE_STAGGER) / LEAVE_CHAR_MILLIS).coerceIn(0f, 1f))
 
-private fun leaveWave(time: Float, index: Int): Float = Curves.powerTwoIn.transform(((time * LEAVE_SPAN - index * LEAVE_STAGGER) / LEAVE_CHAR_MILLIS).coerceIn(0f, 1f))
+private fun leaveWave(time: Float, index: Int): Float = Curves.settle.transform(((time * LEAVE_SPAN - index * LEAVE_STAGGER) / LEAVE_CHAR_MILLIS).coerceIn(0f, 1f))
 
 private fun androidx.compose.ui.graphics.GraphicsLayerScope.waveIn(shown: Float) {
     alpha = shown

@@ -168,8 +168,9 @@ list) is read by the stage ahead of every element. `travel` is the finger's rise
   `drive x ROW_CLOSE` (8 dp) while the lower second moves away from the upper by `drive x SECONDS_OPEN`
   (10 dp). From the snap its figures rise to the very top of the screen (`leaveUp`: each travels its own
   resting top plus its height), left to right from the first hour to the last second (`clockLeave`, `CLOCK_LEAVE_STAGGER` 50 ms apart),
-  whole and unfaded until it is past the top edge (0.8.64; it faded under the status bar before), on `Curves.powerTwoIn`, slow
-  first and gathering speed, so a short pull past the snap barely starts it (0.8.64; `Curves.settle` flung it).
+  whole and unfaded until it is past the top edge (0.8.64; it faded under the status bar before). A held pull past the snap
+  drives the leave at `PULL_EFFECT` (10 %) of its strength, so it starts at the snap but only creeps; the release (a commit
+  or a flick) finishes it at `LEAVE_FASTEST` with its own staggers (`LockSwipe.isLeaving`). 0.8.64's slow-start curve was reverted.
 - **Date and weather:** stand until the snap, then leave left to right the same way, each character rising
   past the top edge the same way (`leaveWave`, `leaveUp`); pulled back under, they come back. Every clock, date and
   weather character carries a small black backdrop (a text shadow, `BACKDROP_ALPHA` 0.35, `BACKDROP_BLUR` 6 dp). The date rises
