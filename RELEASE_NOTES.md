@@ -1,4 +1,9 @@
-# 0.8.56
+# 0.8.57
+
+- **Lock notifications:** never lower than just above the Now pill, and no longer cut around it. Opening a card's actions grows the cards downward and closing them pulls the bottom back, without the view moving or the corners bending. A card held for the fingerprint over the Now pill takes taps again. On wake the cards rise from further down and pop in with a slight bounce.
+- **Lock screen:** the clock sits higher, with the date on the weather's line. Under the unlock pull the cards wrap the moving clock instead of where it stood.
+
+## 0.8.56
 
 - **Unlock swipe:** a swipe that starts on the fingerprint sensor also pulls the unlock, and the sensor still reads the finger. If the phone turns out to swallow touches this way, it switches itself off.
 

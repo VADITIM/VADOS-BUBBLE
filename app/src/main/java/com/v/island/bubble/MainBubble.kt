@@ -147,6 +147,10 @@ class MainBubble {
     private val scrollVelocity = androidx.compose.ui.input.pointer.util.VelocityTracker()
     private var flingJob: Job? = null
     var expandedGroup by mutableStateOf<String?>(null)
+    var isCoverHeld by mutableStateOf(false)
+        private set
+    private var coverTop = 0f
+    private var coverHoldJob: Job? = null
     var unfoldedApps by mutableStateOf(emptySet<String>())
     var arrival: String? = null
     var arrivalRound by mutableIntStateOf(0)
@@ -977,7 +981,9 @@ class MainBubble {
 
     fun fitNotifications() {
         val grownTop = appearance.grab + GROWN_PAD
-        val tall = floor()
+        /* Opening a lock card's actions grew the cards up off the Now pill and moved the whole view with every frame of the row's growth, and closing them dropped it back; while a card is open or settling the top stays and the cards grow down to lockFoot, and only up once they reach it. */
+        val isHeld = Island.isCovered && (isCoverHeld || expandedGroup != null)
+        val tall = if (isHeld) lockFoot() else floor()
         val below = if (Island.isCovered) 0f else CLEAR_GAP + CLEAR_SIZE + SYSTEM_FOOT + systemOffset()
         val list = if (notificationsList >= 0f) notificationsList else groups.sumOf { group -> rowHeight(group).toDouble() }.toFloat()
         val wanted = if (groups.isEmpty()) NOTIFICATIONS_EMPTY else list + 20f
@@ -985,7 +991,8 @@ class MainBubble {
         val height = min(full, wanted)
         val lowest = tall - height - below
         val highest = min(grownTop, lowest)
-        val top = (if (isNotificationsPulled) lowest else highest).roundToInt().toFloat()
+        val top = (if (isHeld) min(coverTop, lowest) else if (isNotificationsPulled) lowest else highest).roundToInt().toFloat()
+        if (Island.isCovered && !isHeld) coverTop = top
         notificationsHeight = height
         notificationsDrop = top - grownTop
         android.util.Log.d("IslandBubble", "probe fit list=$list wanted=$wanted full=$full height=$height top=$top tall=$tall below=$below scrollMax=${notificationsScroll.maxValue}")
@@ -1014,6 +1021,9 @@ class MainBubble {
 
     /* The lock screen's cards stood at the foot of the menu's box under the date, like the Notifications menu opened over the keyguard; they stand on their own, stacked up from the Now pill and moved by it. */
     private fun floor() = if (Island.isCovered) min(LOCK_FLOOR, Island.now.lockTop()) - LOCK_GAP else Island.screenHeight
+
+    /* The lock cards ran on down past the Now pill and were cut around it; nothing of them stands lower than LOCK_FOOT_GAP above it. */
+    fun lockFoot() = Island.now.lockTop() - LOCK_FOOT_GAP
 
     fun listCeiling() = if (Island.isCovered) LOCK_CEILING else NOTIFICATIONS_TOP
 
@@ -1563,7 +1573,17 @@ class MainBubble {
         Haptics.play(Haptic.Tap)
         isAtEnd = false
         expandedGroup = if (expandedGroup == group.id) null else group.id
-        if (expandedGroup == group.id) centreGroup(group.id)
+        if (!Island.isCovered) {
+            if (expandedGroup == group.id) centreGroup(group.id)
+            return
+        }
+        isCoverHeld = true
+        coverHoldJob?.cancel()
+        coverHoldJob = Island.scope.launch {
+            delay(ROW_RESIZE + COVER_HOLD_MARGIN)
+            isCoverHeld = false
+            if (expandedGroup == null && size == Size.Notifications) fitNotifications()
+        }
     }
 
     fun groupAction(group: NoticeGroup, action: Action) {
@@ -1718,6 +1738,8 @@ class MainBubble {
         /* Mirrors LockCover's sensor hole (30.87 mm up, 15 mm square, 416 ppi, 3 px a dp): on the lock cover the cards end over the fingerprint sensor. */
         const val LOCK_FLOOR = 566f
         const val LOCK_GAP = 10f
+        const val LOCK_FOOT_GAP = 18f
+        const val COVER_HOLD_MARGIN = 40L
         /* The cards were held under the date line and read as a box; they reach the top of the screen, fading as they rise, behind the clock. */
         const val LOCK_CEILING = 0f
         const val SYSTEM_ROW = 36f

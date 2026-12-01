@@ -162,7 +162,8 @@ fun NowView(now: NowBubble) {
                     CornerRadius(frame.corner * Island.density), style = Stroke(hairline),
                 )
             }
-            .pointerInput(now, skip) { followNow(now, skip, scope) },
+            /* The pill stands over the cards on the cover and took every touch on its box even while it ignored them, so a card held over it for the fingerprint could not be tapped; it only takes touches while it answers them. */
+            .then(if (isCovered && Island.lockFocus.isFocused) Modifier else Modifier.pointerInput(now, skip) { followNow(now, skip, scope) }),
     ) {
         /* Reading the growing size in composition recomposed the whole face every frame of an expand, which is what stuttered; the size is read at layout only. */
         Box(Modifier.layout { measurable, constraints ->

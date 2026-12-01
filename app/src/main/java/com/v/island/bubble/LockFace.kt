@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
@@ -52,6 +53,18 @@ import kotlin.math.roundToInt
 
 var lockClock by mutableStateOf(androidx.compose.ui.geometry.Rect.Zero)
     private set
+private var lockDigits by mutableStateOf(androidx.compose.ui.geometry.Size.Zero)
+
+fun lockClockDrawn(): androidx.compose.ui.geometry.Rect {
+    val clock = lockClock
+    if (clock.isEmpty) return clock
+    val swipe = Island.lockSwipe
+    val top = clock.top - swipe.faceRise(CLOCK_LIFT)
+    val scale = 1f - swipe.faceDrive * CLOCK_SHRINK + swipe.bounce * LockSwipe.BOUNCE_SCALE
+    val close = (swipe.faceDrive + swipe.bounce * ROW_BOUNCE) * ROW_CLOSE
+    val digitsTop = top + clock.height - lockDigits.height
+    return androidx.compose.ui.geometry.Rect(clock.left, top, maxOf(clock.right - lockDigits.width * (1f - scale), clock.left), digitsTop + (lockDigits.height - close) * scale)
+}
 
 @Composable
 fun LockFace() {
@@ -154,7 +167,8 @@ fun LockFace() {
     val timeCell = remember(measurer) { digitCell(measurer, timeStyle) }
     val digitCell = remember(measurer) { digitCell(measurer, digitStyle) }
     Column(
-        Modifier.offset(x = CLOCK_LEFT.dp, y = CLOCK_TOP.dp)
+        /* The date stood on a line of its own under the weather; it shares the weather's line and the clock moves up with it. */
+        Modifier.offset(x = CLOCK_LEFT.dp, y = (appearance.grab + appearance.compactHeight + LINE_GAP).dp)
             .onGloballyPositioned { at ->
                 val bounds = at.boundsInRoot()
                 lockClock = androidx.compose.ui.geometry.Rect(bounds.left / Island.density, bounds.top / Island.density, bounds.right / Island.density, bounds.bottom / Island.density)
@@ -163,7 +177,7 @@ fun LockFace() {
             .graphicsLayer { translationY = -swipe.faceRise(CLOCK_LIFT) * density },
     ) {
         WaveText(date, style, 0, time, gone, Modifier.padding(start = DATE_INSET.dp, bottom = DATE_GAP.dp))
-        Row(Modifier.graphicsLayer { clockPulled() }, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.onSizeChanged { lockDigits = androidx.compose.ui.geometry.Size(it.width / Island.density, it.height / Island.density) }.graphicsLayer { clockPulled() }, verticalAlignment = Alignment.CenterVertically) {
             val clockTime = { clock.value }
             Column {
                 DigitRow(hours, timeStyle, timeCell, 0, clockTime, gone, Modifier.graphicsLayer { rowPulled(0, ROW_CLOSE) })
@@ -283,7 +297,6 @@ private fun Modifier.rise(shown: Float): Modifier = this
         translationY = RISE * (1f - shown) * density
     }
 
-private const val CLOCK_TOP = 78f
 private const val CLOCK_LEFT = 24f
 private const val CLOCK_SIZE = 5.6f
 private const val CLOCK_LINE = 0.8f
