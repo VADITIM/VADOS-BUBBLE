@@ -1333,11 +1333,6 @@ private fun Level(
     var isHolding by remember { mutableStateOf(false) }
     val scale = animateFloatAsState(if (isDragging) 1.03f else 1f, tween(200, easing = Curves.split), label = "levelScale")
     val ground = if (isHolding || isHeld) Color.Black else Island.appearance.pillFill
-    val glyph = when (name) {
-        "brightness" -> Glyphs.levelBrightness
-        "volume" -> Glyphs.levelVolume
-        else -> Glyphs.levelCallVolume
-    }
     Box(
         Modifier
             .layout { measurable, _ ->
@@ -1408,14 +1403,83 @@ private fun Level(
             val fill = size.height * share / 100f
             drawRect(accent, topLeft = Offset(0f, size.height - fill), size = size.copy(height = fill))
         })
-        GlyphIcon(glyph, if (share > 0f) Palette.textBright else Palette.textMuted, Modifier.align(Alignment.TopCenter).padding(top = 14.dp).size(24.dp))
+        LevelGlyph(name, share, if (share > 0f) Palette.textBright else Palette.textMuted, Modifier.align(Alignment.TopCenter).padding(top = 14.dp).size(24.dp))
         Box(
             Modifier.matchParentSize().drawWithContent {
                 val fill = size.height * share / 100f
                 clipRect(top = size.height - fill) { this@drawWithContent.drawContent() }
             },
         ) {
-            GlyphIcon(glyph, Color.Black, Modifier.align(Alignment.TopCenter).padding(top = 14.dp).size(24.dp))
+            LevelGlyph(name, share, Color.Black, Modifier.align(Alignment.TopCenter).padding(top = 14.dp).size(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun LevelGlyph(name: String, share: Float, color: Color, modifier: Modifier) {
+    when (name) {
+        "brightness" -> SunGlyph(share, color, modifier)
+        "volume" -> SpeakerGlyph(share, color, modifier)
+        else -> GlyphIcon(Glyphs.levelCallVolume, color, modifier)
+    }
+}
+
+@Composable
+private fun SunGlyph(share: Float, color: Color, modifier: Modifier) {
+    val level = animateFloatAsState(share / 100f, tween(LEVEL_GLYPH_TRAVEL, easing = Curves.split), label = "sun").value
+    Canvas(modifier) {
+        val unit = size.width / 24f
+        val centre = Offset(size.width / 2f, size.height / 2f)
+        drawCircle(color, 4f * unit, centre, style = Stroke(2f * unit))
+        rotate(level * 180f, centre) {
+            val inner = 6.8f * unit
+            val outer = (8.6f + 2.6f * level) * unit
+            val width = (1.4f + 1.4f * level) * unit
+            for (ray in 0 until 8) {
+                val angle = ray * PI.toFloat() / 4f
+                val x = kotlin.math.cos(angle)
+                val y = kotlin.math.sin(angle)
+                drawLine(color, centre + Offset(x * inner, y * inner), centre + Offset(x * outer, y * outer), width, androidx.compose.ui.graphics.StrokeCap.Round)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpeakerGlyph(share: Float, color: Color, modifier: Modifier) {
+    val waves = when {
+        share <= 0f -> 0
+        share < 34f -> 1
+        share < 67f -> 2
+        else -> 3
+    }
+    val shown = List(3) { wave ->
+        animateFloatAsState(if (wave < waves) 1f else 0f, tween(LEVEL_GLYPH_TRAVEL, delayMillis = if (wave < waves) wave * 40 else (2 - wave) * 40, easing = Curves.split), label = "wave$wave").value
+    }
+    val mute = animateFloatAsState(if (waves == 0) 1f else 0f, tween(LEVEL_GLYPH_TRAVEL, easing = Curves.split), label = "mute").value
+    val body = remember { androidx.compose.ui.graphics.vector.PathParser().parsePathString("M10 4.5 5.8 8.3H3v7.4h2.8l4.2 3.8z").toPath() }
+    Canvas(modifier) {
+        val unit = size.width / 24f
+        scale(unit, unit, Offset.Zero) { drawPath(body, color) }
+        val centre = Offset(9f * unit, 12f * unit)
+        shown.forEachIndexed { wave, amount ->
+            if (amount <= 0f) return@forEachIndexed
+            val radius = (3.6f + wave * 3.4f) * unit
+            val sweep = 84f * amount
+            drawArc(
+                color.copy(alpha = color.alpha * amount),
+                -sweep / 2f, sweep, false,
+                topLeft = centre - Offset(radius, radius),
+                size = androidx.compose.ui.geometry.Size(radius * 2f, radius * 2f),
+                style = Stroke(2f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+            )
+        }
+        if (mute > 0f) {
+            val cross = Offset(17.6f * unit, 12f * unit)
+            val reach = 3.4f * unit * mute
+            val width = 2f * unit
+            drawLine(color, cross - Offset(reach, reach), cross + Offset(reach, reach), width, androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(color, cross + Offset(reach, -reach), cross + Offset(-reach, reach), width, androidx.compose.ui.graphics.StrokeCap.Round)
         }
     }
 }
@@ -1672,6 +1736,7 @@ private const val TRANSFER_TALL = 50f
 private const val SIDE_WIDE = 150f
 private const val GRID_TALL = 233f
 private const val GRID_RISE = 64f
+private const val LEVEL_GLYPH_TRAVEL = 320
 private const val CONNECTION_FADE = 26f
 private const val GRID_ICON = 60f
 private const val GRID_COLUMN = 80f

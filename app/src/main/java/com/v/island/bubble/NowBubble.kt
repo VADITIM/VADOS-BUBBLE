@@ -178,7 +178,7 @@ class NowBubble {
         if (!covered && !isInPanel && phase != NowPhase.Idle) {
             isHomeHeld = true
             flown = leaving
-            leave(null)
+            leave(null, Island.lockSwipe.takeNow())
             return
         }
         if (!covered && !isInPanel) isLockOpen = false
@@ -390,7 +390,7 @@ class NowBubble {
         areLabelsShown = true
     }
 
-    private fun leave(thrown: Offset?) {
+    private fun leave(thrown: Offset?, wound: NowWound? = null) {
         val from = restAnchor()
         val home = home()
         val to = home.centre
@@ -401,6 +401,10 @@ class NowBubble {
         isPressing = false
         isScrubbing = false
         isMelting = false
+        if (wound != null) {
+            place(wound.draw)
+            poseScale = wound.scale
+        }
         val entering = { at: Offset, scale: Float ->
             val centre = from + at
             val half = BALL * scale / 2f
@@ -409,22 +413,26 @@ class NowBubble {
                 meltJob = Island.scope.launch(AndroidUiDispatcher.Main) { melt() }
             }
         }
+        val away = wound?.draw ?: (offset * (-WIND_BACK / reach))
+        val squeeze = wound?.scale ?: WIND_SQUEEZE
+        val aim = wound?.thrown ?: thrown
+        val power = wound?.thrown?.let { ((it.getDistance() - Sling.THROW_SPEED.first) / (Sling.THROW_SPEED.second - Sling.THROW_SPEED.first)).coerceIn(0f, 1f) } ?: 0f
+        val pull = if (wound == null) PULL_IN else (Sling.THROW_MILLISECONDS.first + (Sling.THROW_MILLISECONDS.second - Sling.THROW_MILLISECONDS.first) * power).toInt()
         launchFlight {
             /* A swiped close flew the sling's throw path, which runs nearly straight at Main; every leave now rolls up, winds back and is pulled home along a curve, bowed the way the swipe went. */
             run {
-                val away = offset * (-WIND_BACK / reach)
-                val bend = bendOf(offset, thrown, LEAVE_BEND)
+                val bend = bendOf(offset, aim, LEAVE_BEND)
                 coroutineScope {
                     launch { dropReadings(ROLL_UP) }
                     launch { run(ROLL_UP, Sling.SHOT_EASE) { ballShare = it } }
-                    run(WIND_UP, Sling.DRAW_EASE) {
+                    if (wound == null) run(WIND_UP, Sling.DRAW_EASE) {
                         place(away * it)
                         poseScale = 1f - (1f - WIND_SQUEEZE) * it
                     }
-                    run(PULL_IN, PULL_EASE) {
+                    run(pull, PULL_EASE) {
                         val point = curveAt(away, away + (offset - away) * 0.5f + bend, offset, it) + drift(from, to) * it
                         place(point)
-                        poseScale = WIND_SQUEEZE + (drop - WIND_SQUEEZE) * it
+                        poseScale = squeeze + (drop - squeeze) * it
                         entering(point, poseScale)
                     }
                 }

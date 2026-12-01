@@ -83,11 +83,9 @@ fun NowView(now: NowBubble) {
     val radius = animateFloatAsState(now.restRadius, if (isStanding) tween(NowBubble.GROW) else snap<Float>(), label = "nowRadius")
     val bottom = animateFloatAsState(now.restBottom, if (isStanding) tween(NowBubble.GROW, easing = Curves.grow) else snap<Float>(), label = "nowBottom")
     val press = animateFloatAsState(if (now.isPressing) 1.03f else 1f, tween(320, easing = Curves.split), label = "nowPress")
-    /* The unlock swipe lifts the pill off its rest; once the cover goes the pill flies home from its rest, so the lift eases out under the flight instead of snapping it down. */
+    /* The unlock swipe lifted and faded the pill with the clock, so it read as leaving rather than as a sling being drawn; the pull draws it back and the flight home takes it over from there. */
     val swipe = Island.lockSwipe
-    val lockRise = animateFloatAsState(if (isCovered) swipe.rise(1f) else 0f, if (isCovered) snap() else tween(LOCK_SETTLE, easing = Curves.grow), label = "nowLockRise")
-    val lockScale = animateFloatAsState(if (isCovered) swipe.scale else 1f, if (isCovered) snap() else tween(LOCK_SETTLE, easing = Curves.grow), label = "nowLockScale")
-    val lockFade = animateFloatAsState(if (isCovered) swipe.fade * (1f - Island.lockFocus.progress.coerceIn(0f, 1f)) else 1f, if (isCovered) snap() else tween(LOCK_SETTLE, easing = Curves.grow), label = "nowLockFade")
+    val lockFade = animateFloatAsState(if (isCovered) 1f - Island.lockFocus.progress.coerceIn(0f, 1f) else 1f, if (isCovered) snap() else tween(LOCK_SETTLE, easing = Curves.grow), label = "nowLockFade")
 
     val isTouchable = (now.phase == NowPhase.Rest || now.phase == NowPhase.Arriving) && (Island.media != null || now.hasTabs) && !(isCovered && Island.lockFocus.isFocused)
     SideEffect {
@@ -104,11 +102,12 @@ fun NowView(now: NowBubble) {
         val wide = width.value
         val tall = height.value
         val share = now.ballShare
-        val scale = now.poseScale * press.value * lockScale.value
+        val scale = now.poseScale * press.value * swipe.nowScale
+        val draw = swipe.nowDraw
         val anchor = now.anchor
         val half = NowBubble.BALL / 2f
-        val anchorX = Island.screenWidth / 2f + now.restShift - wide / 2f + anchor.x + now.poseX
-        val anchorY = bottom.value - tall + anchor.y + now.poseY - lockRise.value
+        val anchorX = Island.screenWidth / 2f + now.restShift - wide / 2f + anchor.x + now.poseX + draw.x
+        val anchorY = bottom.value - tall + anchor.y + now.poseY + draw.y
         val left = -anchor.x + (anchor.x - half) * share
         val top = -anchor.y + (anchor.y - half) * share
         val right = wide - anchor.x + (half - wide + anchor.x) * share

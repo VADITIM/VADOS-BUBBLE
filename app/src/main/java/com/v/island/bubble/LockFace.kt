@@ -108,33 +108,30 @@ fun LockFace() {
     val now = rememberNow(1000)
     val appearance = Island.appearance
     val weather = Island.dashboard.weather
-    Row(
+    val swipe = Island.lockSwipe
+    val style = type(LINE_SIZE, Palette.textBright, Faces.mono, lineHeight = 1f)
+    val time = { line.value }
+    val gone = { swipe.drive / (1f + LockSwipe.PAST_DRIVE) }
+    if (weather != null) Row(
         Modifier.fillMaxWidth()
             .offset(y = (appearance.grab + appearance.compactHeight + LINE_GAP).dp)
-            .lockLifted(LINE_LIFT)
             .rise(1f - focus),
         horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val date = SimpleDateFormat("EEE d. MMM", Locale.getDefault()).format(Date(now))
-        val style = type(LINE_SIZE, Palette.textBright, Faces.mono, lineHeight = 1f)
-        val time = { line.value }
-        WaveText(date, style, 0, time)
-        if (weather != null) {
-            WaveText("·", style, date.length, time)
-            GlyphIcon(
-                when (weather.sky) {
-                    "clear" -> Glyphs.weatherClear
-                    "rain" -> Glyphs.weatherRain
-                    else -> Glyphs.weatherCloud
-                },
-                Palette.textBright,
-                Modifier.size(15.dp).graphicsLayer { waveIn(lineWave(time(), date.length + 1)) },
-            )
-            WaveText(if (weather.condition.isEmpty()) "${weather.celsius.roundToInt()}°" else "${weather.celsius.roundToInt()}° ${weather.condition}", style, date.length + 2, time)
-        }
+        GlyphIcon(
+            when (weather.sky) {
+                "clear" -> Glyphs.weatherClear
+                "rain" -> Glyphs.weatherRain
+                else -> Glyphs.weatherCloud
+            },
+            Palette.textBright,
+            Modifier.size(15.dp).graphicsLayer { waveIn(lineWave(time(), 0) * (1f - leaveWave(gone(), 0))) },
+        )
+        WaveText(if (weather.condition.isEmpty()) "${weather.celsius.roundToInt()}°" else "${weather.celsius.roundToInt()}° ${weather.condition}", style, 1, time, gone)
     }
     val moment = Date(now)
+    val date = SimpleDateFormat("EEE d. MMM", Locale.getDefault()).format(moment)
     val hours = SimpleDateFormat("HH", Locale.getDefault()).format(moment)
     val minutes = SimpleDateFormat("mm", Locale.getDefault()).format(moment)
     val seconds = SimpleDateFormat("ss", Locale.getDefault()).format(moment)
@@ -143,34 +140,51 @@ fun LockFace() {
     val measurer = rememberTextMeasurer()
     val timeCell = remember(measurer) { digitCell(measurer, timeStyle) }
     val digitCell = remember(measurer) { digitCell(measurer, digitStyle) }
-    Row(
+    Column(
         Modifier.offset(x = CLOCK_LEFT.dp, y = CLOCK_TOP.dp)
             .onGloballyPositioned { at ->
                 val bounds = at.boundsInRoot()
                 lockClock = androidx.compose.ui.geometry.Rect(bounds.left / Island.density, bounds.top / Island.density, bounds.right / Island.density, bounds.bottom / Island.density)
             }
-            .lockLifted(CLOCK_LIFT)
             .rise(1f - focus),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        val time = { clock.value }
-        Column {
-            DigitRow(hours, timeStyle, timeCell, 0, time)
-            DigitRow(minutes, timeStyle, timeCell, 2, time)
-        }
-        Column(Modifier.padding(start = SECONDS_GAP.dp)) {
-            DigitRow(seconds.substring(0, 1), digitStyle, digitCell, 4, time)
-            DigitRow(seconds.substring(1, 2), digitStyle, digitCell, 5, time)
+        WaveText(date, style, 0, time, gone, Modifier.padding(start = DATE_INSET.dp, bottom = DATE_GAP.dp))
+        Row(Modifier.graphicsLayer { clockPulled() }, verticalAlignment = Alignment.CenterVertically) {
+            val clockTime = { clock.value }
+            Column {
+                DigitRow(hours, timeStyle, timeCell, 0, clockTime, Modifier.graphicsLayer { rowPulled(0) })
+                DigitRow(minutes, timeStyle, timeCell, 2, clockTime, Modifier.graphicsLayer { rowPulled(1) })
+            }
+            Column(Modifier.padding(start = SECONDS_GAP.dp)) {
+                DigitRow(seconds.substring(0, 1), digitStyle, digitCell, 4, clockTime, Modifier.graphicsLayer { rowPulled(0) })
+                DigitRow(seconds.substring(1, 2), digitStyle, digitCell, 5, clockTime, Modifier.graphicsLayer { rowPulled(1) })
+            }
         }
     }
+}
+
+/* The clock lifted and dimmed as one block under the unlock pull; it shrinks toward its corner and rises, its rows close up on the ones above them until the snap, and only a pull past the snap fades it. */
+private fun androidx.compose.ui.graphics.GraphicsLayerScope.clockPulled() {
+    val swipe = Island.lockSwipe
+    val scale = 1f - swipe.drive * CLOCK_SHRINK + swipe.bounce * LockSwipe.BOUNCE_SCALE
+    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
+    scaleX = scale
+    scaleY = scale
+    translationY = -swipe.rise(CLOCK_LIFT) * density
+    alpha = swipe.fade
+}
+
+private fun androidx.compose.ui.graphics.GraphicsLayerScope.rowPulled(row: Int) {
+    val swipe = Island.lockSwipe
+    translationY = -row * (swipe.drive * ROW_CLOSE + swipe.bounce * ROW_BOUNCE) * density
 }
 
 /* Turnaround's figures are proportional, so an hour of ones stood half as wide as the minutes under it and the seconds sat off its edge; every figure takes the widest figure's cell. */
 private fun digitCell(measurer: TextMeasurer, style: TextStyle): Int = ('0'..'9').maxOf { measurer.measure(it.toString(), style).size.width }
 
 @Composable
-private fun DigitRow(text: String, style: TextStyle, cell: Int, first: Int, time: () -> Float) {
-    Row {
+private fun DigitRow(text: String, style: TextStyle, cell: Int, first: Int, time: () -> Float, modifier: Modifier) {
+    Row(modifier) {
         text.forEachIndexed { index, character -> key(index) { Digit(character, style, cell, (LAST_DIGIT - first - index) * CARRY_STAGGER) { clockWave(time(), first + index) } } }
     }
 }
@@ -181,16 +195,18 @@ private fun clockWave(time: Float, index: Int): Float = Curves.settle.transform(
 /* The date line rose as one block; it comes up character by character in a quick wave. */
 private fun lineWave(time: Float, index: Int): Float = Curves.settle.transform(((time * LINE_SPAN - index * CHAR_STAGGER) / CHAR_MILLIS).coerceIn(0f, 1f))
 
+private fun leaveWave(time: Float, index: Int): Float = Curves.settle.transform(((time * LEAVE_SPAN - index * LEAVE_STAGGER) / LEAVE_CHAR_MILLIS).coerceIn(0f, 1f))
+
 private fun androidx.compose.ui.graphics.GraphicsLayerScope.waveIn(shown: Float) {
     alpha = shown
     translationY = CHAR_RISE * (1f - shown) * density
 }
 
 @Composable
-private fun WaveText(text: String, style: TextStyle, first: Int, time: () -> Float) {
-    Row {
+private fun WaveText(text: String, style: TextStyle, first: Int, time: () -> Float, gone: () -> Float, modifier: Modifier = Modifier) {
+    Row(modifier) {
         text.forEachIndexed { index, character ->
-            BasicText(character.toString(), Modifier.graphicsLayer { waveIn(lineWave(time(), first + index)) }, style = style)
+            BasicText(character.toString(), Modifier.graphicsLayer { waveIn(lineWave(time(), first + index) * (1f - leaveWave(gone(), index))) }, style = style)
         }
     }
 }
@@ -235,12 +251,20 @@ private fun Modifier.rise(shown: Float): Modifier = this
         translationY = RISE * (1f - shown) * density
     }
 
-private const val CLOCK_TOP = 66f
+private const val CLOCK_TOP = 78f
 private const val CLOCK_LEFT = 24f
-private const val CLOCK_SIZE = 4.6f
-private const val CLOCK_LINE = 0.92f
+private const val CLOCK_SIZE = 5.6f
+private const val CLOCK_LINE = 0.8f
 private const val SECONDS_SHARE = 0.4f
-private const val SECONDS_LINE = 0.9f
+private const val SECONDS_LINE = 0.76f
+private const val DATE_INSET = 4f
+private const val DATE_GAP = 2f
+private const val CLOCK_SHRINK = 0.22f
+private const val ROW_CLOSE = 14f
+private const val ROW_BOUNCE = 6f
+private const val LEAVE_STAGGER = 18L
+private const val LEAVE_CHAR_MILLIS = 300L
+private const val LEAVE_SPAN = 20 * LEAVE_STAGGER + LEAVE_CHAR_MILLIS
 private const val SECONDS_GAP = 10f
 private const val LAST_DIGIT = 5
 private const val CARRY_STAGGER = 50L
@@ -271,4 +295,3 @@ private const val MENU_ATTEMPTS = 10
 /* The elements leave from where the unlock swipe lifted them, so the lift stands until they are gone and is cleared before the menu can be opened again off the bar. */
 private const val LIFT_HELD = 600L
 private const val CLOCK_LIFT = 0.6f
-private const val LINE_LIFT = 0.8f

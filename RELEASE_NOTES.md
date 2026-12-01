@@ -1,4 +1,11 @@
-# 0.8.47
+# 0.8.48
+
+- **Lock screen clock:** bigger, with the hours, minutes and seconds closer together. The date moved above the time; the weather stays centred at the top.
+- **Unlock:** swipe up from anywhere off the cards again, not only from the bottom edge.
+- **Unlock swipe:** the clock shrinks, rises and its rows close up until the snap, then fades as you keep pulling. The date and weather leave character by character from left to right. The Now pill is drawn back like a slingshot as you pull; let go early and it snaps back past its place and settles, let go past the snap and it shoots home along the way you threw.
+- **Lock screen cards:** pass over the clock instead of under it.
+
+## 0.8.47
 
 - **Lock screen Now pill:** on wake it pops in where it stands as a circle, unrolls to its width, and its contents snap in near the end. It no longer flies out of Main.
 - **Dashboard on the lock screen:** opening or closing it moves the Now pill to its new place instead of flying it out of Main again.
