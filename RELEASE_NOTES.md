@@ -1,4 +1,9 @@
-# 0.8.60
+# 0.8.61
+
+- **Media Now pill:** on the lock screen its artwork no longer shows on the still unopened circle; it appears as the pill opens. Under the unlock pull the artwork stays visible, centred on the folding pill, instead of vanishing. The small pill carries a small song timeline wave along its bottom edge.
+- **Skipping:** swiping the player right goes to the previous song and left to the next.
+
+## 0.8.60
 
 - **Lock clock into pill (experimental, Settings → Clock):** on the lock screen the Clock pill shows the date. The unlock pull carries the lock clock into the pill, shrinking it as the date gives way, and the snap pops it in as the pill's own time.
 
