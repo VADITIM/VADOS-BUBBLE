@@ -207,9 +207,9 @@ class LockCover(
         private const val EDGE_STRIP_DP = 18f
         private const val AWAKE_MILLIS = 10_000L
         private const val FADE_MILLIS = 260L
-        private const val FADE_IN_MILLIS = 360L
-        private const val ZOOM_OUT_MILLIS = 620L
-        private const val REVEAL_ZOOM = 1.08f
+        private const val FADE_IN_MILLIS = 560L
+        private const val ZOOM_OUT_MILLIS = 860L
+        private const val REVEAL_ZOOM = 1.16f
         /* Measured on the phone: /sys/class/fingerprint/fingerprint/position reads 30.87 mm from the bottom edge, centred, a 14.8 mm active square; the panel is 416 ppi. Mirrored in MainBubble.LOCK_FLOOR. */
         private const val SENSOR_FROM_BOTTOM_MM = 30.87f
         private const val SENSOR_SIDE_MM = 15f

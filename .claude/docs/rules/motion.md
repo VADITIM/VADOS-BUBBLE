@@ -343,7 +343,7 @@ They read as one material because they land the same way. A bubble growing on `-
 
 ## The lock wallpaper fades in while it zooms out
 
-The cover's wallpaper enters from black on every wake: a quick fade (360 ms) under a longer zoom out from 1.08 (620 ms, sharp ease-out), so the picture is already whole while it is still settling back to its size, which is what makes the enter read as a move rather than a dimmer. The zoom is a `scale` on the `ImageView`, which is the effect itself and not a faked size: the window clips it and nothing is laid out against it. 0.8.52 revealed it with a feathered ellipse growing from the thumb; the user asked for a faster, more dramatic enter instead.
+The cover's wallpaper enters from black on every wake: a fade (560 ms) under a longer zoom out from 1.16 (860 ms, sharp ease-out), so the picture is already whole while it is still settling back to its size, which is what makes the enter read as a move rather than a dimmer. The zoom is a `scale` on the `ImageView`, which is the effect itself and not a faked size: the window clips it and nothing is laid out against it. 0.8.52 revealed it with a feathered ellipse growing from the thumb; the user asked for a faster, more dramatic enter instead.
 
 ## Room and the hole
 

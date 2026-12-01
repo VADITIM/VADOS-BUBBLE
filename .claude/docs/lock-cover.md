@@ -56,8 +56,8 @@ the OS lock screen as it is, for the times the sensor fails.
   changes the wallpaper per wake.
 - A video or motion lock wallpaper cannot be matched; the cover shows its still frame.
 - **It is revealed from black, never simply there.** The window's own background is black; the
-  `ImageView` fades in over `FADE_IN_MILLIS` (360) while it zooms out from `REVEAL_ZOOM` (1.08) to its
-  size over `ZOOM_OUT_MILLIS` (620, a sharp ease-out), so the zoom is still settling after the fade is done.
+  `ImageView` fades in over `FADE_IN_MILLIS` (560) while it zooms out from `REVEAL_ZOOM` (1.16) to its
+  size over `ZOOM_OUT_MILLIS` (860, a sharp ease-out), so the zoom is still settling after the fade is done.
   A screen-off puts it back at nothing and zoomed (`LockCover.onScreen`), so the first lit frame is black
   and every wake reveals; a cover laid while the screen is already on (the always-on alert lifting, an
   occluding call ending) reveals at once. 0.8.52's feathered ellipse growing from the thumb was replaced.
