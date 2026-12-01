@@ -1,4 +1,8 @@
-# 0.8.52
+# 0.8.53
+
+- **Lock screen wallpaper:** fades in quickly from black on every wake, starting slightly zoomed in and zooming out as it appears. Replaces 0.8.52's growing ellipse.
+
+## 0.8.52
 
 - **Lock screen wallpaper:** fades in from black on every wake, as a soft-edged ellipse growing from low in the middle of the screen until it covers it all.
 

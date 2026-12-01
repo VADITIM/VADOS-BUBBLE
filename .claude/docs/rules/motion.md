@@ -341,9 +341,9 @@ They read as one material because they land the same way. A bubble growing on `-
 
 `--ease-grow` is not a worse curve, and this is not a licence to raise it: a module that overshoots as hard as a bubble reads as a control that is not sure where it goes. The two curves are a difference of kind, not of amount.
 
-## The lock wallpaper is uncovered, not faded
+## The lock wallpaper fades in while it zooms out
 
-The cover's wallpaper enters by a mask rather than an alpha: a whole-screen fade lifts every pixel at once and reads as a dimmer being turned up, while an ellipse growing from where the thumb rests reads as the screen being opened from that point. The ellipse has the screen's own proportions so it reaches every edge together, its feathered edge (40 dp, a gradient rather than a blur, since the edge moves every frame) keeps the wavefront soft, and the curve is ease-in-out over 760 ms, so the point opens gently and the last corners settle rather than snap. The mask is dropped once it covers the screen, so the resting cover costs no layer.
+The cover's wallpaper enters from black on every wake: a quick fade (360 ms) under a longer zoom out from 1.08 (620 ms, sharp ease-out), so the picture is already whole while it is still settling back to its size, which is what makes the enter read as a move rather than a dimmer. The zoom is a `scale` on the `ImageView`, which is the effect itself and not a faked size: the window clips it and nothing is laid out against it. 0.8.52 revealed it with a feathered ellipse growing from the thumb; the user asked for a faster, more dramatic enter instead.
 
 ## Room and the hole
 
