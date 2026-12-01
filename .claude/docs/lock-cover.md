@@ -1,7 +1,7 @@
 # The lock cover
 
 Design for replacing One UI's lock screen with our own, without replacing the keyguard. Everything below
-is built as of 0.8.30 (`LockCover.kt`, `bubble/LockFace.kt`) and unverified on the phone; Phase L in
+is built as of 0.8.31 (`LockCover.kt`, `bubble/LockFace.kt`) and unverified on the phone; Phase L in
 `roadmap.md` tracks it. When an item lands, the built part moves into
 `rules/states.md` (Lock screen) and this file keeps only what is still planned.
 
@@ -91,7 +91,7 @@ Layout on the 360x780 dp screen, top to bottom:
 | Element | Where | Reads from |
 |---|---|---|
 | Date and weather | One centred line at the very top, `LINE_GAP` under Main at the punch hole: `Mo. 30. Nov · 4° Bewölkt` with the condition glyph | `WeatherWatch` |
-| Clock | Top-left (`CLOCK_LEFT` 24, `CLOCK_TOP` 112): hours over minutes, large, with the seconds stacked top to bottom on their right between the two rows, as the Clock pill wears them; every character that changes slides up and fades out while the new one slides in from below (`TickText`) | system time |
+| Clock | Top-left (`CLOCK_LEFT` 24, `CLOCK_TOP` 112): hours over minutes, large, in Turnaround (`Faces.turnaround`, not the Clock pill's font setting), with the seconds stacked top to bottom on their right between the two rows, as the Clock pill wears them; every character that changes slides up and fades out while the new one slides in from below (`TickText`) | system time |
 | Notifications | Stacked up from `LOCK_FLOOR - LOCK_GAP` (556, just over the sensor) to the top of the screen (`LOCK_CEILING` 0), drawn under the clock and date, fading as they rise: whole below `LOCK_FADE_CLEAR` (430), gone at `LOCK_FADE_GONE` (40); scrolled past the floor they fade out over `LOCK_FOOT_FADE` (48) below it. On the cover each card is a white 10% frost with a 12% hairline (`LOCK_FILL`, `LOCK_EDGE`) and folds a long body away at `LOCK_ROW_CEILING` (112) | the shade the Notifications menu reads |
 | Now bubble | Where the Dashboard stands it (`Dashboard.compactNowBottom` / `openNowBottom`, plus the Now layout shift), under the cards; an open pill that reaches above the floor lifts the cards with it | already built |
 

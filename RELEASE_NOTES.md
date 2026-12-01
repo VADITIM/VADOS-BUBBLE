@@ -1,4 +1,9 @@
-# 0.8.30
+# 0.8.31
+
+- **Lock screen clock:** set in Turnaround.
+- **Dashboard sliders:** a light tick when brightness or volume reaches its lowest or highest point.
+
+## 0.8.30
 
 - **Lock screen clock:** hours above minutes, with the seconds stacked on the right between them.
 - **Lock screen notifications:** lighter frosted cards with a fine edge instead of black slabs, and long messages fold away sooner. Cards scrolled down past the sensor fade out the way they fade toward the top.

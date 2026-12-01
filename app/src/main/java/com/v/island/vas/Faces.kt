@@ -10,6 +10,7 @@ object Faces {
     val wosker = FontFamily(Font(R.font.wosker))
     val striker = FontFamily(Font(R.font.striker))
     val tanker = FontFamily(Font(R.font.tanker))
+    val turnaround = FontFamily(Font(R.font.turnaround))
     val clashMedium = FontFamily(Font(R.font.clash_medium))
 
     /* Mirrors FONT_STACKS in panel.html: the index a font preference holds has to mean the same face on both sides. */

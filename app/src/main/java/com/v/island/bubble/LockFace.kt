@@ -29,7 +29,6 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.v.island.vas.Curves
 import com.v.island.vas.Faces
@@ -127,8 +126,8 @@ fun LockFace() {
     val hours = SimpleDateFormat("HH", Locale.getDefault()).format(moment)
     val minutes = SimpleDateFormat("mm", Locale.getDefault()).format(moment)
     val seconds = SimpleDateFormat("ss", Locale.getDefault()).format(moment)
-    val timeStyle = type(CLOCK_SIZE, Color.White, appearance.clockFont, weight = FontWeight.Medium, lineHeight = CLOCK_LINE)
-    val digitStyle = type(CLOCK_SIZE * SECONDS_SHARE, Color.White, appearance.clockFont, weight = FontWeight.Medium, lineHeight = SECONDS_LINE)
+    val timeStyle = type(CLOCK_SIZE, Color.White, Faces.turnaround, lineHeight = CLOCK_LINE)
+    val digitStyle = type(CLOCK_SIZE * SECONDS_SHARE, Color.White, Faces.turnaround, lineHeight = SECONDS_LINE)
     Row(
         Modifier.offset(x = CLOCK_LEFT.dp, y = CLOCK_TOP.dp).lockLifted(CLOCK_LIFT).rise(clock.value),
         verticalAlignment = Alignment.CenterVertically,

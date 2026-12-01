@@ -1366,6 +1366,7 @@ private fun Level(
                     val from = down.position.y + top() * density
                     val start = dashboard.levelShare(name)
                     var sent = Dashboard.valueAt(name, start).roundToInt()
+                    var isAtEnd = start <= 0f || start >= 100f
                     var isDraggingNow = false
                     val solo = Island.scope.launch {
                         delay(Dashboard.SOLO_HOLD)
@@ -1385,6 +1386,9 @@ private fun Level(
                         change.consume()
                         val position = (start + travelled / tall * 100f).coerceIn(0f, 100f)
                         dashboard.dragLevel(name, position)
+                        val isAtEndNow = position <= 0f || position >= 100f
+                        if (isAtEndNow && !isAtEnd) Haptics.play(Haptic.Release)
+                        isAtEnd = isAtEndNow
                         val value = Dashboard.valueAt(name, position).roundToInt()
                         if (abs(value - sent) < LEVEL_STEP && value != 0 && value != 100) continue
                         sent = value
