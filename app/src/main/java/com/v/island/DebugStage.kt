@@ -133,7 +133,7 @@ object DebugStage {
 
     private fun addMod() {
         when {
-            Island.media == null -> BubbleService.deliverMedia(media(isPlaying = true))
+            !Island.isMediaOnMain -> BubbleService.deliverMedia(media(isPlaying = true))
             Island.timer == null -> BubbleService.deliverTimer(timer(isPaused = false))
             Island.call == null -> BubbleService.deliverCall(call())
             Island.recording == null -> BubbleService.deliverNowMods(JSONObject().put("recording", recording()).put("transfer", JSONObject.NULL))
@@ -145,7 +145,7 @@ object DebugStage {
             Island.recording != null -> BubbleService.deliverNowMods(JSONObject().put("recording", JSONObject.NULL).put("transfer", JSONObject.NULL))
             Island.call != null -> BubbleService.deliverCall(null)
             Island.timer != null -> BubbleService.deliverTimer(null)
-            Island.media != null -> BubbleService.deliverMedia(null)
+            Island.isMediaOnMain -> BubbleService.deliverMedia(null)
         }
     }
 

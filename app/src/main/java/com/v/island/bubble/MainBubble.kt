@@ -496,7 +496,7 @@ class MainBubble {
     private fun isPresent(mod: Mod): Boolean = when (mod) {
         Mod.Transfer -> isTransferLeading
         Mod.Timer -> Island.timer != null
-        Mod.Media -> Island.media != null
+        Mod.Media -> Island.isMediaOnMain
         Mod.Call -> Island.call != null
         Mod.Trip -> Island.trip != null
         Mod.Torch -> (Island.torch?.step ?: 0) > 0
@@ -829,7 +829,7 @@ class MainBubble {
         syncTransfer()
         if (mode == Mode.Idle) toClosed()
         if (size == Size.TimerPanel && Island.timer == null) toClosed()
-        if (size == Size.Player && Island.media == null) toClosed()
+        if (size == Size.Player && !Island.isMediaOnMain) toClosed()
         if (size == Size.TripPanel && Island.trip == null) toClosed()
         if (size == Size.TransferPanel && (transferStage != TransferStage.Leading || transferShown?.state != TransferState.Active)) toClosed()
     }

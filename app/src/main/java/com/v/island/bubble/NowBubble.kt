@@ -99,9 +99,9 @@ class NowBubble {
 
     val isWanted: Boolean get() = isCovered || isInPanel
 
-    val tabs: List<NowTab> get() = if (Island.media != null) NowTab.entries else NowTab.entries - NowTab.Media
+    val tabs: List<NowTab> get() = NowTab.entries
 
-    val shownTab: NowTab get() = if (tab == NowTab.Media && Island.media == null) NowTab.Alarm else tab
+    val shownTab: NowTab get() = tab
 
     val isTabFace: Boolean get() = hasTabs && shownTab != NowTab.Media
 
@@ -154,14 +154,14 @@ class NowBubble {
     /* The flight was aimed at Main's centre, so the icon landed in the punch hole instead of where Main's own leading glyph stands; it is aimed at that glyph and sized to it. */
     private fun mainAnchor(): Offset {
         val appearance = Island.appearance
-        val lead = if (Island.media != null) MEDIA_TILE_LEAD + MEDIA_TILE_INSET + mediaTileWidth(appearance) / 2f else glyphInset(appearance) + glyphSize(appearance) / 2f
+        val lead = if (Island.isMediaOnMain) MEDIA_TILE_LEAD + MEDIA_TILE_INSET + mediaTileWidth(appearance) / 2f else glyphInset(appearance) + glyphSize(appearance) / 2f
         val main = mainRect()
         return Offset(main.left + lead, main.center.y)
     }
 
-    private fun mainGlyph(): Float = if (Island.media != null) mediaTileHeight(Island.appearance) else glyphSize(Island.appearance)
+    private fun mainGlyph(): Float = if (Island.isMediaOnMain) mediaTileHeight(Island.appearance) else glyphSize(Island.appearance)
 
-    private fun home(): ModHome = (if (Island.media != null) Island.bubble.homeOf(Mod.Media) else null) ?: ModHome(mainAnchor(), mainGlyph(), mainRect())
+    private fun home(): ModHome = (if (Island.isMediaOnMain) Island.bubble.homeOf(Mod.Media) else null) ?: ModHome(mainAnchor(), mainGlyph(), mainRect())
 
     /* The drop's body is the liquid, which the Dashboard's own pills draw over, so on the way home only the icon showed; the face draws the body too while it flies, fading as it sinks into Main. */
     fun bodyShown(shape: Rect): Float =
@@ -172,7 +172,7 @@ class NowBubble {
         val leaving = stand
         isCovered = covered
         if (covered && !isInPanel) {
-            tab = if (Island.media != null) NowTab.Media else NowTab.Alarm
+            tab = NowTab.Media
             isLockOpen = false
         }
         if (!covered && !isInPanel && phase != NowPhase.Idle) {
@@ -188,7 +188,7 @@ class NowBubble {
 
     fun enterPanel() {
         isInPanel = true
-        tab = if (Island.media != null) NowTab.Media else NowTab.Alarm
+        tab = NowTab.Media
         isLockOpen = false
         Island.bubble.onModsChanged()
         /* Opening the Dashboard on the lock screen slung the pill already standing there out of Main again; it only moves to the Dashboard's place. */
@@ -227,7 +227,7 @@ class NowBubble {
     fun settle() {
         when {
             isWanted && phase == NowPhase.Idle && !Island.isStageHidden -> arrive()
-            !isWanted && Island.media == null && phase != NowPhase.Idle && phase != NowPhase.Leaving -> land()
+            !isWanted && !Island.isMediaOnMain && phase != NowPhase.Idle && phase != NowPhase.Leaving -> land()
         }
     }
 
@@ -463,7 +463,7 @@ class NowBubble {
     }
 
     private suspend fun melt() {
-        val isSatellite = Island.media != null && Island.bubble.homeOf(Mod.Media) != null
+        val isSatellite = Island.isMediaOnMain && Island.bubble.homeOf(Mod.Media) != null
         /* Main bumped under a drop that was going home to a satellite beside it, not into it; only the satellite pops then. */
         if (!isSatellite) Island.bubble.bump()
         isHomeHeld = false

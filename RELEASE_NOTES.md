@@ -1,4 +1,8 @@
-# 0.8.57
+# 0.8.58
+
+- **Media:** the Now pill on the lock screen and in the Dashboard always has its media face, keeping the last song after the player closes, or "Nothing playing" before anything has played. Main shows media only while it plays and for 2 minutes after it stops.
+
+## 0.8.57
 
 - **Lock notifications:** never lower than just above the Now pill, and no longer cut around it. Opening a card's actions grows the cards downward and closing them pulls the bottom back, without the view moving or the corners bending. A card held for the fingerprint over the Now pill takes taps again. On wake the cards rise from further down and pop in with a slight bounce.
 - **Lock screen:** the clock sits higher, with the date on the weather's line. Under the unlock pull the cards wrap the moving clock instead of where it stood.

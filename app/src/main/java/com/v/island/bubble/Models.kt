@@ -53,6 +53,10 @@ data class Media(
 ) {
     /* The media accent was the playing app's brand colour, so Spotify's green coloured the visualizer and the artist whatever accent was set; it follows the set accent now. */
     val accent: Color get() = Island.appearance.accent
+
+    companion object {
+        val NONE = Media("", "", "Nothing playing", "", isPlaying = false, duration = 0L, position = 0L, art = null, receivedAt = 0L)
+    }
 }
 
 @Immutable

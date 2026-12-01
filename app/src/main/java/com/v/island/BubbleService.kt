@@ -174,7 +174,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
             val parsed = Payloads.media(media)
             Island.post {
                 val previous = Island.media
-                Island.media = if (parsed != null && parsed.art == null && media?.has("artBase64") != true && previous != null) parsed.copy(art = previous.art) else parsed
+                Island.hearMedia(if (parsed != null && parsed.art == null && media?.has("artBase64") != true) parsed.copy(art = previous.art) else parsed)
                 Island.bubble.onModsChanged()
             }
         }

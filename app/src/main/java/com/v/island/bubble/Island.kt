@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancel
 
@@ -68,7 +70,30 @@ object Island {
     var onEscape: () -> Unit = {}
 
     var unread by mutableStateOf(0)
-    var media by mutableStateOf<Media?>(null)
+    /* The Now pill lost its media face the moment the session ended, and Main kept a paused song for as long as the app held its session; the Now pill keeps the last song for good and Main shows it only until MEDIA_QUIET after it stopped playing. */
+    var media by mutableStateOf(Media.NONE)
+        private set
+    var isMediaOnMain by mutableStateOf(false)
+        private set
+    private var quietJob: Job? = null
+
+    fun hearMedia(next: Media?) {
+        val previous = media
+        media = next ?: previous.copy(isPlaying = false, position = previous.position + if (previous.isPlaying) android.os.SystemClock.elapsedRealtime() - previous.receivedAt else 0L, receivedAt = android.os.SystemClock.elapsedRealtime())
+        quietJob?.cancel()
+        if (next?.isPlaying == true) {
+            isMediaOnMain = true
+            return
+        }
+        if (!isMediaOnMain) return
+        quietJob = scope.launch {
+            delay(MEDIA_QUIET)
+            isMediaOnMain = false
+            bubble.onModsChanged()
+        }
+    }
+
+    private const val MEDIA_QUIET = 120_000L
     var timer by mutableStateOf<Timer?>(null)
     var call by mutableStateOf<Call?>(null)
     var trip by mutableStateOf<Trip?>(null)
