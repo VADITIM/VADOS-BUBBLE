@@ -1,4 +1,8 @@
-# 0.8.34
+# 0.8.35
+
+- **Lock screen notifications:** a long message no longer cuts its card off; the card stops at its usual height and the text fades out at its bottom. The list scrolls even when it is shorter than the screen, so the oldest cards can be brought down below the clock instead of springing back.
+
+## 0.8.34
 
 - **Lock screen notifications:** the list scrolls freely again and carries on after a flick, stopping at the oldest or newest card; letting go no longer throws it back to the bottom.
 

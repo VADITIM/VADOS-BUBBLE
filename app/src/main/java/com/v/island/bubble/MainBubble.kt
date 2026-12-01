@@ -959,7 +959,7 @@ class MainBubble {
         val below = if (Island.isCovered) 0f else CLEAR_GAP + CLEAR_SIZE + SYSTEM_FOOT + systemOffset()
         val list = if (notificationsList >= 0f) notificationsList else groups.sumOf { group -> rowHeight(group).toDouble() }.toFloat()
         val wanted = if (groups.isEmpty()) NOTIFICATIONS_EMPTY else list + 20f
-        val full = tall - listCeiling() - below
+        val full = tall - (if (Island.isCovered) lockClearTop() else listCeiling()) - below
         val height = min(full, wanted)
         val lowest = tall - height - below
         val highest = min(grownTop, lowest)

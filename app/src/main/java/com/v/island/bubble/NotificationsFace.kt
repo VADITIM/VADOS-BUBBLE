@@ -403,7 +403,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     var fullHeight by remember { mutableStateOf(0f) }
     val isExpanded = bubble.expandedGroup == group.id
     val ceiling = Island.screenHeight * ROW_CEILING_SHARE
-    val isCut = !isExpanded && fullHeight > ceiling
+    val isCut = !isExpanded && fullHeight > ceiling + 0.5f
     var isResizing by remember { mutableStateOf(false) }
     var seenExpanded by remember { mutableStateOf(isExpanded) }
     if (seenExpanded != isExpanded) {
@@ -689,7 +689,12 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 BasicText(entry.appName.ifEmpty { entry.app }.trim().take(1).uppercase(), style = type(0.9f, Palette.ground, appearance.headingFont))
             }
         }
-        Column(Modifier.weight(1f).onSizeChanged { fullHeight = it.height / Island.density + ROW_PADDING * 2f }) {
+        /* The body was measured inside the card's height cap, so it never read taller than the cap, the fade never switched on and a long message was sliced at the card's edge; it is measured uncapped and only laid out at the cap. */
+        Column(Modifier.weight(1f).layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints.copy(maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+            fullHeight = placeable.height / density + ROW_PADDING * 2f
+            layout(placeable.width, minOf(placeable.height, constraints.maxHeight)) { placeable.place(0, 0) }
+        }) {
             val age = agoText(group.entries.maxOf { it.postedAt })
             val ageStyle = type(0.68f, Palette.textMuted, appearance.headingFont, appearance.headingScale)
             // The name shared the header with a count chip and a +N chip, so a long app name was cut wherever the chips began; the name holds 90% fading over its last 5% and the age stands right-aligned in the last 10%.
@@ -874,6 +879,9 @@ private const val LOCK_EDGE = 0.12f
 private fun cardFill(): Color = if (Island.isCovered) LOCK_FILL else Island.appearance.pillFill
 
 private fun listFoot(): Float = if (Island.isCovered) LOCK_FOOT_FADE else LIST_FOOT
+
+/* The list's viewport reached the top of the screen behind the clock, so a list shorter than that had nothing to scroll and every drag rubber-banded back; on the cover it ends where the cards are whole again. */
+fun lockClearTop() = lockFadeGone() + LOCK_FADE_SPAN
 
 private fun lockFadeGone(): Float = if (lockClockBottom > 0f) lockClockBottom else LOCK_FADE_FALLBACK
 
