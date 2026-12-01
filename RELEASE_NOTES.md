@@ -1,4 +1,8 @@
-# 0.8.66
+# 0.8.67
+
+- **Media Now pill:** pulling it down to play or pause sinks the artwork, title, artist and skip buttons together; only the timeline stays put.
+
+## 0.8.66
 
 - **Lock screen:** letting go after the snap sends the clock, date and weather off twice as fast, and every figure now leaves fully past the top edge instead of stopping and lingering at it.
 

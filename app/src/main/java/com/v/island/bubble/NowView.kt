@@ -281,12 +281,14 @@ private fun Modifier.sprig(shown: () -> Float): Modifier = graphicsLayer {
     scaleY = scale
 }
 
+/* The play-pause pull sank only the artwork while the title, artist and skip buttons stood still; the whole row sinks with it and only the timeline stays. */
+private fun Modifier.sunk(skip: PlayerSwipe): Modifier = graphicsLayer { translationY = skip.sink.value * density }
+
 @Composable
 private fun Art(media: Media, skip: PlayerSwipe, modifier: Modifier, corner: Float) {
     Box(
         modifier.graphicsLayer {
             translationX = skip.artShift() * density
-            translationY = skip.sink.value * density
             alpha = 1f - pullArtShare()
         }.clip(RoundedCornerShape(corner.dp)).background(Palette.sunken),
     ) {
@@ -314,7 +316,7 @@ private fun Labels(now: NowBubble, media: Media, titleSize: Float, artistSize: F
 @Composable
 private fun CompactNow(now: NowBubble, media: Media, skip: PlayerSwipe) {
     Row(
-        Modifier.fillMaxSize().padding(horizontal = 14.4.dp),
+        Modifier.fillMaxSize().padding(horizontal = 14.4.dp).sunk(skip),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -359,7 +361,7 @@ private const val EDGE_WAVE_HEIGHT = 10f
 private fun RestNow(now: NowBubble, media: Media, skip: PlayerSwipe) {
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 13.6.dp, top = 13.6.dp, end = 16.dp),
+            Modifier.fillMaxWidth().padding(start = 13.6.dp, top = 13.6.dp, end = 16.dp).sunk(skip),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
