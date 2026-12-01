@@ -455,6 +455,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
                 }
                 if (intent.action != Intent.ACTION_USER_PRESENT) {
                     isScreenOff = intent.action == Intent.ACTION_SCREEN_OFF
+                    cover.onScreen(!isScreenOff)
                     applyVisibility()
                 }
                 reportLock()

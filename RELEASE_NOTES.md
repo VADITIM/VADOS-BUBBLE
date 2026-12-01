@@ -1,4 +1,8 @@
-# 0.8.51
+# 0.8.52
+
+- **Lock screen wallpaper:** fades in from black on every wake, as a soft-edged ellipse growing from low in the middle of the screen until it covers it all.
+
+## 0.8.51
 
 - **Unlock swipe:** the date rises with the clock, and the weather rises only a little under the punch hole. The clock no longer fades; past the snap its figures roll out one by one from the last second to the first hour. The Now pill no longer drifts left while drawn: it narrows around its middle and goes the way you pull.
 

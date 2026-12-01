@@ -55,6 +55,14 @@ the OS lock screen as it is, for the times the sensor fails.
 - Re-read on `ACTION_WALLPAPER_CHANGED` and on every screen-on, since Samsung's dynamic lock screen
   changes the wallpaper per wake.
 - A video or motion lock wallpaper cannot be matched; the cover shows its still frame.
+- **It is revealed from black, never simply there.** The window's own background is black and the
+  `ImageView` (`RevealImage`) is masked to an ellipse: centred, its middle `ORIGIN_FROM_TOP` (0.8) down the
+  screen, shaped like the screen and grown from nothing until its solid part covers the farthest corner,
+  with a `FEATHER_DP` (40) soft edge (a radial gradient drawn `DST_IN` over the image in a layer) so the
+  wallpaper fades into the black at the moving edge. It runs `REVEAL_MILLIS` (760) on CSS `ease-in-out`
+  (0.42, 0, 0.58, 1). A screen-off drops the mask to nothing (`LockCover.onScreen`), so the first lit frame is
+  black and every wake reveals; a cover laid while the screen is already on (the always-on alert lifting, an
+  occluding call ending) reveals at once. Past the end the mask is skipped and the image draws plainly.
 
 ## What stays Samsung's, and what that costs
 

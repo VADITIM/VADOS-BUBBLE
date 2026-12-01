@@ -1,20 +1,30 @@
 package com.v.island
 
+import android.animation.ValueAnimator
 import android.app.WallpaperManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.RadialGradient
 import android.graphics.Rect
+import android.graphics.Shader
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 class LockCover(
@@ -22,7 +32,7 @@ class LockCover(
     private val windowManager: WindowManager,
     private val onTouch: (MotionEvent) -> Unit,
 ) {
-    private val image = ImageView(context).apply {
+    private val image = RevealImage(context).apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
         imageAlpha = ((1f - KEYGUARD_SCRIM) * 255).roundToInt()
     }
@@ -48,6 +58,8 @@ class LockCover(
     var isShown = false
         private set
     private var isSensorClosed = false
+    private var isScreenOn = true
+    private var reveal: ValueAnimator? = null
 
     private val reader = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val releaseAwake = Runnable { setAwake(false) }
@@ -95,10 +107,32 @@ class LockCover(
         if (isOn) {
             view.alpha = 1f
             view.visibility = View.VISIBLE
+            if (isScreenOn) revealWallpaper() else coverWallpaper()
             return
         }
         setAwake(false)
         view.animate().alpha(0f).setDuration(FADE_MILLIS).withEndAction { view.visibility = View.GONE }.start()
+    }
+
+    fun onScreen(isOn: Boolean) {
+        if (isScreenOn == isOn) return
+        isScreenOn = isOn
+        if (!isOn) coverWallpaper() else if (isShown) revealWallpaper()
+    }
+
+    private fun coverWallpaper() {
+        reveal?.cancel()
+        image.reveal = 0f
+    }
+
+    private fun revealWallpaper() {
+        reveal?.cancel()
+        reveal = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = REVEAL_MILLIS
+            interpolator = PathInterpolator(0.42f, 0f, 0.58f, 1f)
+            addUpdateListener { image.reveal = it.animatedValue as Float }
+            start()
+        }
     }
 
     fun closeSensor(isClosed: Boolean) {
@@ -167,6 +201,7 @@ class LockCover(
         private const val EDGE_STRIP_DP = 18f
         private const val AWAKE_MILLIS = 10_000L
         private const val FADE_MILLIS = 260L
+        private const val REVEAL_MILLIS = 760L
         /* Measured on the phone: /sys/class/fingerprint/fingerprint/position reads 30.87 mm from the bottom edge, centred, a 14.8 mm active square; the panel is 416 ppi. Mirrored in MainBubble.LOCK_FLOOR. */
         private const val SENSOR_FROM_BOTTOM_MM = 30.87f
         private const val SENSOR_SIDE_MM = 15f
@@ -178,5 +213,40 @@ class LockCover(
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
 
         private const val HIDDEN_FLAGS = BLOCK_FLAGS or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+    }
+}
+
+private class RevealImage(context: Context) : ImageView(context) {
+    var reveal = 1f
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    private val feather = FEATHER_DP * resources.displayMetrics.density
+    private val shape = Matrix()
+    private val mask = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
+
+    override fun onDraw(canvas: Canvas) {
+        if (reveal >= 1f) return super.onDraw(canvas)
+        if (reveal <= 0f) return
+        val width = width.toFloat()
+        val height = height.toFloat()
+        val reach = hypot(0.5f, ORIGIN_FROM_TOP)
+        val radiusX = reveal * (reach * width + feather)
+        val radiusY = radiusX * height / width
+        val solid = ((radiusX - feather) / radiusX).coerceIn(0f, 1f)
+        shape.setScale(radiusX, radiusY)
+        shape.postTranslate(width / 2f, height * ORIGIN_FROM_TOP)
+        mask.shader = RadialGradient(0f, 0f, 1f, intArrayOf(Color.BLACK, Color.BLACK, Color.TRANSPARENT), floatArrayOf(0f, solid, 1f), Shader.TileMode.CLAMP).apply { setLocalMatrix(shape) }
+        val layer = canvas.saveLayer(0f, 0f, width, height, null)
+        super.onDraw(canvas)
+        canvas.drawRect(0f, 0f, width, height, mask)
+        canvas.restoreToCount(layer)
+    }
+
+    companion object {
+        private const val ORIGIN_FROM_TOP = 0.8f
+        private const val FEATHER_DP = 40f
     }
 }

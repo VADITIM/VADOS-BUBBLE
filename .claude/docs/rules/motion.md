@@ -341,6 +341,10 @@ They read as one material because they land the same way. A bubble growing on `-
 
 `--ease-grow` is not a worse curve, and this is not a licence to raise it: a module that overshoots as hard as a bubble reads as a control that is not sure where it goes. The two curves are a difference of kind, not of amount.
 
+## The lock wallpaper is uncovered, not faded
+
+The cover's wallpaper enters by a mask rather than an alpha: a whole-screen fade lifts every pixel at once and reads as a dimmer being turned up, while an ellipse growing from where the thumb rests reads as the screen being opened from that point. The ellipse has the screen's own proportions so it reaches every edge together, its feathered edge (40 dp, a gradient rather than a blur, since the edge moves every frame) keeps the wavefront soft, and the curve is ease-in-out over 760 ms, so the point opens gently and the last corners settle rather than snap. The mask is dropped once it covers the screen, so the resting cover costs no layer.
+
 ## Room and the hole
 
 Two rules live in [bubbles.md](bubbles.md) because they are properties of being a bubble, and are named here because every motion change runs into them:
