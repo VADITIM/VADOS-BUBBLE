@@ -45,6 +45,9 @@ class LockSwipe {
 
     val beyond: Float get() = ((travel - THRESHOLD) / PAST_SPAN).coerceIn(0f, 1f)
 
+    /* A weak but quick pull just past the threshold was carried on by the commit and sent the clock, date and weather off at once; they wait out LEAVE_GAP past the threshold and leave over the commit's longer run. */
+    val gone: Float get() = ((travel - THRESHOLD - LEAVE_GAP) / PAST_SPAN).coerceIn(0f, 1f)
+
     val drive: Float get() = progress + beyond * PAST_DRIVE
 
     private val lift: Float get() {
@@ -90,7 +93,7 @@ class LockSwipe {
         val from = travel
         if (isArmed && Island.isCovered) {
             thrown = velocity
-            job = Island.scope.launch { animate(from, maxOf(from, THRESHOLD + PAST_SPAN), animationSpec = tween(COMMIT_MILLISECONDS, easing = Curves.leave)) { value, _ -> travel = value } }
+            job = Island.scope.launch { animate(from, maxOf(from, THRESHOLD + LEAVE_GAP + PAST_SPAN), animationSpec = tween(COMMIT_MILLISECONDS, easing = Curves.leave)) { value, _ -> travel = value } }
             Island.actions.unlock()
             return
         }
@@ -130,7 +133,8 @@ class LockSwipe {
     }
 
     companion object {
-        const val THRESHOLD = 100f
+        const val THRESHOLD = 130f
+        const val LEAVE_GAP = 60f
         const val FOLLOW = 0.55f
         const val PAST_FOLLOW = 0.12f
         const val PAST_SPAN = 120f
@@ -146,7 +150,7 @@ class LockSwipe {
         const val DRAW_SHARE = 0.4f
         const val DRAW_PAST = 0.06f
         const val ACROSS_SHARE = 0.3f
-        const val COMMIT_MILLISECONDS = 260
+        const val COMMIT_MILLISECONDS = 420
         const val FACE_SPAN = 0.6f
         const val NOW_FOLD = 0.85f
         const val HOLD_EASE_AFTER = 600

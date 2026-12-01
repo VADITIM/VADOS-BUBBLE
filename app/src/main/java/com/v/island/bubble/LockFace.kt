@@ -111,7 +111,7 @@ fun LockFace() {
     val swipe = Island.lockSwipe
     val style = type(LINE_SIZE, Palette.textBright, Faces.mono, lineHeight = 1f)
     val time = { line.value }
-    val gone = { swipe.beyond }
+    val gone = { swipe.gone }
     if (weather != null) Row(
         Modifier.fillMaxWidth()
             .offset(y = (appearance.grab + appearance.compactHeight + LINE_GAP).dp)
