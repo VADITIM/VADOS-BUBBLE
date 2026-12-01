@@ -115,8 +115,18 @@ Main when the cover goes (unlock, escape, a call over the keyguard).
   last card closes it;
 - the shield registers no proxy: the cover's own windows already forward every touch into the
   stage, and a full-screen shield proxy would have covered the sensor.
-A tap on a notification opens it through the keyguard, which asks for the unlock under the cover;
-the fingerprint answers it.
+A tap on a card focuses it (`LockFocus`, 0.8.39): the keyguard never let a notification opened under it
+through. The card rises to `CARD_GAP` (12) under Main on a spring (0.82, 240) while the clock and date line
+sink out, the other cards and the Now pill fade to nothing and stop taking touches, and the list's top fade
+gives way so the card stands whole; 180 ms in, `UnlockPill` expands out of the sensor's centre (232 x 96,
+spring 0.55) with the app's icon at its left and a ring around the sensor that pulses. The notification is
+opened on `ACTION_USER_PRESENT`, so the exit homes only the focused card. A second tap on it revokes the
+focus; dismissing it does too. While focused on a trusted keyguard (`isDeviceLocked` false, extended
+unlock) the sensor reads nothing, so a fifth cover window takes the sensor's square, and holding the pill
+`HOLD_MILLIS` (200) fills the ring, stands the cover aside and dispatches a swipe up the keyguard
+(`swipeUnlock`), falling back to `UnlockActivity` if the gesture is refused. On a secure keyguard the square
+stays Samsung's and the fingerprint unlocks; a hold on the pill around it swipes up to the bouncer. A
+screen-off clears the focus with everything else.
 
 ## Motion
 

@@ -1,4 +1,8 @@
-# 0.8.38
+# 0.8.39
+
+- **Lock screen notifications:** tapping a card no longer tries to open it behind the lock. The card rises to just under the top, the clock and everything else step back, and a pill expands over the fingerprint sensor. Unlock and the app opens; tap the card again to cancel. When extended unlock keeps the sensor from reading, holding a finger on the pill for a moment unlocks instead.
+
+## 0.8.38
 
 - **Lock screen notifications:** pulling down on a card's left or right edge opens its actions again. Fading cards blur less, the fade at the bottom is longer, and cards near the bottom are no longer sliced off before they have faded. On wake only the cards you can see drop out of Main; the ones behind the fades are simply there.
 

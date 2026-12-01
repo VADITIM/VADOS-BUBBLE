@@ -49,6 +49,7 @@ fun IslandStage() {
                 MainBubbleView(Island.bubble)
                 NotificationsMenu(Island.bubble)
                 LockFace()
+                UnlockPill()
                 AlertCard(Island.bubble)
                 NotificationsHoming(Island.bubble)
                 TorchView(Island.bubble)

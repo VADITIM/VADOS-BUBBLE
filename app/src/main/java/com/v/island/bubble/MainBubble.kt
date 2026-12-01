@@ -839,7 +839,8 @@ class MainBubble {
             val menu = menuFrame()
             isHomingFlung = false
             /* On unlock the cover had already lifted, so the menu's box no longer stood where the cards were and none of them flew home; the cover's cards are the ones between the clock's fade and the floor. */
-            homing = groups.mapNotNull { rowBounds[it.id] }.filter { it.height > HOMING_FLOOR && if (isMenuCovered) it.bottom > lockClearTop() && it.top < LOCK_FLOOR else it.top < menu.top + menu.height }.sortedBy { it.top }.take(HOMING_LIMIT) + systemBounds.values.sortedBy { it.top }
+            val focused = Island.lockFocus.cardId?.takeIf { isMenuCovered }
+            homing = if (focused != null) listOfNotNull(rowBounds[focused]) else groups.mapNotNull { rowBounds[it.id] }.filter { it.height > HOMING_FLOOR && if (isMenuCovered) it.bottom > lockClearTop() && it.top < LOCK_FLOOR else it.top < menu.top + menu.height }.sortedBy { it.top }.take(HOMING_LIMIT) + systemBounds.values.sortedBy { it.top }
             homingRound++
         }
         mode = Mode.Idle
@@ -1035,6 +1036,11 @@ class MainBubble {
     }
 
     fun openGroup(group: NoticeGroup) {
+        /* On the lock screen a tapped notification asked the keyguard for the unlock under the cover and nothing opened; it is held up for the fingerprint instead and opened once the keyguard has gone. */
+        if (Island.isCovered) {
+            Island.lockFocus.toggle(group)
+            return
+        }
         hasHeld = true
         Island.actions.openNotification(group.head.key)
         Haptics.play(Haptic.Expand)

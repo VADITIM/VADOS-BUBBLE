@@ -87,9 +87,9 @@ fun NowView(now: NowBubble) {
     val swipe = Island.lockSwipe
     val lockRise = animateFloatAsState(if (isCovered) swipe.rise(1f) else 0f, if (isCovered) snap() else tween(LOCK_SETTLE, easing = Curves.grow), label = "nowLockRise")
     val lockScale = animateFloatAsState(if (isCovered) swipe.scale else 1f, if (isCovered) snap() else tween(LOCK_SETTLE, easing = Curves.grow), label = "nowLockScale")
-    val lockFade = animateFloatAsState(if (isCovered) swipe.fade else 1f, if (isCovered) snap() else tween(LOCK_SETTLE, easing = Curves.grow), label = "nowLockFade")
+    val lockFade = animateFloatAsState(if (isCovered) swipe.fade * (1f - Island.lockFocus.progress.coerceIn(0f, 1f)) else 1f, if (isCovered) snap() else tween(LOCK_SETTLE, easing = Curves.grow), label = "nowLockFade")
 
-    val isTouchable = (now.phase == NowPhase.Rest || now.phase == NowPhase.Arriving) && (Island.media != null || now.hasTabs)
+    val isTouchable = (now.phase == NowPhase.Rest || now.phase == NowPhase.Arriving) && (Island.media != null || now.hasTabs) && !(isCovered && Island.lockFocus.isFocused)
     SideEffect {
         if (isTouchable) Island.regions[Region.Now] = now.rest() else Island.regions.remove(Region.Now)
     }
@@ -402,7 +402,7 @@ private fun seekAt(x: Float, width: Int, duration: Long): Long =
 /* The lock bubble read a swipe only once it had passed its threshold and answered with a flash, so nothing followed the finger the way the expanded player does; it drives the player's own swipe, the art following across, the mark and the sink following a pull down, and fires on release. */
 private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.followNow(now: NowBubble, skip: PlayerSwipe, scope: CoroutineScope) = awaitEachGesture {
     val down = awaitFirstDown(requireUnconsumed = true)
-    if (now.phase != NowPhase.Rest) return@awaitEachGesture
+    if (now.phase != NowPhase.Rest || Island.isCovered && Island.lockFocus.isFocused) return@awaitEachGesture
     now.isPressing = true
     var isHeld = false
     var isPlayPull = false

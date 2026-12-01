@@ -173,6 +173,7 @@ fun NotificationsMenu(bubble: MainBubble) {
             .pointerInput(bubble) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    if (Island.lockFocus.isFocused) return@awaitEachGesture
                     val density = Island.density
                     val origin = Offset(left, top.value)
                     bubble.onDown(down.position.x / density + origin.x, down.position.y / density + origin.y)
@@ -264,7 +265,7 @@ fun NotificationsFace(bubble: MainBubble, appearance: Appearance) {
                 if (!Island.isCovered) return@drawWithContent
                 val top = origin[1]
                 drawRect(
-                    Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = (lockFadeGone() - top) * density, endY = (lockFadeGone() + LOCK_FADE_SPAN - top) * density),
+                    Brush.verticalGradient(listOf(Color.Black.copy(alpha = Island.lockFocus.progress.coerceIn(0f, 1f)), Color.Black), startY = (lockFadeGone() - top) * density, endY = (lockFadeGone() + LOCK_FADE_SPAN - top) * density),
                     blendMode = BlendMode.DstIn,
                 )
                 val floor = bubble.clearTop()
@@ -280,6 +281,7 @@ fun NotificationsFace(bubble: MainBubble, appearance: Appearance) {
             /* The list's overflow past the menu's box stood over the shield but answered nothing, so a tap or a drag in the frost above the system notices was swallowed; a touch there is the menu's own, scrolling it or closing it on a tap off the cards. */
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
+                if (Island.lockFocus.isFocused) return@awaitEachGesture
                 val density = Island.density
                 val menu = bubble.menuFrame()
                 val x = down.position.x / density + origin[0]
@@ -448,6 +450,13 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     val card = remember { arrayOfNulls<Rect>(1) }
     fun risen() = Island.lockSwipe.fade
     var rowTop by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var baseTop by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    /* A card held up for the fingerprint stands over the clock's fade, and the others step back out of its way. */
+    fun focused(fade: Float): Float {
+        val focus = Island.lockFocus
+        val progress = focus.progress.coerceIn(0f, 1f)
+        return if (focus.cardId == group.id) fade + (1f - fade) * progress else fade * (1f - progress)
+    }
     /* The cards sat on a fixed black at a fixed alpha with nothing blurred behind them, unlike every other pill; they take the settings' fill and lend their box to a blur pane like the liquid does. */
     val isGlassed = (isRevealed || !isDropped) && bubble.size == Size.Notifications
     SideEffect {
@@ -461,13 +470,13 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 val inset = (1f - out) * minOf(depth, STACK_LAYERS) * STACK_INSET
                 val slice = Rect((box.left + inset) * density, box.top * density, (box.right - inset) * density, box.bottom * density)
                 if (slice.height <= 0f || slice.width <= 0f) return@glass null
-                return@glass BlobShape(slice, minOf(ROW_CORNER.value * density, slice.height / 2f), Color.Transparent, risen() * (1f - leave.value) * (STACK_SHARE + (1f - STACK_SHARE) * out) * heightFade(bubble, box.center.y))
+                return@glass BlobShape(slice, minOf(ROW_CORNER.value * density, slice.height / 2f), Color.Transparent, risen() * (1f - leave.value) * (STACK_SHARE + (1f - STACK_SHARE) * out) * focused(heightFade(bubble, box.center.y)))
             }
             val bounds = card[0] ?: return@glass null
             val top = maxOf(bounds.top, bubble.listCeiling() * density)
             val bottom = minOf(bounds.bottom, (bubble.clearTop() - bubble.systemOffset() + listFoot()) * density)
             if (bottom <= top) return@glass null
-            BlobShape(Rect(bounds.left, top, bounds.right, bottom), ROW_CORNER.value * density, Color.Transparent, risen() * (1f - leave.value) * (1f - collapse.value) * heightFade(bubble, (top + bottom) / 2f / density))
+            BlobShape(Rect(bounds.left, top, bounds.right, bottom), ROW_CORNER.value * density, Color.Transparent, risen() * (1f - leave.value) * (1f - collapse.value) * focused(heightFade(bubble, (top + bottom) / 2f / density)))
         }
     }
     androidx.compose.runtime.DisposableEffect(group.id) { onDispose { Island.glass.remove(group.id) } }
@@ -494,6 +503,12 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 val out = unfolded()
                 val floor = if (depth in 1..STACK_LAYERS && out < 1f) (STACK_PEEK + CLUSTER_SEAM) * density else 0f
                 layout(placeable.width, maxOf(placeable.height * (1f - collapse.value) * out, floor).roundToInt()) { placeable.place(0, 0) }
+            }
+            .onGloballyPositioned { baseTop = it.positionInRoot().y / Island.density }
+            .graphicsLayer {
+                val focus = Island.lockFocus
+                if (focus.cardId == group.id) translationY = (focus.cardTop() - baseTop) * focus.progress * density
+                else alpha = (1f - focus.progress).coerceIn(0f, 1f)
             }
             /* The row clipped on both axes to hide what a fold or a collapse had taken off its height, so a card swiped out was sliced at the list's side; it clips only top and bottom. */
             .graphicsLayer {
@@ -544,7 +559,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
             .graphicsLayer {
                 translationX = offset() * density
                 /* On the lock cover the cards only faded toward the clock and the sensor, so the far ones read as flat ghosts; they also blur the further they are from the clear band. */
-                val radius = if (Island.isCovered) (1f - heightFade(bubble, rowTop + size.height / 2f / density)) * LOCK_DEPTH_BLUR * density else 0f
+                val radius = if (Island.isCovered) (1f - focused(heightFade(bubble, rowTop + size.height / 2f / density))) * LOCK_DEPTH_BLUR * density else 0f
                 renderEffect = if (radius > 0.5f) androidx.compose.ui.graphics.BlurEffect(radius, radius, androidx.compose.ui.graphics.TileMode.Decal) else null
             }
             .animateContentSize(if (isResizing) tween(ROW_RESIZE, easing = SMOOTH) else androidx.compose.animation.core.snap())
@@ -568,6 +583,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 /* The icon alone was too small a target to pull from; the whole strip down the card's left edge where it stands, and the same strip on the right, open the actions. */
                 awaitEachGesture {
                     val down = awaitFirstDown()
+                    if (Island.lockFocus.isBlocking(group.id)) return@awaitEachGesture
                     val holdAt = down.uptimeMillis + Durations.HOLD
                     val startX = down.position.x / density
                     val startY = down.position.y / density

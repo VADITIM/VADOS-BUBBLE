@@ -45,6 +45,10 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         private const val SYSTEM_WAKE_MILLIS = 1_500L
         private const val DARK_BRIGHTNESS = 0.07f
         private const val TAP_MILLIS = 40L
+        private const val SWIPE_FROM = 0.72f
+        private const val SWIPE_TO = 0.3f
+        private const val SWIPE_MILLIS = 220L
+        private const val SWIPE_AFTER = 60L
         private const val ROTATION_SETTLE = 600L
         /* The keyguard locks a moment after the screen goes off, and nothing is broadcast when it does. */
         private val LOCK_RECHECKS = listOf(300L, 1_000L, 3_000L)
@@ -435,6 +439,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
                 if (intent.action == Intent.ACTION_USER_PRESENT) {
                     isUserPresent = true
                     isEscaped = false
+                    Island.lockFocus.onUnlocked()
                 }
                 if (intent.action == Intent.ACTION_SCREEN_OFF) {
                     isUserPresent = false
@@ -579,6 +584,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
             Island.dashboard.close()
             Island.bubble.vanish()
             Island.now.vanish()
+            Island.lockFocus.clear()
         } else {
             requestPaneSync()
             Island.now.settle()
@@ -932,6 +938,39 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         isEscaped = true
         applyCover()
         startActivity(Intent(this, UnlockActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+    }
+
+    /* With extended unlock trusting the phone the sensor reads nothing, so the held pill swipes the keyguard itself once the cover has stood aside; a refused gesture falls back to asking for the dismissal. */
+    override fun swipeUnlock() {
+        isEscaped = true
+        applyCover()
+        stage.postDelayed({
+            val height = screenHeight().toFloat()
+            val path = android.graphics.Path().apply {
+                moveTo(screenWidth() / 2f, height * SWIPE_FROM)
+                lineTo(screenWidth() / 2f, height * SWIPE_TO)
+            }
+            val stroke = android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, SWIPE_MILLIS)
+            val fallback = { if (getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked) unlock() }
+            val isSent = runCatching {
+                dispatchGesture(
+                    android.accessibilityservice.GestureDescription.Builder().addStroke(stroke).build(),
+                    object : GestureResultCallback() {
+                        override fun onCancelled(description: android.accessibilityservice.GestureDescription?) = fallback()
+                    },
+                    null,
+                )
+            }.getOrDefault(false)
+            if (!isSent) fallback()
+        }, SWIPE_AFTER)
+    }
+
+    /* The sensor's square is left to the keyguard so the fingerprint reaches it, but a trusted keyguard does not read it; then the square is ours and the pill over it takes the hold. */
+    override fun closeSensor(isClosed: Boolean) {
+        if (!::cover.isInitialized) return
+        val isTrusted = !getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked
+        android.util.Log.d("IslandBubble", "cover sensor closed=$isClosed trusted=$isTrusted")
+        cover.closeSensor(isClosed && isTrusted)
     }
 }
 

@@ -100,7 +100,10 @@ fun LockFace() {
         Island.lockSwipe.reset()
     }
 
+    LaunchedEffect(bubble.groups) { Island.lockFocus.forget(bubble.groups) }
+
     if (clock.value <= 0f && line.value <= 0f) return
+    val focus = Island.lockFocus.progress.coerceIn(0f, 1f)
     val now = rememberNow(1000)
     val appearance = Island.appearance
     val weather = Island.dashboard.weather
@@ -108,7 +111,7 @@ fun LockFace() {
         Modifier.fillMaxWidth()
             .offset(y = (appearance.grab + appearance.compactHeight + LINE_GAP).dp)
             .lockLifted(LINE_LIFT)
-            .rise(line.value),
+            .rise(line.value * (1f - focus)),
         horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -142,7 +145,7 @@ fun LockFace() {
         Modifier.offset(x = CLOCK_LEFT.dp, y = CLOCK_TOP.dp)
             .onGloballyPositioned { lockClockBottom = (it.positionInRoot().y + it.size.height) / Island.density }
             .lockLifted(CLOCK_LIFT)
-            .rise(clock.value),
+            .rise(clock.value * (1f - focus)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column {

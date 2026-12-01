@@ -712,6 +712,14 @@ before it on the phone.
       (`UnlockActivity`): a trusted keyguard unlocks, a secure one shows Samsung's PIN or pattern.
       `bubble/LockSwipe.kt`, `Stage.kt`, `LockFace.kt`, `NowView.kt`, `NotificationsFace.kt`, `BubbleService.kt`.
       Contracts: motion, state, window (activity over the keyguard). Opus.
+- [ ] **L8. Tap a lock card to open it after the unlock.** Built in 0.8.39, unverified. A tap on a cover
+      card focuses it (`LockFocus`): it rises to just under Main, the clock, date, other cards and Now pill
+      fade out, and a pill expands at the fingerprint sensor (`UnlockPill`). The notification opens on
+      `ACTION_USER_PRESENT`; a second tap on the card revokes it. With extended unlock (`!isDeviceLocked`) the
+      sensor's square is taken by a fifth cover window, and holding the pill 0.2 s stands the cover aside and
+      dispatches a swipe up on the keyguard (`swipeUnlock`, falling back to `UnlockActivity`).
+      `bubble/LockFocus.kt`, `NotificationsFace.kt`, `LockFace.kt`, `NowView.kt`, `MainBubble.kt`,
+      `LockCover.kt`, `BubbleService.kt`. Contracts: motion, state, window (the sensor hole). Opus.
 
 Open questions are at the end of `lock-cover.md`.
 

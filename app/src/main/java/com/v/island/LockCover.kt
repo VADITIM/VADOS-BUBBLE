@@ -36,7 +36,7 @@ class LockCover(
     private val params = layout(HIDDEN_FLAGS)
 
     /* One full-screen touch window took the press on the fingerprint sensor away from SystemUI, which saw the finger acquired and never authenticated it; the touch is four windows around the sensor, and the sensor's square reaches the keyguard. */
-    private val blockers = List(4) {
+    private val blockers = List(5) {
         object : View(context) {
             override fun onTouchEvent(event: MotionEvent): Boolean {
                 onTouch(event)
@@ -47,6 +47,7 @@ class LockCover(
 
     var isShown = false
         private set
+    private var isSensorClosed = false
 
     private val reader = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val releaseAwake = Runnable { setAwake(false) }
@@ -64,6 +65,7 @@ class LockCover(
             Rect(0, hole.bottom, width, height),
             Rect(0, hole.top, hole.left, hole.bottom),
             Rect(hole.right, hole.top, width, hole.bottom),
+            hole,
         )
         blockers.forEachIndexed { index, (blocker, layout) ->
             val rect = rects[index]
@@ -87,10 +89,7 @@ class LockCover(
         isShown = isOn
         view.animate().cancel()
         view.removeCallbacks(releaseAwake)
-        blockers.forEach { (blocker, layout) ->
-            layout.flags = if (isOn) BLOCK_FLAGS else HIDDEN_FLAGS
-            runCatching { windowManager.updateViewLayout(blocker, layout) }
-        }
+        applyBlockers()
         if (isOn) {
             view.alpha = 1f
             view.visibility = View.VISIBLE
@@ -98,6 +97,19 @@ class LockCover(
         }
         setAwake(false)
         view.animate().alpha(0f).setDuration(FADE_MILLIS).withEndAction { view.visibility = View.GONE }.start()
+    }
+
+    fun closeSensor(isClosed: Boolean) {
+        if (isSensorClosed == isClosed) return
+        isSensorClosed = isClosed
+        applyBlockers()
+    }
+
+    private fun applyBlockers() {
+        blockers.forEachIndexed { index, (blocker, layout) ->
+            layout.flags = if (isShown && (index < SENSOR_INDEX || isSensorClosed)) BLOCK_FLAGS else HIDDEN_FLAGS
+            runCatching { windowManager.updateViewLayout(blocker, layout) }
+        }
     }
 
     /* The keyguard never sees a touch on the cover, so its own timeout ran out mid-gesture; the cover holds the screen on for a while after every touch instead. */
@@ -149,6 +161,7 @@ class LockCover(
     companion object {
         /* How much darker the keyguard draws the lock wallpaper than the bitmap is; measured against Samsung's own lock screen with the escape. */
         private const val KEYGUARD_SCRIM = 0f
+        private const val SENSOR_INDEX = 4
         private const val AWAKE_MILLIS = 10_000L
         private const val FADE_MILLIS = 260L
         /* Measured on the phone: /sys/class/fingerprint/fingerprint/position reads 30.87 mm from the bottom edge, centred, a 14.8 mm active square; the panel is 416 ppi. Mirrored in MainBubble.LOCK_FLOOR. */
