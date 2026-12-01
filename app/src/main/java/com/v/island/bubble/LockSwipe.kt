@@ -45,15 +45,32 @@ class LockSwipe {
 
     val beyond: Float get() = ((travel - THRESHOLD) / PAST_SPAN).coerceIn(0f, 1f)
 
-    /* A weak but quick pull just past the threshold was carried on by the commit and sent the clock, date and weather off at once; they wait out LEAVE_GAP past the threshold and leave over the commit's longer run. */
-    val gone: Float get() = ((travel - THRESHOLD - LEAVE_GAP) / PAST_SPAN).coerceIn(0f, 1f)
+    /* A strong pull or its commit carried the clock, date and weather off in a blink; their leave follows the pull from LEAVE_FROM over LEAVE_REACH but never runs out faster than LEAVE_FASTEST. */
+    var gone by mutableFloatStateOf(0f)
+        private set
+    private var goneJob: Job? = null
+
+    private fun chaseGone() {
+        if (goneJob?.isActive == true) return
+        goneJob = Island.scope.launch {
+            var last = androidx.compose.runtime.withFrameNanos { it }
+            while (true) {
+                val now = androidx.compose.runtime.withFrameNanos { it }
+                val step = (now - last) / 1_000_000f / LEAVE_FASTEST
+                last = now
+                val target = ((travel - LEAVE_FROM) / LEAVE_REACH).coerceIn(0f, 1f)
+                gone = if (target > gone) minOf(target, gone + step) else maxOf(target, gone - step * LEAVE_RETURN)
+                if (gone == target && travel <= 0f) break
+            }
+        }
+    }
 
     /* The clock, date and weather finished their lift and shrink at the threshold and stood still through the gap before their leave, so the pull read as cut short; their effect runs over the whole reach to the leave. */
-    val faceDrive: Float get() = (travel / (THRESHOLD + LEAVE_GAP)).coerceIn(0f, 1f) + gone * PAST_DRIVE
+    val faceDrive: Float get() = (travel / FACE_REACH).coerceIn(0f, 1f) + gone * PAST_DRIVE
 
     fun faceRise(share: Float): Float {
         val reach = travel.coerceAtLeast(0f)
-        val end = THRESHOLD + LEAVE_GAP
+        val end = FACE_REACH
         return (if (reach <= end) reach * FOLLOW else end * FOLLOW + (reach - end) * PAST_FOLLOW) * share + bounce * BOUNCE_RISE
     }
 
@@ -87,6 +104,7 @@ class LockSwipe {
         job?.cancel()
         travel = rise.coerceAtLeast(0f)
         across = sideways
+        chaseGone()
         /* A sling held drawn kept its full pull however long it was held; after HOLD_EASE_AFTER the pull relaxes to TENSION_HELD. */
         if (tensionJob == null) tensionJob = Island.scope.launch { animate(1f, TENSION_HELD, animationSpec = tween(TENSION_MILLISECONDS, HOLD_EASE_AFTER, Curves.grow)) { value, _ -> tension = value } }
         val armed = travel >= THRESHOLD
@@ -100,9 +118,10 @@ class LockSwipe {
 
     fun release(velocity: Offset?) {
         val from = travel
+        chaseGone()
         if (isArmed && Island.isCovered) {
             thrown = velocity
-            job = Island.scope.launch { animate(from, maxOf(from, THRESHOLD + LEAVE_GAP + PAST_SPAN), animationSpec = tween(COMMIT_MILLISECONDS, easing = Curves.leave)) { value, _ -> travel = value } }
+            job = Island.scope.launch { animate(from, maxOf(from, LEAVE_FROM + LEAVE_REACH), animationSpec = tween(COMMIT_MILLISECONDS, easing = Curves.leave)) { value, _ -> travel = value } }
             Island.actions.unlock()
             return
         }
@@ -124,6 +143,8 @@ class LockSwipe {
     fun reset() {
         job?.cancel()
         bounceJob?.cancel()
+        goneJob?.cancel()
+        gone = 0f
         travel = 0f
         across = 0f
         bounce = 0f
@@ -143,7 +164,11 @@ class LockSwipe {
 
     companion object {
         const val THRESHOLD = 130f
-        const val LEAVE_GAP = 60f
+        const val FACE_REACH = 190f
+        const val LEAVE_FROM = 100f
+        const val LEAVE_REACH = 200f
+        const val LEAVE_FASTEST = 900f
+        const val LEAVE_RETURN = 4f
         const val FOLLOW = 0.55f
         const val PAST_FOLLOW = 0.12f
         const val PAST_SPAN = 120f

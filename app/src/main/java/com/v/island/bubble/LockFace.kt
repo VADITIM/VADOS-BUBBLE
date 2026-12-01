@@ -40,6 +40,7 @@ import com.v.island.vas.Faces
 import com.v.island.vas.Palette
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -60,6 +61,11 @@ fun LockFace() {
     LaunchedEffect(isShown) {
         if (!isShown) {
             if (Island.isStageHidden) {
+                clock.snapTo(0f)
+                line.snapTo(0f)
+            } else if (Island.lockSwipe.isArmed) {
+                /* The clock and line faded out over LEAVE_MILLIS as the keyguard went, which cut the pulled leave short; after a pull they stand until every character has rolled out. */
+                androidx.compose.runtime.snapshotFlow { Island.lockSwipe.gone }.first { it >= 1f }
                 clock.snapTo(0f)
                 line.snapTo(0f)
             } else {
@@ -97,6 +103,7 @@ fun LockFace() {
             hasMenu = false
             if (bubble.size == Size.Notifications) bubble.toClosed()
         }
+        if (Island.lockSwipe.isArmed) androidx.compose.runtime.snapshotFlow { Island.lockSwipe.gone }.first { it >= 1f }
         delay(LIFT_HELD)
         Island.lockSwipe.reset()
     }
@@ -266,7 +273,7 @@ private const val ROW_CLOSE = 12f
 private const val SECONDS_OPEN = 14f
 private const val ROW_BOUNCE = 0.4f
 private const val LEAVE_STAGGER = 18L
-private const val LEAVE_CHAR_MILLIS = 300L
+private const val LEAVE_CHAR_MILLIS = 1500L
 private const val LEAVE_SPAN = 16 * LEAVE_STAGGER + LEAVE_CHAR_MILLIS
 private const val CLOCK_LEAVE_STAGGER = 50L
 private const val SECONDS_GAP = 10f
