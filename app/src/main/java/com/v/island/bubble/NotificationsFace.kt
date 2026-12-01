@@ -265,7 +265,7 @@ fun NotificationsFace(bubble: MainBubble, appearance: Appearance) {
                 if (!Island.isCovered) return@drawWithContent
                 val top = origin[1]
                 drawRect(
-                    Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = (lockFadeGone() - top) * density, endY = (lockFadeGone() + LOCK_FADE_SPAN - top) * density),
+                    Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = (lockFadeGone() - top) * density, endY = (lockClearTop() - top) * density),
                     blendMode = BlendMode.DstIn,
                 )
                 val floor = bubble.clearTop()
@@ -307,13 +307,14 @@ fun NotificationsFace(bubble: MainBubble, appearance: Appearance) {
             val placeable = measurable.measure(constraints.copy(minHeight = 0, minWidth = constraints.minWidth - side * 2, maxWidth = constraints.maxWidth - side * 2))
             layout(placeable.width + side * 2, placeable.height + above + below) { placeable.place(side, above) }
         }) {
-            Column(Modifier.fillMaxWidth().graphicsLayer { translationY = bubble.notificationsOverscroll }.onSizeChanged { bubble.reportNotificationsList(it.height / Island.density) }) {
-                val clusters = bubble.groups.groupBy { it.head.owner }
-                /* The newest card stood at the top under the bar while the thumb works at the bottom; the apps run oldest to newest so the newest sits last, each app's cards still led by its latest. */
-                val shown = clusters.values.reversed().flatten().filter { group ->
-                    val cluster = clusters.getValue(group.head.owner)
-                    cluster.size == 1 || group.head.owner in bubble.unfoldedApps || cluster.first() === group
-                }
+            val clusters = bubble.groups.groupBy { it.head.owner }
+            /* The newest card stood at the top under the bar while the thumb works at the bottom; the apps run oldest to newest so the newest sits last, each app's cards still led by its latest. */
+            val shown = clusters.values.reversed().flatten().filter { group ->
+                val cluster = clusters.getValue(group.head.owner)
+                cluster.size == 1 || group.head.owner in bubble.unfoldedApps || cluster.first() === group
+            }
+            androidx.compose.ui.layout.Layout(
+                {
                 shown.forEachIndexed { index, group ->
                     val app = group.head.owner
                     val cluster = clusters.getValue(app).map { it.id }
@@ -321,6 +322,24 @@ fun NotificationsFace(bubble: MainBubble, appearance: Appearance) {
                     val depth = shown.subList(0, index).takeLastWhile { it.head.owner == app }.size
                     val isClusterEnd = index == shown.lastIndex || shown[index + 1].head.owner != app
                     key(group.id) { NotificationRow(bubble, group, index - maxOf(0, shown.size - DROP_LIMIT), index == shown.lastIndex, depth, isClusterEnd, cluster, hidden, appearance) }
+                }
+                },
+                Modifier.fillMaxWidth().graphicsLayer { translationY = bubble.notificationsOverscroll }.onSizeChanged { bubble.reportNotificationsList(it.height / Island.density) },
+            ) { measurables, constraints ->
+                val listTop = bubble.menuFrame().top + MainBubble.MENU_LIST_TOP - bubble.notificationsScroll.value / density + bubble.notificationsOverscroll / density
+                var y = 0
+                val placeables = measurables.map { measurable ->
+                    val inset = (wrapInset(listTop + y / density) * density).roundToInt().coerceIn(0, constraints.maxWidth)
+                    val placeable = measurable.measure(androidx.compose.ui.unit.Constraints.fixedWidth(constraints.maxWidth - inset))
+                    y += placeable.height
+                    inset to placeable
+                }
+                layout(constraints.maxWidth, y) {
+                    var top = 0
+                    placeables.forEach { (inset, placeable) ->
+                        placeable.place(inset, top)
+                        top += placeable.height
+                    }
                 }
             }
         }
@@ -475,13 +494,15 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 val inset = (1f - out) * minOf(depth, STACK_LAYERS) * STACK_INSET
                 val slice = Rect((box.left + inset) * density, box.top * density, (box.right - inset) * density, box.bottom * density)
                 if (slice.height <= 0f || slice.width <= 0f) return@glass null
-                return@glass BlobShape(slice, minOf(ROW_CORNER.value * density, slice.height / 2f), Color.Transparent, risen() * rise.value * (1f - leave.value) * (STACK_SHARE + (1f - STACK_SHARE) * out) * focused(heightFade(bubble, box.center.y)))
+                val clipped = Rect(slice.left, maxOf(slice.top, glassCeiling(bubble) * density), slice.right, slice.bottom)
+                if (clipped.height <= 0f) return@glass null
+                return@glass BlobShape(clipped, minOf(ROW_CORNER.value * density, clipped.height / 2f), Color.Transparent, risen() * rise.value * (1f - leave.value) * (STACK_SHARE + (1f - STACK_SHARE) * out) * focused(footFade(bubble, box.center.y) * glassShown(clipped.height / density)))
             }
             val bounds = card[0] ?: return@glass null
-            val top = maxOf(bounds.top, bubble.listCeiling() * density)
+            val top = maxOf(bounds.top, glassCeiling(bubble) * density)
             val bottom = minOf(bounds.bottom, (bubble.clearTop() - bubble.systemOffset() + listFoot()) * density)
             if (bottom <= top) return@glass null
-            BlobShape(Rect(bounds.left, top, bounds.right, bottom), ROW_CORNER.value * density, Color.Transparent, risen() * rise.value * (1f - leave.value) * (1f - collapse.value) * focused(heightFade(bubble, (top + bottom) / 2f / density)))
+            BlobShape(Rect(bounds.left, top, bounds.right, bottom), ROW_CORNER.value * density, Color.Transparent, risen() * rise.value * (1f - leave.value) * (1f - collapse.value) * focused(footFade(bubble, (top + bottom) / 2f / density) * glassShown((bottom - top) / density)))
         }
     }
     androidx.compose.runtime.DisposableEffect(group.id) { onDispose { Island.glass.remove(group.id) } }
@@ -909,11 +930,15 @@ private const val LIST_FOOT = 8f
 private const val STACK_SHARE = 0.68f
 private const val ROW_PRESS_DARKEN = 0.12f
 private const val ROW_EDGE = 0.07f
-/* The cards were still half there beside the clock's lower row, so they read as lying across it; they are gone at the clock's bottom edge and whole LOCK_FADE_SPAN below it. */
-private const val LOCK_FADE_SPAN = 110f
-private const val LOCK_FADE_FALLBACK = 228f
-/* At 3 the fading cards still read as smudged rather than distant; the blur is a bare hint of depth. */
-private const val LOCK_DEPTH_BLUR = 1.2f
+/* The cards faded out at the clock's bottom edge, so the whole upper half of the screen stood empty; they wrap around the clock now and fade only at the status bar, gone at its bottom edge and whole LOCK_TOP_FADE below it. */
+private const val LOCK_TOP_FADE = 40f
+/* At 1.2 the cards under the status bar read as smudged once they reached it; the blur is half that. */
+private const val LOCK_DEPTH_BLUR = 0.6f
+/* A card reaching the clock's row narrows to the clock's right over WRAP_SPAN, so it is fully narrowed by the time its top reaches the clock's bottom edge. */
+private const val WRAP_SPAN = 56f
+private const val WRAP_GAP = 14f
+/* Mirrors the list's own paddings: the outer column's 6.4 and each row's 5.6. */
+private const val LIST_INSET = 6.4f + 5.6f
 
 /* Cards scrolled down past the sensor's floor were sliced off at a hard edge under the stack; they fade out over LOCK_FOOT_FADE below it as they do toward the top. */
 private const val LOCK_FOOT_FADE = 120f
@@ -924,15 +949,32 @@ private fun cardFill(): Color = Island.appearance.pillFill
 private fun listFoot(): Float = if (Island.isCovered) LOCK_FOOT_FADE + Island.screenHeight * ROW_CEILING_SHARE else LIST_FOOT
 
 /* The list's viewport reached the top of the screen behind the clock, so a list shorter than that had nothing to scroll and every drag rubber-banded back; on the cover it ends where the cards are whole again. */
-fun lockClearTop() = lockFadeGone() + LOCK_FADE_SPAN
+fun lockClearTop() = lockFadeGone() + LOCK_TOP_FADE
 
-private fun lockFadeGone(): Float = if (lockClockBottom > 0f) lockClockBottom else LOCK_FADE_FALLBACK
+private fun lockFadeGone(): Float = Island.appearance.grab + Island.appearance.compactHeight
 
 private fun heightFade(bubble: MainBubble, centre: Float): Float {
     if (!Island.isCovered) return 1f
-    val top = ((centre - lockFadeGone()) / LOCK_FADE_SPAN).coerceIn(0f, 1f)
-    val bottom = ((bubble.clearTop() + LOCK_FOOT_FADE - centre) / LOCK_FOOT_FADE).coerceIn(0f, 1f)
-    return top * bottom
+    return ((centre - lockFadeGone()) / LOCK_TOP_FADE).coerceIn(0f, 1f) * footFade(bubble, centre)
+}
+
+private fun footFade(bubble: MainBubble, centre: Float): Float {
+    if (!Island.isCovered) return 1f
+    return ((bubble.clearTop() + LOCK_FOOT_FADE - centre) / LOCK_FOOT_FADE).coerceIn(0f, 1f)
+}
+
+/* A card's blur pane took the card's fade as a whole, so a card reaching the status bar dimmed all over instead of from its top; the pane is cut at the middle of the fade band and only thins out once less than its corners is left. */
+private fun glassCeiling(bubble: MainBubble): Float = if (Island.isCovered) lockFadeGone() + LOCK_TOP_FADE / 2f else bubble.listCeiling()
+
+private fun glassShown(height: Float): Float = if (Island.isCovered) (height / (ROW_CORNER.value * 2f)).coerceIn(0f, 1f) else 1f
+
+private fun wrapInset(top: Float): Float {
+    val clock = lockClock
+    if (!Island.isCovered || clock.isEmpty) return 0f
+    val listLeft = Island.screenWidth / 2f - MainBubble.GROWN_WIDTH / 2f + LIST_INSET
+    val reach = ((clock.bottom + WRAP_SPAN - top) / WRAP_SPAN).coerceIn(0f, 1f)
+    val eased = reach * reach * (3f - 2f * reach)
+    return (clock.right + WRAP_GAP - listLeft).coerceAtLeast(0f) * eased * (1f - Island.lockFocus.progress.coerceIn(0f, 1f))
 }
 private const val CLUSTER_SEAM = 2.4f
 

@@ -1,4 +1,9 @@
-# 0.8.42
+# 0.8.43
+
+- **Lock screen notifications:** scrolled up, the cards narrow beside the clock and wrap around it to its right, their text reflowing to the narrower width; scrolled back down they widen again.
+- **Lock screen fade:** the cards fade out only at the status bar, from wherever they reach into it rather than all at once, and blur half as much.
+
+## 0.8.42
 
 - **Swipe to unlock:** the snap when the swipe arms bounces as strongly as before again; only the shorter swipe stays.
 - **System notices:** their icons no longer show before the pill under them has landed, and stay inside their circle.

@@ -32,7 +32,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.v.island.vas.Curves
@@ -45,7 +45,7 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
-var lockClockBottom by androidx.compose.runtime.mutableFloatStateOf(0f)
+var lockClock by mutableStateOf(androidx.compose.ui.geometry.Rect.Zero)
     private set
 
 @Composable
@@ -89,7 +89,7 @@ fun LockFace() {
     }
 
     val nowTop = Island.now.lockTop()
-    LaunchedEffect(nowTop, lockClockBottom) { if (Island.isCovered && bubble.size == Size.Notifications) bubble.fitNotifications() }
+    LaunchedEffect(nowTop, lockClock) { if (Island.isCovered && bubble.size == Size.Notifications) bubble.fitNotifications() }
 
     LaunchedEffect(isCovered) {
         if (isCovered) return@LaunchedEffect
@@ -145,7 +145,10 @@ fun LockFace() {
     val digitCell = remember(measurer) { digitCell(measurer, digitStyle) }
     Row(
         Modifier.offset(x = CLOCK_LEFT.dp, y = CLOCK_TOP.dp)
-            .onGloballyPositioned { lockClockBottom = (it.positionInRoot().y + it.size.height) / Island.density }
+            .onGloballyPositioned { at ->
+                val bounds = at.boundsInRoot()
+                lockClock = androidx.compose.ui.geometry.Rect(bounds.left / Island.density, bounds.top / Island.density, bounds.right / Island.density, bounds.bottom / Island.density)
+            }
             .lockLifted(CLOCK_LIFT)
             .rise(1f - focus),
         verticalAlignment = Alignment.CenterVertically,
