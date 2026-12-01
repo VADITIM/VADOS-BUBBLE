@@ -112,7 +112,16 @@ fun NowView(now: NowBubble) {
         val top = -anchor.y + (anchor.y - half) * share
         val right = wide - anchor.x + (half - wide + anchor.x) * share
         val lower = tall - anchor.y + (half - tall + anchor.y) * share
-        val corner = radius.value + (half - radius.value) * share
+        val corner = radius.value + (half - radius.value) * maxOf(share, swipe.nowFold)
+        /* The pull folded the pill toward its leading glyph, so it slid left whichever way it was drawn; the pull folds it around its centre. */
+        val fold = swipe.nowFold
+        if (fold > share) {
+            val centreX = anchorX - anchor.x + wide / 2f
+            val centreY = anchorY - anchor.y + tall / 2f
+            val halfWide = (wide / 2f + (half - wide / 2f) * fold) * scale
+            val halfTall = (tall / 2f + (half - tall / 2f) * fold) * scale
+            return NowFrame(Rect(centreX - halfWide, centreY - halfTall, centreX + halfWide, centreY + halfTall), corner.coerceAtLeast(0f) * scale, Offset(anchorX, anchorY), scale)
+        }
         return NowFrame(
             Rect(anchorX + left * scale, anchorY + top * scale, anchorX + right * scale, anchorY + lower * scale),
             corner.coerceAtLeast(0f) * scale, Offset(anchorX, anchorY), scale,

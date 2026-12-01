@@ -1,4 +1,8 @@
-# 0.8.49
+# 0.8.50
+
+- **Unlock swipe:** the Now pill follows your finger sideways and narrows around its middle instead of sliding left. A swipe that starts on the notifications unlocks too when the list is already at its end. Past the snap the notifications' content fades out and only their pills carry on into Main.
+
+## 0.8.49
 
 - **Unlock swipe:** the hours and minutes close up further while the two seconds move apart. The date and weather now wait for the snap before leaving. The Now pill's readings fade and it narrows toward its icon as you pull, and holding the pull for more than 0.6 s eases its draw. The notifications rise and shrink with the pull instead of fading, and merge into Main on unlock.
 

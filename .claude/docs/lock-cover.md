@@ -78,7 +78,7 @@ the OS lock screen as it is, for the times the sensor fails.
   Samsung's can be touched before the escape, the bouncer never opens under the cover and the
   shortcuts are never hit blind.
 - **Side edges.** The cover's windows leave `EDGE_STRIP_DP` (18) down both side edges to the windows under them, so Samsung's edge gestures and One Hand Operation+ handles work over the cover; a touch there reaches the keyguard too.
-- **Unlock** is a swipe up that starts anywhere off the cards (0.8.45's bottom-edge-only start was reverted in 0.8.48).
+- **Unlock** is a swipe up that starts anywhere off the cards, or on them while the list stands at its end and has nowhere further up to scroll (0.8.45's bottom-edge-only start was reverted in 0.8.48).
 - **The gesture-navigation swipe from the bottom edge** may still reach the keyguard: Launcher's
   input monitor sees touches whatever window is on top. If it shows the bouncer under the cover, the
   escape is the way out until the cover hides for the bouncer too.
@@ -158,9 +158,9 @@ list) is read by the stage ahead of every element. `travel` is the finger's rise
 - **Date and weather:** stand until the snap, then play their enter wave backwards, left to right, over
   `beyond` (`leaveWave`, 18 ms apart, 300 ms each); pulled back under, they come back.
 - **Now pill:** drawn back like a sling (`nowDraw`): down by 0.4 of travel (0.06 past the threshold),
-  across against the finger's sideways drift by 0.3, squeezed to `Sling.DRAW_SQUEEZE`. Its readings
+  across with the finger's sideways drift by 0.3, squeezed to `Sling.DRAW_SQUEEZE`. Its readings
   (`metaShown`, `timelineShown`) fade out over the first 60 % of the threshold (`nowFace`) and it folds
-  toward its glyph to `NOW_FOLD` (0.85) of the drop by the threshold (`nowFold`). A pull held past
+  around its centre to `NOW_FOLD` (0.85) of the drop (the flight home then keeps the centred fold, `isFoldCentred`) by the threshold (`nowFold`). A pull held past
   `HOLD_EASE_AFTER` (600 ms) relaxes its draw to `TENSION_HELD` (0.55) over 400 ms. It never fades.
   Let go under the threshold, `travel` springs back to rest under-damped (0.38, 520), so the pill shoots
   past its rest and settles as if slung. Let go past it and the finger's throw (`Sling.throwOf` over
@@ -168,7 +168,7 @@ list) is read by the stage ahead of every element. `travel` is the finger's rise
   (`takeNow`, fold and faded readings included), skips its own wind-up, bows its path the way the finger threw and flies home in 440 to
   300 ms by the throw's speed.
 - **Cards:** rise at `CARDS_LIFT` (1.4) of `lift` and shrink toward their top centre by
-  `drive x CARDS_SHRINK` (0.2) (`lockCardsPulled`); they never fade, and on the unlock they home into
+  `drive x CARDS_SHRINK` (0.2) (`lockCardsPulled`); past the snap their content fades with `beyond` while the silhouettes stay, and on the unlock they home into
   Main from there as the Now pill does.
 - **Reader pill:** rises at 1.0 of `lift`, shrinks by `drive x 6 %`, fades with `beyond`.
 

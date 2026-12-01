@@ -61,7 +61,7 @@ class LockSwipe {
     val nowDraw: Offset get() {
         if (isNowTaken) return Offset.Zero
         val pull = if (travel <= THRESHOLD) travel * DRAW_SHARE else THRESHOLD * DRAW_SHARE + (travel - THRESHOLD) * DRAW_PAST
-        return Offset(-across * ACROSS_SHARE * tension * (travel / THRESHOLD).coerceIn(-1f, 1f), pull * tension - bounce * BOUNCE_RISE)
+        return Offset(across * ACROSS_SHARE * tension * (travel / THRESHOLD).coerceIn(-1f, 1f), pull * tension - bounce * BOUNCE_RISE)
     }
 
     /* The pill stood whole and full width while it was drawn back, so the shot began from a pill rather than a drop; its readings go and it folds toward its glyph with the pull. */
@@ -181,7 +181,9 @@ suspend fun PointerInputScope.followUnlock() = awaitEachGesture {
     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
     if (!Island.isCovered || Island.isStageHidden) return@awaitEachGesture
     val start = Offset(down.position.x / density, down.position.y / density)
-    if (Island.bubble.rowBounds.values.any { it.contains(start) }) return@awaitEachGesture
+    /* The cards fill the lower half of the cover, so an upward swipe there scrolled a list already at its end and never unlocked; a card only keeps the drag while the list has room to scroll up. */
+    val scroll = Island.bubble.notificationsScroll
+    if (scroll.value < scroll.maxValue - 1 && Island.bubble.rowBounds.values.any { it.contains(start) }) return@awaitEachGesture
     var isClaimed = false
     val trail = ArrayList<Triple<Float, Float, Long>>()
     while (true) {

@@ -391,6 +391,7 @@ class NowBubble {
     }
 
     private fun leave(thrown: Offset?, wound: NowWound? = null) {
+        if (wound != null) isFoldCentred = true
         val from = restAnchor()
         val home = home()
         val to = home.centre
@@ -444,6 +445,7 @@ class NowBubble {
                 melt()
             }
         }
+        if (wound != null) isFoldCentred = true
     }
 
     /* Mirrors enteredShare in js/liquid.js: how much of the drop already stands inside Main, which is when the two read as one body and the mod changes hands. */

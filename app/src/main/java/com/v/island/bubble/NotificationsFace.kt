@@ -644,6 +644,10 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 val notch = if (cut.notch.isEmpty) Rect.Zero else Rect(cut.notch.left.dp.toPx(), cut.notch.top.dp.toPx(), cut.notch.right.dp.toPx(), cut.notch.bottom.dp.toPx())
                 val outline = cardOutline(size, cut.width.dp.toPx(), cut.height.dp.toPx(), ROW_CORNER.toPx(), notch)
                 if (isBacked) drawPath(outline, if (isPressing) cardFill().copy(alpha = minOf(1f, cardFill().alpha + ROW_PRESS_DARKEN)) else cardFill())
+                /* The cards' text stood through the whole unlock pull, so they reached Main as full cards rather than as the pills merging into it; past the snap the content fades and the silhouettes carry on. */
+                val content = Island.lockSwipe.fade
+                val canvas = drawContext.canvas
+                if (content < 1f) canvas.saveLayer(Rect(0f, 0f, size.width, size.height), androidx.compose.ui.graphics.Paint().apply { alpha = content })
                 if (notch.isEmpty) {
                     drawContent()
                     if (cut.blend > 0f) drawWrapped(measurer, wrapped, cut, reveal.value * (1f - leave.value) * cut.blend)
@@ -651,6 +655,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                     this@drawWithContent.drawContent()
                     if (cut.blend > 0f) drawWrapped(measurer, wrapped, cut, reveal.value * (1f - leave.value) * cut.blend)
                 }
+                if (content < 1f) canvas.restore()
                 if (isBacked) drawPath(outline, Palette.textBright.copy(alpha = ROW_EDGE), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
             }
             .onGloballyPositioned { at ->
