@@ -2,6 +2,7 @@ package com.v.island.bubble
 
 import android.os.SystemClock
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.calculateTargetValue
 import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.withFrameNanos
