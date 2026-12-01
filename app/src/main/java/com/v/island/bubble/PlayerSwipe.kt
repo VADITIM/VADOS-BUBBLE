@@ -128,7 +128,8 @@ class PlayerSwipe {
         }
         val title = Island.media?.title
         Haptics.play(Haptic.Tap)
-        Island.actions.mediaControl(if (side > 0) "next" else "previous")
+        /* A swipe right skipped forward, against the way a track list scrolls; right is the previous song and left the next. */
+        Island.actions.mediaControl(if (side > 0) "previous" else "next")
         isSkipping = true
         scope.launch {
             push.animateTo(side * PLAYER_THROW, tween(SKIP_OUT, easing = Curves.powerTwoIn))

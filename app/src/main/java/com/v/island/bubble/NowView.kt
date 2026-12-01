@@ -120,11 +120,11 @@ fun NowView(now: NowBubble) {
             val centreY = anchorY - anchor.y + tall / 2f
             val halfWide = (wide / 2f + (half - wide / 2f) * fold) * scale
             val halfTall = (tall / 2f + (half - tall / 2f) * fold) * scale
-            return NowFrame(Rect(centreX - halfWide, centreY - halfTall, centreX + halfWide, centreY + halfTall), corner.coerceAtLeast(0f) * scale, Offset(anchorX, anchorY), scale)
+            return NowFrame(Rect(centreX - halfWide, centreY - halfTall, centreX + halfWide, centreY + halfTall), corner.coerceAtLeast(0f) * scale, Offset(anchorX, anchorY), scale, Offset(centreX, centreY))
         }
         return NowFrame(
             Rect(anchorX + left * scale, anchorY + top * scale, anchorX + right * scale, anchorY + lower * scale),
-            corner.coerceAtLeast(0f) * scale, Offset(anchorX, anchorY), scale,
+            corner.coerceAtLeast(0f) * scale, Offset(anchorX, anchorY), scale, Offset(anchorX, anchorY),
         )
     }
 
@@ -201,7 +201,12 @@ fun NowView(now: NowBubble) {
         SkipArrow(skip, Modifier.align(if (skip.arrowSide > 0) Alignment.CenterStart else Alignment.CenterEnd))
         val markRoom = (now.restHeight - MARK_MARGIN).dp
         PlayPauseMark(skip, Modifier.align(Alignment.Center).sizeIn(maxWidth = markRoom, maxHeight = markRoom))
-        if (now.ballShare > ART_GONE && media?.art != null && !now.isTabFace) {
+        /* The cover's pop-in showed the art at full strength on the still unopened circle, and the unlock pull folded the pill around its middle so the art was clipped away at its left edge; the ball's art waits for the face, and the pull carries it centred on the fold until the flight home takes it. */
+        fun artShown(): Float {
+            val ball = (now.ballShare - ART_GONE) / (1f - ART_GONE)
+            return maxOf(ball, pullArtShare(), if (now.isArtHeld) 1f else 0f).coerceIn(0f, 1f) * now.tabShown.coerceIn(0f, 1f)
+        }
+        if ((now.ballShare > ART_GONE || swipe.nowFold > 0f || now.isArtHeld) && media?.art != null && !now.isTabFace) {
             Image(
                 media.art, null,
                 Modifier.layout { measurable, constraints ->
@@ -211,10 +216,10 @@ fun NowView(now: NowBubble) {
                     layout(constraints.maxWidth, constraints.maxHeight) {
                         val frame = frame()
                         placeable.placeWithLayer(
-                            ((frame.anchor.x - NowBubble.BALL / 2f) * density).roundToInt() - (frame.rect.left * density).roundToInt(),
-                            ((frame.anchor.y - NowBubble.BALL / 2f) * density).roundToInt() - (frame.rect.top * density).roundToInt(),
+                            ((frame.art.x - NowBubble.BALL / 2f) * density).roundToInt() - (frame.rect.left * density).roundToInt(),
+                            ((frame.art.y - NowBubble.BALL / 2f) * density).roundToInt() - (frame.rect.top * density).roundToInt(),
                         ) {
-                            alpha = ((now.ballShare - ART_GONE) / (1f - ART_GONE)).coerceIn(0f, 1f)
+                            alpha = artShown()
                             scaleX = frame.scale
                             scaleY = frame.scale
                             clip = true
@@ -239,7 +244,13 @@ private const val TAB_DOTS_GAP = 7f
 
 private const val LOCK_SETTLE = 300
 
-private class NowFrame(val rect: Rect, val corner: Float, val anchor: Offset, val scale: Float)
+private class NowFrame(val rect: Rect, val corner: Float, val anchor: Offset, val scale: Float, val art: Offset)
+
+private const val PULL_ART_FROM = 0.1f
+
+private const val PULL_ART_TO = 0.45f
+
+private fun pullArtShare(): Float = ((Island.lockSwipe.nowFold / LockSwipe.NOW_FOLD - PULL_ART_FROM) / (PULL_ART_TO - PULL_ART_FROM)).coerceIn(0f, 1f)
 
 private const val ART_GONE = 0.6f
 
@@ -275,6 +286,7 @@ private fun Art(media: Media, skip: PlayerSwipe, modifier: Modifier, corner: Flo
         modifier.graphicsLayer {
             translationX = skip.artShift() * density
             translationY = skip.sink.value * density
+            alpha = 1f - pullArtShare()
         }.clip(RoundedCornerShape(corner.dp)).background(Palette.sunken),
     ) {
         (skip.heldArt ?: media.art)?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
@@ -300,19 +312,37 @@ private fun Labels(now: NowBubble, media: Media, titleSize: Float, artistSize: F
 
 @Composable
 private fun CompactNow(now: NowBubble, media: Media, skip: PlayerSwipe) {
-    Row(
-        Modifier.fillMaxSize().padding(horizontal = 14.4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Art(media, skip, Modifier.size(26.dp), 8f)
-        Box(Modifier.weight(1f).sprig { now.metaShown * Island.lockSwipe.nowFace }) {
-            if (now.areLabelsShown) key(now.labelsGeneration, media.title) {
-                ScrambleText(media.title, type(0.74f, Palette.textBright, Faces.mono), 0, Modifier.fillMaxWidth())
+    Box(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = 14.4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Art(media, skip, Modifier.size(26.dp), 8f)
+            Box(Modifier.weight(1f).padding(bottom = COMPACT_WAVE_LIFT.dp).sprig { now.metaShown * Island.lockSwipe.nowFace }) {
+                if (now.areLabelsShown) key(now.labelsGeneration, media.title) {
+                    ScrambleText(media.title, type(0.74f, Palette.textBright, Faces.mono), 0, Modifier.fillMaxWidth())
+                }
             }
         }
+        rememberNow(500)
+        val position = media.position + if (media.isPlaying) android.os.SystemClock.elapsedRealtime() - media.receivedAt else 0L
+        val ratio = if (media.duration > 0) (position.toFloat() / media.duration).coerceIn(0f, 1f) else 0f
+        Wave(
+            media, WAVE_BARS, ratio = { ratio },
+            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                .padding(start = COMPACT_WAVE_START.dp, end = 16.dp, bottom = COMPACT_WAVE_FOOT.dp)
+                .height(COMPACT_WAVE_HEIGHT.dp)
+                .sprig { now.timelineShown * Island.lockSwipe.nowFace },
+        )
     }
 }
+
+/* Mirrors CompactNow's padding, art and gap: the small wave starts under the title. */
+private const val COMPACT_WAVE_START = 48.4f
+private const val COMPACT_WAVE_HEIGHT = 8f
+private const val COMPACT_WAVE_FOOT = 4f
+private const val COMPACT_WAVE_LIFT = 8f
 
 @Composable
 private fun RestNow(now: NowBubble, media: Media, skip: PlayerSwipe) {

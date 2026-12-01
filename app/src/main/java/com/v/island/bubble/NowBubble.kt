@@ -56,6 +56,8 @@ class NowBubble {
         private set
     var ballShare by mutableFloatStateOf(0f)
         private set
+    var isArtHeld by mutableStateOf(false)
+        private set
     var metaShown by mutableFloatStateOf(1f)
         private set
     var timelineShown by mutableFloatStateOf(1f)
@@ -324,6 +326,7 @@ class NowBubble {
         val control = offset * Sling.between(ARC_PEAK_RANGE) + bend
         phase = NowPhase.Arriving
         opacity = 1f
+        isArtHeld = false
         ballShare = 1f
         metaShown = 0f
         timelineShown = 0f
@@ -367,6 +370,7 @@ class NowBubble {
         opacity = 1f
         place(Offset.Zero)
         isFoldCentred = true
+        isArtHeld = false
         ballShare = 1f
         poseScale = POP_FLOOR
         tabShown = 0f
@@ -406,6 +410,7 @@ class NowBubble {
             place(wound.draw)
             poseScale = wound.scale
             ballShare = wound.fold
+            isArtHeld = true
         }
         val fold = wound?.fold ?: 0f
         val entering = { at: Offset, scale: Float ->
@@ -486,6 +491,7 @@ class NowBubble {
         poseY = 0f
         poseScale = 1f
         ballShare = 0f
+        isArtHeld = false
         opacity = 1f
         metaShown = 1f
         timelineShown = 1f
