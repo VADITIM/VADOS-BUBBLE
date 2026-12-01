@@ -275,10 +275,9 @@ fun NotificationsFace(bubble: MainBubble, appearance: Appearance) {
                     Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = (lockFadeGone() - top) * density, endY = (lockClearTop() - top) * density),
                     blendMode = BlendMode.DstIn,
                 )
-                drawRect(
-                    Brush.verticalGradient(listOf(Color.Black, Color.Black.copy(alpha = Island.lockFocus.progress.coerceIn(0f, 1f))), startY = (lockFootGone() - FOOT_FADE - top) * density, endY = (lockFootGone() - top) * density),
-                    blendMode = BlendMode.DstIn,
-                )
+                /* The cards faded out over a band above the Now pill, so the lowest card stood half faded at rest; they end at lockFoot with no fade. */
+                val foot = (Island.bubble.lockFoot() - top) * density
+                if (foot < size.height) drawRect(Color.Black.copy(alpha = Island.lockFocus.progress.coerceIn(0f, 1f)), androidx.compose.ui.geometry.Offset(0f, foot), androidx.compose.ui.geometry.Size(size.width, size.height - foot), blendMode = BlendMode.DstIn)
             }.onGloballyPositioned { at ->
             val position = at.positionInRoot()
             origin[0] = position.x / Island.density
@@ -429,7 +428,9 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     var fullHeight by remember { mutableStateOf(0f) }
     val isExpanded = bubble.expandedGroup == group.id
     val ceiling = Island.screenHeight * ROW_CEILING_SHARE
-    val isCut = !isExpanded && fullHeight > ceiling + 0.5f
+    /* A long lock card was capped and faded at its foot as in the menu, so its message read as cut off; on the cover a card stands at its whole height as an expanded one does. */
+    val isCapped = !isExpanded && !Island.isCovered
+    val isCut = isCapped && fullHeight > ceiling + 0.5f
     var isResizing by remember { mutableStateOf(false) }
     var seenExpanded by remember { mutableStateOf(isExpanded) }
     if (seenExpanded != isExpanded) {
@@ -643,7 +644,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 renderEffect = if (radius > 0.5f) androidx.compose.ui.graphics.BlurEffect(radius, radius, androidx.compose.ui.graphics.TileMode.Decal) else null
             }
             .animateContentSize(if (isResizing) tween(ROW_RESIZE, easing = SMOOTH) else androidx.compose.animation.core.snap())
-            .heightIn(max = if (isExpanded) androidx.compose.ui.unit.Dp.Infinity else ceiling.dp)
+            .heightIn(max = if (isCapped) ceiling.dp else androidx.compose.ui.unit.Dp.Infinity)
             .clip(RoundedCornerShape(ROW_CORNER))
             .graphicsLayer { compositingStrategy = if (isCut) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
             .drawWithContent {
@@ -1019,33 +1020,31 @@ private const val END_BOUNCE_STAGGER = 25L
 /* Mirrors the list's own paddings: the outer column's 6.4 and each row's 5.6. */
 private const val LIST_INSET = 6.4f + 5.6f
 
-/* The list stopped at the status bar and above the Now pill, so the cards could never use the screen and flow past the clock or the pill; it runs from the status bar down to the Now pill, fading over LOCK_EDGE_FADE at the top and FOOT_FADE at the foot. */
+/* The list stopped at the status bar and above the Now pill, so the cards could never use the screen and flow past the clock or the pill; it runs from the status bar down to the Now pill, fading at the top from the date and weather line's foot to LOCK_EDGE_GAP. */
 private const val LOCK_EDGE_FADE = 48f
 private const val LOCK_EDGE_GAP = 6f
-private const val FOOT_FADE = 12f
 private const val CUT_PANE = "#cut"
 
 /* The lock cover's cards wore a white frost of their own and read as a different kind of pill; they take the fill every other pill takes. */
 private fun cardFill(): Color = Island.appearance.pillFill
 
 /* The list and its blur panes ended where the bottom fade did, so a card whose middle had not yet faded was sliced across its lower half; on the cover they reach a whole card's height past the fade. */
-private fun listFoot(): Float = if (Island.isCovered) (lockFootGone() - Island.bubble.clearTop()).coerceAtLeast(0f) + Island.screenHeight * ROW_CEILING_SHARE else LIST_FOOT
-
-private fun lockFootGone(): Float = Island.bubble.lockFoot() + FOOT_FADE
+private fun listFoot(): Float = if (Island.isCovered) (Island.bubble.lockFoot() - Island.bubble.clearTop()).coerceAtLeast(0f) + Island.screenHeight * ROW_CEILING_SHARE else LIST_FOOT
 
 /* The list's viewport reached the top of the screen behind the clock, so a list shorter than that had nothing to scroll and every drag rubber-banded back; on the cover it ends where the cards are whole again. */
-fun lockClearTop() = lockFadeGone() + LOCK_EDGE_FADE
+/* The top fade began a fixed LOCK_EDGE_FADE under the edge, partway down the weather; it begins at the date and weather line's foot. */
+fun lockClearTop() = lockLineBottom() ?: (lockFadeGone() + LOCK_EDGE_FADE)
 
 private fun lockFadeGone(): Float = LOCK_EDGE_GAP
 
 private fun heightFade(bubble: MainBubble, centre: Float): Float {
     if (!Island.isCovered) return 1f
-    return ((centre - lockFadeGone()) / LOCK_EDGE_FADE).coerceIn(0f, 1f) * footFade(bubble, centre)
+    return ((centre - lockFadeGone()) / (lockClearTop() - lockFadeGone())).coerceIn(0f, 1f) * footFade(bubble, centre)
 }
 
 private fun footFade(bubble: MainBubble, centre: Float): Float {
     if (!Island.isCovered) return 1f
-    return ((lockFootGone() - centre) / FOOT_FADE).coerceIn(0f, 1f)
+    return if (centre <= bubble.lockFoot()) 1f else 0f
 }
 
 /* A blur pane cannot fade, so one reaching into a fade band stood there sharp while the card over it faded and the card read as not fading at all; the pane ends where either fade begins and only thins out once less than its corners is left. */
@@ -1053,7 +1052,7 @@ private fun clipGlass(bubble: MainBubble, rect: Rect, id: String): Rect? {
     val density = Island.density
     val isHeld = Island.lockFocus.cardId == id && Island.lockFocus.progress > 0f
     val ceiling = if (Island.isCovered) lockClearTop() else bubble.listCeiling()
-    val floor = if (Island.isCovered && !isHeld) lockFootGone() - FOOT_FADE else bubble.clearTop() - bubble.systemOffset() + listFoot()
+    val floor = if (Island.isCovered && !isHeld) bubble.lockFoot() else bubble.clearTop() - bubble.systemOffset() + listFoot()
     val clipped = Rect(rect.left, maxOf(rect.top, ceiling * density), rect.right, minOf(rect.bottom, floor * density))
     return if (clipped.height <= 0f || clipped.width <= 0f) null else clipped
 }
