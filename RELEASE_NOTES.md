@@ -1,4 +1,8 @@
-# 0.8.35
+# 0.8.36
+
+- **Lock screen notifications:** a scroll is slower and settles with a card's bottom edge at the bottom of the list instead of stopping halfway across one. A drag anywhere on the cards scrolls, edges and gaps included; pressing for a moment before pulling down along a card's edge still opens its actions. Long cards fade out over a longer stretch at their bottom.
+
+## 0.8.35
 
 - **Lock screen notifications:** a long message no longer cuts its card off; the card stops at its usual height and the text fades out at its bottom. The list scrolls even when it is shorter than the screen, so the oldest cards can be brought down below the clock instead of springing back.
 
