@@ -1,4 +1,9 @@
-# 0.8.61
+# 0.8.62
+
+- **Player:** the title, artist and times in Main's opened player carry the same small dark backdrop behind each character as the lock clock, date and weather.
+- **Small media pill:** its timeline wave sits on the pill's bottom edge instead of inside it.
+
+## 0.8.61
 
 - **Media Now pill:** on the lock screen its artwork no longer shows on the still unopened circle; it appears as the pill opens. Under the unlock pull the artwork stays visible, centred on the folding pill, instead of vanishing. The small pill carries a small song timeline wave along its bottom edge.
 - **Skipping:** swiping the player right goes to the previous song and left to the next.

@@ -174,7 +174,7 @@ fun LockFace() {
     val appearance = Island.appearance
     val weather = Island.dashboard.weather
     val swipe = Island.lockSwipe
-    val backdrop = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = BACKDROP_ALPHA), androidx.compose.ui.geometry.Offset.Zero, BACKDROP_BLUR * LocalDensity.current.density)
+    val backdrop = characterBackdrop()
     val style = type(LINE_SIZE, Palette.textBright, Faces.mono, lineHeight = 1f).copy(shadow = backdrop)
     val time = { line.value }
     val gone = { maxOf(swipe.gone, leaving.value) }
@@ -363,6 +363,8 @@ private const val ROW_BOUNCE = 0.4f
 private const val LEAVE_STAGGER = 18L
 private const val LEAVE_CHAR_MILLIS = 1500L
 private const val LEAVE_FADE_SHARE = 0.02f
+fun characterBackdrop() = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = BACKDROP_ALPHA), androidx.compose.ui.geometry.Offset.Zero, BACKDROP_BLUR * Island.density)
+
 private const val BACKDROP_ALPHA = 0.35f
 private const val BACKDROP_BLUR = 6f
 private const val LEAVE_SPAN = 16 * LEAVE_STAGGER + LEAVE_CHAR_MILLIS

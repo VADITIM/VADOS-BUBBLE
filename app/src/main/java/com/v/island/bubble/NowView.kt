@@ -231,6 +231,7 @@ fun NowView(now: NowBubble) {
             )
         }
     }
+    if (now.isCompact && !now.isTabFace && media != null) EdgeWave(now, media, { now.opacity * lockFade.value }) { frame().rect }
     if (now.hasTabs) TabDots(now, Modifier.layout { measurable, constraints ->
         val placeable = measurable.measure(Constraints())
         layout(constraints.maxWidth, constraints.maxHeight) {
@@ -312,37 +313,47 @@ private fun Labels(now: NowBubble, media: Media, titleSize: Float, artistSize: F
 
 @Composable
 private fun CompactNow(now: NowBubble, media: Media, skip: PlayerSwipe) {
-    Box(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxSize().padding(horizontal = 14.4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Art(media, skip, Modifier.size(26.dp), 8f)
-            Box(Modifier.weight(1f).padding(bottom = COMPACT_WAVE_LIFT.dp).sprig { now.metaShown * Island.lockSwipe.nowFace }) {
-                if (now.areLabelsShown) key(now.labelsGeneration, media.title) {
-                    ScrambleText(media.title, type(0.74f, Palette.textBright, Faces.mono), 0, Modifier.fillMaxWidth())
-                }
+    Row(
+        Modifier.fillMaxSize().padding(horizontal = 14.4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Art(media, skip, Modifier.size(26.dp), 8f)
+        Box(Modifier.weight(1f).sprig { now.metaShown * Island.lockSwipe.nowFace }) {
+            if (now.areLabelsShown) key(now.labelsGeneration, media.title) {
+                ScrambleText(media.title, type(0.74f, Palette.textBright, Faces.mono), 0, Modifier.fillMaxWidth())
             }
         }
-        rememberNow(500)
-        val position = media.position + if (media.isPlaying) android.os.SystemClock.elapsedRealtime() - media.receivedAt else 0L
-        val ratio = if (media.duration > 0) (position.toFloat() / media.duration).coerceIn(0f, 1f) else 0f
-        Wave(
-            media, WAVE_BARS, ratio = { ratio },
-            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                .padding(start = COMPACT_WAVE_START.dp, end = 16.dp, bottom = COMPACT_WAVE_FOOT.dp)
-                .height(COMPACT_WAVE_HEIGHT.dp)
-                .sprig { now.timelineShown * Island.lockSwipe.nowFace },
-        )
     }
 }
 
-/* Mirrors CompactNow's padding, art and gap: the small wave starts under the title. */
-private const val COMPACT_WAVE_START = 48.4f
-private const val COMPACT_WAVE_HEIGHT = 8f
-private const val COMPACT_WAVE_FOOT = 4f
-private const val COMPACT_WAVE_LIFT = 8f
+@Composable
+private fun EdgeWave(now: NowBubble, media: Media, fade: () -> Float, rect: () -> Rect) {
+    rememberNow(500)
+    val position = media.position + if (media.isPlaying) android.os.SystemClock.elapsedRealtime() - media.receivedAt else 0L
+    val ratio = if (media.duration > 0) (position.toFloat() / media.duration).coerceIn(0f, 1f) else 0f
+    Wave(
+        media, WAVE_BARS, ratio = { ratio },
+        modifier = Modifier
+            .layout { measurable, constraints ->
+                val box = rect()
+                val density = Island.density
+                val inset = NowBubble.COMPACT_RADIUS * box.height / NowBubble.COMPACT_HEIGHT
+                val wide = ((box.width - inset * 2f) * density).roundToInt().coerceAtLeast(0)
+                val tall = (EDGE_WAVE_HEIGHT * density).roundToInt()
+                val placeable = measurable.measure(Constraints.fixed(wide, tall))
+                layout(constraints.maxWidth, constraints.maxHeight) {
+                    placeable.place(((box.left + inset) * density).roundToInt(), (box.bottom * density).roundToInt() - tall / 2)
+                }
+            }
+            .graphicsLayer {
+                alpha = (now.timelineShown * Island.lockSwipe.nowFace * now.tabShown * (1f - now.ballShare) * fade()).coerceIn(0f, 1f)
+            },
+    )
+}
+
+/* The small pill's wave stood inside it under the title; it rides the pill's bottom edge, its centre line on the edge, across the straight run between the two rounded ends. */
+private const val EDGE_WAVE_HEIGHT = 10f
 
 @Composable
 private fun RestNow(now: NowBubble, media: Media, skip: PlayerSwipe) {

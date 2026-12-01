@@ -311,7 +311,8 @@ fun ScrambleText(text: String, style: TextStyle, delayMilliseconds: Int, modifie
             now = androidx.compose.runtime.withFrameMillis { System.currentTimeMillis() }
         } while (now < end)
     }
-    val hidden = style.copy(color = Color.Transparent)
+    /* The hidden sizing copy kept the style's shadow, so a backdrop was drawn twice and the final letter's showed through while it scrambled. */
+    val hidden = style.copy(color = Color.Transparent, shadow = null)
     Box((if (lineWidth > roomWidth) modifier.fadeEnd() else modifier).clipToBounds().onSizeChanged { roomWidth = it.width }) {
         androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().wrapContentWidth(if (lineWidth > roomWidth) Alignment.Start else alignment, unbounded = true).onSizeChanged { lineWidth = it.width }) {
             text.forEachIndexed { index, actual ->
