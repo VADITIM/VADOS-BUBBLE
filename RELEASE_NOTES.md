@@ -1,5 +1,9 @@
 # 0.8.66
 
+- **Lock screen:** letting go after the snap sends the clock, date and weather off twice as fast, and every figure now leaves fully past the top edge instead of stopping and lingering at it.
+
+## 0.8.65
+
 - **Skip swipe:** the arrow that appears while swiping the player points the other way, matching previous on a right swipe and next on a left one.
 
 ## 0.8.65

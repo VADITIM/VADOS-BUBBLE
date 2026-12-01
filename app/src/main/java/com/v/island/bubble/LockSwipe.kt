@@ -57,7 +57,7 @@ class LockSwipe {
             var last = androidx.compose.runtime.withFrameNanos { it }
             while (true) {
                 val now = androidx.compose.runtime.withFrameNanos { it }
-                val step = (now - last) / 1_000_000f / LEAVE_FASTEST
+                val step = (now - last) / 1_000_000f / if (isLeaving) LEAVE_RELEASED else LEAVE_FASTEST
                 last = now
                 /* A pull past the snap drove the leave at full strength, so the first hour shot off the moment the finger moved on; the held pull moves it at PULL_EFFECT and the release finishes it at the leave's own pace. */
                 val target = if (isLeaving) 1f else ((travel - LEAVE_FROM) / LEAVE_REACH).coerceIn(0f, 1f) * PULL_EFFECT
@@ -173,6 +173,7 @@ class LockSwipe {
         const val LEAVE_REACH = 200f
         const val LEAVE_FASTEST = 900f
         const val PULL_EFFECT = 0.1f
+        const val LEAVE_RELEASED = 420f
         const val LEAVE_RETURN = 4f
         const val FOLLOW = 0.55f
         const val PAST_FOLLOW = 0.12f

@@ -281,18 +281,22 @@ private fun Modifier.tick(away: () -> Float): Modifier = graphicsLayer {
 
 /* The characters were sliced off at their own tops and read as cut rather than leaving, then faded out under the status bar; each rises whole past the top edge of the screen. */
 private fun Modifier.leaveUp(leave: () -> Float): Modifier = composed {
-    val rest = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val rest = remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    val scale = remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
     this
-        .onGloballyPositioned { if (leave() <= 0f) rest.floatValue = it.positionInRoot().y / Island.density }
+        .onGloballyPositioned {
+            if (leave() > 0f || it.size.height <= 0) return@onGloballyPositioned
+            val bounds = it.boundsInRoot()
+            rest.value = bounds
+            scale.floatValue = (bounds.height / it.size.height).coerceAtLeast(0.1f)
+        }
         .graphicsLayer {
             val left = leave()
             if (left <= 0f) return@graphicsLayer
-            val top = rest.floatValue
-            val travel = top + size.height / density
-            translationY = -left * travel * density
+            /* The rise was measured unscaled under the clock's shrinking layer, so the figures stopped short of the edge and lingered there; it is the on-screen distance past the edge over the layer's scale, with room for the scale still falling and the curve's overshoot. */
+            translationY = -left * rest.value.bottom / scale.floatValue * LEAVE_ROOM_PAST
         }
 }
-
 private fun Modifier.rise(shown: Float): Modifier = this
     /* The blur's default edge clipped the clock, date and weather to their own boxes, so figures rolling or lifting out under the unlock pull were cut off; the edge is unbounded. */
     .blur((RISE_BLUR * (1f - shown)).coerceAtLeast(0f).dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded)
@@ -313,6 +317,7 @@ private const val ROW_CLOSE = 12f
 private const val SECONDS_OPEN = 14f
 private const val ROW_BOUNCE = 0.4f
 private const val LEAVE_STAGGER = 18L
+private const val LEAVE_ROOM_PAST = 1.3f
 private const val LEAVE_CHAR_MILLIS = 1500L
 fun characterBackdrop() = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = BACKDROP_ALPHA), androidx.compose.ui.geometry.Offset.Zero, BACKDROP_BLUR * Island.density)
 
