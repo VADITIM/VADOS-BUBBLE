@@ -113,14 +113,15 @@ fun FadingLine(text: String, style: TextStyle, modifier: Modifier = Modifier, re
 }
 
 @Composable
-fun RevealLabel(text: String, style: TextStyle, bar: Color, delayMilliseconds: Int = 0, modifier: Modifier = Modifier, reach: Dp = 22.dp) {
-    Reveal(text, bar, delayMilliseconds, modifier) { FadingLine(text, style, reach = reach) }
+fun RevealLabel(text: String, style: TextStyle, bar: Color, delayMilliseconds: Int = 0, modifier: Modifier = Modifier, reach: Dp = 22.dp, isHeld: Boolean = false) {
+    Reveal(text, bar, delayMilliseconds, modifier, isHeld) { FadingLine(text, style, reach = reach) }
 }
 
 @Composable
-fun Reveal(key: Any, bar: Color, delayMilliseconds: Int = 0, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun Reveal(key: Any, bar: Color, delayMilliseconds: Int = 0, modifier: Modifier = Modifier, isHeld: Boolean = false, content: @Composable () -> Unit) {
     val sweep = remember(key) { Animatable(0f) }
-    LaunchedEffect(key) {
+    LaunchedEffect(key, isHeld) {
+        if (isHeld) return@LaunchedEffect
         delay(delayMilliseconds.toLong())
         sweep.animateTo(1f, tween(Durations.REVEAL_BAR, easing = Curves.sweep))
     }
@@ -142,11 +143,11 @@ fun Reveal(key: Any, bar: Color, delayMilliseconds: Int = 0, modifier: Modifier 
 
 /* Writing the text in character by character re-wrapped the row on every frame and pushed the rows under it; the whole text is laid out from the start and only the untyped rest is left uncoloured, as typeBody in tabs.js did. */
 @Composable
-fun TypedText(text: String, style: TextStyle, delayMilliseconds: Int, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE, interval: Float = typeInterval(text.length), isLine: Boolean = false) {
+fun TypedText(text: String, style: TextStyle, delayMilliseconds: Int, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE, interval: Float = typeInterval(text.length), isLine: Boolean = false, isHeld: Boolean = false) {
     var shown by remember(text) { mutableIntStateOf(0) }
     var isTyping by remember(text) { androidx.compose.runtime.mutableStateOf(false) }
-    LaunchedEffect(text) {
-        if (text.isEmpty()) return@LaunchedEffect
+    LaunchedEffect(text, isHeld) {
+        if (text.isEmpty() || isHeld) return@LaunchedEffect
         delay(delayMilliseconds.toLong())
         isTyping = true
         val start = System.nanoTime()

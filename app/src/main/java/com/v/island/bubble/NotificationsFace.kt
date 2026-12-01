@@ -77,6 +77,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 
 private enum class RowGesture { Undecided, Across, Actions, Pull, Scroll, Spent }
@@ -364,7 +365,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     val currentHidden by androidx.compose.runtime.rememberUpdatedState(hidden)
     val currentCluster by androidx.compose.runtime.rememberUpdatedState(cluster)
     val dropDelay = if (Island.isCovered) ROW_ENTER_DELAY else ROW_ENTER_DELAY + minOf(maxOf(index, 0), ROW_STAGGER_LIMIT) * ROW_STAGGER
-    val delayMilliseconds = if (isUnfolding || isArriving) 0 else dropDelay + DROP_REVEAL_AT
+    var isContentIn by remember { mutableStateOf(isUnfolding || isArriving) }
     /* On the lock screen the cards behind the fades dropped out of Main like the clear ones, popping into places nobody could see; there a card drops only if it stands in the clear band once laid out, the rest are simply there. */
     var isDropped by remember { mutableStateOf(!isUnfolding && !isArriving && (Island.isCovered || index in 0 until DROP_LIMIT)) }
     var isPlaced by remember { mutableStateOf(!Island.isCovered) }
@@ -445,28 +446,35 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
             isPlaced = true
             return@LaunchedEffect
         }
-        var wait = dropDelay.toLong()
+        fun bringContentIn() {
+            isContentIn = true
+            launch { reveal.animateTo(1f, tween(DROP_REVEAL, easing = Curves.powerTwoOut)) }
+            launch { delay(ICON_POP_AFTER); iconPop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = ICON_POP_DAMPING, stiffness = ICON_POP_STIFFNESS)) }
+        }
         if (!isPlaced) {
             androidx.compose.runtime.withFrameNanos { }
             val centre = bubble.rowBounds[group.id]?.center?.y
             isPlaced = true
             /* Every card on the lock screen bounced out of Main as liquid, which read as the menu opening rather than as the screen waking; the clear ones rise in from below on a stagger and the ones behind the fades are simply there, and the unlock still homes them all into Main. */
             isDropped = false
-            reveal.snapTo(1f)
-            iconPop.snapTo(1f)
             drop.snapTo(1f)
             if (centre == null || heightFade(bubble, centre) < DROP_SHOWN) {
                 rise.snapTo(1f)
+                reveal.snapTo(1f)
+                iconPop.snapTo(1f)
+                isContentIn = true
                 return@LaunchedEffect
             }
             delay(ROW_ENTER_DELAY + ((centre - lockClearTop()).coerceAtLeast(0f) / LOCK_STAGGER_SPAN * ROW_STAGGER).toLong())
-            rise.animateTo(1f, tween(LOCK_RISE_MILLIS, easing = Curves.powerTwoOut))
+            launch { rise.animateTo(1f, tween(LOCK_RISE_MILLIS, easing = Curves.powerTwoOut)) }
+            androidx.compose.runtime.snapshotFlow { rise.value }.first { it >= CONTENT_IN_AT }
+            bringContentIn()
             return@LaunchedEffect
         }
-        delay(wait)
-        launch { delay(DROP_REVEAL_AT.toLong()); reveal.animateTo(1f, tween(DROP_REVEAL, easing = Curves.powerTwoOut)) }
-        launch { delay(DROP_REVEAL_AT + ICON_POP_AFTER); iconPop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = ICON_POP_DAMPING, stiffness = ICON_POP_STIFFNESS)) }
-        drop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = DROP_DAMPING, stiffness = DROP_STIFFNESS))
+        delay(dropDelay.toLong())
+        launch { drop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = DROP_DAMPING, stiffness = DROP_STIFFNESS)) }
+        androidx.compose.runtime.snapshotFlow { drop.value }.first { it >= CONTENT_IN_AT }
+        bringContentIn()
     }
     val isRevealed by remember { androidx.compose.runtime.derivedStateOf { reveal.value >= 1f } }
     val isOut by remember { androidx.compose.runtime.derivedStateOf { unfolded() >= 1f } }
@@ -832,8 +840,9 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                             entry.appName.ifEmpty { entry.app }.uppercase(),
                             type(0.68f, entry.accent, appearance.headingFont, appearance.headingScale, spacing = 0.14f, weight = FontWeight.Bold),
                             entry.accent,
-                            delayMilliseconds + 70,
+                            70,
                             reach = reach,
+                            isHeld = !isContentIn,
                         )
                     }
                     Box(Modifier.weight(1f - NAME_SHARE), contentAlignment = Alignment.CenterEnd) {
@@ -841,11 +850,10 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                     }
                 }
             }
-            val typedFrom = delayMilliseconds
             Row(Modifier.fillMaxWidth().padding(top = if (isClusterStart) 3.2.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (entry.title.isNotEmpty()) {
                     val interval = if (isUnfolding) 0f else typeInterval(entry.title.length) * MENU_TYPE_SHARE
-                    TypedText(entry.title, type(0.95f, Palette.textBright, FontFamily.SansSerif, appearance.headingScale, lineHeight = 1.3f), typedFrom, Modifier.weight(1f), interval = interval)
+                    TypedText(entry.title, type(0.95f, Palette.textBright, FontFamily.SansSerif, appearance.headingScale, lineHeight = 1.3f), 0, Modifier.weight(1f), interval = interval, isHeld = !isContentIn)
                 } else Spacer(Modifier.weight(1f))
                 if (!isClusterStart && age.isNotEmpty()) BasicText(age, Modifier.padding(top = 2.dp), style = ageStyle)
             }
@@ -860,8 +868,9 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                         TypedText(
                             line,
                             type(0.86f, Palette.textBody, FontFamily.SansSerif, appearance.contentScale, lineHeight = 1.45f),
-                            typedFrom + (typedBefore * interval).toInt(),
+                            (typedBefore * interval).toInt(),
                             interval = interval,
+                            isHeld = !isContentIn,
                         )
                         typedBefore += line.length
                     }
@@ -914,7 +923,8 @@ const val DROP_WIDTH = 36f
 const val DROP_HEIGHT = 18f
 const val DROP_REVEAL_AT = 140
 const val DROP_REVEAL = 140
-private const val MENU_TYPE_SHARE = 0.5f
+private const val MENU_TYPE_SHARE = 0.75f
+private const val CONTENT_IN_AT = 0.8f
 private const val DROP_LIMIT = 6
 private const val CONTENT_BLUR = 10f
 
