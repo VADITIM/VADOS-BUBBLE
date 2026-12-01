@@ -168,7 +168,7 @@ private fun digitCell(measurer: TextMeasurer, style: TextStyle): Int = ('0'..'9'
 @Composable
 private fun DigitRow(text: String, style: TextStyle, cell: Int, first: Int, time: () -> Float) {
     Row {
-        text.forEachIndexed { index, character -> key(index) { Digit(character, style, cell) { clockWave(time(), first + index) } } }
+        text.forEachIndexed { index, character -> key(index) { Digit(character, style, cell, (LAST_DIGIT - first - index) * CARRY_STAGGER) { clockWave(time(), first + index) } } }
     }
 }
 
@@ -193,12 +193,14 @@ private fun WaveText(text: String, style: TextStyle, first: Int, time: () -> Flo
 }
 
 @Composable
-private fun Digit(character: Char, style: TextStyle, cell: Int, enter: () -> Float) {
+private fun Digit(character: Char, style: TextStyle, cell: Int, carry: Long, enter: () -> Float) {
     var shown by remember { mutableStateOf(character) }
     var leaving by remember { mutableStateOf<Char?>(null) }
     val roll = remember { Animatable(1f) }
     LaunchedEffect(character) {
         if (character == shown) return@LaunchedEffect
+        /* A carry rolled every changed figure on the same frame, so 08:59 to 09:00 flipped as one block; each figure waits on the one to its right. */
+        delay(carry)
         leaving = shown
         shown = character
         roll.snapTo(0f)
@@ -237,6 +239,8 @@ private const val CLOCK_LINE = 0.92f
 private const val SECONDS_SHARE = 0.4f
 private const val SECONDS_LINE = 0.9f
 private const val SECONDS_GAP = 10f
+private const val LAST_DIGIT = 5
+private const val CARRY_STAGGER = 50L
 private const val TICK_DAMPING = 0.78f
 private const val TICK_STIFFNESS = 260f
 private const val TICK_TRAVEL = 0.7f

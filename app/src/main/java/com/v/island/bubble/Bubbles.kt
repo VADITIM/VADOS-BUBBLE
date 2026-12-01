@@ -562,6 +562,11 @@ fun ClearButton(bubble: MainBubble) {
     val top = bubble.clearTop()
     val left = Island.screenWidth / 2f + MainBubble.GROWN_WIDTH / 2f - MainBubble.CLEAR_SIZE - CORNER_INSET
     val grown = animateFloatAsState(if (isShown) 1f else 0f, if (isShown) spring(dampingRatio = CLEAR_DAMPING, stiffness = CLEAR_STIFFNESS) else tween(180, easing = Curves.leave), label = "clearGrow")
+    /* The stage is rebuilt at rest on every screen off, and a button that came back already faded returned before this ran, so the clear and system windows stayed touchable at the screen's foot with nothing drawn there. */
+    SideEffect {
+        if (isShown) Island.regions[Region.Clear] = Rect(left, top, left + MainBubble.CLEAR_SIZE, top + MainBubble.CLEAR_SIZE)
+        else Island.regions.remove(Region.Clear)
+    }
     if (grown.value <= 0.01f && !isShown) return
     val countLeft = left + (MainBubble.CLEAR_SIZE - COUNT_SIZE) / 2f
     val countTop = top - COUNT_GAP - COUNT_SIZE
@@ -579,10 +584,6 @@ fun ClearButton(bubble: MainBubble) {
     ) {
         val total = bubble.groups.sumOf { it.entries.size }
         if (total > 0) BasicText(total.toString(), style = type(0.62f, Palette.textBright, Island.appearance.headingFont, Island.appearance.headingScale))
-    }
-    SideEffect {
-        if (isShown) Island.regions[Region.Clear] = Rect(left, top, left + MainBubble.CLEAR_SIZE, top + MainBubble.CLEAR_SIZE)
-        else Island.regions.remove(Region.Clear)
     }
     Box(
         Modifier
@@ -611,11 +612,11 @@ fun SystemPill(bubble: MainBubble) {
     val settled = animateFloatAsState(restTop, tween(MainBubble.CLEAR_TOP_MILLISECONDS, easing = Curves.grow), label = "systemTop")
     val left = Island.screenWidth / 2f - MainBubble.GROWN_WIDTH / 2f
     val content = animateFloatAsState(if (isShown) 1f else 0f, if (isShown) tween(240, 60, Curves.split) else tween(160, easing = Curves.leave), label = "systemContent")
-    if (content.value <= 0.01f && !isShown) return
     SideEffect {
         if (isShown) Island.regions[Region.System] = Rect(left, restTop, left + MainBubble.GROWN_WIDTH - trim + 12f, restTop + height)
         else Island.regions.remove(Region.System)
     }
+    if (content.value <= 0.01f && !isShown) return
     Column(
         Modifier
             .offset { IntOffset((left * Island.density).roundToInt(), (settled.value * Island.density).roundToInt()) }

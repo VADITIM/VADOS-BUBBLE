@@ -87,8 +87,8 @@ fun MainBubbleView(bubble: MainBubble) {
         val density = Island.density
         // Main coming back down from past the screen edge as the Dashboard left overshot its resting top on the settle curve and bared the punch hole above it; the overshoot is taken as extra height upward so the top edge never passes its rest.
         val cover = if (topTargets[1] < topTargets[0]) (top.value - topTargets[0]).coerceAtLeast(0f) else 0f
-        val grownWidth = width.value * scale.value
-        val grownHeight = height.value * scale.value + cover
+        val grownWidth = width.value * scale.value * (1f + bubble.bumpStretch)
+        val grownHeight = height.value * scale.value * (1f - bubble.bumpStretch * MainBubble.BUMP_SQUASH) + cover
         val left = centre + shift.value - grownWidth / 2f + bubble.drag.x
         val upper = top.value - cover + bubble.drag.y + bubble.bumpLift
         BlobShape(
@@ -144,8 +144,8 @@ fun MainBubbleView(bubble: MainBubble) {
                     }
                 }
                 .graphicsLayer {
-                    scaleX = scale.value
-                    scaleY = scale.value
+                    scaleX = scale.value * (1f + bubble.bumpStretch)
+                    scaleY = scale.value * (1f - bubble.bumpStretch * MainBubble.BUMP_SQUASH)
                     alpha = shown.value * faceShown.value
                     transformOrigin = TransformOrigin(0.5f, 0f)
                     translationX = bubble.drag.x * Island.density

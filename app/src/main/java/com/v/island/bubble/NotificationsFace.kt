@@ -362,6 +362,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     val collapse = remember { Animatable(0f) }
     val drop = remember { Animatable(0f) }
     val reveal = remember { Animatable(0f) }
+    val rise = remember { Animatable(if (Island.isCovered && !isUnfolding && !isArriving) 0f else 1f) }
     val leave = remember { Animatable(0f) }
     val isMenuOpen = bubble.size == Size.Notifications
     LaunchedEffect(isMenuOpen) { if (!isMenuOpen) leave.animateTo(1f, tween(ROW_LEAVE, easing = Curves.leave)) }
@@ -430,14 +431,18 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
             androidx.compose.runtime.withFrameNanos { }
             val centre = bubble.rowBounds[group.id]?.center?.y
             isPlaced = true
+            /* Every card on the lock screen bounced out of Main as liquid, which read as the menu opening rather than as the screen waking; the clear ones rise in from below on a stagger and the ones behind the fades are simply there, and the unlock still homes them all into Main. */
+            isDropped = false
+            reveal.snapTo(1f)
+            iconPop.snapTo(1f)
+            drop.snapTo(1f)
             if (centre == null || heightFade(bubble, centre) < DROP_SHOWN) {
-                isDropped = false
-                reveal.snapTo(1f)
-                iconPop.snapTo(1f)
-                drop.snapTo(1f)
+                rise.snapTo(1f)
                 return@LaunchedEffect
             }
-            wait = ROW_ENTER_DELAY + ((centre - lockClearTop()).coerceAtLeast(0f) / LOCK_STAGGER_SPAN * ROW_STAGGER).toLong()
+            delay(ROW_ENTER_DELAY + ((centre - lockClearTop()).coerceAtLeast(0f) / LOCK_STAGGER_SPAN * ROW_STAGGER).toLong())
+            rise.animateTo(1f, tween(LOCK_RISE_MILLIS, easing = Curves.powerTwoOut))
+            return@LaunchedEffect
         }
         delay(wait)
         launch { delay(DROP_REVEAL_AT.toLong()); reveal.animateTo(1f, tween(DROP_REVEAL, easing = Curves.powerTwoOut)) }
@@ -470,13 +475,13 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 val inset = (1f - out) * minOf(depth, STACK_LAYERS) * STACK_INSET
                 val slice = Rect((box.left + inset) * density, box.top * density, (box.right - inset) * density, box.bottom * density)
                 if (slice.height <= 0f || slice.width <= 0f) return@glass null
-                return@glass BlobShape(slice, minOf(ROW_CORNER.value * density, slice.height / 2f), Color.Transparent, risen() * (1f - leave.value) * (STACK_SHARE + (1f - STACK_SHARE) * out) * focused(heightFade(bubble, box.center.y)))
+                return@glass BlobShape(slice, minOf(ROW_CORNER.value * density, slice.height / 2f), Color.Transparent, risen() * rise.value * (1f - leave.value) * (STACK_SHARE + (1f - STACK_SHARE) * out) * focused(heightFade(bubble, box.center.y)))
             }
             val bounds = card[0] ?: return@glass null
             val top = maxOf(bounds.top, bubble.listCeiling() * density)
             val bottom = minOf(bounds.bottom, (bubble.clearTop() - bubble.systemOffset() + listFoot()) * density)
             if (bottom <= top) return@glass null
-            BlobShape(Rect(bounds.left, top, bounds.right, bottom), ROW_CORNER.value * density, Color.Transparent, risen() * (1f - leave.value) * (1f - collapse.value) * focused(heightFade(bubble, (top + bottom) / 2f / density)))
+            BlobShape(Rect(bounds.left, top, bounds.right, bottom), ROW_CORNER.value * density, Color.Transparent, risen() * rise.value * (1f - leave.value) * (1f - collapse.value) * focused(heightFade(bubble, (top + bottom) / 2f / density)))
         }
     }
     androidx.compose.runtime.DisposableEffect(group.id) { onDispose { Island.glass.remove(group.id) } }
@@ -507,8 +512,11 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
             .onGloballyPositioned { baseBottom = (it.positionInRoot().y + it.size.height) / Island.density }
             .graphicsLayer {
                 val focus = Island.lockFocus
-                if (focus.cardId == group.id) translationY = (focus.cardBottom() - baseBottom) * focus.progress * density
-                else alpha = (1f - focus.progress).coerceIn(0f, 1f)
+                val entering = 1f - rise.value
+                translationY = entering * LOCK_RISE * density
+                alpha = rise.value
+                if (focus.cardId == group.id) translationY += (focus.cardBottom() - baseBottom) * focus.progress * density
+                else alpha *= (1f - focus.progress).coerceIn(0f, 1f)
             }
             /* The row clipped on both axes to hide what a fold or a collapse had taken off its height, so a card swiped out was sliced at the list's side; it clips only top and bottom. */
             .graphicsLayer {
@@ -861,6 +869,8 @@ private const val ACTIONS_PULL = 26f
 private const val PULL_REST = 180L
 private const val DROP_SHOWN = 0.5f
 private const val LOCK_STAGGER_SPAN = 90f
+private const val LOCK_RISE = 18f
+private const val LOCK_RISE_MILLIS = 360
 private const val NAME_SHARE = 0.9f
 private const val NAME_FADE_SHARE = 0.05f
 private const val UNFOLD_TEXT_FROM = 0.5f

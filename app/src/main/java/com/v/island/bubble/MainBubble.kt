@@ -466,13 +466,20 @@ class MainBubble {
     fun takeMediaEntrance(): MediaEntrance = mediaEntrance.also { mediaEntrance = MediaEntrance.Full }
 
     /* Mirrors bumpPill in js/lock.js: Main gives under the Now bubble melting back into it. */
+    var bumpStretch by mutableFloatStateOf(0f)
+        private set
+
+    /* The caught Now drop knocked Main up and let it wobble back loosely, and Main took the hit without giving; it now spreads under the push like a body pressed into, and springs back tight. */
     fun bump() {
         Island.scope.launch(androidx.compose.ui.platform.AndroidUiDispatcher.Main) {
             androidx.compose.animation.core.animate(0f, 1f, animationSpec = androidx.compose.animation.core.tween(BUMP_MILLISECONDS, easing = androidx.compose.animation.core.LinearEasing)) { step, _ ->
-                bumpLift = if (step < 0.3f) -BUMP * BUMP_RISE.transform(step / 0.3f)
-                else -BUMP * (1f - com.v.island.vas.Curves.bubble.transform((step - 0.3f) / 0.7f))
+                val push = if (step < BUMP_HIT) BUMP_RISE.transform(step / BUMP_HIT)
+                else 1f - com.v.island.vas.Curves.open.transform((step - BUMP_HIT) / (1f - BUMP_HIT))
+                bumpLift = -BUMP * push
+                bumpStretch = BUMP_STRETCH * push
             }
             bumpLift = 0f
+            bumpStretch = 0f
         }
     }
 
@@ -1648,7 +1655,10 @@ class MainBubble {
         const val ALERT_ZONE_HEIGHT_PART = 0.3f
         const val PICTURE_MAXIMUM_HEIGHT = 460f
         const val BUMP = 12f
-        const val BUMP_MILLISECONDS = 420
+        const val BUMP_MILLISECONDS = 300
+        const val BUMP_HIT = 0.35f
+        const val BUMP_STRETCH = 0.06f
+        const val BUMP_SQUASH = 0.6f
         val BUMP_RISE = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.8f, 0.3f, 1f)
         const val HOLD_SCALE = 1.14f
         const val HOLD_BLOCK = 18f

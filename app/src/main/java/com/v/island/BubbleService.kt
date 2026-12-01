@@ -399,6 +399,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         Island.scope.launch {
             snapshotFlow { Island.isScreenDark }.collect { isDark ->
                 setStageBrightness(if (isDark) DARK_BRIGHTNESS else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
+                applyCover()
             }
         }
 
@@ -718,7 +719,8 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
 
     private fun applyCover() {
         if (!::cover.isInitialized) return
-        val isShown = Island.isLocked && !isEscaped && !isOccluded()
+        /* The lock screen drew over the always-on alert; the cover waits for the dark to end, so the alert is read alone and the lock screen enters fresh after it. */
+        val isShown = Island.isLocked && !isEscaped && !Island.isScreenDark && !isOccluded()
         cover.show(isShown)
         Island.isCovered = isShown
     }

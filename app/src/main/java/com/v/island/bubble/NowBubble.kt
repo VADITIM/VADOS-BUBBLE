@@ -315,7 +315,9 @@ class NowBubble {
         val from = home.centre
         val drop = home.glyph / BALL
         val offset = from - to
-        val bend = bendOf(offset)
+        /* Only the side of the bow was drawn at random, so every sling out flew one of two identical arcs; its depth and where along the flight it peaks are drawn too. */
+        val bend = bendOf(offset, share = Sling.between(ARC_BEND_RANGE))
+        val control = offset * Sling.between(ARC_PEAK_RANGE) + bend
         phase = NowPhase.Arriving
         opacity = 1f
         ballShare = 1f
@@ -332,7 +334,7 @@ class NowBubble {
                     launch { settleIn() }
                 }
                 animate(0f, 1f, ARRIVE_LAUNCH, spring(ARRIVE_DAMPING, ARRIVE_STIFFNESS)) { travel, _ ->
-                    place(curveAt(offset, offset * 0.5f + bend, Offset.Zero, travel) + drift(to, from) * (1f - travel).coerceAtLeast(0f))
+                    place(curveAt(offset, control, Offset.Zero, travel) + drift(to, from) * (1f - travel).coerceAtLeast(0f))
                     if (!hasLanded) poseScale = drop + (1f - drop) * travel.coerceIn(0f, 1f)
                     if (!hasLanded && travel >= 1f) landing()
                 }
@@ -489,6 +491,8 @@ class NowBubble {
         const val COMPACT_ART_CENTRE = 27.4f
         const val ART_CENTRE = 35.6f
         const val ARC_BEND = 0.16f
+        val ARC_BEND_RANGE = 0.06f to 0.3f
+        val ARC_PEAK_RANGE = 0.3f to 0.7f
         const val ARRIVE_LAUNCH = 3f
         const val ARRIVE_DAMPING = 0.55f
         const val ARRIVE_STIFFNESS = 110f

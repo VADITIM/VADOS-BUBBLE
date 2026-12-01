@@ -78,15 +78,15 @@ class LockSwipe {
     }
 
     companion object {
-        const val THRESHOLD = 150f
+        const val THRESHOLD = 100f
         const val FOLLOW = 0.55f
         const val PAST_FOLLOW = 0.12f
         const val SHRINK = 0.06f
         const val FADE = 0.45f
-        const val BOUNCE_RISE = 8f
-        const val BOUNCE_SCALE = 0.035f
-        const val KICK = 18f
-        const val KICK_DAMPING = 0.3f
+        const val BOUNCE_RISE = 5f
+        const val BOUNCE_SCALE = 0.02f
+        const val KICK = 10f
+        const val KICK_DAMPING = 0.5f
         const val KICK_STIFFNESS = 380f
         const val BACK_DAMPING = 0.72f
         const val BACK_STIFFNESS = 420f

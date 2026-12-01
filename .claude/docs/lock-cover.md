@@ -136,15 +136,20 @@ The clock's six figures roll up into place the way a tick rolls one (`tick`: a f
 blur, squashed), each on `Curves.settle` over 560 ms, 70 ms apart from the first hour to the last second
 (`clockWave`); the date and weather line starts 90 ms later and rises 10 dp and fades in character by
 character, 16 ms apart, 380 ms each (`lineWave`, the weather glyph counted as one character); leaving plays
-both waves backwards in 240 ms, and 140 ms in the menu opens and drops out of Main as it does on
-the bar.
+both waves backwards in 240 ms, and 140 ms in the menu opens. Its cards do not drop out of Main on the cover:
+each visible card rises 18 dp and fades in over 360 ms on `Curves.powerTwoOut`, staggered by its height on the
+screen (`LOCK_RISE`, `LOCK_RISE_MILLIS`); the ones behind the fades are simply there. A carry in the clock
+(08:59 to 09:00) rolls right to left, each figure 50 ms after the one to its right (`CARRY_STAGGER`).
+
+**Always-on alert:** while `Island.isScreenDark` stands the cover is not shown (`applyCover`), so the dark
+alert is read alone; lifting the dark brings the cover up and the lock screen enters fresh.
 
 **Swipe up to unlock** (`LockSwipe`): an upward drag that does not start on a card (cards scroll the
 list) is read by the stage ahead of every element. The elements follow it at their own shares —
 clock 0.6, date line 0.8, cards and Now pill 1.0 of `lift`, which is the finger's travel x 0.55 up to
-`THRESHOLD` (150 dp of finger) and x 0.12 past it — while shrinking up to 6 % and fading to 55 %.
-Crossing the threshold kicks a bounce through all of them (a spring with 0.3 damping lifting them
-8 dp and swelling them 3.5 %) with the `Snap` haptic; falling back under it ticks. Let go under it
+`THRESHOLD` (100 dp of finger) and x 0.12 past it — while shrinking up to 6 % and fading to 55 %.
+Crossing the threshold kicks a bounce through all of them (a spring with 0.5 damping lifting them
+5 dp and swelling them 2 %) with the `Snap` haptic; falling back under it ticks. Let go under it
 and they spring back; let go past it and they rise another 40 dp while the cover stands aside and
 `UnlockActivity` asks the keyguard to dismiss: a trusted keyguard unlocks, a secure one brings up
 Samsung's own PIN or pattern in view, and the fingerprint still works there.
@@ -157,7 +162,7 @@ out over 260 ms so the launcher shows through, and the clock and date line fade 
 
 **Exit** homes the cards that stood between `lockClearTop()` and `LOCK_FLOOR` (`isMenuCovered`), since by the time the cover goes the menu's box no longer stands where they were.
 
-**Screen off while locked:** nothing animates. Hiding the stage closes the menu with no homing (`MainBubble.vanish()`), lands the Now pill at home (`NowBubble.vanish()`) and bumps `Island.stageRound`, which rebuilds the whole stage at rest, because any animation running when the display went off froze and played out on the next wake. Showing the stage again calls `NowBubble.settle()`, so every wake is a fresh enter: the Now pill slings out of Main as it does into the Dashboard and the cards drop out of Main as the menu's do.
+**Screen off while locked:** nothing animates. Hiding the stage closes the menu with no homing (`MainBubble.vanish()`), lands the Now pill at home (`NowBubble.vanish()`) and bumps `Island.stageRound`, which rebuilds the whole stage at rest, because any animation running when the display went off froze and played out on the next wake. Showing the stage again calls `NowBubble.settle()`, so every wake is a fresh enter: the Now pill slings out of Main as it does into the Dashboard, on an arc whose depth and peak are drawn at random each time, and the cards rise in from below.
 
 ## Open questions
 

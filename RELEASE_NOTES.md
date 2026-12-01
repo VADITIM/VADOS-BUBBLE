@@ -1,4 +1,13 @@
-# 0.8.40
+# 0.8.41
+
+- **Always-on alert:** the lock screen no longer draws over a notification that woke the phone dark; it enters once the alert is lifted.
+- **Lock screen notifications:** on wake the cards rise and fade in from below, one after another, instead of bouncing out of Main. Unlocking still sends them home into Main.
+- **Lock screen clock:** when a change carries, like 08:59 to 09:00, each figure rolls 50 ms after the one to its right.
+- **Swipe to unlock:** a shorter swipe is enough, and the snap when it arms bounces less.
+- **Now pill:** catching it in Main is snappier, and Main spreads slightly under the push. Each sling out of Main flies a different curve.
+- **Fixed:** an invisible clear button could stay touchable in the bottom right corner after the screen went off with the Notifications menu open.
+
+## 0.8.40
 
 - **Lock screen clock and date:** each figure of the clock rolls up into place through a blur, one after another from the hours to the seconds; the date and weather rise in a quick wave, character by character.
 - **Lock screen notifications:** a tapped card now moves down to the bottom of the screen. The pill at the fingerprint sensor is smaller, has no icon, and stands a little higher so Samsung's fingerprint mark stays clear.
