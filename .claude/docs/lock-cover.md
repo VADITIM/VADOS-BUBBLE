@@ -84,7 +84,7 @@ the OS lock screen as it is, for the times the sensor fails.
   Samsung's can be touched before the escape, the bouncer never opens under the cover and the
   shortcuts are never hit blind.
 - **Side edges.** The cover's windows leave `EDGE_STRIP_DP` (18) down both side edges to the windows under them, so Samsung's edge gestures and One Hand Operation+ handles work over the cover; a touch there reaches the keyguard too.
-- **Unlock** is a swipe up that starts anywhere off the cards, or on them while the list stands at its end and has nowhere further up to scroll (0.8.45's bottom-edge-only start was reverted in 0.8.48).
+- **Unlock** is a swipe up that starts anywhere off the cards; a swipe that starts on a card never unlocks, even with the list at its end (0.8.45's bottom-edge-only start was reverted in 0.8.48). A card only treats a release as a tap if the finger moved no more than `TAP_SLOP` (4dp), and a fold pull ticks only when it changes the fold, so a short swipe gives no haptic. The clock, date and weather are never clipped to their boxes while the pull moves them (their `rise` blur is unbounded).
 - **The gesture-navigation swipe from the bottom edge** may still reach the keyguard: Launcher's
   input monitor sees touches whatever window is on top. If it shows the bouncer under the cover, the
   escape is the way out until the cover hides for the bouncer too.

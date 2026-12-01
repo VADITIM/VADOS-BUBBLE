@@ -97,10 +97,11 @@ private fun beginPull(bubble: MainBubble, app: String, isOpening: Boolean, reach
     clusterReach = reach
 }
 
-private fun settlePull(bubble: MainBubble, app: String, cluster: List<String>, velocity: Float) {
+private fun settlePull(bubble: MainBubble, app: String, cluster: List<String>, velocity: Float, wasOpen: Boolean) {
     val span = clusterSpan(cluster)
     val isOpen = clusterReach + velocity * PULL_PROJECTION > span / 2f
-    Haptics.play(Haptic.Tap)
+    /* A short pull on a folded card that settled back where it was still ticked; the tick is kept for a pull that changes the fold. */
+    if (isOpen != wasOpen) Haptics.play(Haptic.Tap)
     clusterJob = Island.scope.launch {
         androidx.compose.animation.core.animate(clusterReach, if (isOpen) span else 0f, velocity, androidx.compose.animation.core.spring(dampingRatio = PULL_DAMPING, stiffness = PULL_STIFFNESS)) { value, _ -> clusterReach = value }
         if (!isOpen) bubble.unfoldedApps = bubble.unfoldedApps - app
@@ -769,7 +770,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                         }
                         if (!change.pressed) {
                             isPressing = false
-                            if (gesture == RowGesture.Pull) settlePull(bubble, entry.owner, clusterIds, tracker.calculateVelocity().y / density)
+                            if (gesture == RowGesture.Pull) settlePull(bubble, entry.owner, clusterIds, tracker.calculateVelocity().y / density, wasOpen = !isFoldedHead)
                             if (gesture == RowGesture.Across) {
                                 val from = held + snap.value * trashSide
                                 val side = kotlin.math.sign(from)
@@ -789,7 +790,8 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                                         bubble.dismissGroup(group)
                                     } else drag.animateTo(0f, tween(210, easing = Curves.grow))
                                 }
-                            } else if (gesture == RowGesture.Undecided && !isTaken) {
+                            /* A short swipe under the slop still counted as a tap, so it opened the card with a tick; a finger that moved past TAP_SLOP is not a tap. */
+                            } else if (gesture == RowGesture.Undecided && !isTaken && kotlin.math.hypot(across, vertical) <= TAP_SLOP) {
                                 // A tap expanded the row and only a hold opened it, and a tap on an open row shut it again; a tap opens a single row and unfolds a folded group, which a second tap never folds.
                                 if (isFoldedHead) unfoldCluster(bubble, entry.owner, clusterIds) else bubble.openGroup(group)
                             }
@@ -933,6 +935,7 @@ private const val ROW_ENTER_DELAY = 60
 private const val ROW_STAGGER = 40
 private const val ROW_STAGGER_LIMIT = 10
 private const val SWIPE_SLOP = 10f
+private const val TAP_SLOP = 4f
 private const val ICON_POP_AFTER = 110L
 private const val ICON_POP_DAMPING = 0.48f
 private const val ICON_POP_STIFFNESS = 340f

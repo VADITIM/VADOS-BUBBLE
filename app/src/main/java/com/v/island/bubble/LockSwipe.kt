@@ -219,9 +219,8 @@ suspend fun PointerInputScope.followUnlock() = awaitEachGesture {
     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
     if (!Island.isCovered || Island.isStageHidden) return@awaitEachGesture
     val start = Offset(down.position.x / density, down.position.y / density)
-    /* The cards fill the lower half of the cover, so an upward swipe there scrolled a list already at its end and never unlocked; a card only keeps the drag while the list has room to scroll up. */
-    val scroll = Island.bubble.notificationsScroll
-    if (scroll.value < scroll.maxValue - 1 && Island.bubble.rowBounds.values.any { it.contains(start) }) return@awaitEachGesture
+    /* An upward swipe on a card at the end of the list unlocked the phone, though a swipe on a notification is meant for the notification; a swipe that starts on a card never unlocks. */
+    if (Island.bubble.rowBounds.values.any { it.contains(start) }) return@awaitEachGesture
     var isClaimed = false
     val trail = ArrayList<Triple<Float, Float, Long>>()
     while (true) {

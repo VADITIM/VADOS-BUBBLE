@@ -254,7 +254,8 @@ private fun Modifier.tick(away: () -> Float): Modifier = graphicsLayer {
 }
 
 private fun Modifier.rise(shown: Float): Modifier = this
-    .blur((RISE_BLUR * (1f - shown)).coerceAtLeast(0f).dp)
+    /* The blur's default edge clipped the clock, date and weather to their own boxes, so figures rolling or lifting out under the unlock pull were cut off; the edge is unbounded. */
+    .blur((RISE_BLUR * (1f - shown)).coerceAtLeast(0f).dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded)
     .graphicsLayer {
         alpha = shown.coerceIn(0f, 1f)
         translationY = RISE * (1f - shown) * density
