@@ -200,7 +200,10 @@ fun SkipArrow(skip: PlayerSwipe, modifier: Modifier) {
             translationX = skip.arrowShift() * density
             alpha = skip.arrow.value.coerceIn(0f, 1f)
         },
-    ) { drawSkipArrow(side) }
+    ) {
+        /* The arrow pointed the way the finger went, which read as "next" on a swipe that now goes to the previous song; it points back toward the song it skips to. */
+        drawSkipArrow(-side)
+    }
 }
 
 fun DrawScope.drawSkipArrow(side: Int) {

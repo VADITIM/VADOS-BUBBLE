@@ -1,4 +1,8 @@
-# 0.8.65
+# 0.8.66
+
+- **Skip swipe:** the arrow that appears while swiping the player points the other way, matching previous on a right swipe and next on a left one.
+
+## 0.8.65
 
 - **Lock screen:** the clock, date and weather leave with their snappy timing again. Pulling on past the snap moves them at a tenth of the strength, and letting go finishes the leave quickly with its staggers.
 
