@@ -589,12 +589,14 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                         vertical += change.positionChange().y / density
                         tracker.addPosition(change.uptimeMillis, Offset(0f, vertical * density))
                         if (gesture == RowGesture.Undecided) {
+                            /* The edge strips and a folded app's head took every vertical drag for the actions or the unfold, so a third of each card and every folded app could not scroll the list; a drag scrolls unless the finger rested first. */
+                            val isRested = change.uptimeMillis - down.uptimeMillis > PULL_REST
                             gesture = when {
                                 abs(across) > SWIPE_SLOP && abs(across) > abs(vertical) -> RowGesture.Across
-                                isOnEdge && !isOpen && vertical > SWIPE_SLOP -> RowGesture.Actions
-                                isOnEdge && isOpen && vertical < -SWIPE_SLOP -> RowGesture.Actions
-                                vertical > SWIPE_SLOP && isFoldedHead -> RowGesture.Pull
-                                vertical < -SWIPE_SLOP && isUnfoldedHead -> RowGesture.Pull
+                                isRested && isOnEdge && !isOpen && vertical > SWIPE_SLOP -> RowGesture.Actions
+                                isRested && isOnEdge && isOpen && vertical < -SWIPE_SLOP -> RowGesture.Actions
+                                isRested && vertical > SWIPE_SLOP && isFoldedHead -> RowGesture.Pull
+                                isRested && vertical < -SWIPE_SLOP && isUnfoldedHead -> RowGesture.Pull
                                 abs(vertical) > SWIPE_SLOP -> RowGesture.Scroll
                                 else -> RowGesture.Undecided
                             }
@@ -827,6 +829,7 @@ private const val ICON_LEFT = 12f
 private const val ICON_SIZE = 40f
 private const val ICON_GRAB = 8f
 private const val ACTIONS_PULL = 26f
+private const val PULL_REST = 180L
 private const val NAME_SHARE = 0.9f
 private const val NAME_FADE_SHARE = 0.05f
 private const val UNFOLD_TEXT_FROM = 0.5f
@@ -844,7 +847,8 @@ private const val TRASH_DAMPING = 0.45f
 private const val TRASH_STIFFNESS = 520f
 private const val ROW_CEILING_SHARE = 0.2f
 private const val ROW_PADDING = 12.8f
-private const val ROW_FADE = 28f
+/* The cut card faded over its last 28 dp, which read as a hard edge under a long message; it fades over its last 64 dp. */
+private const val ROW_FADE = 64f
 private const val ROW_RESIZE = 300
 private const val CLUSTER_GAP = 10f
 private const val MENU_FADE = 110

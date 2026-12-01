@@ -1,9 +1,7 @@
 package com.v.island.bubble
 
 import android.os.SystemClock
-import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.animateDecay
 import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.withFrameNanos
@@ -1181,7 +1179,9 @@ class MainBubble {
             return
         }
         android.util.Log.d("IslandBubble", "probe onDown x=$x y=$y holds=${holds(x, y)} mode=$mode size=$size closedInTouch=$closedInTouch")
-        isOffCards = size == Size.Notifications && rowBounds.values.none { it.contains(androidx.compose.ui.geometry.Offset(x, y)) }
+        /* A drag that started in the gap between two cards was read as off the cards and swiped the menu shut instead of scrolling; the cards' whole column counts as on them. */
+        val cards = groups.mapNotNull { rowBounds[it.id] }
+        isOffCards = size == Size.Notifications && (cards.isEmpty() || x < cards.minOf { it.left } || x > cards.maxOf { it.right } || y < cards.minOf { it.top } || y > cards.maxOf { it.bottom })
         if (mode == Mode.Extended && size == Size.Notifications && !holds(x, y)) {
             toClosed()
             closedInTouch = true
@@ -1494,15 +1494,21 @@ class MainBubble {
         }
     }
 
+    /* The free fling ran on and stopped wherever its friction ran out, often across a card, so a scroll read as too fast and never settled; the throw is projected and lands on the nearest card's bottom edge on a spring that keeps the release speed. */
     private fun flingNotifications(speed: Float) {
-        if (abs(speed) < FLING_FLOOR) return
+        val from = notificationsScroll.value.toFloat()
+        val ceiling = notificationsScroll.maxValue.toFloat()
+        val projected = exponentialDecay<Float>(FLING_FRICTION).calculateTargetValue(from, speed)
+        val viewport = (notificationsScroll.viewportSize - listOverflow).toFloat()
+        val stops = groups.mapNotNull { group -> rowTops[group.id]?.let { top -> top + (rowHeights[group.id] ?: 0f) - viewport } } + listOf(0f, ceiling)
+        val target = stops.map { it.coerceIn(0f, ceiling) }.minByOrNull { abs(it - projected) } ?: return
+        if (abs(target - from) < 1f) return
         flingJob = Island.scope.launch {
             notificationsScroll.scroll {
-                var last = 0f
-                AnimationState(0f, speed).animateDecay(exponentialDecay(FLING_FRICTION)) {
-                    val step = value - last
+                var last = from
+                animate(from, target, speed, androidx.compose.animation.core.spring(dampingRatio = SNAP_DAMPING, stiffness = SNAP_STIFFNESS)) { value, _ ->
+                    scrollBy(value - last)
                     last = value
-                    if (abs(scrollBy(step) - step) > 0.5f) cancelAnimation()
                 }
             }
         }
@@ -1674,11 +1680,12 @@ class MainBubble {
         const val CLEAR_STAGGER = 35L
         const val CLEAR_FLIGHT = 240L
         private const val SCROLL_SLOP = 8f
-        private const val FLING_FLOOR = 150f
         private const val FLING_STALE = 120L
-        private const val FLING_FRICTION = 1.5f
-        private const val FLING_SHARE = 0.8f
-        private const val SCROLL_GAIN = 1.2f
+        private const val FLING_FRICTION = 3f
+        private const val FLING_SHARE = 0.6f
+        private const val SCROLL_GAIN = 1f
+        private const val SNAP_DAMPING = 0.86f
+        private const val SNAP_STIFFNESS = 180f
         private const val RUBBER_REACH = 0.18f
         private const val RUBBER_GIVE = 0.55f
         private const val RUBBER_DAMPING = 0.82f
