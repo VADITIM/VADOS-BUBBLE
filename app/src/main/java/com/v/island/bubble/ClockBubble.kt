@@ -28,6 +28,7 @@ class ClockBubble {
     var drag by mutableStateOf(Offset.Zero)
         private set
     var timeWidth by mutableFloatStateOf(52f)
+    var dateWidth by mutableFloatStateOf(52f)
     var isRecordingOpen by mutableStateOf(false)
         private set
 
@@ -47,6 +48,8 @@ class ClockBubble {
 
     val isOpen: Boolean get() = !isCornered && owner == NowMod.Recording && isRecordingOpen
 
+    val isShowingDate: Boolean get() = Island.appearance.isClockToPill && Island.isCovered && !Island.lockSwipe.isArmed && !isCornered && owner == null
+
     fun target(): Frame {
         val appearance = Island.appearance
         if (isCornered) {
@@ -56,7 +59,7 @@ class ClockBubble {
             val left = Island.screenWidth / 2f - NOW_PANEL_WIDTH / 2f
             return Frame(NOW_PANEL_WIDTH, NOW_PANEL_HEIGHT, 26f, appearance.sideTop, left)
         }
-        val content = if (owner == NowMod.Recording) RECORDING_WIDTH else timeWidth
+        val content = if (owner == NowMod.Recording) RECORDING_WIDTH else if (isShowingDate) dateWidth else timeWidth
         val width = maxOf(content, appearance.sideWidth)
         return Frame(width, appearance.sideHeight, appearance.sideHeight / 2f, appearance.sideTop, CLOCK_LEFT)
     }

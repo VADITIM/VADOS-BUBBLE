@@ -71,6 +71,7 @@ object Preferences {
 
     // Mirrors DATE_FORMATS in js/clock.js and the Date format labels in panel.html: an index into that list, which is written once on the page's side.
     const val DATE_FORMAT = "dateFormat"
+    const val LOCK_CLOCK_TO_PILL = "lockClockToPill"
 
     const val FONT_CLOCK = "fontClock"
     const val FONT_MAIN = "fontMain"
@@ -162,6 +163,7 @@ object Preferences {
         SIDE_PILLS_SIZE to 115,
         ALERT_ZONE_SHOWN to 0,
         DATE_FORMAT to 0,
+        LOCK_CLOCK_TO_PILL to 0,
 
         FONT_CLOCK to 0,
         FONT_MAIN to 0,

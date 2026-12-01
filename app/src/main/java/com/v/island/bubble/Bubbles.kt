@@ -188,7 +188,7 @@ fun ClockView(clock: ClockBubble) {
         isBare = isBarePill() && !clock.isNowStanding,
     ) {
         AnimatedContent(
-            targetState = if (clock.isCornered) 0 else if (clock.isOpen) 2 else if (clock.isNowStanding) 1 else 0,
+            targetState = if (clock.isCornered) 0 else if (clock.isOpen) 2 else if (clock.isNowStanding) 1 else if (clock.isShowingDate) 3 else 0,
             transitionSpec = { (fadeIn(tween(200, 120)) + scaleIn(tween(Durations.POP_IN, 120, Curves.enter), 0.6f)).togetherWith(fadeOut(tween(160)) + scaleOut(tween(160), 0.6f)) using SizeTransform(clip = false) { _, _ -> snap() } },
             contentAlignment = Alignment.Center,
             label = "clock",
@@ -197,6 +197,9 @@ fun ClockView(clock: ClockBubble) {
             when (face) {
                 2 -> NowPanel(clock, appearance)
                 1 -> NowClosed(clock, appearance)
+                3 -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    LockDateFace(clock, appearance)
+                }
                 else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     ClockFace(clock, appearance)
                 }
@@ -307,6 +310,20 @@ private fun ClockFace(clock: ClockBubble, appearance: Appearance) {
         }
     }
 }
+
+@Composable
+private fun LockDateFace(clock: ClockBubble, appearance: Appearance) {
+    val now = rememberNow(1000)
+    val calendar = java.util.Calendar.getInstance().apply { timeInMillis = now }
+    val date = dateText(appearance.dateFormat, calendar)
+    val style = type(0.68f, Color.White, appearance.clockFont, appearance.clockScale * bareGrow(), weight = FontWeight.Medium, lineHeight = 1.2f)
+    val measurer = rememberTextMeasurer()
+    val wide = measurer.measure(date, style).size.width / Island.density
+    SideEffect { clock.dateWidth = wide + 22.4f }
+    BasicText(date, Modifier.graphicsLayer { alpha = 1f - Sling.smoothly((Island.lockSwipe.travel / (LockSwipe.THRESHOLD * DATE_GIVE)).coerceIn(0f, 1f)) }, style = style, softWrap = false)
+}
+
+private const val DATE_GIVE = 0.5f
 
 /* Mirrors the seconds' popOut and popIn in the retired js/clock.js; the turn is the small rotation the pop arrives with. */
 private const val SECONDS_POP_OUT = 160

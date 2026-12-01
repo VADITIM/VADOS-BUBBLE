@@ -1,4 +1,8 @@
-# 0.8.59
+# 0.8.60
+
+- **Lock clock into pill (experimental, Settings → Clock):** on the lock screen the Clock pill shows the date. The unlock pull carries the lock clock into the pill, shrinking it as the date gives way, and the snap pops it in as the pill's own time.
+
+## 0.8.59
 
 - **Lock notifications:** a long card shows its whole message instead of fading at its foot. The list ends just above the Now pill with no fade, and the top fade begins under the date and weather line.
 - **Lock screen:** the clock, date and weather always leave the same way, with or without the unlock pull: each character rises to the top of the screen and fades out just under the status bar. The clock's figures leave from the hours to the seconds.
