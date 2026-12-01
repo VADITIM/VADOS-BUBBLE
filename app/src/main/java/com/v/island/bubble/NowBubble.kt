@@ -212,9 +212,18 @@ class NowBubble {
         leave(thrown)
     }
 
+    /* Turning the screen off left the pill standing on the cover, so the next wake showed it already there; it is home at once and flies out again when the stage shows. */
+    fun vanish() {
+        stopTab()
+        meltJob?.cancel()
+        land()
+        if (!isInPanel) isLockOpen = false
+        Island.bubble.onModsChanged()
+    }
+
     fun settle() {
         when {
-            isWanted && phase == NowPhase.Idle -> arrive()
+            isWanted && phase == NowPhase.Idle && !Island.isStageHidden -> arrive()
             !isWanted && Island.media == null && phase != NowPhase.Idle && phase != NowPhase.Leaving -> land()
         }
     }

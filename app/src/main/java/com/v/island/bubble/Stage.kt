@@ -26,6 +26,8 @@ fun IslandStage() {
     val appearance = Island.appearance
     CompositionLocalProvider(LocalAccent provides appearance.accent) {
         val isLandscape = Island.isLandscape
+        /* Animations caught by the screen going off froze in the dark and played out on the next wake, so the lock screen woke mid-close instead of entering fresh; the stage is rebuilt at rest each time it is hidden. */
+        androidx.compose.runtime.key(Island.stageRound) {
         Box(Modifier.fillMaxSize().pointerInput(Unit) { followUnlock() }) {
             BarScrim()
             if (!isLandscape) PanelShield(Island.bubble)
@@ -55,6 +57,7 @@ fun IslandStage() {
                 AlertBand(Island.bubble)
             }
             if (Island.isCovered) CoverEscape()
+        }
         }
     }
 }

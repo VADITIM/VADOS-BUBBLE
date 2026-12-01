@@ -157,6 +157,7 @@ class MainBubble {
     private var closedInTouch = false
     private var closedOutsideAt = -1_000L
     private var notificationsClosedAt = -1_000L
+    private var isMenuCovered = false
 
     private val appearance get() = Island.appearance
 
@@ -837,7 +838,8 @@ class MainBubble {
             notificationsClosedAt = SystemClock.uptimeMillis()
             val menu = menuFrame()
             isHomingFlung = false
-            homing = rowBounds.values.filter { it.height > HOMING_FLOOR && it.top < menu.top + menu.height }.sortedBy { it.top }.take(HOMING_LIMIT) + systemBounds.values.sortedBy { it.top }
+            /* On unlock the cover had already lifted, so the menu's box no longer stood where the cards were and none of them flew home; the cover's cards are the ones between the clock's fade and the floor. */
+            homing = groups.mapNotNull { rowBounds[it.id] }.filter { it.height > HOMING_FLOOR && if (isMenuCovered) it.bottom > lockClearTop() && it.top < LOCK_FLOOR else it.top < menu.top + menu.height }.sortedBy { it.top }.take(HOMING_LIMIT) + systemBounds.values.sortedBy { it.top }
             homingRound++
         }
         mode = Mode.Idle
@@ -856,6 +858,12 @@ class MainBubble {
 
     fun toClosedIfExtended() {
         if (mode == Mode.Extended) toClosed()
+    }
+
+    fun vanish() {
+        toClosedIfExtended()
+        homing = emptyList()
+        notificationsClosedAt = -1_000L
     }
 
     private fun becomeExtended() {
@@ -943,6 +951,7 @@ class MainBubble {
         unfoldedApps = emptySet()
         arrival = null
         isNotificationsPulled = isAtThumb
+        isMenuCovered = Island.isCovered
         homing = emptyList()
         becomeExtended()
         face = Face.Notifications

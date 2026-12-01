@@ -1,4 +1,8 @@
-# 0.8.36
+# 0.8.37
+
+- **Lock screen:** notification cards wear the same background as every other pill. Waking the phone drops them out of Main the way the Notifications menu opens, and the Now pill slings out of Main as it does into the Dashboard; unlocking sends both home into Main. Turning the screen off no longer plays anything: everything is put back at once, so each wake enters fresh.
+
+## 0.8.36
 
 - **Lock screen notifications:** a scroll is slower and settles with a card's bottom edge at the bottom of the list instead of stopping halfway across one. A drag anywhere on the cards scrolls, edges and gaps included; pressing for a moment before pulling down along a card's edge still opens its actions. Long cards fade out over a longer stretch at their bottom.
 

@@ -59,6 +59,7 @@ object Island {
     var density = 3f
     var isLandscape by mutableStateOf(false)
     var isStageHidden by mutableStateOf(false)
+    var stageRound by mutableStateOf(0)
     var isLocked by mutableStateOf(false)
     var isCovered by mutableStateOf(false)
     var onEscape: () -> Unit = {}

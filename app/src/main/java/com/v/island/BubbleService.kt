@@ -569,6 +569,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
 
     private fun applyVisibility() {
         val isHidden = isHidden()
+        if (isHidden && !Island.isStageHidden) Island.stageRound += 1
         stage.visibility = if (isHidden) View.INVISIBLE else View.VISIBLE
         stage.requestedFrameRate = if (isHidden) View.REQUESTED_FRAME_RATE_CATEGORY_LOW else View.REQUESTED_FRAME_RATE_CATEGORY_HIGH
         Island.isStageHidden = isHidden
@@ -576,8 +577,12 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
             blurPanes.forEachIndexed { index, pane -> clearPane(index, pane) }
             clearScrim()
             Island.dashboard.close()
-            Island.bubble.toClosedIfExtended()
-        } else requestPaneSync()
+            Island.bubble.vanish()
+            Island.now.vanish()
+        } else {
+            requestPaneSync()
+            Island.now.settle()
+        }
         proxies.values.forEach { proxy ->
             proxy.placed?.let { proxy.params.flags = proxyFlags(proxy.region) }
             relayout(proxy.view, proxy.params)
