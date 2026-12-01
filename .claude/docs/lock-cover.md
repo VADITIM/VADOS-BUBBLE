@@ -90,7 +90,7 @@ the OS lock screen as it is, for the times the sensor fails.
   shortcuts are never hit blind.
 - **Side edges.** The cover's windows leave `EDGE_STRIP_DP` (18) down both side edges to the windows under them, so Samsung's edge gestures and One Hand Operation+ handles work over the cover; a touch there reaches the keyguard too.
 - **Unlock** is a swipe up that starts anywhere off the cards; a swipe that starts on a card never unlocks, even with the list at its end (0.8.45's bottom-edge-only start was reverted in 0.8.48). A card only treats a release as a tap if the finger moved no more than `TAP_SLOP` (4dp), and a fold pull ticks only when it changes the fold, so a short swipe gives no haptic. The clock, date and weather are never clipped to their boxes while the pull moves them (their `rise` blur is unbounded).
-- **Lock clock into pill** (experimental, Settings → Clock, `lockClockToPill`, off by default): on the cover the Clock pill holds the date (`ClockBubble.isShowingDate`, width `dateWidth`) and the lock face's own date is drawn invisible, keeping its place so the clock does not move. The unlock pull is untouched: the clock and weather leave up past the edge as without the setting. When the cover goes the pill stays on its date face (`isTypingTime`, `TIME_TYPING` 520 ms) while `ScrambleText` types the date over into the time, placed where `ClockFace` puts it, then hands over to `ClockFace` with no transition. 0.8.60's flight of the lock clock into the pill was dropped.
+- **Lock clock into pill** (experimental, Settings → Clock, `lockClockToPill`, off by default): on the cover the Clock pill holds the date (`ClockBubble.isShowingDate`) and the lock face's own date is drawn invisible, keeping its place so the clock does not move. The unlock pull is untouched: the clock and weather leave up past the edge as without the setting. With the setting on, `ClockFace` draws its lead text with `ScrambleText` instead of `AwayText`: the date, then, once the cover goes, the time typed over it in the symbol typewriter (scrambled only on that change, `wasDate`), with the seconds popping in after `TIME_TYPING` (520 ms). 0.8.63 typed the time on a face of its own and then handed over to `ClockFace`, which drew the clock a second time; 0.8.60's flight of the lock clock into the pill was dropped.
 - **The gesture-navigation swipe from the bottom edge** may still reach the keyguard: Launcher's
   input monitor sees touches whatever window is on top. If it shows the bouncer under the cover, the
   escape is the way out until the cover hides for the bouncer too.
@@ -168,10 +168,10 @@ list) is read by the stage ahead of every element. `travel` is the finger's rise
   `drive x ROW_CLOSE` (8 dp) while the lower second moves away from the upper by `drive x SECONDS_OPEN`
   (10 dp). From the snap its figures rise to the very top of the screen (`leaveUp`: each travels its own
   resting top plus its height), left to right from the first hour to the last second (`clockLeave`, `CLOCK_LEAVE_STAGGER` 50 ms apart),
-  fading from the status bar's height plus `LEAVE_FADE_SHARE` (2 %) of the screen so each is gone before the edge
-  (a character resting above that line fades from where it rests).
+  whole and unfaded until it is past the top edge (0.8.64; it faded under the status bar before), on `Curves.powerTwoIn`, slow
+  first and gathering speed, so a short pull past the snap barely starts it (0.8.64; `Curves.settle` flung it).
 - **Date and weather:** stand until the snap, then leave left to right the same way, each character rising
-  to the top and fading the same way (`leaveWave`, `leaveUp`); pulled back under, they come back. Every clock, date and
+  past the top edge the same way (`leaveWave`, `leaveUp`); pulled back under, they come back. Every clock, date and
   weather character carries a small black backdrop (a text shadow, `BACKDROP_ALPHA` 0.35, `BACKDROP_BLUR` 6 dp). The date rises
   with the clock; the weather, under the punch hole, only at `WEATHER_LIFT` (0.15) of `lift`.
 - **Now pill:** drawn back like a sling (`nowDraw`): down by 0.4 of travel (0.06 past the threshold),

@@ -1,4 +1,9 @@
-# 0.8.63
+# 0.8.64
+
+- **Lock screen:** the clock, date and weather no longer fade under the status bar; each character rises whole past the top of the screen. The leave starts slowly and gathers speed, so a short pull past the snap barely moves them.
+- **Lock clock into pill (experimental):** the date in the Clock pill types over into the time in place, and the seconds pop in after; the clock is no longer drawn a second time.
+
+## 0.8.63
 
 - **Lock clock into pill (experimental, Settings → Clock):** reworked. On the lock screen the Clock pill holds the date and the lock screen's own date is gone; the unlock pull moves the clock and weather up and out as it does without the setting. Once the lock screen is left, the pill's date types itself over into the time in the symbol typewriter.
 
