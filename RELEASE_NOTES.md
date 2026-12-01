@@ -1,4 +1,8 @@
-# 0.8.67
+# 0.8.68
+
+- **Media Now pill:** the play-pause pull also sinks the times; the skip buttons and the timeline wave stay put.
+
+## 0.8.67
 
 - **Media Now pill:** pulling it down to play or pause sinks the artwork, title, artist and skip buttons together; only the timeline stays put.
 

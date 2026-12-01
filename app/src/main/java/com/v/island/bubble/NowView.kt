@@ -281,7 +281,7 @@ private fun Modifier.sprig(shown: () -> Float): Modifier = graphicsLayer {
     scaleY = scale
 }
 
-/* The play-pause pull sank only the artwork while the title, artist and skip buttons stood still; the whole row sinks with it and only the timeline stays. */
+/* The play-pause pull sank only the artwork while the title, artist and times stood still; they sink with it, and the wave and skip buttons stay. */
 private fun Modifier.sunk(skip: PlayerSwipe): Modifier = graphicsLayer { translationY = skip.sink.value * density }
 
 @Composable
@@ -361,12 +361,12 @@ private const val EDGE_WAVE_HEIGHT = 10f
 private fun RestNow(now: NowBubble, media: Media, skip: PlayerSwipe) {
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 13.6.dp, top = 13.6.dp, end = 16.dp).sunk(skip),
+            Modifier.fillMaxWidth().padding(start = 13.6.dp, top = 13.6.dp, end = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Art(media, skip, Modifier.size(44.dp), 8f)
-            Box(Modifier.weight(1f).sprig { now.metaShown * Island.lockSwipe.nowFace }) { Labels(now, media, 0.88f, 0.66f, 3.2f) }
+            Art(media, skip, Modifier.size(44.dp).sunk(skip), 8f)
+            Box(Modifier.weight(1f).sunk(skip).sprig { now.metaShown * Island.lockSwipe.nowFace }) { Labels(now, media, 0.88f, 0.66f, 3.2f) }
             if (now.hasTabs) {
                 Row(Modifier.sprig { now.metaShown * Island.lockSwipe.nowFace }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     SkipButton(Glyphs.skipPrevious) { Island.actions.mediaControl("previous") }
@@ -375,7 +375,7 @@ private fun RestNow(now: NowBubble, media: Media, skip: PlayerSwipe) {
             }
         }
         Spacer(Modifier.weight(1f))
-        Timeline(now, media)
+        Timeline(now, media, skip)
     }
 }
 
@@ -412,7 +412,7 @@ private fun SkipButton(glyph: Glyph, onTap: () -> Unit) {
 }
 
 @Composable
-private fun Timeline(now: NowBubble, media: Media) {
+private fun Timeline(now: NowBubble, media: Media, skip: PlayerSwipe) {
     rememberNow(500)
     val position = if (now.isScrubbing) now.scrubPosition
     else media.position + if (media.isPlaying) android.os.SystemClock.elapsedRealtime() - media.receivedAt else 0L
@@ -444,7 +444,7 @@ private fun Timeline(now: NowBubble, media: Media) {
                 }
             },
     ) {
-        Row(Modifier.fillMaxWidth().padding(bottom = 5.6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 5.6.dp).sunk(skip), horizontalArrangement = Arrangement.SpaceBetween) {
             val style = type(0.6f, Palette.textMuted, Faces.mono, spacing = 0.1f)
             BasicText(clockReading(position), style = style)
             BasicText(clockReading(media.duration), style = style)
