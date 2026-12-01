@@ -1473,19 +1473,20 @@ private fun SpeakerGlyph(share: Float, color: Color, modifier: Modifier) {
         shown.forEachIndexed { wave, amount ->
             if (amount <= 0f) return@forEachIndexed
             val radius = (3.6f + wave * 3.4f) * unit
-            val sweep = 84f * amount
-            drawArc(
-                color.copy(alpha = color.alpha * amount),
-                -sweep / 2f, sweep, false,
-                topLeft = centre - Offset(radius, radius),
-                size = androidx.compose.ui.geometry.Size(radius * 2f, radius * 2f),
-                style = Stroke(2f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round),
-            )
+            scale(amount, amount, centre + Offset(radius, 0f)) {
+                drawArc(
+                    color,
+                    -42f, 84f, false,
+                    topLeft = centre - Offset(radius, radius),
+                    size = androidx.compose.ui.geometry.Size(radius * 2f, radius * 2f),
+                    style = Stroke(2f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+                )
+            }
         }
         if (mute > 0f) {
             val cross = Offset(17.6f * unit, 12f * unit)
             val reach = 3.4f * unit * mute
-            val width = 2f * unit
+            val width = 2f * unit * mute
             drawLine(color, cross - Offset(reach, reach), cross + Offset(reach, reach), width, androidx.compose.ui.graphics.StrokeCap.Round)
             drawLine(color, cross + Offset(reach, -reach), cross + Offset(-reach, reach), width, androidx.compose.ui.graphics.StrokeCap.Round)
         }
