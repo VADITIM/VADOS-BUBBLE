@@ -111,7 +111,7 @@ on or off home only moves it between stands:
   the pill on home for `HOME_GRACE` (500 ms) before it leaves; home back within that time, and nothing moved.
 - **The lock screen over home** (`isHomeBehindCover`): unlocking expects home back and moves the pill from
   the lock stand to home; if home has not resumed after `HOME_WAIT` (1.5 s), it leaves for Main. The unlock
-  pull that drew the pill back is taken over (`snapBack`) and springs back where it stands with a bounce
+  pull that drew the pill back is taken over (`snapBack`) and springs from where the pull left it on the lock to home's rest with a bounce (`isSnappingBack` holds the rest box still so only the spring moves it), its face returning with it
   instead of hanging drawn until something resets it.
 - **A pill already flying into Main when home shows** (the Dashboard or the lock screen closed onto home
   before home resumed) turns round (`turnHome`) and moves to home instead of melting and slinging out.

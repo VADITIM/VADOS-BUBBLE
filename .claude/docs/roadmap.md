@@ -778,7 +778,7 @@ settings and Search.
       is on it. Pull up: elements pop out bottom first, the drawer's pop in, the Now pill is pressed down
       and kicks back up at the threshold. `HomeScreen.kt`, `NowDock.kt`, `HomeState.kt` (`nowSquash`).
       Contracts: motion. Opus.
-- [ ] **H7. The Now dock.** !!! 0.9.22: Remove is a red face on the Now pill while an icon is lifted; unlocking onto home snaps the drawn pill back with a bounce. 0.9.11: slung only for apps opened from home; lock, Dashboard and the system swipe only move it. 0.9.7: the pill is the overlay's own Now bubble on a home stand, the dock has
+- [ ] **H7. The Now dock.** !!!! 0.9.23: a long unlock pull onto home springs once from the drawn spot to home's rest, the rest box held still and the face returning. 0.9.22: Remove is a red face on the Now pill while an icon is lifted; unlocking onto home snaps the drawn pill back with a bounce. 0.9.11: slung only for apps opened from home; lock, Dashboard and the system swipe only move it. 0.9.7: the pill is the overlay's own Now bubble on a home stand, the dock has
       no glass. The dock becomes the Now pill with a corner app each side; a tap expands it
       into a player and the corners pop out. `NowDock.kt`, `Layout.kt` (`DOCK_SLOTS` 2, reflow).
       Contracts: state (reads `Island.media`, `Island.actions`). Opus.

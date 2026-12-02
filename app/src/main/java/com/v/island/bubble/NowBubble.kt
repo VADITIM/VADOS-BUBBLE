@@ -102,6 +102,8 @@ class NowBubble {
     private var flight: Job? = null
     private var away: Job? = null
     private var isHomeBehindCover = false
+    var isSnappingBack by mutableStateOf(false)
+        private set
     private var isMelting = false
     private var meltJob: Job? = null
 
@@ -215,6 +217,7 @@ class NowBubble {
     fun onCover(covered: Boolean) {
         if (isCovered == covered) return
         val leaving = stand
+        val lockBottom = restBottom
         isCovered = covered
         if (covered) {
             away?.cancel()
@@ -240,7 +243,7 @@ class NowBubble {
             Island.bubble.onModsChanged()
             settle()
             /* The unlock pull drew the pill back to sling it into Main, so unlocking onto home held it drawn until something else reset it, then jumped; on home it snaps back where it stands with a bounce. */
-            if (phase == NowPhase.Rest) Island.lockSwipe.takeNow()?.let { snapBack(it) }
+            if (phase == NowPhase.Rest) Island.lockSwipe.takeNow()?.let { snapBack(it, lockBottom - restBottom) }
             return
         }
         if (!covered && !isInPanel && !isOnHome && phase != NowPhase.Idle) {
@@ -290,18 +293,27 @@ class NowBubble {
         leave(null)
     }
 
-    private fun snapBack(wound: NowWound) {
+    /* A pull past the snap left the pill far from home while its rest box eased from the lock to home under the spring, so two motions fought and the face stayed pulled away until the lock reset; the spring alone carries it from where the pull left it to home's rest, face and all. */
+    private fun snapBack(wound: NowWound, lift: Float) {
+        val from = wound.draw + Offset(0f, lift)
         isFoldCentred = true
-        place(wound.draw)
+        isSnappingBack = true
+        place(from)
         poseScale = wound.scale
         ballShare = wound.fold
         launchFlight {
-            animate(1f, 0f, animationSpec = spring(SNAP_BACK_DAMPING, SNAP_BACK_STIFFNESS)) { value, _ ->
-                place(wound.draw * value)
-                poseScale = 1f + (wound.scale - 1f) * value
-                ballShare = (wound.fold * value).coerceAtLeast(0f)
+            try {
+                animate(1f, 0f, animationSpec = spring(SNAP_BACK_DAMPING, SNAP_BACK_STIFFNESS)) { value, _ ->
+                    place(from * value)
+                    poseScale = 1f + (wound.scale - 1f) * value
+                    ballShare = (wound.fold * value).coerceAtLeast(0f)
+                    Island.lockSwipe.showTakenFace((1f - (1f - wound.face) * value).coerceIn(0f, 1f))
+                }
+            } finally {
+                isSnappingBack = false
+                isFoldCentred = false
+                Island.lockSwipe.showTakenFace(1f)
             }
-            isFoldCentred = false
         }
         Haptics.play(Haptic.Snap)
     }
@@ -715,7 +727,7 @@ class NowBubble {
         const val ARRIVE_DAMPING = 0.55f
         const val ARRIVE_STIFFNESS = 110f
         const val SNAP_SWELL = 1.14f
-        const val SNAP_BACK_DAMPING = 0.45f
+        const val SNAP_BACK_DAMPING = 0.55f
         const val SNAP_BACK_STIFFNESS = 380f
         const val POP_FLOOR = 0.01f
         const val SWELL_MILLISECONDS = 280

@@ -1,4 +1,8 @@
-# 0.9.22
+# 0.9.23
+
+- **Unlocking onto home after a long pull:** the Now pill springs straight from where the pull left it to its place on home, its labels returning with it, instead of wandering between the lock and home positions.
+
+## 0.9.22
 
 - **Home and drawer:** swiping up, the icons rise, shrink and fade out in a quick sweep from the bottom up while the drawer's apps rise in from the bottom. Swiping up on the drawer does the same the other way round.
 - **Remove:** lifting an icon on home turns the Now pill over to a red "Remove" with an X; drop the icon on it to remove it.

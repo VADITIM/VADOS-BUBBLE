@@ -82,7 +82,7 @@ fun NowView(now: NowBubble) {
     val width = animateFloatAsState(now.restWidth, if (isStanding) tween(NowBubble.GROW, easing = Curves.split) else snap<Float>(), label = "nowWidth")
     val height = animateFloatAsState(now.restHeight, if (isStanding) tween(NowBubble.GROW, easing = Curves.bubble) else snap<Float>(), label = "nowHeight")
     val radius = animateFloatAsState(now.restRadius, if (isStanding) tween(NowBubble.GROW) else snap<Float>(), label = "nowRadius")
-    val bottom = animateFloatAsState(now.restBottom, if (isStanding) tween(NowBubble.GROW, easing = Curves.grow) else snap<Float>(), label = "nowBottom")
+    val bottom = animateFloatAsState(now.restBottom, if (isStanding && !now.isSnappingBack) tween(NowBubble.GROW, easing = Curves.grow) else snap<Float>(), label = "nowBottom")
     val press = animateFloatAsState(if (now.isPressing) 1.03f else 1f, tween(320, easing = Curves.split), label = "nowPress")
     /* The unlock swipe lifted and faded the pill with the clock, so it read as leaving rather than as a sling being drawn; the pull draws it back and the flight home takes it over from there. */
     val swipe = Island.lockSwipe

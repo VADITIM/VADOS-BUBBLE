@@ -22,7 +22,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-class NowWound(val draw: Offset, val scale: Float, val fold: Float, val thrown: Offset?)
+class NowWound(val draw: Offset, val scale: Float, val fold: Float, val face: Float, val thrown: Offset?)
 
 @Stable
 class LockSwipe {
@@ -34,7 +34,7 @@ class LockSwipe {
     var isArmed by mutableStateOf(false)
         private set
     private var isNowTaken by mutableStateOf(false)
-    private var takenFace = 1f
+    private var takenFace by mutableFloatStateOf(1f)
     private var tension by mutableFloatStateOf(1f)
     private var tensionJob: Job? = null
     private var thrown: Offset? = null
@@ -137,10 +137,14 @@ class LockSwipe {
     /* The Now pill flew home from its rest after the unlock, so the pull that drew it back read as unrelated to the shot; the flight takes over the drawn-back pill and the throw the finger let go with. */
     fun takeNow(): NowWound? {
         if (!isArmed || isNowTaken) return null
-        val wound = NowWound(nowDraw, nowScale, nowFold, thrown)
+        val wound = NowWound(nowDraw, nowScale, nowFold, nowFace, thrown)
         takenFace = nowFace
         isNowTaken = true
         return wound
+    }
+
+    fun showTakenFace(share: Float) {
+        takenFace = share
     }
 
     fun reset() {
