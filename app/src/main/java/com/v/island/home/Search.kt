@@ -130,6 +130,7 @@ private const val CHROME_FROM = 0.85f
 private const val FIELD_FROM = 0.5f
 private const val CONTENT_FROM = 0.45f
 private const val FIELD_TO = 0.9f
+private const val MORE_SHARE = 0.35f
 private val MORE_TRAVEL = 360.dp
 private val PLACEHOLDERS = listOf("Search", "Launch", "Ask")
 
@@ -272,6 +273,10 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
         apps.forEach { add(Found.Application(it)) }
         files.forEach { add(Found.Document(it)) }
     }.take(FOUND_LIMIT)
+    /* Clearing the query emptied the found row before its exit ran, so the field dropped to its bare height at once instead of shrinking; the row keeps its last items while it leaves. */
+    var leaving by remember { mutableStateOf(emptyList<Found>()) }
+    if (found.isNotEmpty()) leaving = found
+    val shownFound = found.ifEmpty { leaving }
 
     fun openFound(item: Found, bounds: Rect?) {
         when (item) {
@@ -404,8 +409,8 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                             change.consume()
                             scope.launch { more.snapTo((more.value - amount / MORE_TRAVEL.toPx()).coerceIn(0f, 1f)) }
                         },
-                        onDragEnd = { showMore(more.value > HomeState.OPEN_SHARE) },
-                        onDragCancel = { showMore(more.value > HomeState.OPEN_SHARE) },
+                        onDragEnd = { showMore(more.value > MORE_SHARE) },
+                        onDragCancel = { showMore(more.value > MORE_SHARE) },
                     )
                 }
                 .pointerInput(Unit) { detectTapGestures { showMore(more.value < 0.5f) } },
@@ -487,10 +492,10 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                     exit = fadeOut(tween(Durations.POP_OUT)) + shrinkVertically(spring(HomeState.DAMPING, HomeState.STIFFNESS)),
                 ) {
                     Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 10.dp)) {
-                        found.forEachIndexed { index, item ->
+                        shownFound.forEachIndexed { index, item ->
                             key(item.key) { FoundItem(state, item, accent, index == 0, index, Modifier.weight(1f)) { bounds -> openFound(item, bounds) } }
                         }
-                        repeat(FOUND_LIMIT - found.size) { Spacer(Modifier.weight(1f)) }
+                        repeat(FOUND_LIMIT - shownFound.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }

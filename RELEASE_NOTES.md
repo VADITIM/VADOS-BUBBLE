@@ -1,4 +1,9 @@
-# 0.9.7
+# 0.9.8
+
+- **Search:** the field sits a little lower, its landing no longer jumps on the last frame, and clearing the query shrinks the found row away instead of dropping it.
+- **Pulls:** up and down need 25% more travel before the view changes.
+
+## 0.9.7
 
 - **The Now pill on home is the real one:** the same pill as the Dashboard and the lock screen, with its tabs, expand, swipes, play/pause and hold, slung out of Main when you come home. The dock behind it has no background any more.
 - **Pulls change the view at the threshold:** you no longer have to let go. Pulling up, the home screen travels up with your finger and pops out once the drawer opens.

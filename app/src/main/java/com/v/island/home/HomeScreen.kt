@@ -141,7 +141,6 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit) 
     LaunchedEffect(Unit) {
         snapshotFlow { state.drawer.value.coerceIn(0f, 1f) }.collect { onBlur(it) }
     }
-    val screenDensity = LocalDensity.current
     DisposableEffect(state) {
         Island.now.home = state
         onDispose { if (Island.now.home === state) Island.now.home = null }
@@ -156,7 +155,6 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit) 
     Box(
         Modifier
             .fillMaxSize()
-            .onSizeChanged { size -> state.screen = androidx.compose.ui.geometry.Size(size.width / screenDensity.density, size.height / screenDensity.density) }
             .pointerInput(Unit) { pullGestures(state) },
     ) {
         Box(

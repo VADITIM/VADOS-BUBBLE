@@ -50,8 +50,9 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         private set
     private val isSeeded = HomeStore.read(context) != null
 
-    val drawer = Animatable(0f)
-    val search = Animatable(0f)
+    /* The pulls stopped at the default visibility threshold, a hundredth of the travel, so the field's landing jumped its last few dp in one frame and read as a late bounce. */
+    val drawer = Animatable(0f, visibilityThreshold = SETTLED)
+    val search = Animatable(0f, visibilityThreshold = SETTLED)
     val nowSquash = Animatable(0f)
     lateinit var pager: PagerState
 
@@ -69,14 +70,13 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
 
     var gridBounds = Rect.Zero
     var dockBounds = Rect.Zero
-    var screen by mutableStateOf(Size.Zero)
     var drawerSide by mutableFloatStateOf(1f)
 
     override var nowBottom by mutableFloatStateOf(0f)
     override val squash get() = nowSquash.value
     override val searchShare get() = search.value
     override val isVeiled get() = isShowingSettings || isPickingWidget || openFolderId != null || menu != null || drag != null
-    override val field get() = (screen.height * FIELD_TOP_SHARE).let { top -> Rect(FIELD_SIDE, top, screen.width - FIELD_SIDE, top + FIELD_HEIGHT) }
+    override val field get() = (Island.screenHeight * FIELD_TOP_SHARE).let { top -> Rect(FIELD_SIDE, top, Island.screenWidth - FIELD_SIDE, top + FIELD_HEIGHT) }
     var removeBounds = Rect.Zero
 
     var onAddWidget: (AppWidgetProviderInfo) -> Unit = {}
@@ -351,13 +351,14 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         const val LAND_DAMPING = 0.55f
         const val STIFFNESS = 420f
         const val FLING = 2.4f
-        const val OPEN_SHARE = 0.35f
+        const val OPEN_SHARE = 0.4375f
         const val MAXIMUM_VELOCITY = 12f
         const val MENU_TRAVEL = 36f
         const val FOLDER_REACH = 0.3f
         const val NOW_KICK = -0.5f
         const val FOLDER_NAME = "Folder"
-        const val FIELD_TOP_SHARE = 0.3f
+        const val FIELD_TOP_SHARE = 0.36f
+        const val SETTLED = 0.0005f
         const val FIELD_SIDE = 18f
         const val FIELD_HEIGHT = 54f
     }

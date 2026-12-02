@@ -39,14 +39,14 @@ app → VADOS Home); nothing in the app asks for the role.
 | Where | Gesture | What it does |
 |---|---|---|
 | Home | swipe sideways | next / previous page (`HorizontalPager`) |
-| Home | pull up | the drawer follows the finger over 42% of the screen height; at 35% it opens by itself, without a release |
-| Home | pull down | the Now pill follows the finger up and becomes the search field; at 35% it snaps into place and the keyboard comes up |
+| Home | pull up | the drawer follows the finger over 42% of the screen height; at 44% it opens by itself, without a release |
+| Home | pull down | the Now pill follows the finger up and becomes the search field; at 44% it snaps into place and the keyboard comes up |
 | Drawer | swipe sideways | drawer pages, alphabetical, one grid of the drawer's size a page |
-| Drawer | pull up | closes the drawer at 35%, its apps leaving upwards |
+| Drawer | pull up | closes the drawer at 44%, its apps leaving upwards |
 | Drawer | pull down | the Now pill becomes the search field, as from home, and the drawer goes |
 | Drawer | ⋮ at the top right | the launcher settings |
 | Now pill | everything | the Dashboard's and the lock screen's: tap expands it, sideways turns its tabs or skips, down is play/pause, hold opens the app. Expanded, the corner apps pop out; tap home or pull to close |
-| Search | pull up on empty space (closes at 35%), tap on empty space, back | the field shrinks back into the Now pill |
+| Search | pull up on empty space (closes at 44%), tap on empty space, back | the field shrinks back into the Now pill |
 | Search | drag the handle above the field up, or tap it | shows everything found above the field |
 | Search | Enter | opens the leftmost found item; with nothing found, asks Gemma (AI services on) or searches the web |
 | Icon | dropped on the middle of another icon or a folder | makes a folder, or adds to it |
@@ -69,7 +69,7 @@ the gesture. A drag from the drawer keeps the drawer composed (invisible) until 
 
 ## Pulls
 
-Every pull follows the finger up to its threshold, 35% of its travel (`HomeState.OPEN_SHARE`), and the
+Every pull follows the finger up to its threshold, 44% of its travel (`HomeState.OPEN_SHARE`), and the
 moment it crosses it the view changes by itself with a snap haptic (`HomeState.commit`); the rest of that
 drag is ignored. Let go before it and it springs back, unless it was flung (`release`). `Pull` in
 HomeScreen.kt is which value a drag moves, from where, and towards what.
@@ -124,8 +124,8 @@ Pulled down from anywhere on home or the drawer. **The field is the Now pill**: 
 moves up and widens along `NowBubble.homeMorph` while its face fades (gone at 40%), and the launcher lays the
 field out in the same box (`morphing` in Search.kt), its fill and content fading in from half way while the
 pill's body fades out from 70%, so the two read as one element changing its content. At the threshold it
-snaps into place on an under-damped spring and bounces; closing runs it backwards into the pill. The field
-stands at 30% of the screen's height (`FIELD_TOP_SHARE`), in the pill's fill and hairline. The wallpaper fades
+snaps into place on an under-damped spring and bounces, settling to a 0.0005 threshold (`SETTLED`) so the last few dp are not jumped; closing runs it backwards into the pill. The field
+stands at 36% of the screen's height (`FIELD_TOP_SHARE`, of the overlay's `Island.screenHeight`, so the keyboard never moves it), in the pill's fill and hairline. The wallpaper fades
 to black, with rays of the accent colour above and below it that flare on their own beats inside a shared swell
 (`accentRays`). The placeholder turns through Search, Launch, Ask; the mic hands the field to the system's
 speech recogniser. As soon as there is a query, the field grows a row of up to five found items: a quick
