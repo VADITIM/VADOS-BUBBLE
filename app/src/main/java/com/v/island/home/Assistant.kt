@@ -222,8 +222,7 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
         isOpen = false
         polling?.cancel()
         sleeping?.cancel()
-        if (chat.isEmpty()) isChatting = false
-        if (engine == null && chat.isEmpty()) return
+        if (engine == null && chat.isEmpty() && !isChatting) return
         sleeping = scope.launch {
             delay(KEEP)
             release()

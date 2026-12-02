@@ -1,4 +1,8 @@
-# 0.9.17
+# 0.9.18
+
+- **AI mode stays:** closing search while in AI mode and opening it again within 3 minutes brings back the AI chat, even an empty one.
+
+## 0.9.17
 
 - **The orb:** it keeps the same size with the keyboard open and sits at the top, below the Now pill. The chat expands up to it, leaving a gap, and its messages fade out at its top edge.
 - **Note:** "This is AI, do not fully trust." stands above the chat.

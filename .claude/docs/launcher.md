@@ -171,7 +171,8 @@ the right in the accent, Gemma's on the left.
   between questions), so Gemma remembers what was said. It lives while search is open and for `KEEP`
   (3 min) after it closes, released with the engine; reopening search within that time shows the chat again.
 - **`+` at the top right starts a new chat**: the conversation is dropped and the field stays docked, empty.
-  An empty chat ends when search closes.
+  AI mode itself outlives closing search for the same `KEEP`, even with an empty chat, so search reopens where
+  it was left.
 - **The white grip sits on the card's top edge**, over the row with Gemma's name and `+`; dragging that row
   expands the chat by the finger to the full height between the status bar and the field (`expand`), and
   released past `CHAT_SHARE` (35%) it opens or closes. The card's top follows the finger exactly: the travel is
