@@ -1,4 +1,9 @@
-# 0.9.19
+# 0.9.20
+
+- **Chat:** the expanded chat reaches a little higher, and the field no longer moves up for the note.
+- **Note:** smaller and fainter, in the gap under the field.
+
+## 0.9.19
 
 - **Chat:** the orb sits higher and the expanded chat reaches further up.
 - **Note:** now reads "AI can make mistakes." and sits at the very bottom, under the field.

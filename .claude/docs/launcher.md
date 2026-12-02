@@ -150,7 +150,7 @@ to black. In AI mode the orb (`Orb.kt`, up to 150 dp) stands above the chat: 420
 and turning in place once every 22 s, the far side faint and small. While Gemma answers (the newest chat line
 streaming) it thinks: travelling swells push dots outwards by up to 16% of the radius and grow them, so the
 surface bubbles; it eases in and out over 700 ms. Its dots grow in one by one over `ORB_APPEAR` (1.1 s) as AI mode
-starts and shrink away the same way as it ends. It keeps one size, keyboard or not, and stands still at the top, `ORB_TOP` (4 dp) under
+starts and shrink away the same way as it ends. It keeps one size, keyboard or not, and stands still at the top, `ORB_TOP` (0 dp) under
 the status bar and the Now pill (`chatFrame`). The search glyph switches by hand between search and
 the chat (AI mode, `isChatting`), which a `?` question turns on by itself; in AI mode it is a ring of accent dots
 and the placeholder holds on Ask. A pull or tap closing search lands on a slightly under-damped spring
@@ -177,8 +177,8 @@ the right in the accent, Gemma's on the left.
   expands the chat by the finger to the full height between the status bar and the field (`expand`), and
   released past `CHAT_SHARE` (35%) it opens or closes. The card's top follows the finger exactly: the travel is
   the full height less the rest height, both from one frame (`chatFrame`, `chatCut`), so the keyboard shrinking
-  the room can no longer make a drag jump. At full height the card stops `DOCK_GAP` under the orb; the note
-  ("AI can make mistakes.", `NOTE_HEIGHT` 24 dp) sits at the very bottom, under the field; its messages scroll in one window
+  the room can no longer make a drag jump. At full height the card stops `ORB_GAP` (6 dp) under the orb; the note
+  ("AI can make mistakes.", small, at `NOTE_ALPHA` 70%) takes no room and stands in the `DOCK_GAP` under the field; its messages scroll in one window
   (`ChatBody`) and fade out at its top over `CHAT_FADE` (18 dp).
 - **The chat and the dock leave as soon as search starts closing** (`isChatShown`), so a pull up carries the
   field back into the pill rather than shrinking it in place above the keyboard.

@@ -147,8 +147,9 @@ private val DOCK_GAP = 16.dp
 private val ORB_SIZE = 150.dp
 private val ANSWER_HEIGHT = 320.dp
 private val CHAT_HEADER = 28.dp
-private val ORB_TOP = 4.dp
-private val NOTE_HEIGHT = 24.dp
+private val ORB_TOP = 0.dp
+private const val NOTE_ALPHA = 0.7f
+private val ORB_GAP = 6.dp
 private const val NOTE = "AI can make mistakes."
 private val CHAT_FADE = 18.dp
 private const val ORB_APPEAR = 1_100
@@ -586,13 +587,18 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                     }
                 }
             }
-            AnimatedVisibility(
-                isChatShown,
-                enter = fadeIn(tween(Durations.CONTENT_DROP)) + expandVertically(spring(HomeState.DAMPING, HomeState.STIFFNESS), expandFrom = Alignment.Top),
-                exit = fadeOut(tween(Durations.POP_OUT)) + shrinkVertically(spring(HomeState.DAMPING, HomeState.STIFFNESS), shrinkTowards = Alignment.Top),
-            ) {
-                Box(Modifier.fillMaxWidth().height(NOTE_HEIGHT), contentAlignment = Alignment.Center) {
-                    BasicText(NOTE, style = type(0.62f, Palette.textMuted, Faces.mono))
+            /* The note took a row of its own and pushed the field up; it takes no room and stands in the gap under the field. */
+            AnimatedVisibility(isChatShown, enter = fadeIn(tween(Durations.CONTENT_DROP)), exit = fadeOut(tween(Durations.POP_OUT))) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .layout { measurable, constraints ->
+                            val placeable = measurable.measure(constraints.copy(minHeight = 0))
+                            layout(placeable.width, 0) { placeable.place(0, (DOCK_GAP.roundToPx() - placeable.height) / 2) }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(NOTE, style = type(0.48f, Palette.textMuted.copy(alpha = Palette.textMuted.alpha * NOTE_ALPHA), Faces.mono))
                 }
             }
         }
@@ -616,10 +622,10 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
 private class ChatFrame(val fullTop: Float, val bottom: Float, val orbCentre: Float, val orbSize: Float)
 
 private fun Density.chatFrame(screen: Int, ime: WindowInsets, bars: WindowInsets, top: WindowInsets): ChatFrame {
-    val bottom = screen - maxOf(ime.getBottom(this), bars.getBottom(this)) - DOCK_GAP.toPx() - NOTE_HEIGHT.toPx() - Island.now.homeMorph(1f).height * density
+    val bottom = screen - maxOf(ime.getBottom(this), bars.getBottom(this)) - DOCK_GAP.toPx() - Island.now.homeMorph(1f).height * density
     val orbSize = ORB_SIZE.toPx()
     val orbTop = top.getTop(this) + ORB_TOP.toPx()
-    return ChatFrame(orbTop + orbSize + DOCK_GAP.toPx(), bottom, orbTop + orbSize / 2f, orbSize)
+    return ChatFrame(orbTop + orbSize + ORB_GAP.toPx(), bottom, orbTop + orbSize / 2f, orbSize)
 }
 
 private class ChatCut(val window: Int, val travel: Float, val reach: Int)
