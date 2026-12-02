@@ -1,4 +1,11 @@
-# 0.9.21
+# 0.9.22
+
+- **Home and drawer:** swiping up, the icons rise, shrink and fade out in a quick sweep from the bottom up while the drawer's apps rise in from the bottom. Swiping up on the drawer does the same the other way round.
+- **Remove:** lifting an icon on home turns the Now pill over to a red "Remove" with an X; drop the icon on it to remove it.
+- **Unlocking onto home:** the Now pill springs back in place with a bounce instead of hanging drawn back.
+- **Opening search:** the pill travels only as far as the keyboard will put it, with no shoot-up and drop back on the snap.
+
+## 0.9.21
 
 - **One pill:** search and the AI chat are the same pill as the Now pill all the way, with no invisible copy left behind.
 - **Search docks:** search sits above the keyboard like the AI chat. Its red bar is gone; drag or tap just above it to see all results.

@@ -12,7 +12,7 @@ app → VADOS Home); nothing in the app asks for the role.
   through its window (`@style/Home`, `windowShowWallpaper`). The bubble's stage stands above it like above any
   app, so the launcher leaves `BAR_ROOM` (28 dp) under the status bar and never draws its own bar.
 - **One `ComposeView`, layers in one `Box`:** the scrim, the home pages, the drawer, the Now dock, the search
-  panel, an open folder, then the remove zone, edit bar, tile menu, launcher settings, widget picker and the drag
+  panel, an open folder, then the edit bar, tile menu, launcher settings, widget picker and the drag
   layer.
 - **The blur is the window's own, and only the drawer's.** `Window.setBackgroundBlurRadius` blurs the wallpaper
   behind the window, driven every frame by the drawer up to `BLUR_RADIUS` (90 px), under a black scrim of up to
@@ -54,7 +54,7 @@ app → VADOS Home); nothing in the app asks for the role.
 | Icon | tap | opens the app with a scale-up from the icon |
 | Icon or widget | hold | lifts it; carried, it drops on the cell under it, swaps with a lone icon, or takes the nearest free cell |
 | Lifted tile | held at a side edge for 520 ms | turns the page; past the last page a new one is made |
-| Lifted tile | dropped on the top band | removed (a widget's id is deleted) |
+| Lifted tile | dropped on the Now pill | removed (a widget's id is deleted); lifting turns the pill over to a red "Remove" face with an X (`showRemove`, the tab swap), which deepens and swells while the icon is over it (`REMOVE_REACH` 24 dp around the pill) |
 | Lifted tile | released without moving | the tile menu: App info, Uninstall, Remove (Add to home from the drawer) |
 | Empty home | hold | the edit bar: Widgets, Wallpaper, Launcher |
 | Home button | while home | closes whatever is open, or returns to page 1 |
@@ -74,10 +74,12 @@ moment it crosses it the view changes by itself with a snap haptic (`HomeState.c
 drag is ignored. Let go before it and it springs back, unless it was flung (`release`). `Pull` in
 HomeScreen.kt is which value a drag moves, from where, and towards what.
 
-- **Pulling up, before the threshold the home elements travel up with the finger**, the ones nearest it
-  furthest (`TILE_RISE`), while the grid retracts (14% wide, 6% high); from the threshold they pop out, each
-  over its own slice of what is left, bottom first: a small swell, then gone. The drawer's icons pop in from
-  the bottom.
+- **Pulling up, the leaving side rises, shrinks and fades in a quick sweep from the bottom up** (`leave`:
+  `TILE_RISE`, `LEAVE_SHRINK` 25%; each element's fade starts `SWEEP_SPREAD` (25%) of the pull later per
+  screen height and lasts `SWEEP_LENGTH` (30%)), while the grid retracts (14% wide, 6% high); the arriving
+  side rises in from `ARRIVE_RISE` (40 dp) below, growing from 85%, in the same sweep `ARRIVE_DELAY` (20%)
+  later (`arrive`). Opening the drawer, home leaves and the drawer arrives; swiping up on the drawer to close
+  it (`drawerSide` −1) swaps the roles.
 - **Pulling down, the icons and widgets gather towards the page's centre** (`gather`), each by `GATHER`
   (22%) of its distance from it, shrinking by up to `GATHER_SHRINK` (30%), fading by up to `GATHER_FADE`
   (30%) and leaning 4–10° its own way; from the threshold each swells, then spins on the same way by 30–80°
@@ -108,7 +110,9 @@ on or off home only moves it between stands:
 - **Home paused for another reason** (the system's swipe up, a notification, the screen going off) keeps
   the pill on home for `HOME_GRACE` (500 ms) before it leaves; home back within that time, and nothing moved.
 - **The lock screen over home** (`isHomeBehindCover`): unlocking expects home back and moves the pill from
-  the lock stand to home; if home has not resumed after `HOME_WAIT` (1.5 s), it leaves for Main.
+  the lock stand to home; if home has not resumed after `HOME_WAIT` (1.5 s), it leaves for Main. The unlock
+  pull that drew the pill back is taken over (`snapBack`) and springs back where it stands with a bounce
+  instead of hanging drawn until something resets it.
 - **A pill already flying into Main when home shows** (the Dashboard or the lock screen closed onto home
   before home resumed) turns round (`turnHome`) and moves to home instead of melting and slinging out.
 
@@ -145,7 +149,10 @@ moves up and widens along `NowBubble.homeMorph` while its face fades (gone at 40
 field out in the same box (`morphing` in Search.kt), its fill and content fading in from half way while the
 pill's body fades out from 70%, so the two read as one element changing its content. At the threshold it
 snaps into place on an under-damped spring and bounces, settling to a 0.0005 threshold (`SETTLED`) so the last few dp are not jumped; closing runs it backwards into the pill. The field
-stands at 36% of the screen's height (`FIELD_TOP_SHARE`, of the overlay's `Island.screenHeight`, so the keyboard never moves it), in the pill's fill and hairline. The wallpaper fades
+stands `FIELD_GAP` (16 dp) above the keyboard (`HomeState.field`): while it opens it aims at the keyboard's
+height remembered from the last time it showed (`KEYBOARD_GUESS` 40% of the screen before the first), so the pull
+travels only that far and the snap lands where the keyboard leaves it; once the keyboard is up it follows it, in
+the pill's fill and hairline. The wallpaper fades
 to black. In AI mode the orb (`Orb.kt`, up to 150 dp) stands above the chat: 420 accent dots on a Fibonacci sphere, tilted
 and turning in place once every 22 s, the far side faint and small. While Gemma answers (the newest chat line
 streaming) it thinks: travelling swells push dots outwards by up to 16% of the radius and grow them, so the
@@ -182,9 +189,8 @@ the right in the accent, Gemma's on the left.
   (`ChatBody`) and fade out at its top over `CHAT_FADE` (18 dp).
 - **The chat and the dock leave as soon as search starts closing** (`isChatShown`), so a pull up carries the
   field back into the pill rather than shrinking it in place above the keyboard.
-- **Search docks the same way once open** (`dock` follows `isOpen`), and the field reports its docked box to
-  the overlay (`HomeState.field`, mixed by `fieldDock` towards `dockedFieldTop`), so the overlay's Now pill and
-  the field are one box throughout and the panel is laid out upwards from it (`morphing`). While the overlay
+- **Search docks the same way**: the field is the one box above the keyboard (`HomeState.field`), shared with
+  the overlay, so the overlay's Now pill and the field are one box throughout and the panel is laid out upwards from it (`morphing`). While the overlay
   pill is the field (`homeShare` > 0) it draws a plain body that fades whole instead of its liquid blob, which
   fades by shrinking from its outline and read as blurring open from the centre. The search has no visible
   grip; an invisible `HANDLE_HEIGHT` strip on top of the panel opens the full results.

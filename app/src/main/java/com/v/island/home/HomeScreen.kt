@@ -81,6 +81,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -129,9 +132,14 @@ private const val LIFTED = 1.08f
 private const val RETRACT_WIDTH = 0.14f
 private const val RETRACT_HEIGHT = 0.06f
 private const val POP_SPREAD = 0.5f
-private const val POP_SHRINK = 0.45f
 private const val POP_SWELL = 0.12f
 private val TILE_RISE = 56.dp
+private const val SWEEP_SPREAD = 0.25f
+private const val SWEEP_LENGTH = 0.3f
+private const val LEAVE_SHRINK = 0.25f
+private const val ARRIVE_DELAY = 0.2f
+private const val ARRIVE_SHRINK = 0.15f
+private val ARRIVE_RISE = 40.dp
 private const val GATHER = 0.22f
 private const val GATHER_SHRINK = 0.3f
 private const val GATHER_FADE = 0.3f
@@ -158,8 +166,13 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit) 
     LaunchedEffect(Unit) {
         snapshotFlow { state.drawer.value.coerceIn(0f, 1f) }.collect { onBlur(it) }
     }
+    val ime = WindowInsets.ime
+    val bars = WindowInsets.navigationBars
+    val density = LocalDensity.current
     DisposableEffect(state) {
         Island.now.home = state
+        state.keyboardInset = { ime.getBottom(density) / density.density }
+        state.barInset = { bars.getBottom(density) / density.density }
         onDispose { if (Island.now.home === state) Island.now.home = null }
     }
     BackHandler(enabled = !state.isAtRest) { state.close() }
@@ -310,6 +323,25 @@ private fun GraphicsLayerScope.gather(towardCentre: Offset, rise: Float, pop: Fl
     alpha = (1f - GATHER_FADE * rise) * (1f - pop)
 }
 
+/* Swiping between home and the drawer popped the leaving icons out one by one; the leaving side rises, shrinks and fades in a quick sweep from the bottom up while the arriving side rises in from the bottom the same way. */
+private fun sweep(progress: Float, height: Float, delay: Float): Float =
+    ((progress - delay - height * SWEEP_SPREAD) / SWEEP_LENGTH).coerceIn(0f, 1f)
+
+private fun GraphicsLayerScope.leave(progress: Float, height: Float) {
+    translationY = -progress * TILE_RISE.toPx()
+    scaleX = 1f - LEAVE_SHRINK * progress
+    scaleY = 1f - LEAVE_SHRINK * progress
+    alpha = 1f - sweep(progress, height, 0f)
+}
+
+private fun GraphicsLayerScope.arrive(progress: Float, height: Float) {
+    val shown = sweep(progress, height, ARRIVE_DELAY)
+    translationY = (1f - shown) * ARRIVE_RISE.toPx()
+    scaleX = 1f - ARRIVE_SHRINK * (1f - shown)
+    scaleY = 1f - ARRIVE_SHRINK * (1f - shown)
+    alpha = shown
+}
+
 private fun Modifier.retracting(progress: () -> Float): Modifier = graphicsLayer {
     val share = progress()
     scaleX = 1f - RETRACT_WIDTH * share
@@ -405,20 +437,16 @@ private fun HomePage(state: HomeState, page: Int) {
                     .graphicsLayer {
                         val isDown = state.search.value >= state.drawer.value
                         val progress = max(state.drawer.value, state.search.value).coerceIn(0f, 1f)
-                        val lead = if (isDown) order else pageTiles.size - 1 - order
-                        val rise = (progress / HomeState.OPEN_SHARE).coerceIn(0f, 1f)
-                        val pop = popShare(((progress - HomeState.OPEN_SHARE) / (1f - HomeState.OPEN_SHARE)).coerceIn(0f, 1f), lead, pageTiles.size)
-                        val nearness = 1f - lead.toFloat() / pageTiles.size.coerceAtLeast(1)
+                        val centreY = (cellHeight * (tile.cell.row + tile.cell.height / 2f)).toPx()
                         if (isDown) {
+                            val rise = (progress / HomeState.OPEN_SHARE).coerceIn(0f, 1f)
+                            val pop = popShare(((progress - HomeState.OPEN_SHARE) / (1f - HomeState.OPEN_SHARE)).coerceIn(0f, 1f), order, pageTiles.size)
                             val centreX = (cellWidth * (tile.cell.column + tile.cell.width / 2f)).toPx()
-                            val centreY = (cellHeight * (tile.cell.row + tile.cell.height / 2f)).toPx()
                             gather(Offset(pageWidth / 2f - centreX, pageHeight / 2f - centreY), rise, pop, turn)
+                        } else if (state.drawerSide > 0f) {
+                            leave(progress, 1f - centreY / pageHeight)
                         } else {
-                            translationY = -rise * TILE_RISE.toPx() * (0.5f + 0.5f * nearness)
-                            val scale = 1f - POP_SHRINK * pop + POP_SWELL * sin(PI.toFloat() * pop)
-                            scaleX = scale
-                            scaleY = scale
-                            alpha = 1f - pop
+                            arrive(1f - progress, 1f - centreY / pageHeight)
                         }
                     }
                 when (tile) {
@@ -624,10 +652,9 @@ private fun DrawerLayer(state: HomeState) {
                                             val centreY = (cellHeight * (index / grid.columns + 0.5f)).toPx()
                                             gather(Offset(pageWidth / 2f - centreX, pageHeight / 2f - centreY), rise, pop, turn)
                                         } else {
-                                            val share = popShare(state.drawer.value.coerceIn(0f, 1f), count - 1 - index, count)
-                                            scaleX = 1f - POP_SHRINK + POP_SHRINK * share
-                                            scaleY = 1f - POP_SHRINK + POP_SHRINK * share
-                                            alpha = share
+                                            val height = 1f - (cellHeight * (index / grid.columns + 0.5f)).toPx() / pageHeight
+                                            val drawer = state.drawer.value.coerceIn(0f, 1f)
+                                            if (state.drawerSide > 0f) arrive(drawer, height) else leave(1f - drawer, height)
                                         }
                                     },
                                 hasLabel = true,
@@ -832,34 +859,12 @@ private fun RemoveZone(state: HomeState) {
     val drag = state.drag
     val isShown = drag?.payload is Payload.Placed
     val isOver = drag?.let { state.isOverRemove(it) } == true
-    val tint by animateFloatAsState(if (isOver) 1f else 0f, tween(Durations.PRESS_UP), label = "removeTint")
-    AnimatedVisibility(
-        isShown,
-        Modifier.fillMaxWidth(),
-        enter = fadeIn(tween(Durations.CONTENT_DROP)) + slideInVertically(tween(Durations.GROW, easing = Curves.enter)) { -it },
-        exit = fadeOut(tween(Durations.POP_OUT)) + slideOutVertically(tween(Durations.POP_OUT)) { -it },
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .height(96.dp)
-                .onGloballyPositioned { state.removeBounds = it.boundsInRoot().let { bounds -> Rect(bounds.left, 0f, bounds.right, bounds.bottom) } },
-            contentAlignment = Alignment.Center,
-        ) {
-            BasicText(
-                "Remove",
-                Modifier
-                    .graphicsLayer {
-                        scaleX = 1f + 0.08f * tint
-                        scaleY = 1f + 0.08f * tint
-                    }
-                    .glass(SquircleShape(20.dp), androidx.compose.ui.graphics.lerp(Palette.panel, Palette.dangerHard, tint))
-                    .padding(horizontal = 22.dp, vertical = 10.dp),
-                style = type(0.8f, Palette.textBright, Faces.mono),
-            )
-        }
+    LaunchedEffect(isShown) { Island.now.showRemove(isShown) }
+    LaunchedEffect(isOver) {
+        if (isOver) Haptics.play(Haptic.Toggle)
+        Island.now.isOverRemove = isOver
     }
+    DisposableEffect(Unit) { onDispose { Island.now.showRemove(false) } }
 }
 
 @Composable

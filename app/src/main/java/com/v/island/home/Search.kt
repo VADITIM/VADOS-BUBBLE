@@ -145,7 +145,7 @@ private const val FIELD_FROM = 0.5f
 private const val CONTENT_FROM = 0.45f
 private const val FIELD_TO = 0.9f
 private const val MORE_SHARE = 0.35f
-private val DOCK_GAP = 16.dp
+private val DOCK_GAP = HomeState.FIELD_GAP.dp
 private val ORB_SIZE = 150.dp
 private val ANSWER_HEIGHT = 320.dp
 private val CHAT_HEADER = 28.dp
@@ -308,21 +308,10 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
     val isChatShown = isChatting && isOpen
     val isThinking = assistant.chat.lastOrNull()?.isStreaming == true
     val orbShown by animateFloatAsState(if (isChatShown) 1f else 0f, tween(ORB_APPEAR, easing = Curves.split), label = "orbShown")
-    /* Only the chat docked above the keyboard, so search stood at a fixed height over it; both dock, and the field tells the overlay pill where it is. */
-    val dock = animateFloatAsState(if (isOpen) 1f else 0f, spring(HomeState.DAMPING, HomeState.STIFFNESS), label = "searchDock")
     val ime = WindowInsets.ime
     val bars = WindowInsets.navigationBars
     val top = WindowInsets.statusBars
-    val screenDensity = LocalDensity.current
     val panelTop = remember { mutableFloatStateOf(0f) }
-    DisposableEffect(state) {
-        state.fieldDock = { dock.value }
-        state.dockedFieldTop = { Island.screenHeight - (maxOf(ime.getBottom(screenDensity), bars.getBottom(screenDensity)) / screenDensity.density) - DOCK_GAP.value - HomeState.FIELD_HEIGHT }
-        onDispose {
-            state.fieldDock = { 0f }
-            state.dockedFieldTop = { 0f }
-        }
-    }
 
     fun openFound(item: Found, bounds: Rect?) {
         when (item) {

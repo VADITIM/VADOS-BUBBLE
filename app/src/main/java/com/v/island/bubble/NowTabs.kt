@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -228,3 +229,26 @@ private val MOON_NAMES = listOf(
     0.0339f to "New moon", 0.216f to "Waxing crescent", 0.284f to "First quarter", 0.466f to "Waxing gibbous",
     0.534f to "Full moon", 0.716f to "Waning gibbous", 0.784f to "Last quarter", 0.966f to "Waning crescent", 1.01f to "New moon",
 )
+
+@Composable
+fun RemoveNow(now: NowBubble) {
+    val over by androidx.compose.animation.core.animateFloatAsState(if (now.isOverRemove) 1f else 0f, androidx.compose.animation.core.tween(160), label = "removeOver")
+    val colour = androidx.compose.ui.graphics.lerp(Palette.danger, Palette.dangerHard, over)
+    Row(
+        Modifier.fillMaxSize().graphicsLayer {
+            scaleX = 1f + REMOVE_SWELL * over
+            scaleY = 1f + REMOVE_SWELL * over
+        },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    ) {
+        Canvas(Modifier.size(12.dp)) {
+            val stroke = 1.8.dp.toPx()
+            drawLine(colour, Offset.Zero, Offset(size.width, size.height), stroke, androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(colour, Offset(size.width, 0f), Offset(0f, size.height), stroke, androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+        BasicText("Remove", style = type(0.8f, colour, Faces.mono))
+    }
+}
+
+private const val REMOVE_SWELL = 0.08f

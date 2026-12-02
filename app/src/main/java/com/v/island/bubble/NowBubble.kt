@@ -94,6 +94,9 @@ class NowBubble {
     var tabGeneration by mutableIntStateOf(0)
         private set
     private var tabJob: Job? = null
+    var isRemoveFace by mutableStateOf(false)
+        private set
+    var isOverRemove by mutableStateOf(false)
     private var isFoldCentred by mutableStateOf(false)
 
     private var flight: Job? = null
@@ -236,6 +239,8 @@ class NowBubble {
             }
             Island.bubble.onModsChanged()
             settle()
+            /* The unlock pull drew the pill back to sling it into Main, so unlocking onto home held it drawn until something else reset it, then jumped; on home it snaps back where it stands with a bounce. */
+            if (phase == NowPhase.Rest) Island.lockSwipe.takeNow()?.let { snapBack(it) }
             return
         }
         if (!covered && !isInPanel && !isOnHome && phase != NowPhase.Idle) {
@@ -283,6 +288,22 @@ class NowBubble {
         isHomeHeld = true
         flown = leaving
         leave(null)
+    }
+
+    private fun snapBack(wound: NowWound) {
+        isFoldCentred = true
+        place(wound.draw)
+        poseScale = wound.scale
+        ballShare = wound.fold
+        launchFlight {
+            animate(1f, 0f, animationSpec = spring(SNAP_BACK_DAMPING, SNAP_BACK_STIFFNESS)) { value, _ ->
+                place(wound.draw * value)
+                poseScale = 1f + (wound.scale - 1f) * value
+                ballShare = (wound.fold * value).coerceAtLeast(0f)
+            }
+            isFoldCentred = false
+        }
+        Haptics.play(Haptic.Snap)
     }
 
     private fun turnHome() {
@@ -397,6 +418,17 @@ class NowBubble {
     private fun turnTab(side: Int, fromShift: Float) {
         val list = tabs
         val target = list.getOrNull((list.indexOf(shownTab) + side + list.size) % list.size) ?: return
+        swapFace(side, fromShift) { tab = target }
+    }
+
+    /* The home's remove target was a pill of its own sliding in at the top; lifting a placed icon turns the Now pill over to it as a tab is turned. */
+    fun showRemove(isShown: Boolean) {
+        if (!isShown) isOverRemove = false
+        if (isRemoveFace == isShown && tabJob?.isActive != true) return
+        swapFace(if (isShown) 1 else -1, tabShift) { isRemoveFace = isShown }
+    }
+
+    private fun swapFace(side: Int, fromShift: Float, change: () -> Unit) {
         Haptics.play(Haptic.Tap)
         val fromBall = ballShare
         tabJob?.cancel()
@@ -410,7 +442,7 @@ class NowBubble {
                     tabShown = 1f - it
                 }
             }
-            tab = target
+            change()
             tabGeneration += 1
             tabShift = side * TAB_THROW
             coroutineScope {
@@ -683,6 +715,8 @@ class NowBubble {
         const val ARRIVE_DAMPING = 0.55f
         const val ARRIVE_STIFFNESS = 110f
         const val SNAP_SWELL = 1.14f
+        const val SNAP_BACK_DAMPING = 0.45f
+        const val SNAP_BACK_STIFFNESS = 380f
         const val POP_FLOOR = 0.01f
         const val SWELL_MILLISECONDS = 280
         const val UNROLL_DELAY = 60L

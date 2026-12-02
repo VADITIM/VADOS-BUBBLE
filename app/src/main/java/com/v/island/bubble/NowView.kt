@@ -96,7 +96,7 @@ fun NowView(now: NowBubble) {
     SideEffect {
         if (isTouchable) Island.regions[Region.Now] = now.rest() else Island.regions.remove(Region.Now)
     }
-    if (!now.isShowing || media == null && !now.isTabFace) {
+    if (!now.isShowing || media == null && !now.isTabFace && !now.isRemoveFace) {
         SideEffect { now.frameRect = Rect.Zero }
         return
     }
@@ -208,6 +208,7 @@ fun NowView(now: NowBubble) {
                 cameraDistance = 12f * density
             }) {
                 when {
+                    now.isRemoveFace -> RemoveNow(now)
                     now.isTabFace || media == null -> TabNow(now, now.shownTab, isExpanded = !now.isCompact)
                     now.isCompact -> CompactNow(now, media, skip)
                     else -> RestNow(now, media, skip)

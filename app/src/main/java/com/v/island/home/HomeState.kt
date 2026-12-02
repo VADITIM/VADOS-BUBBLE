@@ -22,6 +22,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -76,17 +77,22 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     override var nowBottom by mutableFloatStateOf(0f)
     override val squash get() = nowSquash.value
     override val searchShare get() = search.value
-    override val isVeiled get() = isShowingSettings || isPickingWidget || openFolderId != null || menu != null || drag != null
-    var fieldDock: () -> Float = { 0f }
-    var dockedFieldTop: () -> Float = { 0f }
+    override val isVeiled get() = isShowingSettings || isPickingWidget || openFolderId != null || menu != null || drag != null && drag?.payload !is Payload.Placed
+    var keyboardInset: () -> Float = { 0f }
+    var barInset: () -> Float = { 0f }
+    private var keyboardRoom = 0f
+    private var hasKeyboardArrived = false
 
-    /* The overlay pill drew the field where it stands before docking, so the docked search and chat left a second, invisible pill behind them that reappeared there on closing; the field reports where it really is. */
+    /* The pull aimed the field at a fixed height and the open docked it above the keyboard, so the pill shot up and came back down; it aims at where the keyboard will put it, remembered from the last time it showed, and follows the keyboard once it has. */
     override val field: Rect get() {
-        val free = Island.screenHeight * FIELD_TOP_SHARE
-        val top = free + (dockedFieldTop() - free) * fieldDock()
+        val keyboard = keyboardInset()
+        if (search.value == 0f) hasKeyboardArrived = false
+        keyboardRoom = max(keyboardRoom, keyboard)
+        val expected = if (keyboardRoom > 0f) keyboardRoom else Island.screenHeight * KEYBOARD_GUESS
+        if (keyboard >= expected - 1f) hasKeyboardArrived = true
+        val top = Island.screenHeight - max(barInset(), if (hasKeyboardArrived) keyboard else max(keyboard, expected)) - FIELD_GAP - FIELD_HEIGHT
         return Rect(FIELD_SIDE, top, Island.screenWidth - FIELD_SIDE, top + FIELD_HEIGHT)
     }
-    var removeBounds = Rect.Zero
 
     var onAddWidget: (AppWidgetProviderInfo) -> Unit = {}
 
@@ -166,7 +172,12 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         return occupant.takeIf { (current.pointer - centre).getDistance() < FOLDER_REACH * min(cell.width, cell.height) }
     }
 
-    fun isOverRemove(current: Drag) = current.payload is Payload.Placed && removeBounds.contains(current.pointer)
+    fun isOverRemove(current: Drag): Boolean {
+        if (current.payload !is Payload.Placed) return false
+        val pill = Island.now.frameRect
+        val reach = REMOVE_REACH
+        return Rect((pill.left - reach) * Island.density, (pill.top - reach) * Island.density, (pill.right + reach) * Island.density, (pill.bottom + reach) * Island.density).contains(current.pointer)
+    }
 
     fun drop() {
         val current = drag ?: return
@@ -372,7 +383,9 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         const val FOLDER_REACH = 0.3f
         const val NOW_KICK = -0.5f
         const val FOLDER_NAME = "Folder"
-        const val FIELD_TOP_SHARE = 0.36f
+        const val KEYBOARD_GUESS = 0.4f
+        const val FIELD_GAP = 16f
+        const val REMOVE_REACH = 24f
         const val SETTLED = 0.0005f
         const val FIELD_SIDE = 18f
         const val FIELD_HEIGHT = 54f
