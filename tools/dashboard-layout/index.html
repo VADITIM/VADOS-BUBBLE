@@ -43,6 +43,7 @@
     <span id="status">connecting</span>
     <button id="toggle">Open / close Dashboard</button>
     <button id="reload">Read from phone</button>
+    <button id="save">Save as defaults</button>
 </header>
 <main>
 <section class="phone">
@@ -69,9 +70,8 @@
     const SIZES = [
         ["Battery size", "sizeBattery"],
     ];
-    // Mirrors the non-zero shift defaults in Preferences.kt.
-    const DEFAULTS = { shiftTogglesY: -122, shiftTogglesClosedY: -96, shiftTogglesCallY: -106, shiftTogglesCallClosedY: -87 };
     const statusLine = document.getElementById("status");
+    let defaults = {};
     const inputs = {};
 
     function report(text, isError) {
@@ -145,7 +145,7 @@
         reset.className = "reset";
         reset.textContent = "Reset";
         reset.addEventListener("click", () => {
-            for (const key in inputs) if (key.startsWith(prefix)) setValue(key, DEFAULTS[key] ?? 0);
+            for (const key in inputs) if (key.startsWith(prefix)) setValue(key, defaults[key] ?? 0);
         });
         heading.append(reset);
         card.append(heading, ...axes.map(([label, suffix]) => axisRow(label, prefix + suffix)));
@@ -278,9 +278,10 @@
     async function load() {
         try {
             const response = await fetch("/shifts");
-            const shifts = await response.json();
-            if (!response.ok) throw new Error(shifts.error);
-            for (const key in inputs) inputs[key].value = shifts[key] ?? DEFAULTS[key] ?? 0;
+            const reading = await response.json();
+            if (!response.ok) throw new Error(reading.error);
+            defaults = reading.defaults;
+            for (const key in inputs) inputs[key].value = reading.values[key] ?? 0;
             report("connected to the phone");
             await loadLayout();
         } catch (error) {
@@ -289,6 +290,11 @@
     }
 
     document.getElementById("reload").addEventListener("click", load);
+    document.getElementById("save").addEventListener("click", async () => {
+        const response = await fetch("/save", { method: "POST" });
+        const saved = await response.json();
+        report(response.ok ? `${Object.keys(saved).length} values written to Preferences.kt; commit them` : saved.error, !response.ok);
+    });
     document.getElementById("toggle").addEventListener("click", async () => {
         const response = await fetch("/dashboard", { method: "POST" });
         report(response.ok ? "Dashboard toggled" : (await response.json()).error, !response.ok);

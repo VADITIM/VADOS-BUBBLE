@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.os.Environment
 import android.os.VibrationEffect
 import android.os.VibratorManager
 import android.provider.Settings
@@ -80,6 +81,7 @@ class MainActivity : Activity() {
                 == PackageManager.PERMISSION_GRANTED
         )
         .put("notificationAccess", hasNotificationAccess())
+        .put("allFiles", Environment.isExternalStorageManager())
         .put("serviceRunning", BubbleService.isRunning)
         .put("shizuku", ShizukuShell.isRunning() && ShizukuShell.hasPermission())
         .put("wirelessAdb", WirelessAdb.isPaired(this))
@@ -196,6 +198,17 @@ class MainActivity : Activity() {
         }
 
         
+        @JavascriptInterface
+        fun requestAllFiles() = runOnUiThread {
+            if (Environment.isExternalStorageManager()) return@runOnUiThread
+            if (ShizukuShell.isReady) {
+                ShizukuShell.run("appops set $packageName MANAGE_EXTERNAL_STORAGE allow")
+                repaint()
+                return@runOnUiThread
+            }
+            openSettings(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, withPackageUri = true)
+        }
+
         @JavascriptInterface
         fun requestShizuku() = runOnUiThread {
             if (!ShizukuShell.isRunning()) {

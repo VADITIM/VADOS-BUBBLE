@@ -12,6 +12,7 @@ const PANEL_BROADCAST = "com.v.island.TOGGLE_STATUS_PANEL";
 const LAYOUT_BROADCAST = "com.v.island.DUMP_LAYOUT";
 const LAYOUT_FILE = "layout.json";
 const LAYOUT_WAIT = 250;
+const PREFERENCES = path.join(__dirname, "..", "..", "app", "src", "main", "java", "com", "v", "island", "Preferences.kt");
 
 function adb(argumentsList) {
     return new Promise((resolve, reject) => {
@@ -40,11 +41,39 @@ async function flush() {
     isSending = false;
 }
 
-async function readShifts() {
+async function readPhoneShifts() {
     const xml = await adb(["shell", "run-as", "com.v.island", "cat", "shared_prefs/island.xml"]);
     const shifts = {};
     for (const match of xml.matchAll(/<int name="((?:shift|size)\w+)" value="(-?\d+)"/g)) shifts[match[1]] = Number(match[2]);
     return shifts;
+}
+
+function readDefaults() {
+    const source = fs.readFileSync(PREFERENCES, "utf8");
+    const keys = {};
+    for (const match of source.matchAll(/const val (\w+) = "((?:shift|size)\w+)"/g)) keys[match[1]] = match[2];
+    const defaults = {};
+    for (const match of source.matchAll(/^\s+(\w+) to (-?\d+)/gm)) if (keys[match[1]]) defaults[keys[match[1]]] = Number(match[2]);
+    return { source, keys, defaults };
+}
+
+async function readShifts() {
+    const { defaults } = readDefaults();
+    return { values: { ...defaults, ...(await readPhoneShifts()) }, defaults };
+}
+
+// Values set from this page lived only in the phone's preferences, so a reinstall that wiped the app's data lost every one of them; saving writes them into Preferences.kt's defaults.
+async function saveDefaults() {
+    const phone = await readPhoneShifts();
+    let { source, keys } = readDefaults();
+    const saved = {};
+    for (const [constant, key] of Object.entries(keys)) {
+        if (!(key in phone)) continue;
+        source = source.replace(new RegExp(`^(\\s+${constant} to )-?\\d+`, "m"), `$1${phone[key]}`);
+        saved[key] = phone[key];
+    }
+    fs.writeFileSync(PREFERENCES, source);
+    return saved;
 }
 
 async function readLayout() {
@@ -81,6 +110,8 @@ http.createServer(async (request, response) => {
             pending.set(key, value);
             flush();
             reply(response, 200, { ok: true });
+        } else if (request.method === "POST" && request.url === "/save") {
+            reply(response, 200, await saveDefaults());
         } else if (request.method === "POST" && request.url === "/dashboard") {
             await adb(["shell", "am", "broadcast", "-a", PANEL_BROADCAST]);
             reply(response, 200, { ok: true });

@@ -683,6 +683,10 @@
       <span class="row-name">Notification access</span>
       <button class="grant" id="status-listener" onclick="Panel.requestNotificationAccess()">checking</button>
     </div>
+    <div class="row">
+      <span class="row-name">All files</span>
+      <button class="grant" id="status-files" onclick="Panel.requestAllFiles()">checking</button>
+    </div>
 
     <div class="row">
       <span class="row-name">Shizuku revive</span>
@@ -1506,6 +1510,7 @@
     paintGrant('status-accessibility', state.accessibility, 'granted', 'blocked');
     paintGrant('status-post', state.postNotifications, 'granted', 'blocked');
     paintGrant('status-listener', state.notificationAccess, 'granted', 'blocked');
+    paintGrant('status-files', state.allFiles, 'granted', 'blocked');
     paintGrant('status-wireless-adb', state.wirelessAdb, 'paired', 'pair');
     paintGrant('status-statusbar', state.statusBar === 'hidden', 'hidden', state.statusBar === 'unavailable' ? 'no access' : 'showing');
     paintStatus('status-service', state.serviceRunning, 'running', 'stopped');

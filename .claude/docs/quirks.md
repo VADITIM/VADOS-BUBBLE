@@ -2,6 +2,10 @@
 
 Traps, written as the symptom someone will arrive with. Most platform workarounds are recorded in `decisions.md` and `architecture.md`.
 
+## After a release install the Now pill sits higher, the lock screen has no wallpaper, and Shizuku revive asks to pair again (2026-12-02)
+
+The release APK is a debug build signed with the CI runner's own debug key, and a build from the Windows machine is signed with that machine's key. Installing one over the other fails on the signature, and the uninstall that gets past it wipes the app's data and grants. Every layout value set from `tools/dashboard-layout` but never saved as a default is gone (the Now pill's shift was one, which is why the pill rose in the Dashboard and on the lock screen), and so is the all-files appop the lock cover needs for the wallpaper. Settings → System → All files grants it again, `grant.ps1` restores the rest, and the layout page's Save as defaults is what keeps a layout through the next one.
+
 ## Every CI build red on "setup" before Gradle runs (since 2026-09-17)
 
 `android-actions/setup-android`'s default package list asks for the legacy `tools` package, which the SDK repository no longer carries, so `sdkmanager` exits 1. The workflow names `packages: platform-tools` explicitly.

@@ -1,4 +1,9 @@
-# 0.9.2
+# 0.9.3
+
+- **Settings → System:** an All files row shows whether the app may read the lock wallpaper and your files, and a tap grants it. Without it the lock screen has no background.
+- **Dashboard layout page:** a Save as defaults button writes the values you set into the app's own defaults, so a reinstall no longer resets them. The Now pill's position has to be set once more from the page and then saved.
+
+## 0.9.2
 
 - **Build:** the hotspot call compiles under Kotlin 2.4. Nothing changes on screen.
 
