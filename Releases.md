@@ -2,9 +2,9 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
-## 0.9: VADOS Home (0.9.0 – 0.9.1)
+## 0.9: VADOS Home (0.9.0 – 0.9.2)
 
-- **Launcher:** home pages with a dock, apps and widgets lifted and carried on a grid, a pull-up app drawer in pages, and a pull-down search that calculates, sets timers and alarms, finds apps and files and answers with Gemini Nano on the phone. Kotlin 2.4 for the Gemini Nano library (0.9.1).
+- **Launcher:** home pages with a dock, apps and widgets lifted and carried on a grid, a pull-up app drawer in pages, and a pull-down search that calculates, sets timers and alarms, finds apps and files and answers with Gemini Nano on the phone. Kotlin 2.4 for the Gemini Nano library (0.9.1 – 0.9.2).
 
 ## 0.8: Compose (0.8.0 – 0.8.24)
 

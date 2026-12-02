@@ -135,7 +135,7 @@ class ShellService() : IShellService.Stub() {
         }
         if (candidates.isEmpty()) refusals += "sem_wifi has no setWifiApEnabled"
         for (method in candidates) {
-            val arguments = method.parameterTypes.map { type ->
+            val arguments = method.parameterTypes.map<Class<*>, Any?> { type ->
                 when (type) {
                     Boolean::class.javaPrimitiveType -> isOn
                     String::class.java -> SHELL_PACKAGE

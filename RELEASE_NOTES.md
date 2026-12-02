@@ -1,4 +1,8 @@
-# 0.9.1
+# 0.9.2
+
+- **Build:** the hotspot call compiles under Kotlin 2.4. Nothing changes on screen.
+
+## 0.9.1
 
 - **Build:** Kotlin 2.4, which the on-device Gemini Nano library needs. Nothing changes on screen.
 
