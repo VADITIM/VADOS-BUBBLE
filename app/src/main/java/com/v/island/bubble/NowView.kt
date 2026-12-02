@@ -68,7 +68,8 @@ fun NowView(now: NowBubble) {
     val isCovered = Island.isCovered
     LaunchedEffect(isCovered) { now.onCover(isCovered) }
     val isWanted = now.isWanted
-    LaunchedEffect(isWanted) { now.settle() }
+    /* A pill that landed in Main while it was still wanted (unlocking onto home, a quick return to home) stayed in Main, because nothing settled it again once it was idle. */
+    LaunchedEffect(isWanted, now.phase == NowPhase.Idle) { now.settle() }
 
     var held by remember { mutableStateOf<Media?>(null) }
     Island.media?.let { held = it }
@@ -85,9 +86,13 @@ fun NowView(now: NowBubble) {
     val press = animateFloatAsState(if (now.isPressing) 1.03f else 1f, tween(320, easing = Curves.split), label = "nowPress")
     /* The unlock swipe lifted and faded the pill with the clock, so it read as leaving rather than as a sling being drawn; the pull draws it back and the flight home takes it over from there. */
     val swipe = Island.lockSwipe
+    val veil = animateFloatAsState(if (now.isOnHome && now.home?.isVeiled == true) 0f else 1f, tween(VEIL_FADE, easing = Curves.split), label = "nowVeil")
+    fun homeShown(): Float = (1f - (now.homeShare - HOME_BODY_FADE) / (1f - HOME_BODY_FADE)).coerceIn(0f, 1f) * veil.value
+    fun faceShown(): Float = (1f - now.homeShare / HOME_FACE_GONE).coerceIn(0f, 1f)
     val lockFade = animateFloatAsState(if (isCovered) 1f - Island.lockFocus.progress.coerceIn(0f, 1f) else 1f, if (isCovered) snap() else tween(LOCK_SETTLE, easing = Curves.grow), label = "nowLockFade")
 
-    val isTouchable = (now.phase == NowPhase.Rest || now.phase == NowPhase.Arriving) && (Island.media != null || now.hasTabs) && !(isCovered && Island.lockFocus.isFocused)
+    val isTouchable = (now.phase == NowPhase.Rest || now.phase == NowPhase.Arriving) && (Island.media != null || now.hasTabs) && !(isCovered && Island.lockFocus.isFocused) &&
+        now.homeShare == 0f && !(now.isOnHome && now.home?.isVeiled == true)
     SideEffect {
         if (isTouchable) Island.regions[Region.Now] = now.rest() else Island.regions.remove(Region.Now)
     }
@@ -98,16 +103,17 @@ fun NowView(now: NowBubble) {
     if (media != null) skip.FollowTrack(media, isCarrying = true)
 
     /* The pill folded into a ball around its own centre and flew from there, so the icon slid off the drop and the face never led the flight; the shape now folds into and moves with the face's leading glyph. */
-    fun frame(): NowFrame {
+    fun restingFrame(): NowFrame {
         val wide = width.value
         val tall = height.value
         val share = now.ballShare
-        val scale = now.poseScale * press.value * swipe.nowScale
+        val squash = now.homeSquash
+        val scale = now.poseScale * press.value * swipe.nowScale * (1f - HOME_SHRINK * squash)
         val draw = swipe.nowDraw
         val anchor = now.anchor
         val half = NowBubble.BALL / 2f
         val anchorX = Island.screenWidth / 2f + now.restShift - wide / 2f + anchor.x + now.poseX + draw.x
-        val anchorY = bottom.value - tall + anchor.y + now.poseY + draw.y
+        val anchorY = bottom.value - tall + anchor.y + now.poseY + draw.y - squash * HOME_PULL
         val left = -anchor.x + (anchor.x - half) * share
         val top = -anchor.y + (anchor.y - half) * share
         val right = wide - anchor.x + (half - wide + anchor.x) * share
@@ -128,11 +134,20 @@ fun NowView(now: NowBubble) {
         )
     }
 
+    fun frame(): NowFrame {
+        val base = restingFrame()
+        val share = now.homeShare
+        if (share == 0f) return base
+        val box = now.homeMorph(share)
+        val moved = box.topLeft - base.rect.topLeft
+        return NowFrame(box, now.homeMorphCorner(share), base.anchor + moved, base.scale, base.art + moved)
+    }
+
     Blob(Island.liquid) {
         val frame = frame()
         val rect = frame.rect
         val density = Island.density
-        BlobShape(Rect(rect.left * density, rect.top * density, rect.right * density, rect.bottom * density), frame.corner * density, Palette.border, now.opacity * lockFade.value)
+        BlobShape(Rect(rect.left * density, rect.top * density, rect.right * density, rect.bottom * density), frame.corner * density, Palette.border, now.opacity * lockFade.value * homeShown())
     }
 
     Box(
@@ -145,7 +160,7 @@ fun NowView(now: NowBubble) {
             }
             .layoutAt { frame().rect }
             .graphicsLayer {
-                alpha = now.opacity * lockFade.value
+                alpha = now.opacity * lockFade.value * homeShown()
                 clip = true
                 shape = RoundedCornerShape(frame().corner.dp)
             }
@@ -184,7 +199,7 @@ fun NowView(now: NowBubble) {
         }) {
             Box(Modifier.fillMaxSize().graphicsLayer {
                 translationX = now.tabShift * density
-                alpha = now.tabShown.coerceIn(0f, 1f)
+                alpha = now.tabShown.coerceIn(0f, 1f) * faceShown()
                 val scale = TAB_FACE_SCALE + (1f - TAB_FACE_SCALE) * now.tabShown
                 scaleX = scale
                 scaleY = scale
@@ -231,8 +246,8 @@ fun NowView(now: NowBubble) {
             )
         }
     }
-    if (now.isCompact && !now.isTabFace && media != null) EdgeWave(now, media, { now.opacity * lockFade.value }) { frame().rect }
-    if (now.hasTabs) TabDots(now, Modifier.layout { measurable, constraints ->
+    if (now.isCompact && !now.isTabFace && media != null) EdgeWave(now, media, { now.opacity * lockFade.value * faceShown() * homeShown() }) { frame().rect }
+    if (now.hasTabs) TabDots(now, Modifier.graphicsLayer { alpha = faceShown() * homeShown() }.layout { measurable, constraints ->
         val placeable = measurable.measure(Constraints())
         layout(constraints.maxWidth, constraints.maxHeight) {
             val rect = frame().rect
@@ -242,6 +257,17 @@ fun NowView(now: NowBubble) {
 }
 
 private const val TAB_DOTS_GAP = 7f
+
+private const val VEIL_FADE = 200
+
+/* Mirrors the launcher's pull: the face is gone by HOME_FACE_GONE of it, and the body fades from HOME_BODY_FADE as the search field it has become takes over. */
+private const val HOME_FACE_GONE = 0.4f
+
+private const val HOME_BODY_FADE = 0.7f
+
+private const val HOME_SHRINK = 0.16f
+
+private const val HOME_PULL = 22f
 
 private const val LOCK_SETTLE = 300
 

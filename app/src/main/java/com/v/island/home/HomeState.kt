@@ -7,12 +7,15 @@ import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
+import com.v.island.bubble.HomeLink
+import com.v.island.bubble.Island
 import com.v.island.vas.Haptic
 import com.v.island.vas.Haptics
 import kotlinx.coroutines.CoroutineScope
@@ -39,7 +42,7 @@ class Drag(val payload: Payload, val icon: ImageBitmap?, val size: Size, val gra
 
 class Menu(val app: App?, val tile: Tile?, val anchor: Rect, val folderId: Long? = null)
 
-class HomeState(private val context: Context, val catalog: AppCatalog, val widgets: HomeWidgets, private val scope: CoroutineScope) {
+class HomeState(private val context: Context, val catalog: AppCatalog, val widgets: HomeWidgets, private val scope: CoroutineScope) : HomeLink {
     val settings = LauncherSettings(context)
     val grid get() = settings.home
 
@@ -58,7 +61,6 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     var isEditing by mutableStateOf(false)
     var isPickingWidget by mutableStateOf(false)
     var isShowingSettings by mutableStateOf(false)
-    var isNowExpanded by mutableStateOf(false)
     var isPulling by mutableStateOf(false)
     var openFolderId by mutableStateOf<Long?>(null)
     val openFolder get() = openFolderId?.let { id -> tiles.firstOrNull { it.id == id } as? FolderTile }
@@ -67,6 +69,14 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
 
     var gridBounds = Rect.Zero
     var dockBounds = Rect.Zero
+    var screen by mutableStateOf(Size.Zero)
+    var drawerSide by mutableFloatStateOf(1f)
+
+    override var nowBottom by mutableFloatStateOf(0f)
+    override val squash get() = nowSquash.value
+    override val searchShare get() = search.value
+    override val isVeiled get() = isShowingSettings || isPickingWidget || openFolderId != null || menu != null || drag != null
+    override val field get() = (screen.height * FIELD_TOP_SHARE).let { top -> Rect(FIELD_SIDE, top, screen.width - FIELD_SIDE, top + FIELD_HEIGHT) }
     var removeBounds = Rect.Zero
 
     var onAddWidget: (AppWidgetProviderInfo) -> Unit = {}
@@ -109,7 +119,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     fun lift(payload: Payload, icon: ImageBitmap?, size: Size, grab: Offset, pointer: Offset) {
         Haptics.play(Haptic.Expand)
         menu = null
-        isNowExpanded = false
+        Island.now.closeHome()
         drag = Drag(payload, icon, size, grab, pointer)
         if (payload is Payload.Fresh) scope.launch { drawer.animateTo(0f, spring(DAMPING, STIFFNESS)) }
         if (payload is Payload.Foldered) openFolderId = null
@@ -265,27 +275,33 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         commit(tiles)
     }
 
-    fun snap(animatable: Animatable<Float, AnimationVector1D>, value: Float) {
-        val wasOpen = animatable.value > OPEN_SHARE
-        if (animatable === drawer && wasOpen != value > OPEN_SHARE) bounceNow()
+    fun follow(animatable: Animatable<Float, AnimationVector1D>, value: Float, reach: Float) {
         scope.launch { animatable.snapTo(value) }
-        if (animatable === drawer && bounce?.isActive != true) scope.launch { nowSquash.snapTo(value) }
+        if (animatable === drawer && bounce?.isActive != true) scope.launch { nowSquash.snapTo(reach) }
     }
 
-    /* The Now pill is pressed down by the pull and kicks back up the moment the drawer would open or close on release, so the threshold is felt in the hand as well as seen. */
-    private fun bounceNow() {
+    /* A pull had to be let go of before the view changed, so the threshold was only a line to release past; crossing it now changes the view at once and the rest of the drag is ignored. */
+    fun commit(animatable: Animatable<Float, AnimationVector1D>, isOpening: Boolean, velocity: Float = 0f) {
+        isPulling = false
         Haptics.play(Haptic.Snap)
+        val goal = if (isOpening) 1f else 0f
+        scope.launch { animatable.animateTo(goal, spring(if (isOpening) LAND_DAMPING else DAMPING, STIFFNESS), velocity.coerceIn(-MAXIMUM_VELOCITY, MAXIMUM_VELOCITY)) }
+        if (animatable === search && isOpening) scope.launch { drawer.animateTo(0f, spring(DAMPING, STIFFNESS)) }
+        if (animatable === drawer) bounceNow()
+    }
+
+    fun release(animatable: Animatable<Float, AnimationVector1D>, start: Float) {
+        isPulling = false
+        scope.launch { animatable.animateTo(start, spring(DAMPING, STIFFNESS)) }
+        if (animatable === drawer) scope.launch { nowSquash.animateTo(0f, spring(BOUNCE_DAMPING, STIFFNESS)) }
+    }
+
+    private fun bounceNow() {
+        bounce?.cancel()
         bounce = scope.launch {
             nowSquash.snapTo(nowSquash.value + NOW_KICK)
-            nowSquash.animateTo(drawer.value, spring(BOUNCE_DAMPING, STIFFNESS))
+            nowSquash.animateTo(0f, spring(BOUNCE_DAMPING, STIFFNESS))
         }
-    }
-
-    fun settle(animatable: Animatable<Float, AnimationVector1D>, velocity: Float) {
-        isPulling = false
-        val isOpen = if (abs(velocity) > FLING) velocity > 0 else animatable.value > OPEN_SHARE
-        scope.launch { animatable.animateTo(if (isOpen) 1f else 0f, spring(DAMPING, STIFFNESS), velocity.coerceIn(-MAXIMUM_VELOCITY, MAXIMUM_VELOCITY)) }
-        if (animatable === drawer) scope.launch { nowSquash.animateTo(0f, spring(BOUNCE_DAMPING, STIFFNESS)) }
     }
 
     fun close() {
@@ -293,8 +309,9 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         isEditing = false
         isPickingWidget = false
         isShowingSettings = false
-        isNowExpanded = false
+        Island.now.closeHome()
         openFolderId = null
+        drawerSide = 1f
         scope.launch { drawer.animateTo(0f, spring(DAMPING, STIFFNESS)) }
         scope.launch { search.animateTo(0f, spring(DAMPING, STIFFNESS)) }
     }
@@ -304,7 +321,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         isEditing = false
         isPickingWidget = false
         isShowingSettings = false
-        isNowExpanded = false
+        Island.now.closeHome()
         openFolderId = null
         scope.launch { search.snapTo(0f) }
     }
@@ -319,7 +336,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     }
 
     val isAtRest get() = drawer.value == 0f && search.value == 0f && menu == null && !isEditing && !isPickingWidget &&
-        !isShowingSettings && !isNowExpanded && openFolderId == null
+        !isShowingSettings && !Island.now.isHomeOpen && openFolderId == null
 
     private fun commit(next: List<Tile>) {
         tiles = next.reflowed(grid).withoutEmptyPages()
@@ -331,6 +348,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     companion object {
         const val DAMPING = 0.78f
         const val BOUNCE_DAMPING = 0.42f
+        const val LAND_DAMPING = 0.55f
         const val STIFFNESS = 420f
         const val FLING = 2.4f
         const val OPEN_SHARE = 0.35f
@@ -339,5 +357,8 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         const val FOLDER_REACH = 0.3f
         const val NOW_KICK = -0.5f
         const val FOLDER_NAME = "Folder"
+        const val FIELD_TOP_SHARE = 0.3f
+        const val FIELD_SIDE = 18f
+        const val FIELD_HEIGHT = 54f
     }
 }

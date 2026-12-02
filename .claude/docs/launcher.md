@@ -39,13 +39,14 @@ app → VADOS Home); nothing in the app asks for the role.
 | Where | Gesture | What it does |
 |---|---|---|
 | Home | swipe sideways | next / previous page (`HorizontalPager`) |
-| Home | pull up | the drawer follows the finger over 42% of the screen height; released past 35% or flung, it opens |
-| Home | pull down | search follows the finger over 260 dp; released past 35% or flung, it opens and the keyboard comes up |
+| Home | pull up | the drawer follows the finger over 42% of the screen height; at 35% it opens by itself, without a release |
+| Home | pull down | the Now pill follows the finger up and becomes the search field; at 35% it snaps into place and the keyboard comes up |
 | Drawer | swipe sideways | drawer pages, alphabetical, one grid of the drawer's size a page |
-| Drawer | pull down | closes the drawer |
+| Drawer | pull up | closes the drawer at 35%, its apps leaving upwards |
+| Drawer | pull down | the Now pill becomes the search field, as from home, and the drawer goes |
 | Drawer | ⋮ at the top right | the launcher settings |
-| Now pill | tap | expands the dock into the player (or the time and date); the corner apps pop out. Tap again, tap home or pull to close |
-| Search | pull up on empty space, tap on empty space, back | closes search |
+| Now pill | everything | the Dashboard's and the lock screen's: tap expands it, sideways turns its tabs or skips, down is play/pause, hold opens the app. Expanded, the corner apps pop out; tap home or pull to close |
+| Search | pull up on empty space (closes at 35%), tap on empty space, back | the field shrinks back into the Now pill |
 | Search | drag the handle above the field up, or tap it | shows everything found above the field |
 | Search | Enter | opens the leftmost found item; with nothing found, asks Gemma (AI services on) or searches the web |
 | Icon | dropped on the middle of another icon or a folder | makes a folder, or adds to it |
@@ -68,25 +69,34 @@ the gesture. A drag from the drawer keeps the drawer composed (invisible) until 
 
 ## Pulls
 
-Both pulls are driven by the finger, not played once released (`popShare` and `retracting` in HomeScreen.kt).
+Every pull follows the finger up to its threshold, 35% of its travel (`HomeState.OPEN_SHARE`), and the
+moment it crosses it the view changes by itself with a snap haptic (`HomeState.commit`); the rest of that
+drag is ignored. Let go before it and it springs back, unless it was flung (`release`). `Pull` in
+HomeScreen.kt is which value a drag moves, from where, and towards what.
 
-- **The grid retracts**, 14% in width and 6% in height at full pull, and its elements pop out one after
-  another over their own slice of the pull: top first when pulling down, bottom first when pulling up.
-- **The drawer's grid arrives the same way**, growing back from the retracted size while its icons pop in
-  from the bottom.
+- **Before the threshold the home elements travel with the finger**, up for the drawer and down for search,
+  the ones nearest the finger furthest (`TILE_RISE`), while the grid retracts (14% wide, 6% high).
+- **From the threshold they pop out**, each over its own slice of what is left: a small swell, then gone.
+  Bottom first going up, top first going down. The drawer's icons pop in from the bottom.
+- **Closing the drawer by pulling up** sends its grid up and away (`drawerSide`); any other close drops it.
 - **Pulling up, the Now pill stays.** It is dragged up a little and pressed down to 84% with the pull
-  (`nowSquash`); crossing the open threshold kicks it back up with a snap haptic, so the threshold is felt,
-  and on release it bounces back to full size.
-- **Pulling down, the Now pill moves to the screen's centre** and fades under the keyboard. When media is on
-  Main (`Island.isMediaOnMain`) it is slung instead: drawn down first, then thrown up into Main at the top.
+  (`nowSquash`, read by the overlay as `HomeLink.squash`); at the threshold it kicks back up and bounces.
+- **Pulling down, the Now pill becomes the search field.** See Search.
 
 ## The Now dock
 
-`NowDock.kt`. The glass dock is the Now pill's container: the pill in the middle, a corner app on either side.
-The pill reads `Island.media` (same process as the bubble): artwork, the title fading out and play/pause, or
-the time and date when nothing has played. A tap expands the container upwards into a player with
-previous/next, and the corners pop out. Media commands go through `Island.actions.mediaControl`; with the
-bubble's service not running the buttons do nothing.
+`NowDock.kt` is two corner apps and the gap between them, with no background. **The pill in the gap is the
+overlay's own Now bubble**, not a launcher copy: home is its third stand beside the Dashboard and the lock
+screen (`NowBubble.isOnHome`, `NowStand.isOnHome`), so it has their tabs, compact and expanded faces,
+swipes, play/pause pull, hold and sling. `HomeActivity` calls `Island.now.showHome` on resume and pause:
+the pill is slung out of Main onto home and thrown back into Main when an app opens, and while home is
+showing it steals the media mod from Main as the Dashboard does. Its expanded state is `isHomeOpen`.
+
+The launcher tells the overlay where things are through `HomeLink`, which `HomeState` implements: the
+pill's bottom (`nowBottom`, from the dock's centre), the drawer pull's press (`squash`), the search pull
+(`searchShare`), the search field's box (`field`), and `isVeiled` while a folder, menu, sheet, picker or
+lifted tile is up. The overlay stands above the launcher's window, so the pill fades and gives up its
+touch proxy instead of covering them. With the bubble's service not running there is no pill on home.
 
 ## Folders
 
@@ -110,8 +120,13 @@ cell rect changes. Resizing is not built yet (H5).
 
 ## Search
 
-Pulled down from anywhere on home. The wallpaper fades to black; the field stands just above the keyboard,
-with rays of the accent colour above and below it that flare on their own beats inside a shared swell
+Pulled down from anywhere on home or the drawer. **The field is the Now pill**: as the finger pulls, the pill
+moves up and widens along `NowBubble.homeMorph` while its face fades (gone at 40%), and the launcher lays the
+field out in the same box (`morphing` in Search.kt), its fill and content fading in from half way while the
+pill's body fades out from 70%, so the two read as one element changing its content. At the threshold it
+snaps into place on an under-damped spring and bounces; closing runs it backwards into the pill. The field
+stands at 30% of the screen's height (`FIELD_TOP_SHARE`), in the pill's fill and hairline. The wallpaper fades
+to black, with rays of the accent colour above and below it that flare on their own beats inside a shared swell
 (`accentRays`). The placeholder turns through Search, Launch, Ask; the mic hands the field to the system's
 speech recogniser. As soon as there is a query, the field grows a row of up to five found items: a quick
 action, a calculation, apps, then files. The leftmost carries an accent ring, because Enter opens it.

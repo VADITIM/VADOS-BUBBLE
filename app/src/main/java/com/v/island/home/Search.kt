@@ -70,6 +70,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.RoundedCornerShape
+import kotlin.math.roundToInt
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -82,6 +85,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -121,7 +125,11 @@ private const val FOUND_LIMIT = 5
 private const val GLOW_CYCLE = 3_600
 private const val RAYS = 22
 private const val PLACEHOLDER_TURN = 2_200L
-private val FIELD_DROP = 72.dp
+private val HANDLE_HEIGHT = 30.dp
+private const val CHROME_FROM = 0.85f
+private const val FIELD_FROM = 0.5f
+private const val CONTENT_FROM = 0.45f
+private const val FIELD_TO = 0.9f
 private val MORE_TRAVEL = 360.dp
 private val PLACEHOLDERS = listOf("Search", "Launch", "Ask")
 
@@ -300,19 +308,16 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
         }
     }
 
-    Column(
+    fun chrome(): Float = ((state.search.value - CHROME_FROM) / (1f - CHROME_FROM)).coerceIn(0f, 1f)
+    fun fieldShown(): Float = ((state.search.value - FIELD_FROM) / (FIELD_TO - FIELD_FROM)).coerceIn(0f, 1f)
+    val fill = remember { Appearance.read(Preferences.of(context)).pillFill }
+    val fieldTop = state.field.top.dp
+    Box(
         Modifier
             .fillMaxSize()
-            .pointerInput(Unit) { detectTapGestures { close() } }
-            .graphicsLayer {
-                val progress = state.search.value.coerceIn(0f, 1f)
-                alpha = progress
-                translationY = (progress - 1f) * FIELD_DROP.toPx()
-            }
-            .statusBarsPadding()
-            .imePadding(),
+            .pointerInput(Unit) { detectTapGestures { close() } },
     ) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().height(fieldTop - HANDLE_HEIGHT).graphicsLayer { alpha = chrome() }.statusBarsPadding()) {
             if (isMoreShown) {
                 LazyColumn(
                     Modifier
@@ -389,8 +394,10 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
         }
         Box(
             Modifier
+                .offset(y = fieldTop - HANDLE_HEIGHT)
                 .fillMaxWidth()
-                .height(30.dp)
+                .height(HANDLE_HEIGHT)
+                .graphicsLayer { alpha = chrome() }
                 .pointerInput(Unit) {
                     detectVerticalDragGestures(
                         onVerticalDrag = { change, amount ->
@@ -406,9 +413,39 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
         ) {
             Box(Modifier.size(36.dp, 4.dp).clip(CircleShape).background(lerp(Palette.textMuted, accent, 0.5f)))
         }
-        Box(Modifier.padding(horizontal = 18.dp).fillMaxWidth().accentRays(accent)) {
-            Column(Modifier.fillMaxWidth().glass(SquircleShape(26.dp)).pointerInput(Unit) { detectTapGestures { } }) {
-                Row(Modifier.fillMaxWidth().height(54.dp).padding(start = 18.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.morphing(state).accentRays(accent, ::chrome)) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        shape = RoundedCornerShape(Island.now.homeMorphCorner(state.search.value).dp)
+                        clip = true
+                    }
+                    .drawBehind {
+                        val shown = fieldShown()
+                        drawRect(fill.copy(alpha = fill.alpha * shown))
+                        val corner = Island.now.homeMorphCorner(state.search.value).dp.toPx()
+                        val hairline = 1.dp.toPx()
+                        drawRoundRect(
+                            Palette.border.copy(alpha = Palette.border.alpha * shown),
+                            Offset(hairline / 2f, hairline / 2f), androidx.compose.ui.geometry.Size(size.width - hairline, size.height - hairline),
+                            androidx.compose.ui.geometry.CornerRadius(corner), style = Stroke(hairline),
+                        )
+                    }
+                    .pointerInput(Unit) { detectTapGestures { } },
+            ) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .layout { measurable, constraints ->
+                            val tall = (Island.now.homeMorph(state.search.value).height * density).roundToInt().coerceAtLeast(1)
+                            val placeable = measurable.measure(constraints.copy(minHeight = tall, maxHeight = tall))
+                            layout(placeable.width, tall) { placeable.place(0, 0) }
+                        }
+                        .graphicsLayer { alpha = ((state.search.value - CONTENT_FROM) / (FIELD_TO - CONTENT_FROM)).coerceIn(0f, 1f) }
+                        .padding(start = 18.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     SearchGlyph(Palette.textMuted)
                     BasicTextField(
                         value = query,
@@ -458,8 +495,15 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
     }
+}
+
+/* The field is the Now pill pulled up and widened: it is laid out in the box the pill is drawn in for the same pull, so the two never part. */
+private fun Modifier.morphing(state: HomeState): Modifier = layout { measurable, constraints ->
+    val box = Island.now.homeMorph(state.search.value)
+    val wide = (box.width * density).roundToInt().coerceAtLeast(1)
+    val placeable = measurable.measure(constraints.copy(minWidth = wide, maxWidth = wide, minHeight = 0))
+    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place((box.left * density).roundToInt(), (box.top * density).roundToInt()) }
 }
 
 @Composable
@@ -527,10 +571,12 @@ private fun Chip(text: String, color: Color) {
 
 /* Rays stand above and below the field and fan outwards; each flares on its own beat inside a shared swell, in tones between the accent and white, so the field reads as alive rather than blinking. */
 @Composable
-private fun Modifier.accentRays(accent: Color): Modifier {
+private fun Modifier.accentRays(accent: Color, shown: () -> Float): Modifier {
     val clock = rememberInfiniteTransition(label = "rays")
     val time by clock.animateFloat(0f, 1f, infiniteRepeatable(tween(GLOW_CYCLE, easing = LinearEasing), RepeatMode.Restart), label = "rayTime")
     return drawBehind {
+        val visible = shown()
+        if (visible <= 0f) return@drawBehind
         val gap = 10.dp.toPx()
         val shortest = 4.dp.toPx()
         val reach = 12.dp.toPx()
@@ -550,7 +596,7 @@ private fun Modifier.accentRays(accent: Color): Modifier {
                 val flare = swell * (0.25f + 0.75f * beat * beat * beat)
                 val tone = lerp(accent, Color.White, 0.5f + 0.5f * sin(2f * PI.toFloat() * (seed + time)))
                 val start = Offset(x, y)
-                drawLine(tone.copy(alpha = (0.2f + 0.8f * flare).coerceIn(0f, 1f)), start, start + direction * (shortest + reach * flare), stroke, StrokeCap.Round)
+                drawLine(tone.copy(alpha = (0.2f + 0.8f * flare).coerceIn(0f, 1f) * visible), start, start + direction * (shortest + reach * flare), stroke, StrokeCap.Round)
             }
         }
     }

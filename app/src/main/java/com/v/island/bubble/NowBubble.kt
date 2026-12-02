@@ -30,7 +30,15 @@ import kotlin.random.Random
 
 enum class NowPhase { Idle, Arriving, Rest, Leaving }
 
-data class NowStand(val isInPanel: Boolean, val isOnLock: Boolean, val isOpen: Boolean)
+data class NowStand(val isInPanel: Boolean, val isOnLock: Boolean, val isOpen: Boolean, val isOnHome: Boolean = false)
+
+interface HomeLink {
+    val nowBottom: Float
+    val squash: Float
+    val searchShare: Float
+    val isVeiled: Boolean
+    val field: Rect
+}
 
 /* Mirrors js/lock.js: the media mod leaves Main for its own bubble on the keyguard and in the Dashboard, slung out of Main and thrown home again. */
 @Stable
@@ -47,6 +55,11 @@ class NowBubble {
     var isHomeHeld by mutableStateOf(false)
         private set
     private var isCovered by mutableStateOf(false)
+    var isOnHome by mutableStateOf(false)
+        private set
+    var isHomeOpen by mutableStateOf(false)
+        private set
+    var home by mutableStateOf<HomeLink?>(null)
 
     var poseX by mutableFloatStateOf(0f)
         private set
@@ -90,16 +103,26 @@ class NowBubble {
     /* The leave flips isInPanel before it flies, so every size read off the live flags described the lock-screen bubble while the panel's pill was still the one in the air. */
     private var flown by mutableStateOf<NowStand?>(null)
 
-    private val stand: NowStand get() = flown ?: NowStand(isInPanel, !isInPanel && isCovered, if (isInPanel) isExpanded else isLockOpen)
+    private val stand: NowStand get() = flown ?: NowStand(
+        isInPanel, !isInPanel && isCovered,
+        when {
+            isInPanel -> isExpanded
+            isCovered -> isLockOpen
+            else -> isHomeOpen
+        },
+        !isInPanel && !isCovered && isOnHome,
+    )
+
+    private val isHomeStand: Boolean get() = stand.isOnHome
 
     /* The lock screen had a player of its own, a wide card that opened into a tall one, while the Dashboard had the small and the bigger pill with its tabs; the lock screen wears the Dashboard's. */
-    val hasTabs: Boolean get() = stand.isInPanel || stand.isOnLock
+    val hasTabs: Boolean get() = stand.isInPanel || stand.isOnLock || stand.isOnHome
 
     val isCompact: Boolean get() = hasTabs && !stand.isOpen
 
-    fun isStolen(mod: Mod): Boolean = mod == Mod.Media && (isInPanel || isCovered || isHomeHeld)
+    fun isStolen(mod: Mod): Boolean = mod == Mod.Media && (isInPanel || isCovered || isHomeHeld || isOnHome)
 
-    val isWanted: Boolean get() = isCovered || isInPanel
+    val isWanted: Boolean get() = isCovered || isInPanel || isOnHome
 
     val tabs: List<NowTab> get() = NowTab.entries
 
@@ -122,12 +145,27 @@ class NowBubble {
     val restBottom: Float get() = when {
         stand.isInPanel -> Island.dashboard.nowBottom + Island.appearance.shift(DashboardGroup.Now).y
         stand.isOnLock -> lockBottom(stand.isOpen)
+        stand.isOnHome -> home?.nowBottom?.takeIf { it > 0f } ?: (Island.screenHeight - BOTTOM)
         else -> Island.screenHeight - BOTTOM
     }
 
     /* The lock screen's pill stood over the fingerprint sensor, higher than the Dashboard's, so the same bubble had two homes; it stands where the Dashboard puts it, and the cards take the room it left. */
     private fun lockBottom(isOpen: Boolean): Float =
         (if (isOpen) Island.dashboard.openNowBottom else Island.dashboard.compactNowBottom) + Island.appearance.shift(DashboardGroup.Now).y
+
+    /* The launcher's search field is the home pill pulled up and widened, so the field and the pill are one element: both draw this box for the same pull. */
+    fun homeMorph(share: Float): Rect {
+        val field = home?.field ?: return rest()
+        val from = rest()
+        fun mix(start: Float, end: Float) = start + (end - start) * share
+        return Rect(mix(from.left, field.left), mix(from.top, field.top), mix(from.right, field.right), mix(from.bottom, field.bottom))
+    }
+
+    fun homeMorphCorner(share: Float): Float = restRadius + (FIELD_RADIUS - restRadius) * share.coerceIn(0f, 1f)
+
+    val homeShare: Float get() = if (isHomeStand) home?.searchShare ?: 0f else 0f
+
+    val homeSquash: Float get() = if (isHomeStand) home?.squash ?: 0f else 0f
 
     fun lockTop(): Float = lockBottom(isLockOpen) - if (isLockOpen) HEIGHT else COMPACT_HEIGHT
 
@@ -188,13 +226,32 @@ class NowBubble {
         settle()
     }
 
+    fun showHome(isShown: Boolean) {
+        if (isOnHome == isShown) return
+        val leaving = stand
+        isOnHome = isShown
+        if (!isShown) isHomeOpen = false
+        if (isShown || isInPanel || isCovered || phase == NowPhase.Idle) {
+            Island.bubble.onModsChanged()
+            settle()
+            return
+        }
+        isHomeHeld = true
+        flown = leaving
+        leave(null)
+    }
+
+    fun closeHome() {
+        isHomeOpen = false
+    }
+
     fun enterPanel() {
         isInPanel = true
         tab = NowTab.Media
         isLockOpen = false
         Island.bubble.onModsChanged()
         /* Opening the Dashboard on the lock screen slung the pill already standing there out of Main again; it only moves to the Dashboard's place. */
-        if (isCovered && phase != NowPhase.Idle) return
+        if ((isCovered || isOnHome) && phase != NowPhase.Idle) return
         arrive()
     }
 
@@ -202,7 +259,7 @@ class NowBubble {
         if (!isInPanel) return
         val leaving = stand
         isInPanel = false
-        if (isCovered) {
+        if (isCovered || isOnHome) {
             Island.bubble.onModsChanged()
             if (phase == NowPhase.Idle) arrive()
             return
@@ -234,7 +291,11 @@ class NowBubble {
     }
 
     fun toggle() {
-        if (isInPanel) isExpanded = !isExpanded else isLockOpen = !isLockOpen
+        when {
+            isInPanel -> isExpanded = !isExpanded
+            isCovered -> isLockOpen = !isLockOpen
+            else -> isHomeOpen = !isHomeOpen
+        }
     }
 
     fun dragTab(across: Float) {
@@ -534,6 +595,8 @@ class NowBubble {
         const val COMPACT_WIDTH = 190f
         const val RADIUS = 34f
         const val PANEL_RADIUS = 26f
+        /* Mirrors FIELD_RADIUS in home/Search.kt. */
+        const val FIELD_RADIUS = 26f
         const val COMPACT_RADIUS = COMPACT_HEIGHT / 2f
         /* Mirrors the leading glyph of each face in NowView.kt and NowTabs.kt: the tab icon, the compact art, the player art; the flight folds into it and steers by it. */
         const val BALL = 44f

@@ -1,4 +1,11 @@
-# 0.9.6
+# 0.9.7
+
+- **The Now pill on home is the real one:** the same pill as the Dashboard and the lock screen, with its tabs, expand, swipes, play/pause and hold, slung out of Main when you come home. The dock behind it has no background any more.
+- **Pulls change the view at the threshold:** you no longer have to let go. Pulling up, the home screen travels up with your finger and pops out once the drawer opens.
+- **App drawer:** pull up to close it, pull down to go to search.
+- **Search grows out of the Now pill:** pulling down moves the pill up and turns it into the search field, which snaps into place higher up the screen. Closing search shrinks it back into the pill.
+
+## 0.9.6
 
 - **VADOS Home, redrawn from the sketch:** pulling down or up now empties the home screen element by element as your finger moves, while the grid draws in, and the drawer's apps pop in the same way.
 - **Now dock:** the dock is the Now pill with an app in each corner. Tap it to open the player (or the time and date); the corner apps pop away. Pulling up presses it down and it kicks back at the point where the drawer will open.

@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import com.v.island.bubble.Island
 import com.v.island.vas.Haptics
 import kotlin.math.roundToInt
 
@@ -53,6 +54,16 @@ class HomeActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         widgets.host.startListening()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Island.now.showHome(true)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        Island.now.showHome(false)
     }
 
     override fun onStop() {

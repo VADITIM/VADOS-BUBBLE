@@ -52,6 +52,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -87,6 +88,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.v.island.bubble.Island
 import com.v.island.bubble.fadeEnd
 import com.v.island.bubble.type
 import com.v.island.vas.Curves
@@ -100,7 +102,10 @@ import com.v.island.vas.pressable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.sin
 import kotlin.math.roundToInt
 
 private val ICON = 56.dp
@@ -119,6 +124,8 @@ private const val RETRACT_WIDTH = 0.14f
 private const val RETRACT_HEIGHT = 0.06f
 private const val POP_SPREAD = 0.5f
 private const val POP_SHRINK = 0.45f
+private const val POP_SWELL = 0.12f
+private val TILE_RISE = 56.dp
 private val FOLDER_CELL = 92.dp
 
 fun Modifier.glass(shape: Shape, fill: Color = Palette.panel): Modifier = clip(shape).background(fill).border(1.dp, Palette.border, shape)
@@ -134,6 +141,11 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit) 
     LaunchedEffect(Unit) {
         snapshotFlow { state.drawer.value.coerceIn(0f, 1f) }.collect { onBlur(it) }
     }
+    val screenDensity = LocalDensity.current
+    DisposableEffect(state) {
+        Island.now.home = state
+        onDispose { if (Island.now.home === state) Island.now.home = null }
+    }
     BackHandler(enabled = !state.isAtRest) { state.close() }
     EdgePaging(state, pager)
 
@@ -144,6 +156,7 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit) 
     Box(
         Modifier
             .fillMaxSize()
+            .onSizeChanged { size -> state.screen = androidx.compose.ui.geometry.Size(size.width / screenDensity.density, size.height / screenDensity.density) }
             .pointerInput(Unit) { pullGestures(state) },
     ) {
         Box(
@@ -166,44 +179,61 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit) 
     }
 }
 
+private class Pull(val target: Animatable<Float, AnimationVector1D>, val start: Float, val goal: Float, val sign: Float, val travel: Float) {
+    var isCommitted = false
+}
+
 private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.pullGestures(state: HomeState) {
     val tracker = VelocityTracker()
-    var target: Animatable<Float, AnimationVector1D>? = null
-    var sign = 1f
-    var travel = 1f
+    var pull: Pull? = null
+    fun searchTravel() = max(SEARCH_TRAVEL.toPx(), (Island.now.rest().top - state.field.top) * density)
+    fun startPull(amount: Float): Pull? = when {
+        state.search.value > 0.5f -> if (amount < 0f) Pull(state.search, state.search.value, 0f, 1f, searchTravel()) else null
+        state.drawer.value > 0.5f -> if (amount < 0f) {
+            state.drawerSide = -1f
+            Pull(state.drawer, state.drawer.value, 0f, 1f, size.height * DRAWER_TRAVEL)
+        } else Pull(state.search, state.search.value, 1f, 1f, searchTravel())
+        amount < 0f -> {
+            state.drawerSide = 1f
+            Pull(state.drawer, state.drawer.value, 1f, -1f, size.height * DRAWER_TRAVEL)
+        }
+        else -> Pull(state.search, state.search.value, 1f, 1f, searchTravel())
+    }
     detectVerticalDragGestures(
         onDragStart = {
             tracker.resetTracking()
-            target = null
+            pull = null
             state.menu = null
         },
         onVerticalDrag = { change, amount ->
             tracker.addPosition(change.uptimeMillis, change.position)
             if (state.drag != null || state.isPickingWidget || state.isShowingSettings || state.openFolderId != null) return@detectVerticalDragGestures
-            if (target == null) {
-                target = when {
-                    state.search.value > 0.5f -> state.search.also { sign = 1f; travel = SEARCH_TRAVEL.toPx() }
-                    state.drawer.value > 0.5f -> if (amount > 0f) state.drawer.also { sign = -1f; travel = size.height * DRAWER_TRAVEL } else null
-                    amount < 0f -> state.drawer.also { sign = -1f; travel = size.height * DRAWER_TRAVEL }
-                    else -> state.search.also { sign = 1f; travel = SEARCH_TRAVEL.toPx() }
-                }
-                if (target != null) {
-                    state.isEditing = false
-                    state.isNowExpanded = false
-                    state.isPulling = true
-                }
-            }
-            val current = target ?: return@detectVerticalDragGestures
+            val current = pull ?: startPull(amount)?.also {
+                pull = it
+                state.isEditing = false
+                state.isPulling = true
+                Island.now.closeHome()
+            } ?: return@detectVerticalDragGestures
             change.consume()
-            val next = (current.value + sign * amount / travel).coerceIn(0f, 1f)
-            state.snap(current, next)
+            if (current.isCommitted) return@detectVerticalDragGestures
+            val next = (current.target.value + current.sign * amount / current.travel).coerceIn(0f, 1f)
+            val reach = abs(next - current.start) / HomeState.OPEN_SHARE
+            if (reach >= 1f) {
+                current.isCommitted = true
+                state.commit(current.target, current.goal > 0.5f)
+            } else {
+                state.follow(current.target, next, reach)
+            }
         },
         onDragEnd = {
-            val current = target ?: return@detectVerticalDragGestures
-            state.settle(current, sign * tracker.calculateVelocity().y / travel)
+            val current = pull ?: return@detectVerticalDragGestures
+            if (current.isCommitted) return@detectVerticalDragGestures
+            val velocity = current.sign * tracker.calculateVelocity().y / current.travel
+            if ((current.goal - current.start) * velocity > HomeState.FLING) state.commit(current.target, current.goal > 0.5f, velocity)
+            else state.release(current.target, current.start)
         },
         onDragCancel = {
-            target?.let { state.settle(it, 0f) }
+            pull?.takeIf { !it.isCommitted }?.let { state.release(it.target, it.start) }
         },
     )
 }
@@ -292,7 +322,7 @@ private fun HomePage(state: HomeState, page: Int) {
                     onTap = {
                         state.menu = null
                         state.isEditing = false
-                        state.isNowExpanded = false
+                        Island.now.closeHome()
                     },
                     onLongPress = {
                         Haptics.play(Haptic.Expand)
@@ -336,10 +366,15 @@ private fun HomePage(state: HomeState, page: Int) {
                     .graphicsLayer {
                         val isDown = state.search.value >= state.drawer.value
                         val progress = max(state.drawer.value, state.search.value).coerceIn(0f, 1f)
-                        val share = popShare(progress, if (isDown) order else pageTiles.size - 1 - order, pageTiles.size)
-                        scaleX = 1f - POP_SHRINK * share
-                        scaleY = 1f - POP_SHRINK * share
-                        alpha = 1f - share
+                        val lead = if (isDown) order else pageTiles.size - 1 - order
+                        val rise = (progress / HomeState.OPEN_SHARE).coerceIn(0f, 1f)
+                        val pop = popShare(((progress - HomeState.OPEN_SHARE) / (1f - HomeState.OPEN_SHARE)).coerceIn(0f, 1f), lead, pageTiles.size)
+                        val nearness = 1f - lead.toFloat() / pageTiles.size.coerceAtLeast(1)
+                        translationY = (if (isDown) 1f else -1f) * rise * TILE_RISE.toPx() * (0.5f + 0.5f * nearness)
+                        val scale = 1f - POP_SHRINK * pop + POP_SWELL * sin(PI.toFloat() * pop)
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = 1f - pop
                     }
                 when (tile) {
                     is AppTile -> state.catalog.find(tile.key)?.let { AppIcon(state, it, Payload.Placed(tile), placement, hasLabel = true) }
@@ -467,8 +502,8 @@ private fun DrawerLayer(state: HomeState) {
             .fillMaxSize()
             .graphicsLayer {
                 val drawer = state.drawer.value
-                alpha = (drawer * 3f).coerceIn(0f, 1f)
-                translationY = (1f - drawer) * DRAWER_RISE.toPx()
+                alpha = (drawer * 3f).coerceIn(0f, 1f) * (1f - state.search.value * 2f).coerceIn(0f, 1f)
+                translationY = (1f - drawer) * DRAWER_RISE.toPx() * state.drawerSide
             }
             .pointerInput(Unit) { detectTapGestures { state.menu = null } }
             .statusBarsPadding()
