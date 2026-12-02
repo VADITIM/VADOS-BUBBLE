@@ -144,8 +144,10 @@ field out in the same box (`morphing` in Search.kt), its fill and content fading
 pill's body fades out from 70%, so the two read as one element changing its content. At the threshold it
 snaps into place on an under-damped spring and bounces, settling to a 0.0005 threshold (`SETTLED`) so the last few dp are not jumped; closing runs it backwards into the pill. The field
 stands at 36% of the screen's height (`FIELD_TOP_SHARE`, of the overlay's `Island.screenHeight`, so the keyboard never moves it), in the pill's fill and hairline. The wallpaper fades
-to black, with rays of the accent colour above and below it that flare on their own beats inside a shared swell
-(`accentRays`). The placeholder, centred on the pill, turns through Search, Launch, Ask in the symbol typewriter (`ScrambleText`); the mic hands the field to the system's
+to black, and above the field stands the orb (`Orb.kt`, 150 dp): 420 accent dots on a Fibonacci sphere, tilted
+and turning in place once every 22 s, the far side faint and small. While Gemma answers (the newest chat line
+streaming) it thinks: travelling swells push dots outwards by up to 16% of the radius and grow them, so the
+surface bubbles; it eases in and out over 700 ms. It fades with the more list and the chat's expansion. The placeholder, centred on the pill, turns through Search, Launch, Ask in the symbol typewriter (`ScrambleText`); the mic hands the field to the system's
 speech recogniser. As soon as there is a query, the field grows a row of up to five found items: a quick
 action, a calculation, apps, then files. The leftmost carries an accent ring, because Enter opens it.
 

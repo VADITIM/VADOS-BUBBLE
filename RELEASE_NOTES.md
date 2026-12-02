@@ -1,4 +1,8 @@
-# 0.9.13
+# 0.9.14
+
+- **The orb:** the lines around the search field are replaced by an orb of accent-coloured dots above it, turning slowly in place. While Gemma answers, its dots bubble outwards.
+
+## 0.9.13
 
 - **App names circle their icons:** in the system font, starting at nine o'clock.
 - **Pulling down gathers the home screen:** icons and widgets draw towards the centre as they shrink, then pop away with a spin when search opens.

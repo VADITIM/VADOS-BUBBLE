@@ -18,11 +18,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -123,17 +118,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.PI
 import kotlin.math.max
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 private const val FILE_WAIT = 220L
 private const val FILE_LIMIT = 6
 private const val APP_LIMIT = 8
 private const val FOUND_LIMIT = 5
-private const val GLOW_CYCLE = 3_600
-private const val RAYS = 22
 private const val PLACEHOLDER_TURN = 2_200L
 private val HANDLE_HEIGHT = 30.dp
 private const val CHROME_FROM = 0.85f
@@ -142,6 +132,7 @@ private const val CONTENT_FROM = 0.45f
 private const val FIELD_TO = 0.9f
 private const val MORE_SHARE = 0.35f
 private val DOCK_GAP = 16.dp
+private val ORB_SIZE = 150.dp
 private val ANSWER_HEIGHT = 320.dp
 private val CHAT_GRIP = 22.dp
 private val CHAT_HEADER = 30.dp
@@ -345,6 +336,20 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
             .pointerInput(Unit) { detectTapGestures { close() } },
     ) {
         Box(Modifier.fillMaxWidth().height(fieldTop - HANDLE_HEIGHT).graphicsLayer { alpha = chrome() }.statusBarsPadding()) {
+            /* The accent rays round the field read as decoration; an orb of accent dots above it turns in place and bubbles outwards while Gemma answers. */
+            Orb(
+                accent,
+                assistant.chat.lastOrNull()?.isStreaming == true,
+                Modifier
+                    .align(Alignment.Center)
+                    .size(ORB_SIZE)
+                    .graphicsLayer {
+                        val shown = chrome() * (1f - more.value.coerceIn(0f, 1f)) * (1f - expand.value)
+                        alpha = shown
+                        scaleX = 0.8f + 0.2f * shown
+                        scaleY = 0.8f + 0.2f * shown
+                    },
+            )
             if (isMoreShown) {
                 LazyColumn(
                     Modifier
@@ -440,7 +445,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
         ) {
             Box(Modifier.size(36.dp, 4.dp).clip(CircleShape).background(lerp(Palette.textMuted, accent, 0.5f)))
         }
-        Box(Modifier.morphing(state, dock, ime, bars).accentRays(accent, ::chrome)) {
+        Box(Modifier.morphing(state, dock, ime, bars)) {
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -638,39 +643,6 @@ private fun FoundItem(state: HomeState, item: Found, accent: Color, isFirst: Boo
 private fun Chip(text: String, color: Color) {
     Box(Modifier.fillMaxSize().clip(SquircleShape(12.dp)).background(Palette.sunken), contentAlignment = Alignment.Center) {
         BasicText(text, style = type(0.62f, color, Faces.mono))
-    }
-}
-
-/* Rays stand above and below the field and fan outwards; each flares on its own beat inside a shared swell, in tones between the accent and white, so the field reads as alive rather than blinking. */
-@Composable
-private fun Modifier.accentRays(accent: Color, shown: () -> Float): Modifier {
-    val clock = rememberInfiniteTransition(label = "rays")
-    val time by clock.animateFloat(0f, 1f, infiniteRepeatable(tween(GLOW_CYCLE, easing = LinearEasing), RepeatMode.Restart), label = "rayTime")
-    return drawBehind {
-        val visible = shown()
-        if (visible <= 0f) return@drawBehind
-        val gap = 10.dp.toPx()
-        val shortest = 4.dp.toPx()
-        val reach = 12.dp.toPx()
-        val stroke = 1.6.dp.toPx()
-        val swell = 0.45f + 0.55f * (0.5f + 0.5f * sin(2f * PI.toFloat() * time))
-        val centre = Offset(size.width / 2f, size.height / 2f)
-        for (side in 0..1) {
-            for (index in 0 until RAYS / 2) {
-                val seed = index * 0.618f + side * 0.31f
-                val share = (index + 0.5f) / (RAYS / 2)
-                val x = size.width * (0.04f + 0.92f * share)
-                val y = if (side == 0) -gap else size.height + gap
-                val lean = Offset((x - centre.x) * 0.35f, y - centre.y)
-                val length = sqrt(lean.x * lean.x + lean.y * lean.y)
-                val direction = Offset(lean.x / length, lean.y / length)
-                val beat = sin(2f * PI.toFloat() * (time * 2f + seed)).coerceAtLeast(0f)
-                val flare = swell * (0.25f + 0.75f * beat * beat * beat)
-                val tone = lerp(accent, Color.White, 0.5f + 0.5f * sin(2f * PI.toFloat() * (seed + time)))
-                val start = Offset(x, y)
-                drawLine(tone.copy(alpha = (0.2f + 0.8f * flare).coerceIn(0f, 1f) * visible), start, start + direction * (shortest + reach * flare), stroke, StrokeCap.Round)
-            }
-        }
     }
 }
 
