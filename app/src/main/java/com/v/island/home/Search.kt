@@ -147,9 +147,9 @@ private val DOCK_GAP = 16.dp
 private val ORB_SIZE = 150.dp
 private val ANSWER_HEIGHT = 320.dp
 private val CHAT_HEADER = 28.dp
-private val ORB_TOP = 24.dp
+private val ORB_TOP = 4.dp
 private val NOTE_HEIGHT = 24.dp
-private const val NOTE = "This is AI, do not fully trust."
+private const val NOTE = "AI can make mistakes."
 private val CHAT_FADE = 18.dp
 private const val ORB_APPEAR = 1_100
 private const val CHAT_SHARE = 0.35f
@@ -453,15 +453,6 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
             Box(Modifier.size(36.dp, 4.dp).clip(CircleShape).background(lerp(Palette.textMuted, accent, 0.5f)))
         }
         Column(Modifier.morphing(state, dock, ime, bars)) {
-            AnimatedVisibility(
-                isChatShown,
-                enter = fadeIn(tween(Durations.CONTENT_DROP)) + expandVertically(spring(HomeState.DAMPING, HomeState.STIFFNESS), expandFrom = Alignment.Bottom),
-                exit = fadeOut(tween(Durations.POP_OUT)) + shrinkVertically(spring(HomeState.DAMPING, HomeState.STIFFNESS), shrinkTowards = Alignment.Bottom),
-            ) {
-                Box(Modifier.fillMaxWidth().height(NOTE_HEIGHT), contentAlignment = Alignment.TopCenter) {
-                    BasicText(NOTE, style = type(0.62f, Palette.textMuted, Faces.mono))
-                }
-            }
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -595,6 +586,15 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                     }
                 }
             }
+            AnimatedVisibility(
+                isChatShown,
+                enter = fadeIn(tween(Durations.CONTENT_DROP)) + expandVertically(spring(HomeState.DAMPING, HomeState.STIFFNESS), expandFrom = Alignment.Top),
+                exit = fadeOut(tween(Durations.POP_OUT)) + shrinkVertically(spring(HomeState.DAMPING, HomeState.STIFFNESS), shrinkTowards = Alignment.Top),
+            ) {
+                Box(Modifier.fillMaxWidth().height(NOTE_HEIGHT), contentAlignment = Alignment.Center) {
+                    BasicText(NOTE, style = type(0.62f, Palette.textMuted, Faces.mono))
+                }
+            }
         }
         /* The orb rode inside the chat card and jumped as it grew, and shrank with the keyboard; it keeps one size at the top under the Now pill, and the chat stops below it. */
         if (orbShown > 0f) {
@@ -616,10 +616,10 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
 private class ChatFrame(val fullTop: Float, val bottom: Float, val orbCentre: Float, val orbSize: Float)
 
 private fun Density.chatFrame(screen: Int, ime: WindowInsets, bars: WindowInsets, top: WindowInsets): ChatFrame {
-    val bottom = screen - maxOf(ime.getBottom(this), bars.getBottom(this)) - DOCK_GAP.toPx() - Island.now.homeMorph(1f).height * density
+    val bottom = screen - maxOf(ime.getBottom(this), bars.getBottom(this)) - DOCK_GAP.toPx() - NOTE_HEIGHT.toPx() - Island.now.homeMorph(1f).height * density
     val orbSize = ORB_SIZE.toPx()
     val orbTop = top.getTop(this) + ORB_TOP.toPx()
-    return ChatFrame(orbTop + orbSize + DOCK_GAP.toPx() + NOTE_HEIGHT.toPx(), bottom, orbTop + orbSize / 2f, orbSize)
+    return ChatFrame(orbTop + orbSize + DOCK_GAP.toPx(), bottom, orbTop + orbSize / 2f, orbSize)
 }
 
 private class ChatCut(val window: Int, val travel: Float, val reach: Int)

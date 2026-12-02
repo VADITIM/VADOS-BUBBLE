@@ -1,4 +1,9 @@
-# 0.9.18
+# 0.9.19
+
+- **Chat:** the orb sits higher and the expanded chat reaches further up.
+- **Note:** now reads "AI can make mistakes." and sits at the very bottom, under the field.
+
+## 0.9.18
 
 - **AI mode stays:** closing search while in AI mode and opening it again within 3 minutes brings back the AI chat, even an empty one.
 
