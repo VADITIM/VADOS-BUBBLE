@@ -14,6 +14,7 @@ import android.os.VibratorManager
 import android.provider.Settings
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import com.v.island.home.Gemma
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -107,6 +108,15 @@ class MainActivity : Activity() {
 
 
 
+
+    private fun offerGemma() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Download ${Gemma.NAME}?")
+            .setMessage("AI services run ${Gemma.NAME} on the phone itself, only inside the home screen's search. The model is ${Gemma.SIZE} and downloads over Wi-Fi.")
+            .setPositiveButton("Download") { _, _ -> Gemma.download(this) }
+            .setNegativeButton("Later", null)
+            .show()
+    }
 
     private fun openSettings(action: String, withPackageUri: Boolean) {
         val scoped = Intent(action).apply {
@@ -297,7 +307,11 @@ class MainActivity : Activity() {
         
 
         @JavascriptInterface
-        fun setPreference(key: String, value: Int) = Preferences.set(preferences, key, value)
+        fun setPreference(key: String, value: Int) {
+            val isTurningAiOn = key == Preferences.AI_SERVICES && value == 1 && Preferences.get(preferences, key) == 0
+            Preferences.set(preferences, key, value)
+            if (isTurningAiOn && !Gemma.isDownloaded(this@MainActivity) && !Gemma.isDownloading(this@MainActivity)) runOnUiThread { offerGemma() }
+        }
 
         @JavascriptInterface
         fun setConnections(order: String) = preferences.edit().putString(Preferences.CONNECTIONS, order).apply()

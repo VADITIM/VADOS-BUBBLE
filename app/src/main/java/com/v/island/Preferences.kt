@@ -73,6 +73,8 @@ object Preferences {
     const val DATE_FORMAT = "dateFormat"
     const val LOCK_CLOCK_TO_PILL = "lockClockToPill"
 
+    const val AI_SERVICES = "aiServices"
+
     const val FONT_CLOCK = "fontClock"
     const val FONT_MAIN = "fontMain"
     const val FONT_SATELLITE = "fontSatellite"
@@ -143,27 +145,28 @@ object Preferences {
         MAIN_VERTICAL_OFFSET to 3,
         MOD_WIDTH to 40,
         SIDE_WIDTH to 0,
-        SIDE_HEIGHT to 30,
-        SIDE_VERTICAL_OFFSET to 3,
+        SIDE_HEIGHT to 25,
+        SIDE_VERTICAL_OFFSET to 5,
         RED to 0,
         GREEN to 0,
         BLUE to 0,
-        BACKGROUND_ALPHA to 70,
+        BACKGROUND_ALPHA to 75,
 
         ACCENT to 0xFFFFFF,
         BLUR to 50,
-        SCRIM_BLUR to 35,
+        SCRIM_BLUR to 30,
         NOTIFICATION_IDENTITY to 2,
         NOW_PUSHES to 0,
-        ALERT_DWELL to 57,
+        ALERT_DWELL to 42,
         STATUS_BATTERY_WHITE to 0,
         QUICK_DIVIDERS to 0,
-        LOCK_NOTES to 1,
-        SIDE_PILLS to 1,
-        SIDE_PILLS_SIZE to 115,
+        LOCK_NOTES to 0,
+        SIDE_PILLS to 0,
+        SIDE_PILLS_SIZE to 105,
         ALERT_ZONE_SHOWN to 0,
         DATE_FORMAT to 0,
-        LOCK_CLOCK_TO_PILL to 0,
+        LOCK_CLOCK_TO_PILL to 1,
+        AI_SERVICES to 0,
 
         FONT_CLOCK to 0,
         FONT_MAIN to 0,
@@ -187,14 +190,14 @@ object Preferences {
         FONT_SIZE_NOTIFICATION_HEADING to 100,
         FONT_SIZE_NOTIFICATION_CONTENT to 100,
 
-        ICON_SIZE_USB to 100,
-        ICON_SIZE_HOTSPOT to 100,
-        ICON_SIZE_BLUETOOTH to 100,
-        ICON_SIZE_ZEN to 100,
-        ICON_SIZE_WIFI to 100,
-        ICON_SIZE_ETHERNET to 100,
-        ICON_SIZE_MOBILE to 100,
-        ICON_SIZE_BATTERY to 100,
+        ICON_SIZE_USB to 110,
+        ICON_SIZE_HOTSPOT to 110,
+        ICON_SIZE_BLUETOOTH to 95,
+        ICON_SIZE_ZEN to 105,
+        ICON_SIZE_WIFI to 120,
+        ICON_SIZE_ETHERNET to 110,
+        ICON_SIZE_MOBILE to 110,
+        ICON_SIZE_BATTERY to 95,
 
         SHIFT_BATTERY_X to 0,
         SHIFT_BATTERY_Y to 0,
@@ -220,12 +223,15 @@ object Preferences {
     // Outside `defaults`: Long-valued, and it is One UI's own refresh mode held while the energy saver has the screen at 60Hz, not a setting of this app's.
     const val REFRESH_BEFORE_SAVER = "refreshBeforeSaver"
 
+    // Outside `defaults` too: the DownloadManager id of the Gemma model while it downloads, a Long.
+    const val GEMMA_DOWNLOAD = "gemmaDownload"
+
     // Outside `defaults` too: Quick Share's own visibility (contacts or everyone) held while the Dashboard has it switched off.
     const val QUICK_SHARE_BEFORE_OFF = "quickShareBeforeOff"
 
     // Mirrors CONNECTIONS in panel.html and Dashboard.CONNECTIONS: the Dashboard's connection buttons that are shown, in order, comma-separated; a String, so it lives outside the Int `defaults`.
     const val CONNECTIONS = "connections"
-    const val CONNECTIONS_DEFAULT = "hotspot,plane,mobile,gps,wifi,bluetooth,nfc,usb,quickshare"
+    const val CONNECTIONS_DEFAULT = "hotspot,plane,mobile,gps,wifi,bluetooth"
 
     fun connections(preferences: SharedPreferences): String =
         preferences.getString(CONNECTIONS, null) ?: CONNECTIONS_DEFAULT

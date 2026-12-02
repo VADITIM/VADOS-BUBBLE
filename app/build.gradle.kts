@@ -13,7 +13,7 @@ android {
         minSdk = 31
         targetSdk = 36
         versionCode = 10
-        versionName = "0.9.3"
+        versionName = "0.9.4"
     }
 
     buildTypes {
@@ -48,5 +48,5 @@ dependencies {
     implementation("com.github.MuntashirAkon:libadb-android:3.1.1")
     implementation("org.conscrypt:conscrypt-android:2.5.3")
     implementation("org.bouncycastle:bcpkix-jdk15to18:1.81")
-    implementation("com.google.mlkit:genai-prompt:1.0.0-beta5")
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.20.0")
 }

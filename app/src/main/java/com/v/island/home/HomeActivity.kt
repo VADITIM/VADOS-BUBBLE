@@ -37,7 +37,7 @@ class HomeActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this) { }
         catalog = AppCatalog(applicationContext).also { it.start() }
         widgets = HomeWidgets(this)
-        assistant = Assistant(lifecycleScope)
+        assistant = Assistant(applicationContext, lifecycleScope)
         setContent {
             val scope = rememberCoroutineScope()
             val home = remember {

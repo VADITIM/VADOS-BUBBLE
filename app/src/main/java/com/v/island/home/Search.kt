@@ -129,7 +129,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
         answer = next
         if (assistant.status != AssistantStatus.Ready) {
             next.isStreaming = false
-            next.error = "Gemini Nano is not ready on this phone yet."
+            next.error = "${Gemma.NAME} is not ready yet."
             return
         }
         job = scope.launch {
@@ -153,12 +153,12 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
         if (!isOpen) return@LaunchedEffect
         focus.requestFocus()
         keyboard?.show()
-        if (assistant.status !is AssistantStatus.Ready && assistant.status !is AssistantStatus.Downloading) assistant.prepare()
     }
-    LaunchedEffect(assistant.status) { assistant.warm() }
-    DisposableEffect(Unit) {
+    DisposableEffect(isOpen) {
+        if (isOpen) assistant.open()
         onDispose {
             job?.cancel()
+            assistant.close()
             keyboard?.hide()
         }
     }
@@ -167,7 +167,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
             job?.cancel()
             answer = null
         }
-        if (Calculator.evaluate(query) == null && looksLikeQuestion(query)) {
+        if (assistant.status == AssistantStatus.Ready && Calculator.evaluate(query) == null && looksLikeQuestion(query)) {
             delay(AUTO_ASK)
             ask(query)
         }
@@ -269,7 +269,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                     }
                 }
             }
-            if (query.isNotBlank()) {
+            if (query.isNotBlank() && assistant.status != AssistantStatus.Off) {
                 item(key = "answer") { AnswerCard(answer, assistant, accent, onAsk = { ask(query) }, onAction = { perform(context, state, view, it); close() }) }
             }
             if (files.isNotEmpty()) {
@@ -305,7 +305,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
 @Composable
 private fun AnswerCard(answer: Answer?, assistant: Assistant, accent: Color, onAsk: () -> Unit, onAction: (AssistantAction) -> Unit) {
     Column(Modifier.fillMaxWidth().glass(SquircleShape(22.dp)).padding(18.dp)) {
-        BasicText("VADOS · on device", style = type(0.62f, accent, Faces.mono))
+        BasicText("VADOS · ${Gemma.NAME}", style = type(0.62f, accent, Faces.mono))
         val status = assistant.status
         when {
             answer != null -> {
@@ -324,8 +324,8 @@ private fun AnswerCard(answer: Answer?, assistant: Assistant, accent: Color, onA
             status is AssistantStatus.Ready -> {
                 BasicText("Ask", Modifier.padding(top = 10.dp).pressable(onClick = onAsk), style = type(0.85f, Palette.textBright, Faces.mono))
             }
-            status is AssistantStatus.Downloadable -> {
-                BasicText("Gemini Nano is not on the phone yet.", Modifier.padding(top = 10.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
+            status is AssistantStatus.Missing -> {
+                BasicText("${Gemma.NAME} is not on the phone yet: ${Gemma.SIZE}, over Wi-Fi.", Modifier.padding(top = 10.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
                 BasicText(
                     "Download",
                     Modifier
@@ -337,14 +337,11 @@ private fun AnswerCard(answer: Answer?, assistant: Assistant, accent: Color, onA
                 )
             }
             status is AssistantStatus.Downloading -> {
-                val megabytes = status.bytes / 1_048_576
-                BasicText("Downloading Gemini Nano… $megabytes MB", Modifier.padding(top = 10.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
+                val share = if (status.total > 0) " · ${status.bytes * 100 / status.total}%" else ""
+                BasicText("Downloading ${Gemma.NAME}… ${status.bytes / 1_048_576} MB$share", Modifier.padding(top = 10.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
             }
-            status is AssistantStatus.Checking -> {
-                BasicText("Waking Gemini Nano…", Modifier.padding(top = 10.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
-            }
-            status is AssistantStatus.Unavailable -> {
-                BasicText("Gemini Nano is not available: AICore has no model for this phone.", Modifier.padding(top = 10.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
+            status is AssistantStatus.Loading -> {
+                BasicText("Loading ${Gemma.NAME}…", Modifier.padding(top = 10.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
             }
             status is AssistantStatus.Failed -> {
                 BasicText(status.reason, Modifier.padding(top = 10.dp), style = type(0.75f, Palette.danger, Faces.mono))

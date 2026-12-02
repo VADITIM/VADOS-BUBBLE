@@ -1,27 +1,37 @@
 package com.v.island.home
 
+import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.google.mlkit.genai.common.DownloadStatus
-import com.google.mlkit.genai.common.FeatureStatus
-import com.google.mlkit.genai.prompt.Generation
-import com.google.mlkit.genai.prompt.GenerativeModel
-import com.google.mlkit.genai.prompt.TextPart
-import com.google.mlkit.genai.prompt.generateContentRequest
+import com.google.ai.edge.litertlm.Backend
+import com.google.ai.edge.litertlm.Content
+import com.google.ai.edge.litertlm.Contents
+import com.google.ai.edge.litertlm.ConversationConfig
+import com.google.ai.edge.litertlm.Engine
+import com.google.ai.edge.litertlm.EngineConfig
+import com.google.ai.edge.litertlm.ExperimentalApi
+import com.google.ai.edge.litertlm.ExperimentalFlags
+import com.google.ai.edge.litertlm.SamplerConfig
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 sealed interface AssistantStatus {
-    data object Checking : AssistantStatus
-    data object Unavailable : AssistantStatus
-    data object Downloadable : AssistantStatus
-    data class Downloading(val bytes: Long) : AssistantStatus
+    data object Off : AssistantStatus
+    data object Missing : AssistantStatus
+    data class Downloading(val bytes: Long, val total: Long) : AssistantStatus
+    data object Loading : AssistantStatus
     data object Ready : AssistantStatus
     data class Failed(val reason: String) : AssistantStatus
 }
@@ -73,68 +83,94 @@ sealed interface AssistantAction {
     }
 }
 
-/* Gemini Nano through AICore: on the phone, never off it. AICore refuses a caller that is not the top foreground app, so it is asked only from the launcher's own window while search is open. */
-class Assistant(private val scope: CoroutineScope) {
-    private var model: GenerativeModel? = null
+@OptIn(ExperimentalApi::class)
+class Assistant(private val context: Context, private val scope: CoroutineScope) {
+    private var engine: Engine? = null
+    private var loading: Job? = null
+    private var polling: Job? = null
+    private var isOpen = false
 
-    var status by mutableStateOf<AssistantStatus>(AssistantStatus.Checking)
+    var status by mutableStateOf<AssistantStatus>(AssistantStatus.Off)
         private set
-    private var isWarm = false
 
-    fun prepare() {
-        scope.launch {
-            status = runCatching {
-                val client = model ?: Generation.getClient().also { model = it }
-                when (client.checkStatus()) {
-                    FeatureStatus.AVAILABLE -> AssistantStatus.Ready
-                    FeatureStatus.DOWNLOADABLE -> AssistantStatus.Downloadable
-                    FeatureStatus.DOWNLOADING -> AssistantStatus.Downloading(0)
-                    else -> AssistantStatus.Unavailable
-                }
-            }.getOrElse { AssistantStatus.Failed(it.message ?: it.javaClass.simpleName) }
-            if (status is AssistantStatus.Downloading) download()
+    fun open() {
+        isOpen = true
+        if (!Gemma.isEnabled(context)) {
+            status = AssistantStatus.Off
+            return
+        }
+        when {
+            Gemma.isDownloading(context) -> poll()
+            !Gemma.isDownloaded(context) -> status = AssistantStatus.Missing
+            engine != null -> status = AssistantStatus.Ready
+            else -> load()
         }
     }
 
     fun download() {
-        val client = model ?: return
-        scope.launch {
-            runCatching {
-                client.download().collect { progress ->
-                    status = when (progress) {
-                        is DownloadStatus.DownloadStarted -> AssistantStatus.Downloading(0)
-                        is DownloadStatus.DownloadProgress -> AssistantStatus.Downloading(progress.totalBytesDownloaded)
-                        is DownloadStatus.DownloadFailed -> AssistantStatus.Failed(progress.e.message ?: "Download failed")
-                        else -> AssistantStatus.Ready
-                    }
-                }
-            }.onFailure { status = AssistantStatus.Failed(it.message ?: it.javaClass.simpleName) }
+        Gemma.download(context)
+        poll()
+    }
+
+    private fun poll() {
+        if (polling?.isActive == true) return
+        polling = scope.launch {
+            while (true) {
+                val progress = Gemma.progress(context) ?: break
+                status = AssistantStatus.Downloading(progress.bytes, progress.total)
+                delay(POLL)
+            }
+            if (!isOpen) return@launch
+            if (Gemma.isDownloaded(context)) load() else status = AssistantStatus.Missing
         }
     }
 
-    fun warm() {
-        val client = model ?: return
-        if (isWarm || status != AssistantStatus.Ready) return
-        isWarm = true
-        scope.launch { runCatching { client.warmup() } }
+    private fun load() {
+        if (loading?.isActive == true) return
+        status = AssistantStatus.Loading
+        loading = scope.launch {
+            ExperimentalFlags.enableSpeculativeDecoding = true
+            // Initialising blocks in native code and cannot be interrupted, so it is never cancelled; an engine that finishes loading after search closed is closed at once instead of being leaked.
+            val result = withContext(NonCancellable + Dispatchers.IO) {
+                runCatching {
+                    Engine(EngineConfig(modelPath = Gemma.file(context).path, backend = Backend.GPU(), cacheDir = context.cacheDir.path)).apply { initialize() }
+                }
+            }
+            result
+                .onSuccess { loaded ->
+                    if (isOpen) {
+                        engine = loaded
+                        status = AssistantStatus.Ready
+                    } else withContext(Dispatchers.IO) { loaded.close() }
+                }
+                .onFailure { status = AssistantStatus.Failed(it.message ?: it.javaClass.simpleName) }
+        }
     }
 
     fun ask(query: String): Flow<String> {
-        val client = model ?: throw IllegalStateException("Gemini Nano is not ready")
-        val request = generateContentRequest(TextPart(prompt(query))) {
-            temperature = TEMPERATURE
-            topK = TOP_K
-            maxOutputTokens = MAXIMUM_TOKENS
-        }
-        return client.generateContentStream(request).map { chunk -> chunk.candidates.firstOrNull()?.text.orEmpty() }
+        val ready = engine ?: throw IllegalStateException("${Gemma.NAME} is not loaded")
+        val config = ConversationConfig(
+            systemInstruction = Contents.of(instruction()),
+            samplerConfig = SamplerConfig(topK = TOP_K, topP = TOP_P, temperature = TEMPERATURE),
+        )
+        return flow {
+            ready.createConversation(config).use { conversation ->
+                conversation.sendMessageAsync(query).collect { message ->
+                    emit(message.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text })
+                }
+            }
+        }.flowOn(Dispatchers.IO)
     }
 
     fun close() {
-        model?.close()
-        model = null
+        isOpen = false
+        polling?.cancel()
+        val closing = engine ?: return
+        engine = null
+        scope.launch(Dispatchers.IO) { closing.close() }
     }
 
-    private fun prompt(query: String): String {
+    private fun instruction(): String {
         val now = SimpleDateFormat("EEEE d MMMM yyyy, HH:mm", Locale.getDefault()).format(Date())
         return """
             You are VADOS, the assistant inside the search of a phone's home screen. It is $now.
@@ -146,13 +182,13 @@ class Assistant(private val scope: CoroutineScope) {
             ACTION call <phone number>
             ACTION web <search terms>
             ACTION map <place>
-            Request: $query
         """.trimIndent()
     }
 
     private companion object {
-        const val TEMPERATURE = 0.3f
-        const val TOP_K = 10
-        const val MAXIMUM_TOKENS = 320
+        const val TEMPERATURE = 0.3
+        const val TOP_P = 0.95
+        const val TOP_K = 40
+        const val POLL = 1_000L
     }
 }
