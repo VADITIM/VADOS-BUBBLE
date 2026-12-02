@@ -2,9 +2,9 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
-## 0.10: llama.cpp (0.10.0)
+## 0.10: llama.cpp (0.10.0 – 0.10.1)
 
-- **On-device AI on llama.cpp:** the user's Gemma 4 E4B Uncensored GGUF in place of LiteRT-LM, a 1-minute chat, a pull down that always opens search, a chat that folds away with the close, and an unlock snap-back without a jump.
+- **On-device AI on llama.cpp:** the user's Gemma 4 E4B Uncensored GGUF in place of LiteRT-LM, a 1-minute chat, a pull down that always opens search, a chat that folds away with the close, and an unlock snap-back without a jump; the original LiteRT Gemma kept beside it, swapped by a ⇄ pill in the chat's header (0.10.1).
 
 ## 0.9: VADOS Home (0.9.0 – 0.9.24)
 

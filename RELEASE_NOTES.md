@@ -1,4 +1,8 @@
-# 0.10.0
+# 0.10.1
+
+- **Switch models in the chat:** the chat's header now has a ⇄ button with the model's name. Tap it to swap between Gemma 4 E4B Uncensored (llama.cpp) and the original Gemma 4 E4B (LiteRT, on the GPU). Switching starts a new chat.
+
+## 0.10.0
 
 - **New AI model:** search's AI now runs the Gemma 4 E4B Uncensored model you downloaded (the `.gguf` in Downloads), through llama.cpp on the phone.
 - **Chat:** kept for 1 minute after search closes instead of 3.

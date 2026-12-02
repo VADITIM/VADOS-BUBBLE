@@ -5,6 +5,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.google.ai.edge.litertlm.Backend
+import com.google.ai.edge.litertlm.Content
+import com.google.ai.edge.litertlm.Contents
+import com.google.ai.edge.litertlm.Conversation
+import com.google.ai.edge.litertlm.ConversationConfig
+import com.google.ai.edge.litertlm.Engine
+import com.google.ai.edge.litertlm.EngineConfig
+import com.google.ai.edge.litertlm.ExperimentalApi
+import com.google.ai.edge.litertlm.ExperimentalFlags
+import com.google.ai.edge.litertlm.SamplerConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -107,8 +117,11 @@ sealed interface AssistantAction {
     }
 }
 
+@OptIn(ExperimentalApi::class)
 class Assistant(private val context: Context, private val scope: CoroutineScope) {
-    private var isLoaded = false
+    private var loaded: GemmaModel? = null
+    private var engine: Engine? = null
+    @Volatile private var conversation: Conversation? = null
     private val native = Mutex()
     private var loading: Job? = null
     private var polling: Job? = null
@@ -119,6 +132,9 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
     val chat = mutableStateListOf<Answer>()
     var isChatting by mutableStateOf(false)
 
+    var model by mutableStateOf(Gemma.model(context))
+        private set
+
     var status by mutableStateOf<AssistantStatus>(AssistantStatus.Off)
         private set
 
@@ -126,6 +142,10 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
     fun open() {
         isOpen = true
         sleeping?.cancel()
+        refresh()
+    }
+
+    private fun refresh() {
         if (!Gemma.isEnabled(context)) {
             status = AssistantStatus.Off
             return
@@ -133,10 +153,20 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
         when {
             Gemma.isDownloading(context) -> poll()
             !Gemma.isDownloaded(context) -> status = AssistantStatus.Missing
-            isLoaded -> status = AssistantStatus.Ready
+            loaded == model -> status = AssistantStatus.Ready
             loading?.isActive == true -> status = AssistantStatus.Loading
             else -> status = AssistantStatus.Asleep
         }
+    }
+
+    /* The two models remember nothing of each other, so a switch starts a new chat and frees the one that was loaded; the other loads on the next question. */
+    fun switchModel() {
+        model = model.other
+        Gemma.choose(context, model)
+        chat.clear()
+        unload()
+        polling?.cancel()
+        refresh()
     }
 
     fun download() {
@@ -160,34 +190,56 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
     private fun load(): Job {
         loading?.takeIf { it.isActive }?.let { return it }
         status = AssistantStatus.Loading
+        val wanted = model
         return scope.launch {
-            // Loading blocks in native code and cannot be interrupted, so it is never cancelled; a model that finishes loading after search closed is unloaded at once instead of being leaked.
-            val isDone = withContext(NonCancellable + Dispatchers.IO) {
-                native.withLock { Gemma.load(Gemma.file.path, TEMPERATURE, TOP_P, TOP_K) }
-            }
-            when {
-                !isDone -> status = AssistantStatus.Failed("${Gemma.NAME} could not be loaded")
-                isOpen -> {
-                    isLoaded = true
-                    hasConversation = false
-                    status = AssistantStatus.Ready
+            ExperimentalFlags.enableSpeculativeDecoding = true
+            // Loading blocks in native code and cannot be interrupted, so it is never cancelled; a model that finishes loading after search closed, or after a switch to the other one, is unloaded at once instead of being leaked.
+            val result = withContext(NonCancellable + Dispatchers.IO) {
+                native.withLock {
+                    runCatching {
+                        when (wanted) {
+                            GemmaModel.Uncensored -> check(Gemma.load(wanted.file(context).path, TEMPERATURE.toFloat(), TOP_P.toFloat(), TOP_K)) { "${wanted.title} could not be loaded" }
+                            GemmaModel.Standard -> engine = Engine(EngineConfig(modelPath = wanted.file(context).path, backend = Backend.GPU(), cacheDir = context.cacheDir.path)).apply { initialize() }
+                        }
+                    }
                 }
-                else -> withContext(NonCancellable + Dispatchers.IO) { native.withLock { Gemma.unload() } }
             }
+            result
+                .onSuccess {
+                    loaded = wanted
+                    hasConversation = false
+                    if (isOpen && wanted == model) status = AssistantStatus.Ready else unload()
+                }
+                .onFailure { status = AssistantStatus.Failed(it.message ?: it.javaClass.simpleName) }
         }.also { loading = it }
     }
 
     /* Every question opened a conversation of its own, so Gemma forgot the last answer at once; one conversation is held for the chat until a new one is started or the chat expires with the model. */
     fun ask(query: String): Flow<String> = flow {
-        if (!isLoaded) withContext(Dispatchers.Main) { load().join() }
-        if (!isLoaded) throw IllegalStateException((status as? AssistantStatus.Failed)?.reason ?: "${Gemma.NAME} did not load")
+        if (loaded != model) withContext(Dispatchers.Main) { load().join() }
+        val ready = loaded ?: throw IllegalStateException((status as? AssistantStatus.Failed)?.reason ?: "${model.title} did not load")
         native.withLock {
-            if (!hasConversation) Gemma.forget(instruction())
-            hasConversation = true
-            if (!Gemma.ask(query)) throw IllegalStateException("${Gemma.NAME} could not read the question")
-            while (true) {
-                val piece = Gemma.next() ?: break
-                if (piece.isNotEmpty()) emit(piece)
+            when (ready) {
+                GemmaModel.Uncensored -> {
+                    if (!hasConversation) Gemma.forget(instruction())
+                    hasConversation = true
+                    if (!Gemma.ask(query)) throw IllegalStateException("${ready.title} could not read the question")
+                    while (true) {
+                        val piece = Gemma.next() ?: break
+                        if (piece.isNotEmpty()) emit(piece)
+                    }
+                }
+                GemmaModel.Standard -> {
+                    val config = ConversationConfig(
+                        systemInstruction = Contents.of(instruction()),
+                        samplerConfig = SamplerConfig(topK = TOP_K, topP = TOP_P, temperature = TEMPERATURE),
+                    )
+                    val litert = engine ?: throw IllegalStateException("${ready.title} did not load")
+                    val talk = conversation ?: litert.createConversation(config).also { conversation = it }
+                    talk.sendMessageAsync(query).collect { message ->
+                        emit(message.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text })
+                    }
+                }
             }
         }
     }.flowOn(Dispatchers.IO)
@@ -200,13 +252,16 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
     fun newChat() {
         chat.clear()
         hasConversation = false
+        val closing = conversation ?: return
+        conversation = null
+        scope.launch(NonCancellable + Dispatchers.IO) { native.withLock { runCatching { closing.close() } } }
     }
 
     fun close() {
         isOpen = false
         polling?.cancel()
         sleeping?.cancel()
-        if (!isLoaded && chat.isEmpty() && !isChatting) return
+        if (loaded == null && chat.isEmpty() && !isChatting) return
         sleeping = scope.launch {
             delay(KEEP)
             release()
@@ -219,11 +274,29 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
         sleeping?.cancel()
         chat.clear()
         isChatting = false
+        unload()
+    }
+
+    private fun unload() {
         hasConversation = false
-        if (!isLoaded) return
-        isLoaded = false
+        val closing = loaded ?: return
+        loaded = null
+        val talk = conversation
+        val litert = engine
+        conversation = null
+        engine = null
         if (status == AssistantStatus.Ready) status = AssistantStatus.Asleep
-        scope.launch(NonCancellable + Dispatchers.IO) { native.withLock { Gemma.unload() } }
+        scope.launch(NonCancellable + Dispatchers.IO) {
+            native.withLock {
+                when (closing) {
+                    GemmaModel.Uncensored -> Gemma.unload()
+                    GemmaModel.Standard -> {
+                        runCatching { talk?.close() }
+                        litert?.close()
+                    }
+                }
+            }
+        }
     }
 
     private fun instruction(): String {
@@ -245,8 +318,8 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
     }
 
     private companion object {
-        const val TEMPERATURE = 0.3f
-        const val TOP_P = 0.95f
+        const val TEMPERATURE = 0.3
+        const val TOP_P = 0.95
         const val TOP_K = 40
         const val POLL = 1_000L
         const val KEEP = 60_000L

@@ -110,9 +110,10 @@ class MainActivity : Activity() {
 
 
     private fun offerGemma() {
+        val model = Gemma.model(this)
         android.app.AlertDialog.Builder(this)
-            .setTitle("Download ${Gemma.NAME}?")
-            .setMessage("AI services run ${Gemma.NAME} on the phone itself, only inside the home screen's search. The model is ${Gemma.SIZE} and downloads over Wi-Fi.")
+            .setTitle("Download ${model.title}?")
+            .setMessage("AI services run ${model.title} on the phone itself, only inside the home screen's search. The model is ${model.size} and downloads over Wi-Fi.")
             .setPositiveButton("Download") { _, _ -> Gemma.download(this) }
             .setNegativeButton("Later", null)
             .show()

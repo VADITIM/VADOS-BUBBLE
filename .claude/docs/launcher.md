@@ -180,7 +180,10 @@ the right in the accent, Gemma's on the left.
 - **`+` at the top right starts a new chat**: the conversation is dropped and the field stays docked, empty.
   A pull down always opens search, never the chat: closing search turns AI mode off (`isChatLeaving`), and the
   kept chat waits behind the glyph.
-- **The white grip sits on the card's top edge**, over the row with Gemma's name and `+`; dragging that row
+- **The model switch** stands where "VADOS · Gemma" stood: a small pill, `⇄` and the current model's name,
+  that swaps between the two Gemmas (`GemmaModel`, kept in `gemmaModel`). The models remember nothing of each
+  other, so a switch starts a new chat and frees the loaded model; the other loads on the next question.
+- **The white grip sits on the card's top edge**, over the row with the model switch and `+`; dragging that row
   expands the chat by the finger to the full height between the status bar and the field (`expand`), and
   released past `CHAT_SHARE` (35%) it opens or closes. The card's top follows the finger exactly: the travel is
   the full height less the rest height, both from one frame (`chatFrame`, `chatCut`), so the keyboard shrinking
@@ -211,10 +214,13 @@ answer opens them by itself:
 3. **Apps**: suggested by launch count while the query is empty; otherwise prefix, word start, substring,
    then subsequence, ties broken by launch count.
 4. **VADOS · Gemma 4 E4B**: shown only while AI services are on (Settings → AI, `aiServices`, off by
-   default). Gemma 4 E4B Uncensored (`HauhauCS/Gemma-4-E4B-Uncensored-HauhauCS-Aggressive`,
-   `…-Q4_K_M.gguf`, 5.3 GB, in the phone's `Download/` folder) runs through llama.cpp (tag `b12931`,
-   fetched by CMake and built into `libvados_llama.so`, `app/src/main/cpp/`) on the CPU, 4096 tokens of
-   context, the GGUF's own Jinja chat template with thinking off, streamed into the card with the typewriter caret. Asked on the keyboard's search
+   default). Two models, switched from the chat's header (`GemmaModel`):
+   **Gemma 4 E4B Uncensored** (`HauhauCS/Gemma-4-E4B-Uncensored-HauhauCS-Aggressive`, `…-Q4_K_M.gguf`,
+   5.3 GB, in the phone's `Download/` folder) through llama.cpp (tag `b12931`, fetched by CMake and built
+   into `libvados_llama.so`, `app/src/main/cpp/`) on the CPU, 4096 tokens of context, the GGUF's own Jinja
+   chat template with thinking off; and **Gemma 4 E4B** (`litert-community/gemma-4-E4B-it-litert-lm`,
+   `gemma-4-E4B-it.litertlm`, 3.7 GB, in the app's external files dir) through LiteRT-LM
+   (`litertlm-android`) on the GPU with speculative decoding. Either is streamed into the card with the typewriter caret. Asked on the keyboard's search
    key, a tap on Ask, or by itself 900 ms after typing stops when the query reads as a question (ends in
    `?`, opens with a question or command word and has three words, or has five) and the model is loaded.
    The system instruction asks for at most three short sentences and, for a request to do something, one
@@ -236,7 +242,7 @@ between two tokens; each question re-renders the whole chat and only decodes pas
 already holds. The card shows the state: not on the phone (with a Download
 pill), downloading with a percentage, loading, or the failure.
 
-**The download is the system's** (`Gemma.kt`): `DownloadManager` into the public `Download/` folder, Wi-Fi
+**The download is the system's** (`Gemma.kt`): `DownloadManager` for the chosen model, into the public `Download/` folder or the app's files dir, Wi-Fi
 only, with its own notification, its id kept in `gemmaDownload` so it is picked up again after the app
 restarts. Turning AI services on in Settings for the first time offers it in a dialog
 (`MainActivity.offerGemma`); "Later" leaves the setting on and the search card offers the download

@@ -245,7 +245,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
         showMore(false)
         if (assistant.status !is AssistantStatus.Ready && assistant.status !is AssistantStatus.Asleep && assistant.status !is AssistantStatus.Loading) {
             next.isStreaming = false
-            next.error = "${Gemma.NAME} is not ready yet."
+            next.error = "${assistant.model.title} is not ready yet."
             return
         }
         job = scope.launch {
@@ -531,7 +531,20 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                         ) {
                             Box(Modifier.align(Alignment.TopCenter).size(36.dp, 3.dp).clip(CircleShape).background(Color.White))
                             Row(Modifier.fillMaxSize().padding(start = 18.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            BasicText("VADOS · ${Gemma.NAME}", Modifier.weight(1f), style = type(0.62f, accent, Faces.mono))
+                            Box(Modifier.weight(1f)) {
+                                BasicText(
+                                    "⇄ ${assistant.model.title}",
+                                    Modifier
+                                        .clip(CircleShape)
+                                        .pressable(pressedScale = 0.9f, haptic = Haptic.Toggle) {
+                                            job?.cancel()
+                                            assistant.switchModel()
+                                        }
+                                        .background(Palette.sunken)
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                    style = type(0.62f, accent, Faces.mono),
+                                )
+                            }
                             BasicText(
                                 "+",
                                 Modifier
@@ -789,14 +802,14 @@ private fun MicGlyph(color: Color, modifier: Modifier) {
 @Composable
 private fun AnswerCard(assistant: Assistant, accent: Color, onAsk: () -> Unit) {
     Column(Modifier.fillMaxWidth().glass(SquircleShape(22.dp)).padding(18.dp)) {
-        BasicText("VADOS · ${Gemma.NAME}", style = type(0.62f, accent, Faces.mono))
+        BasicText("VADOS · ${assistant.model.title}", style = type(0.62f, accent, Faces.mono))
         val status = assistant.status
         when (status) {
             is AssistantStatus.Ready, is AssistantStatus.Asleep -> {
                 BasicText("Ask", Modifier.padding(top = 10.dp).pressable(onClick = onAsk), style = type(0.85f, Palette.textBright, Faces.mono))
             }
             is AssistantStatus.Missing -> {
-                BasicText("${Gemma.NAME} is not on the phone yet: ${Gemma.SIZE}, over Wi-Fi.", Modifier.padding(top = 10.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
+                BasicText("${assistant.model.title} is not on the phone yet: ${assistant.model.size}, over Wi-Fi.", Modifier.padding(top = 10.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
                 BasicText(
                     "Download",
                     Modifier
@@ -809,10 +822,10 @@ private fun AnswerCard(assistant: Assistant, accent: Color, onAsk: () -> Unit) {
             }
             is AssistantStatus.Downloading -> {
                 val share = if (status.total > 0) " · ${status.bytes * 100 / status.total}%" else ""
-                BasicText("Downloading ${Gemma.NAME}… ${status.bytes / 1_048_576} MB$share", Modifier.padding(top = 10.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
+                BasicText("Downloading ${assistant.model.title}… ${status.bytes / 1_048_576} MB$share", Modifier.padding(top = 10.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
             }
             is AssistantStatus.Loading -> {
-                BasicText("Loading ${Gemma.NAME}…", Modifier.padding(top = 10.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
+                BasicText("Loading ${assistant.model.title}…", Modifier.padding(top = 10.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
             }
             is AssistantStatus.Failed -> {
                 BasicText(status.reason, Modifier.padding(top = 10.dp), style = type(0.75f, Palette.danger, Faces.mono))
@@ -879,7 +892,7 @@ private fun ChatLines(assistant: Assistant, accent: Color, onAction: (AssistantA
                 )
             }
             if (assistant.status is AssistantStatus.Loading && answer.text.isEmpty() && answer.error == null) {
-                BasicText("Loading ${Gemma.NAME}…", Modifier.padding(top = 10.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
+                BasicText("Loading ${assistant.model.title}…", Modifier.padding(top = 10.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
             }
             answer.error?.let { BasicText(it, Modifier.padding(top = 10.dp), style = type(0.75f, Palette.danger, Faces.mono)) }
         }

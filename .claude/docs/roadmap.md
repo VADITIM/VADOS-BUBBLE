@@ -758,12 +758,13 @@ app by hand on the phone before walking any of these.
       `HomeActivity.kt`. Contracts: window (`AppWidgetHost` listening only while started). Opus.
 - [ ] **H4. Search with on-device AI.** Built in 0.9.0 on Gemini Nano, moved to Gemma 4 E4B on LiteRT-LM
       (GPU) in 0.9.4, to the user's Gemma 4 E4B Uncensored GGUF on llama.cpp (CPU, `app/src/main/cpp/`) in
-      0.10.0, unverified; the chat is kept 1 minute after search closes. Pull down anywhere on home: field, local calculator, timer and alarm
+      0.10.0, unverified; the chat is kept 1 minute after search closes. 0.10.1: both models kept, a `⇄` pill
+      in the chat header switches between them. Pull down anywhere on home: field, local calculator, timer and alarm
       pills, apps, Gemma answers streamed with an action pill, MediaStore files, web search. AI services
       is a setting (Settings → AI, off by default); turning it on the first time offers the 3.7 GB
       download. **First check: the download finishes and the card reaches Ready, then the first answer's
       speed.** `home/Search.kt`, `home/Assistant.kt`, `home/Gemma.kt`, `home/Calculator.kt`,
-      `MainActivity.kt`, `app/build.gradle.kts` (NDK, CMake). Contracts: none shared with the
+      `MainActivity.kt`, `app/build.gradle.kts` (NDK, CMake, `litertlm-android`). Contracts: none shared with the
       bubble; the timer pill feeds the bubble's timer mod. Opus.
 - [ ] **H5. Widget resizing.** Not built. A held widget released in place shows a frame with handles;
       dragging a handle snaps to cells, `updateAppWidgetSize` on release. Sonnet.

@@ -228,6 +228,9 @@ object Preferences {
     // Outside `defaults` too: the DownloadManager id of the Gemma model while it downloads, a Long.
     const val GEMMA_DOWNLOAD = "gemmaDownload"
 
+    // Outside `defaults` too: which Gemma the search's chat runs, a GemmaModel ordinal switched from the chat itself.
+    const val GEMMA_MODEL = "gemmaModel"
+
     // Outside `defaults` too: Quick Share's own visibility (contacts or everyone) held while the Dashboard has it switched off.
     const val QUICK_SHARE_BEFORE_OFF = "quickShareBeforeOff"
 
