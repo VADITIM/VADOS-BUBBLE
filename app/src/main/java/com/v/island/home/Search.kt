@@ -38,10 +38,12 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.ScrollState
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.State
 import androidx.compose.foundation.layout.Box
@@ -141,6 +143,9 @@ private const val FIELD_TO = 0.9f
 private const val MORE_SHARE = 0.35f
 private val DOCK_GAP = 16.dp
 private val ANSWER_HEIGHT = 320.dp
+private val CHAT_GRIP = 22.dp
+private val CHAT_HEADER = 30.dp
+private const val CHAT_SHARE = 0.35f
 private val MORE_TRAVEL = 360.dp
 private val PLACEHOLDERS = listOf("Search", "Launch", "Ask")
 
@@ -197,9 +202,10 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
     val clipboard = LocalClipboardManager.current
     val accent = remember { Appearance.read(Preferences.of(context)).accent }
     var query by remember { mutableStateOf("") }
-    var answer by remember { mutableStateOf<Answer?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
     val more = remember { Animatable(0f) }
+    val expand = remember { Animatable(0f) }
+    val travel = remember { floatArrayOf(1f) }
     val isOpen by remember { derivedStateOf { state.search.value > 0.9f } }
     val isMoreShown by remember { derivedStateOf { more.value > 0.02f } }
     val listen = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -220,7 +226,8 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
         if (text.isBlank()) return
         job?.cancel()
         val next = Answer(text.trim())
-        answer = next
+        assistant.startChat(next)
+        query = ""
         showMore(false)
         if (assistant.status !is AssistantStatus.Ready && assistant.status !is AssistantStatus.Asleep && assistant.status !is AssistantStatus.Loading) {
             next.isStreaming = false
@@ -257,11 +264,8 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
             keyboard?.hide()
         }
     }
-    LaunchedEffect(query) {
-        if (answer?.query != query.trim()) {
-            job?.cancel()
-            answer = null
-        }
+    LaunchedEffect(assistant.isChatting) {
+        if (!assistant.isChatting) expand.snapTo(0f)
     }
 
     val calculation = remember(query) { Calculator.evaluate(query) }
@@ -287,11 +291,11 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
     var leaving by remember { mutableStateOf(emptyList<Found>()) }
     if (found.isNotEmpty()) leaving = found
     val shownFound = found.ifEmpty { leaving }
-    var lastAnswer by remember { mutableStateOf<Answer?>(null) }
-    answer?.let { lastAnswer = it }
-    val dock = animateFloatAsState(if (answer != null) 1f else 0f, spring(HomeState.DAMPING, HomeState.STIFFNESS), label = "searchDock")
+    val isChatting = assistant.isChatting
+    val dock = animateFloatAsState(if (isChatting) 1f else 0f, spring(HomeState.DAMPING, HomeState.STIFFNESS), label = "searchDock")
     val ime = WindowInsets.ime
     val bars = WindowInsets.navigationBars
+    val top = WindowInsets.statusBars
 
     fun openFound(item: Found, bounds: Rect?) {
         when (item) {
@@ -318,6 +322,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
     fun submit() {
         val first = found.firstOrNull()
         when {
+            isChatting -> ask(query)
             query.trimEnd().endsWith("?") && assistant.status != AssistantStatus.Off -> ask(query)
             first != null -> openFound(first, null)
             query.isBlank() -> Unit
@@ -407,7 +412,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                             ActionPill(AssistantAction.Web(query.trim()), Palette.textMuted) { perform(context, state, view, AssistantAction.Web(query.trim())); close() }
                         }
                     }
-                    if (query.isNotBlank() && answer == null && assistant.status != AssistantStatus.Off) {
+                    if (query.isNotBlank() && !isChatting && assistant.status != AssistantStatus.Off) {
                         item(key = "answer") { AnswerCard(assistant, accent, onAsk = { ask(query) }) }
                     }
                 }
@@ -456,11 +461,48 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                     .pointerInput(Unit) { detectTapGestures { } },
             ) {
                 AnimatedVisibility(
-                    answer != null,
+                    isChatting,
                     enter = fadeIn(tween(Durations.CONTENT_DROP)) + expandVertically(spring(HomeState.DAMPING, HomeState.STIFFNESS), expandFrom = Alignment.Bottom),
                     exit = fadeOut(tween(Durations.POP_OUT)) + shrinkVertically(spring(HomeState.DAMPING, HomeState.STIFFNESS), shrinkTowards = Alignment.Bottom),
                 ) {
-                    (answer ?: lastAnswer)?.let { shown -> AnswerBody(shown, assistant, accent) { perform(context, state, view, it); close() } }
+                    Column(Modifier.fillMaxWidth()) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(CHAT_GRIP)
+                                .pointerInput(Unit) {
+                                    var from = 0f
+                                    detectVerticalDragGestures(
+                                        onDragStart = { from = expand.value },
+                                        onVerticalDrag = { change, amount ->
+                                            change.consume()
+                                            scope.launch { expand.snapTo((expand.value - amount / travel[0]).coerceIn(0f, 1f)) }
+                                        },
+                                        onDragEnd = {
+                                            val isExpanded = if (from < 0.5f) expand.value > CHAT_SHARE else expand.value > 1f - CHAT_SHARE
+                                            scope.launch { expand.animateTo(if (isExpanded) 1f else 0f, spring(HomeState.DAMPING, HomeState.STIFFNESS)) }
+                                        },
+                                    )
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(Modifier.size(36.dp, 4.dp).clip(CircleShape).background(Color.White))
+                        }
+                        Row(Modifier.fillMaxWidth().height(CHAT_HEADER).padding(start = 18.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            BasicText("VADOS · ${Gemma.NAME}", Modifier.weight(1f), style = type(0.62f, accent, Faces.mono))
+                            BasicText(
+                                "+",
+                                Modifier
+                                    .pressable(haptic = Haptic.Toggle) {
+                                        job?.cancel()
+                                        assistant.newChat()
+                                    }
+                                    .padding(horizontal = 12.dp),
+                                style = type(1.2f, Palette.textBright, Faces.mono),
+                            )
+                        }
+                        ChatBody(assistant, accent, expand, travel, ime, bars, top) { perform(context, state, view, it); close() }
+                    }
                 }
                 Row(
                     Modifier
@@ -510,7 +552,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                     )
                 }
                 AnimatedVisibility(
-                    found.isNotEmpty() && answer == null,
+                    found.isNotEmpty() && !isChatting,
                     enter = fadeIn(tween(Durations.CONTENT_DROP)) + expandVertically(spring(HomeState.DAMPING, HomeState.STIFFNESS)),
                     exit = fadeOut(tween(Durations.POP_OUT)) + shrinkVertically(spring(HomeState.DAMPING, HomeState.STIFFNESS)),
                 ) {
@@ -682,31 +724,48 @@ private fun AnswerCard(assistant: Assistant, accent: Color, onAsk: () -> Unit) {
     }
 }
 
-/* The answer opened in the list above the field, so a question asked with Enter landed out of sight under the handle; the field itself grows upwards into the answer and docks above the keyboard, or at the bottom without one. */
+/* The answer opened in the list above the field, so a question asked with Enter landed out of sight under the handle; the field itself grows upwards into the chat and docks above the keyboard, or at the bottom without one. */
 @Composable
-private fun AnswerBody(answer: Answer, assistant: Assistant, accent: Color, onAction: (AssistantAction) -> Unit) {
+private fun ChatBody(assistant: Assistant, accent: Color, expand: Animatable<Float, *>, travel: FloatArray, ime: WindowInsets, bars: WindowInsets, top: WindowInsets, onAction: (AssistantAction) -> Unit) {
+    val scroll = remember { ScrollState(0) }
     Column(
         Modifier
             .fillMaxWidth()
-            .heightIn(max = ANSWER_HEIGHT)
-            .verticalScroll(rememberScrollState())
-            .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 4.dp),
+            .layout { measurable, constraints ->
+                val field = (Island.now.homeMorph(1f).height * density).roundToInt()
+                val full = (constraints.maxHeight - top.getTop(this) - maxOf(ime.getBottom(this), bars.getBottom(this)) - (DOCK_GAP * 2 + CHAT_GRIP + CHAT_HEADER).roundToPx() - field).coerceAtLeast(1)
+                val rest = ANSWER_HEIGHT.roundToPx().coerceAtMost(full)
+                travel[0] = (full - rest).coerceAtLeast(1).toFloat()
+                val share = expand.value
+                val ceiling = (rest + (full - rest) * share).roundToInt()
+                val placeable = measurable.measure(constraints.copy(minHeight = (full * share).roundToInt().coerceAtMost(ceiling), maxHeight = ceiling))
+                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+            }
+            .verticalScroll(scroll, reverseScrolling = true)
+            .padding(start = 18.dp, end = 18.dp, bottom = 4.dp),
     ) {
-        BasicText("VADOS · ${Gemma.NAME}", style = type(0.62f, accent, Faces.mono))
-        answer.action?.let { action -> ActionPill(action, accent, Modifier.padding(top = 12.dp)) { onAction(action) } }
-        if (answer.text.isNotEmpty() || answer.isStreaming) {
-            TypedRun(
-                answer.text,
-                answer.text.length,
-                answer.isStreaming,
-                type(0.85f, Palette.textBody, Faces.mono),
-                Modifier.fillMaxWidth().padding(top = 10.dp),
-            )
+        if (assistant.chat.isEmpty()) {
+            BasicText("New chat", Modifier.padding(vertical = 6.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
         }
-        if (assistant.status is AssistantStatus.Loading && answer.text.isEmpty() && answer.error == null) {
-            BasicText("Loading ${Gemma.NAME}…", Modifier.padding(top = 10.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
+        assistant.chat.forEach { answer ->
+            Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.CenterEnd) {
+                BasicText(answer.query, Modifier.widthIn(max = 260.dp), style = type(0.85f, accent, Faces.mono).copy(textAlign = TextAlign.End))
+            }
+            answer.action?.let { action -> ActionPill(action, accent, Modifier.padding(top = 10.dp)) { onAction(action) } }
+            if (answer.text.isNotEmpty() || answer.isStreaming) {
+                TypedRun(
+                    answer.text,
+                    answer.text.length,
+                    answer.isStreaming,
+                    type(0.85f, Palette.textBody, Faces.mono),
+                    Modifier.fillMaxWidth().padding(top = 10.dp),
+                )
+            }
+            if (assistant.status is AssistantStatus.Loading && answer.text.isEmpty() && answer.error == null) {
+                BasicText("Loading ${Gemma.NAME}…", Modifier.padding(top = 10.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
+            }
+            answer.error?.let { BasicText(it, Modifier.padding(top = 10.dp), style = type(0.75f, Palette.danger, Faces.mono)) }
         }
-        answer.error?.let { BasicText(it, Modifier.padding(top = 10.dp), style = type(0.75f, Palette.danger, Faces.mono)) }
     }
 }
 

@@ -2,11 +2,13 @@ package com.v.island.home
 
 import android.content.Context
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Contents
+import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
@@ -120,6 +122,11 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
     private var polling: Job? = null
     private var sleeping: Job? = null
     private var isOpen = false
+    @Volatile private var conversation: Conversation? = null
+
+    val chat = mutableStateListOf<Answer>()
+    var isChatting by mutableStateOf(false)
+        private set
 
     var status by mutableStateOf<AssistantStatus>(AssistantStatus.Off)
         private set
@@ -181,6 +188,7 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
         }.also { loading = it }
     }
 
+    /* Every question opened a conversation of its own and closed it, so Gemma forgot the last answer at once; one conversation is held for the chat until a new one is started or the chat expires with the model. */
     fun ask(query: String): Flow<String> {
         val config = ConversationConfig(
             systemInstruction = Contents.of(instruction()),
@@ -188,19 +196,35 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
         )
         return flow {
             val ready = engine ?: withContext(Dispatchers.Main) { load().join(); engine } ?: throw IllegalStateException((status as? AssistantStatus.Failed)?.reason ?: "${Gemma.NAME} did not load")
-            ready.createConversation(config).use { conversation ->
-                conversation.sendMessageAsync(query).collect { message ->
-                    emit(message.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text })
-                }
+            val talk = conversation ?: ready.createConversation(config).also { conversation = it }
+            talk.sendMessageAsync(query).collect { message ->
+                emit(message.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text })
             }
         }.flowOn(Dispatchers.IO)
+    }
+
+    fun startChat(answer: Answer) {
+        isChatting = true
+        chat.add(answer)
+    }
+
+    fun newChat() {
+        chat.clear()
+        dropConversation()
+    }
+
+    private fun dropConversation() {
+        val closing = conversation ?: return
+        conversation = null
+        scope.launch(NonCancellable + Dispatchers.IO) { runCatching { closing.close() } }
     }
 
     fun close() {
         isOpen = false
         polling?.cancel()
         sleeping?.cancel()
-        if (engine == null) return
+        if (chat.isEmpty()) isChatting = false
+        if (engine == null && chat.isEmpty()) return
         sleeping = scope.launch {
             delay(KEEP)
             release()
@@ -211,17 +235,24 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
         isOpen = false
         polling?.cancel()
         sleeping?.cancel()
+        chat.clear()
+        isChatting = false
+        val talk = conversation
+        conversation = null
         val closing = engine ?: return
         engine = null
         if (status == AssistantStatus.Ready) status = AssistantStatus.Asleep
-        scope.launch(NonCancellable + Dispatchers.IO) { closing.close() }
+        scope.launch(NonCancellable + Dispatchers.IO) {
+            runCatching { talk?.close() }
+            closing.close()
+        }
     }
 
     private fun instruction(): String {
         val now = SimpleDateFormat("EEEE d MMMM yyyy, HH:mm", Locale.getDefault()).format(Date())
         return """
-            You are VADOS, the assistant inside the search of a phone's home screen. It is $now.
-            Answer in at most three short sentences of plain text, without markdown. For a calculation or a conversion give the result first.
+            You are VADOS, the assistant inside the search of a phone's home screen, in a chat that remembers what was said. It is $now.
+            Answer in at most three short sentences unless asked for more of plain text, without markdown. For a calculation or a conversion give the result first.
             When the request asks the phone to do something, start with exactly one line from this list, then one short sentence:
             ACTION timer <seconds>
             ACTION alarm <HH:MM>

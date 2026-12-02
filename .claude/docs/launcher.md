@@ -145,10 +145,19 @@ action, a calculation, apps, then files. The leftmost carries an accent ring, be
 **The AI runs only on demand**: Enter with nothing found, Enter on a query ending in `?` (whatever was
 found), or Ask on the card. Nothing is asked by itself while typing any more.
 
-**An asked question docks the field**: the field grows upwards into the answer (`AnswerBody`, up to
-`ANSWER_HEIGHT` 320 dp, scrolling past it) and moves down to sit `DOCK_GAP` (16 dp) above the keyboard, or
-above the navigation bar without one (`morphing`, `dock`). Changing the query drops the answer, and the
-field shrinks and rises back to its place.
+**An asked question opens a chat and docks the field**: the field grows upwards into the chat (`ChatBody`,
+up to `ANSWER_HEIGHT` 320 dp, scrolling past it and pinned to its newest line) and moves down to sit
+`DOCK_GAP` (16 dp) above the keyboard, or above the navigation bar without one (`morphing`, `dock`). The
+query empties after each question and Enter asks whatever is typed while chatting; the user's lines stand on
+the right in the accent, Gemma's on the left.
+
+- **One conversation for the chat** (`Assistant.chat`, `isChatting`, the LiteRT-LM `Conversation` held
+  between questions), so Gemma remembers what was said. It lives while search is open and for `KEEP`
+  (3 min) after it closes, released with the engine; reopening search within that time shows the chat again.
+- **`+` at the top right starts a new chat**: the conversation is dropped and the field stays docked, empty.
+  An empty chat ends when search closes.
+- **The white grip at the top centre** expands the chat by the finger to the full height between the status
+  bar and the field (`expand`); released past `CHAT_SHARE` (35%) it opens or closes.
 
 Dragging the handle above the field up (or tapping it) shows the full results above the field, and an
 answer opens them by itself:
