@@ -1,4 +1,10 @@
-# 0.9.12
+# 0.9.13
+
+- **App names circle their icons:** in the system font, starting at nine o'clock.
+- **Pulling down gathers the home screen:** icons and widgets draw towards the centre as they shrink, then pop away with a spin when search opens.
+- **Search placeholder:** Search, Launch and Ask now type over each other in symbols, centred on the field.
+
+## 0.9.12
 
 - **Chat with Gemma:** asking now opens a chat that remembers what was said. Your messages stand on the right in your accent colour. The chat stays while search is open and for three minutes after it closes.
 - **New chat:** the + at the top right of the chat starts over.

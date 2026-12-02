@@ -82,6 +82,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -126,6 +131,14 @@ private const val POP_SPREAD = 0.5f
 private const val POP_SHRINK = 0.45f
 private const val POP_SWELL = 0.12f
 private val TILE_RISE = 56.dp
+private const val GATHER = 0.4f
+private const val GATHER_SHRINK = 0.3f
+private const val SPIN_MOST = 70f
+private const val SPIN_LEAST = 20f
+private val RING_GAP = 3.dp
+private const val RING_START = -90f
+private const val RING_ARC = 320f
+private const val RING_FADE = 40f
 private val FOLDER_CELL = 92.dp
 
 fun Modifier.glass(shape: Shape, fill: Color = Palette.panel): Modifier = clip(shape).background(fill).border(1.dp, Palette.border, shape)
@@ -354,8 +367,11 @@ private fun HomePage(state: HomeState, page: Int) {
             }
         }
         val pageTiles = state.tiles.filter { it.cell.page == page }.sortedWith(compareBy({ it.cell.row }, { it.cell.column }))
+        val pageWidth = constraints.maxWidth.toFloat()
+        val pageHeight = constraints.maxHeight.toFloat()
         pageTiles.forEachIndexed { order, tile ->
             key(tile.id) {
+                val spin = remember { (SPIN_LEAST + kotlin.random.Random.nextFloat() * (SPIN_MOST - SPIN_LEAST)) * if (kotlin.random.Random.nextBoolean()) -1f else 1f }
                 val x by animateDpAsState(cellWidth * tile.cell.column, spring(HomeState.DAMPING, HomeState.STIFFNESS), label = "tileX")
                 val y by animateDpAsState(cellHeight * tile.cell.row, spring(HomeState.DAMPING, HomeState.STIFFNESS), label = "tileY")
                 val placement = Modifier
@@ -368,11 +384,22 @@ private fun HomePage(state: HomeState, page: Int) {
                         val rise = (progress / HomeState.OPEN_SHARE).coerceIn(0f, 1f)
                         val pop = popShare(((progress - HomeState.OPEN_SHARE) / (1f - HomeState.OPEN_SHARE)).coerceIn(0f, 1f), lead, pageTiles.size)
                         val nearness = 1f - lead.toFloat() / pageTiles.size.coerceAtLeast(1)
-                        translationY = (if (isDown) 1f else -1f) * rise * TILE_RISE.toPx() * (0.5f + 0.5f * nearness)
-                        val scale = 1f - POP_SHRINK * pop + POP_SWELL * sin(PI.toFloat() * pop)
-                        scaleX = scale
-                        scaleY = scale
-                        alpha = 1f - pop
+                        if (isDown) {
+                            val centreX = (cellWidth * (tile.cell.column + tile.cell.width / 2f)).toPx()
+                            val centreY = (cellHeight * (tile.cell.row + tile.cell.height / 2f)).toPx()
+                            translationX = (pageWidth / 2f - centreX) * GATHER * rise
+                            translationY = (pageHeight / 2f - centreY) * GATHER * rise
+                            val scale = (1f - GATHER_SHRINK * rise) * ((1f - pop) + POP_SWELL * 2f * sin(PI.toFloat() * pop))
+                            scaleX = scale
+                            scaleY = scale
+                            rotationZ = spin * pop
+                        } else {
+                            translationY = -rise * TILE_RISE.toPx() * (0.5f + 0.5f * nearness)
+                            val scale = 1f - POP_SHRINK * pop + POP_SWELL * sin(PI.toFloat() * pop)
+                            scaleX = scale
+                            scaleY = scale
+                            alpha = 1f - pop
+                        }
                     }
                 when (tile) {
                     is AppTile -> state.catalog.find(tile.key)?.let { AppIcon(state, it, Payload.Placed(tile), placement, hasLabel = true) }
@@ -433,8 +460,37 @@ fun AppIcon(state: HomeState, app: App, payload: Payload, modifier: Modifier, ha
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Image(app.icon, app.label, Modifier.size(ICON))
-        if (hasLabel) IconLabel(app.label, Modifier.fillMaxWidth().padding(top = 6.dp, start = 4.dp, end = 4.dp))
+        Box(contentAlignment = Alignment.Center) {
+            Image(app.icon, app.label, Modifier.size(ICON))
+            if (hasLabel) RingLabel(app.label)
+        }
+    }
+}
+
+/* The name stood under the icon in the mono face and was cut at the cell's edge; it runs round the icon clockwise from nine o'clock in the system face, as the Dashboard's connection names circle their buttons, and fades out past its arc. */
+@Composable
+private fun RingLabel(text: String) {
+    val measurer = rememberTextMeasurer()
+    val style = labelStyle()
+    val glyphs = remember(text, style) { text.map { measurer.measure(it.toString(), style) } }
+    val tall = glyphs.maxOfOrNull { it.size.height } ?: 0
+    Canvas(Modifier.size(ICON + RING_GAP * 2 + with(LocalDensity.current) { tall.toDp() } * 2)) {
+        val radius = ICON.toPx() / 2f + RING_GAP.toPx() + tall / 2f
+        val centre = Offset(size.width / 2f, size.height / 2f)
+        var turn = RING_START
+        glyphs.forEach { glyph ->
+            val sweep = glyph.size.width / radius * 180f / PI.toFloat()
+            val travelled = turn + sweep / 2f - RING_START
+            val shown = ((RING_ARC - travelled) / RING_FADE).coerceIn(0f, 1f)
+            if (shown > 0f) {
+                rotate(turn + sweep / 2f, centre) {
+                    translate(centre.x - glyph.size.width / 2f, centre.y - radius - glyph.size.height / 2f) {
+                        drawText(glyph, alpha = shown)
+                    }
+                }
+            }
+            turn += sweep
+        }
     }
 }
 
@@ -459,7 +515,7 @@ fun IconLabel(text: String, modifier: Modifier = Modifier, style: TextStyle = la
 
 @Composable
 fun labelStyle(color: Color = Palette.textBright, size: Float = 0.66f): TextStyle =
-    type(size, color, Faces.mono, lineHeight = 1.2f).copy(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 1f), 6f))
+    type(size, color, Faces.mono, lineHeight = 1.2f).copy(fontFamily = FontFamily.Default, shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 1f), 6f))
 
 @Composable
 private fun WidgetView(state: HomeState, tile: WidgetTile, modifier: Modifier) {

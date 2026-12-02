@@ -16,7 +16,6 @@ import android.view.View
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearEasing
@@ -107,6 +106,7 @@ import androidx.compose.ui.unit.dp
 import com.v.island.Preferences
 import com.v.island.bubble.Appearance
 import com.v.island.bubble.Island
+import com.v.island.bubble.ScrambleText
 import com.v.island.bubble.TypedRun
 import com.v.island.bubble.type
 import com.v.island.vas.Curves
@@ -147,6 +147,7 @@ private val CHAT_GRIP = 22.dp
 private val CHAT_HEADER = 30.dp
 private const val CHAT_SHARE = 0.35f
 private val MORE_TRAVEL = 360.dp
+private val PLACEHOLDER_SHIFT = 2.dp
 private val PLACEHOLDERS = listOf("Search", "Launch", "Ask")
 
 class Answer(val query: String) {
@@ -527,7 +528,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                         keyboardActions = KeyboardActions(onGo = { submit() }),
                         decorationBox = { field ->
-                            Box(contentAlignment = Alignment.CenterStart) {
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
                                 if (query.isEmpty()) Placeholder()
                                 field()
                             }
@@ -578,6 +579,7 @@ private fun Modifier.morphing(state: HomeState, dock: State<Float>, ime: WindowI
     layout(constraints.maxWidth, constraints.maxHeight) { placeable.place((box.left * density).roundToInt(), (top + (floor - top) * dock.value).roundToInt()) }
 }
 
+/* The placeholder stood at the field's left edge and crossfaded; it is centred on the pill and turns through the symbol typewriter the Dashboard's text uses. */
 @Composable
 private fun Placeholder() {
     var turn by remember { mutableStateOf(0) }
@@ -587,9 +589,7 @@ private fun Placeholder() {
             turn = (turn + 1) % PLACEHOLDERS.size
         }
     }
-    Crossfade(turn, animationSpec = tween(Durations.MORPH), label = "placeholder") { index ->
-        BasicText(PLACEHOLDERS[index], style = type(0.9f, Palette.textFaint, Faces.mono))
-    }
+    ScrambleText(PLACEHOLDERS[turn], type(0.9f, Palette.textFaint, Faces.mono), 0, Modifier.fillMaxWidth().padding(end = PLACEHOLDER_SHIFT), alignment = Alignment.CenterHorizontally)
 }
 
 @Composable

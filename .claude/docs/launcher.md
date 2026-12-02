@@ -74,10 +74,17 @@ moment it crosses it the view changes by itself with a snap haptic (`HomeState.c
 drag is ignored. Let go before it and it springs back, unless it was flung (`release`). `Pull` in
 HomeScreen.kt is which value a drag moves, from where, and towards what.
 
-- **Before the threshold the home elements travel with the finger**, up for the drawer and down for search,
-  the ones nearest the finger furthest (`TILE_RISE`), while the grid retracts (14% wide, 6% high).
-- **From the threshold they pop out**, each over its own slice of what is left: a small swell, then gone.
-  Bottom first going up, top first going down. The drawer's icons pop in from the bottom.
+- **Pulling up, before the threshold the home elements travel up with the finger**, the ones nearest it
+  furthest (`TILE_RISE`), while the grid retracts (14% wide, 6% high); from the threshold they pop out, each
+  over its own slice of what is left, bottom first: a small swell, then gone. The drawer's icons pop in from
+  the bottom.
+- **Pulling down, the icons and widgets gather towards the page's centre**, each by `GATHER` (40%) of its
+  distance from it, shrinking by up to `GATHER_SHRINK` (30%); from the threshold each swells, then shrinks to
+  nothing while turning by its own random angle (`SPIN_LEAST`–`SPIN_MOST`, 20–70°, either way), top first.
+
+**App names run round their icons** (`RingLabel`), clockwise from nine o'clock in the system face, still, as
+the Dashboard's connection names circle their buttons; a name longer than `RING_ARC` (320°) fades out over
+its last `RING_FADE` (40°). Folder names and the search's found row keep a straight line, in the system face.
 - **Closing the drawer by pulling up** sends its grid up and away (`drawerSide`); any other close drops it.
 - **Pulling up, the Now pill stays.** It is dragged up a little and pressed down to 84% with the pull
   (`nowSquash`, read by the overlay as `HomeLink.squash`); at the threshold it kicks back up and bounces.
@@ -138,7 +145,7 @@ pill's body fades out from 70%, so the two read as one element changing its cont
 snaps into place on an under-damped spring and bounces, settling to a 0.0005 threshold (`SETTLED`) so the last few dp are not jumped; closing runs it backwards into the pill. The field
 stands at 36% of the screen's height (`FIELD_TOP_SHARE`, of the overlay's `Island.screenHeight`, so the keyboard never moves it), in the pill's fill and hairline. The wallpaper fades
 to black, with rays of the accent colour above and below it that flare on their own beats inside a shared swell
-(`accentRays`). The placeholder turns through Search, Launch, Ask; the mic hands the field to the system's
+(`accentRays`). The placeholder, centred on the pill, turns through Search, Launch, Ask in the symbol typewriter (`ScrambleText`); the mic hands the field to the system's
 speech recogniser. As soon as there is a query, the field grows a row of up to five found items: a quick
 action, a calculation, apps, then files. The leftmost carries an accent ring, because Enter opens it.
 
