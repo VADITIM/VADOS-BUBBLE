@@ -1,4 +1,9 @@
-# 0.9.16
+# 0.9.17
+
+- **The orb:** it keeps the same size with the keyboard open and sits at the top, below the Now pill. The chat expands up to it, leaving a gap, and its messages fade out at its top edge.
+- **Note:** "This is AI, do not fully trust." stands above the chat.
+
+## 0.9.16
 
 - **Chat dragging:** the chat's top follows your finger, with the keyboard open too, instead of jumping.
 - **The orb:** it appears in AI mode only, its dots growing in one by one, and shrinks away when you leave. It stays where it is while you drag the chat over it, and the messages flow around it.

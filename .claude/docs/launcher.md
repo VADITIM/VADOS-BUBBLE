@@ -150,8 +150,8 @@ to black. In AI mode the orb (`Orb.kt`, up to 150 dp) stands above the chat: 420
 and turning in place once every 22 s, the far side faint and small. While Gemma answers (the newest chat line
 streaming) it thinks: travelling swells push dots outwards by up to 16% of the radius and grow them, so the
 surface bubbles; it eases in and out over 700 ms. Its dots grow in one by one over `ORB_APPEAR` (1.1 s) as AI mode
-starts and shrink away the same way as it ends. It stands still in the middle of the room the chat leaves above
-itself at rest (`chatFrame`), shrinking to `ORB_LEAST` (88 dp) when the keyboard leaves little. The search glyph switches by hand between search and
+starts and shrink away the same way as it ends. It keeps one size, keyboard or not, and stands still at the top, `ORB_TOP` (24 dp) under
+the status bar and the Now pill (`chatFrame`). The search glyph switches by hand between search and
 the chat (AI mode, `isChatting`), which a `?` question turns on by itself; in AI mode it is a ring of accent dots
 and the placeholder holds on Ask. A pull or tap closing search lands on a slightly under-damped spring
 (`SNAP_DAMPING` 0.6), so the pill snaps back with a small bounce. The placeholder, centred on the pill, turns through Search, Launch, Ask in the symbol typewriter (`ScrambleText`): each word scrambles back out from its last letter (`isAwayFromEnd`) before the next types in; in AI mode it holds on Ask. The mic hands the field to the system's
@@ -176,9 +176,9 @@ the right in the accent, Gemma's on the left.
   expands the chat by the finger to the full height between the status bar and the field (`expand`), and
   released past `CHAT_SHARE` (35%) it opens or closes. The card's top follows the finger exactly: the travel is
   the full height less the rest height, both from one frame (`chatFrame`, `chatCut`), so the keyboard shrinking
-  the room can no longer make a drag jump. The card grows over the orb, which stays put and draws above it; the
-  messages flow around it, drawn twice through two clipped windows of one scroll (`ChatBody`, `Band`) — below the
-  orb, then above it once the card reaches past it — fading towards it by `CHAT_FADE` (18 dp).
+  the room can no longer make a drag jump. At full height the card stops `DOCK_GAP` under the orb, leaving room for
+  the note above it ("This is AI, do not fully trust.", `NOTE_HEIGHT` 24 dp); its messages scroll in one window
+  (`ChatBody`) and fade out at its top over `CHAT_FADE` (18 dp).
 - **The chat and the dock leave as soon as search starts closing** (`isChatShown`), so a pull up carries the
   field back into the pill rather than shrinking it in place above the keyboard.
 

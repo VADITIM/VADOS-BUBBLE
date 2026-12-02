@@ -43,13 +43,10 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.State
@@ -86,6 +83,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -149,8 +147,9 @@ private val DOCK_GAP = 16.dp
 private val ORB_SIZE = 150.dp
 private val ANSWER_HEIGHT = 320.dp
 private val CHAT_HEADER = 28.dp
-private val ORB_LEAST = 88.dp
-private val LOWER_LEAST = 96.dp
+private val ORB_TOP = 24.dp
+private val NOTE_HEIGHT = 24.dp
+private const val NOTE = "This is AI, do not fully trust."
 private val CHAT_FADE = 18.dp
 private const val ORB_APPEAR = 1_100
 private const val CHAT_SHARE = 0.35f
@@ -453,7 +452,16 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
         ) {
             Box(Modifier.size(36.dp, 4.dp).clip(CircleShape).background(lerp(Palette.textMuted, accent, 0.5f)))
         }
-        Box(Modifier.morphing(state, dock, ime, bars)) {
+        Column(Modifier.morphing(state, dock, ime, bars)) {
+            AnimatedVisibility(
+                isChatShown,
+                enter = fadeIn(tween(Durations.CONTENT_DROP)) + expandVertically(spring(HomeState.DAMPING, HomeState.STIFFNESS), expandFrom = Alignment.Bottom),
+                exit = fadeOut(tween(Durations.POP_OUT)) + shrinkVertically(spring(HomeState.DAMPING, HomeState.STIFFNESS), shrinkTowards = Alignment.Bottom),
+            ) {
+                Box(Modifier.fillMaxWidth().height(NOTE_HEIGHT), contentAlignment = Alignment.TopCenter) {
+                    BasicText(NOTE, style = type(0.62f, Palette.textMuted, Faces.mono))
+                }
+            }
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -588,7 +596,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                 }
             }
         }
-        /* The orb rode inside the chat card and jumped as it grew; it stands still in the room the chat leaves above itself, and the card grows over it while the messages flow around it. */
+        /* The orb rode inside the chat card and jumped as it grew, and shrank with the keyboard; it keeps one size at the top under the Now pill, and the chat stops below it. */
         if (orbShown > 0f) {
             Box(
                 Modifier.layout { measurable, constraints ->
@@ -609,29 +617,18 @@ private class ChatFrame(val fullTop: Float, val bottom: Float, val orbCentre: Fl
 
 private fun Density.chatFrame(screen: Int, ime: WindowInsets, bars: WindowInsets, top: WindowInsets): ChatFrame {
     val bottom = screen - maxOf(ime.getBottom(this), bars.getBottom(this)) - DOCK_GAP.toPx() - Island.now.homeMorph(1f).height * density
-    val fullTop = top.getTop(this) + DOCK_GAP.toPx()
-    val freeTop = fullTop + CHAT_HEADER.toPx()
-    val freeBottom = bottom - CHAT_HEADER.toPx() - ANSWER_HEIGHT.toPx()
-    val orbSize = (freeBottom - freeTop).coerceIn(ORB_LEAST.toPx(), ORB_SIZE.toPx())
-    return ChatFrame(fullTop, bottom, maxOf((freeTop + freeBottom) / 2f, freeTop + orbSize / 2f), orbSize)
+    val orbSize = ORB_SIZE.toPx()
+    val orbTop = top.getTop(this) + ORB_TOP.toPx()
+    return ChatFrame(orbTop + orbSize + DOCK_GAP.toPx() + NOTE_HEIGHT.toPx(), bottom, orbTop + orbSize / 2f, orbSize)
 }
 
-private class ChatCut(val window: Int, val upper: Int, val lowerTop: Int, val lower: Int, val travel: Float, val reach: Int)
+private class ChatCut(val window: Int, val travel: Float, val reach: Int)
 
 private fun Density.chatCut(frame: ChatFrame, content: Int, expand: Float): ChatCut {
     val full = (frame.bottom - frame.fullTop - CHAT_HEADER.toPx()).coerceAtLeast(1f)
     val rest = minOf(content.toFloat(), ANSWER_HEIGHT.toPx(), full)
-    val window = rest + (full - rest) * expand
-    val messagesTop = frame.bottom - window
-    val orbTop = frame.orbCentre - frame.orbSize / 2f
-    val lowerTop = maxOf(messagesTop, minOf(frame.orbCentre + frame.orbSize / 2f, frame.bottom - LOWER_LEAST.toPx()))
-    val upper = (minOf(orbTop, lowerTop) - messagesTop).coerceAtLeast(0f).roundToInt()
-    val lower = (frame.bottom - lowerTop).roundToInt()
-    return ChatCut(window.roundToInt(), upper, (lowerTop - messagesTop).roundToInt(), lower, (full - rest).coerceAtLeast(1f), (content - lower - upper).coerceAtLeast(0))
-}
-
-private class Band(val top: Float, val bottom: Float) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) = Outline.Rectangle(Rect(0f, top, size.width, bottom))
+    val window = (rest + (full - rest) * expand).roundToInt()
+    return ChatCut(window, (full - rest).coerceAtLeast(1f), (content - window).coerceAtLeast(0))
 }
 
 /* The field is the Now pill pulled up and widened: it is laid out in the box the pill is drawn in for the same pull, so the two never part. */
@@ -787,7 +784,6 @@ private fun AnswerCard(assistant: Assistant, accent: Color, onAsk: () -> Unit) {
 private fun ChatBody(assistant: Assistant, accent: Color, expand: Animatable<Float, *>, travel: FloatArray, ime: WindowInsets, bars: WindowInsets, top: WindowInsets, onAction: (AssistantAction) -> Unit) {
     var offset by remember { mutableFloatStateOf(0f) }
     val reach = remember { intArrayOf(0) }
-    val bands = remember { arrayOf(mutableStateOf(Band(0f, 0f)), mutableStateOf(Band(0f, 0f))) }
     val scrolling = rememberScrollableState { delta ->
         val next = (offset + delta).coerceIn(0f, reach[0].toFloat())
         val used = next - offset
@@ -796,51 +792,25 @@ private fun ChatBody(assistant: Assistant, accent: Color, expand: Animatable<Flo
     }
     Layout(
         {
-            bands.forEachIndexed { index, band ->
-                Box(
-                    Modifier
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                        .drawWithContent {
-                            drawContent()
-                            val shown = band.value
-                            val fade = minOf(CHAT_FADE.toPx(), (shown.bottom - shown.top) / 2f)
-                            if (fade <= 0f) return@drawWithContent
-                            val tall = shown.bottom - shown.top
-                            val end = if (index == 1) 1f - fade / tall else 1f
-                            drawRect(
-                                Brush.verticalGradient(0f to Color.Transparent, fade / tall to Color.Black, end to Color.Black, 1f to (if (index == 1) Color.Transparent else Color.Black), startY = shown.top, endY = shown.bottom),
-                                Offset(0f, shown.top), Size(size.width, tall), blendMode = BlendMode.DstIn,
-                            )
-                        },
-                ) { ChatLines(assistant, accent, onAction) }
-            }
+            ChatLines(assistant, accent, onAction)
         },
-        Modifier.fillMaxWidth().scrollable(scrolling, Orientation.Vertical),
+        Modifier
+            .fillMaxWidth()
+            .clipToBounds()
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val fade = CHAT_FADE.toPx()
+                drawRect(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black, startY = 0f, endY = fade), size = Size(size.width, fade), blendMode = BlendMode.DstIn)
+            }
+            .scrollable(scrolling, Orientation.Vertical),
     ) { measurables, constraints ->
-        val loose = Constraints(minWidth = constraints.maxWidth, maxWidth = constraints.maxWidth)
-        val lower = measurables[0].measure(loose)
-        val upper = measurables[1].measure(loose)
-        val content = lower.height
-        val cut = chatCut(chatFrame(constraints.maxHeight, ime, bars, top), content, expand.value)
+        val lines = measurables[0].measure(Constraints(minWidth = constraints.maxWidth, maxWidth = constraints.maxWidth))
+        val cut = chatCut(chatFrame(constraints.maxHeight, ime, bars, top), lines.height, expand.value)
         travel[0] = cut.travel
         reach[0] = cut.reach
         layout(constraints.maxWidth, cut.window) {
-            val shift = offset.coerceIn(0f, cut.reach.toFloat()).roundToInt()
-            val lowerEnd = content - shift
-            val lowerBand = Band((lowerEnd - cut.lower).toFloat(), lowerEnd.toFloat())
-            val upperBand = Band((lowerEnd - cut.lower - cut.upper).toFloat(), (lowerEnd - cut.lower).toFloat())
-            bands[0].value = lowerBand
-            bands[1].value = upperBand
-            lower.placeWithLayer(0, cut.lowerTop + cut.lower - lowerEnd) {
-                clip = true
-                this.shape = lowerBand
-            }
-            if (cut.upper > 0) {
-                upper.placeWithLayer(0, cut.upper - (lowerEnd - cut.lower)) {
-                    clip = true
-                    this.shape = upperBand
-                }
-            }
+            lines.place(0, cut.window - lines.height + offset.coerceIn(0f, cut.reach.toFloat()).roundToInt())
         }
     }
 }
