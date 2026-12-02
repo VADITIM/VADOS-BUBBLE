@@ -1,4 +1,12 @@
-# 0.9.5
+# 0.9.6
+
+- **VADOS Home, redrawn from the sketch:** pulling down or up now empties the home screen element by element as your finger moves, while the grid draws in, and the drawer's apps pop in the same way.
+- **Now dock:** the dock is the Now pill with an app in each corner. Tap it to open the player (or the time and date); the corner apps pop away. Pulling up presses it down and it kicks back at the point where the drawer will open.
+- **Search:** the wallpaper fades to black and the field sits above the keyboard, with accent rays pulsing around it, a mic and a row of what it found. Enter opens the leftmost result. Drag the handle above the field up for everything. Gemma is only asked when you ask, and can now switch Wi-Fi, Bluetooth, mobile data and other toggles, set brightness or volume, and open a settings page, each after a tap.
+- **Folders:** drop an app on the middle of another app. Tap a folder to open it and rename it; hold an app inside to carry it out.
+- **Launcher settings:** ⋮ in the drawer (or Launcher after holding the home screen): home and drawer grids 4×6, 5×6 or 4×5 (the new default), folder grids 4×5, 4×4, 3×5 (default), 3×4 or 4×3.
+
+## 0.9.5
 
 - **Main:** when the menu, an Alert or the Dashboard opens, Main scales down to nothing where it stands instead of moving up to ring the punch hole.
 - **Debug:** a *Call slider* setting shows the Dashboard's call volume bar, with the call toggle heights, without a call.

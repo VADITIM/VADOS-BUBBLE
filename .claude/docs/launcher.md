@@ -11,22 +11,27 @@ app → VADOS Home); nothing in the app asks for the role.
   `singleTask` with an empty task affinity and `excludeFromRecents`, portrait, and shows the system wallpaper
   through its window (`@style/Home`, `windowShowWallpaper`). The bubble's stage stands above it like above any
   app, so the launcher leaves `BAR_ROOM` (28 dp) under the status bar and never draws its own bar.
-- **One `ComposeView`, five layers in one `Box`:** the scrim, the home pages with the dock, the drawer, the
-  search panel and the drag layer. Menus, the edit bar, the remove zone and the widget picker sit between search
-  and the drag layer.
-- **The blur is the window's own.** `Window.setBackgroundBlurRadius` blurs the wallpaper behind the window,
-  driven every frame by `max(drawer, search)` up to `BLUR_RADIUS` (90 px), under a black scrim of up to 42%.
-  If the blur does not show on the phone the scrim alone still separates the drawer from the wallpaper.
+- **One `ComposeView`, layers in one `Box`:** the scrim, the home pages, the drawer, the Now dock, the search
+  panel, an open folder, then the remove zone, edit bar, tile menu, launcher settings, widget picker and the drag
+  layer.
+- **The blur is the window's own, and only the drawer's.** `Window.setBackgroundBlurRadius` blurs the wallpaper
+  behind the window, driven every frame by the drawer up to `BLUR_RADIUS` (90 px), under a black scrim of up to
+  42%. Search has no blur: it fades the wallpaper to black, a scrim of up to 78%.
 
 ## The grid
 
-- **4 × 6 cells per page, and a dock of 4.** `Cell(page, column, row, width, height)`; the dock is page
-  `DOCK` (-1), one row. Apps are 1 × 1, widgets take `targetCellWidth/Height` or their minimum size in cells.
+- **4 × 5 cells per page by default**, 4 × 6 or 5 × 6 from the launcher settings (`LauncherSettings`, in the
+  `home` preferences as `homeGrid`, `drawerGrid`, `folderGrid`). `Cell(page, column, row, width, height)`; the
+  dock is page `DOCK` (-1), two slots: the corners beside the Now pill. Apps are 1 × 1, widgets take
+  `targetCellWidth/Height` or their minimum size in cells, capped at the grid.
+- **Every commit reflows** (`reflowed`): a tile that no longer fits the grid, or overlaps one placed before it,
+  moves to the first free cell. That is what carries a layout across a grid change, and what moved the old
+  dock's third and fourth apps onto the home page when the dock became two corners.
 - **Stored as JSON** in the `home` preferences (`HomeStore`), one object per tile: an app by
   `component|userSerial`, a widget by its `appWidgetId`. Empty pages are dropped on every commit
   (`withoutEmptyPages`), so pages are always `0..n` with no holes.
-- **First run** seeds the dock with the default dialer, messages, browser and camera, resolved from their
-  intents rather than package names.
+- **First run** resolves the default dialer, messages, browser and camera from their intents rather than package
+  names; the dialer and the camera take the corners, messages and browser the first row.
 - **An uninstalled app** loses its tile on the next catalogue load.
 
 ## Gestures
@@ -35,16 +40,22 @@ app → VADOS Home); nothing in the app asks for the role.
 |---|---|---|
 | Home | swipe sideways | next / previous page (`HorizontalPager`) |
 | Home | pull up | the drawer follows the finger over 42% of the screen height; released past 35% or flung, it opens |
-| Home | pull down | the search panel drops in over 220 dp and the keyboard comes up |
-| Drawer | swipe sideways | drawer pages, alphabetical, 24 apps a page |
-| Drawer | pull down | closes the drawer (the drawer's own search pill opens search) |
+| Home | pull down | search follows the finger over 260 dp; released past 35% or flung, it opens and the keyboard comes up |
+| Drawer | swipe sideways | drawer pages, alphabetical, one grid of the drawer's size a page |
+| Drawer | pull down | closes the drawer |
+| Drawer | ⋮ at the top right | the launcher settings |
+| Now pill | tap | expands the dock into the player (or the time and date); the corner apps pop out. Tap again, tap home or pull to close |
 | Search | pull up on empty space, tap on empty space, back | closes search |
+| Search | drag the handle above the field up, or tap it | shows everything found above the field |
+| Search | Enter | opens the leftmost found item; with nothing found, asks Gemma (AI services on) or searches the web |
+| Icon | dropped on the middle of another icon or a folder | makes a folder, or adds to it |
+| Folder | tap | opens it; its name is edited in place; hold an app to carry it out |
 | Icon | tap | opens the app with a scale-up from the icon |
 | Icon or widget | hold | lifts it; carried, it drops on the cell under it, swaps with a lone icon, or takes the nearest free cell |
 | Lifted tile | held at a side edge for 520 ms | turns the page; past the last page a new one is made |
 | Lifted tile | dropped on the top band | removed (a widget's id is deleted) |
 | Lifted tile | released without moving | the tile menu: App info, Uninstall, Remove (Add to home from the drawer) |
-| Empty home | hold | the edit bar: Widgets, Wallpaper |
+| Empty home | hold | the edit bar: Widgets, Wallpaper, Launcher |
 | Home button | while home | closes whatever is open, or returns to page 1 |
 
 **The hold is read on the Initial pass** (`Lift.kt`). A widget's own views consume the press before any
@@ -54,6 +65,40 @@ every event after the lift sends the widget a cancel instead.
 **Drag state lives in `HomeState`, not in the tile.** Every home page stays composed while anything is held
 (`beyondViewportPageCount`), so turning the page does not dispose the composable whose pointer handler owns
 the gesture. A drag from the drawer keeps the drawer composed (invisible) until the drop for the same reason.
+
+## Pulls
+
+Both pulls are driven by the finger, not played once released (`popShare` and `retracting` in HomeScreen.kt).
+
+- **The grid retracts**, 14% in width and 6% in height at full pull, and its elements pop out one after
+  another over their own slice of the pull: top first when pulling down, bottom first when pulling up.
+- **The drawer's grid arrives the same way**, growing back from the retracted size while its icons pop in
+  from the bottom.
+- **Pulling up, the Now pill stays.** It is dragged up a little and pressed down to 84% with the pull
+  (`nowSquash`); crossing the open threshold kicks it back up with a snap haptic, so the threshold is felt,
+  and on release it bounces back to full size.
+- **Pulling down, the Now pill moves to the screen's centre** and fades under the keyboard. When media is on
+  Main (`Island.isMediaOnMain`) it is slung instead: drawn down first, then thrown up into Main at the top.
+
+## The Now dock
+
+`NowDock.kt`. The glass dock is the Now pill's container: the pill in the middle, a corner app on either side.
+The pill reads `Island.media` (same process as the bubble): artwork, the title fading out and play/pause, or
+the time and date when nothing has played. A tap expands the container upwards into a player with
+previous/next, and the corners pop out. Media commands go through `Island.actions.mediaControl`; with the
+bubble's service not running the buttons do nothing.
+
+## Folders
+
+`FolderTile(name, keys)`. An app dropped within 30% of a cell's size from another app's or a folder's centre
+makes or joins a folder; anywhere else it swaps or moves as before. A folder opens as a glass card of the
+folder grid (3 × 5 by default; 4 × 5, 4 × 4, 3 × 4, 4 × 3), paged when fuller. Holding an app inside closes
+the card but keeps it composed (invisible) until the drop, like the drawer, so the lift survives. A folder
+left with one app becomes that app; an uninstalled app leaves every folder.
+
+## Launcher settings
+
+The ⋮ in the drawer, or Launcher in the edit bar: home grid, drawer grid, folder grid, Widgets and Wallpaper.
 
 ## Widgets
 
@@ -65,7 +110,17 @@ cell rect changes. Resizing is not built yet (H5).
 
 ## Search
 
-Pulled down from anywhere on home, or the pill at the top of the drawer. Results, top to bottom:
+Pulled down from anywhere on home. The wallpaper fades to black; the field stands just above the keyboard,
+with rays of the accent colour above and below it that flare on their own beats inside a shared swell
+(`accentRays`). The placeholder turns through Search, Launch, Ask; the mic hands the field to the system's
+speech recogniser. As soon as there is a query, the field grows a row of up to five found items: a quick
+action, a calculation, apps, then files. The leftmost carries an accent ring, because Enter opens it.
+
+**The AI runs only on demand**: Enter with nothing found, or Ask on the card. Nothing is asked by itself
+while typing any more.
+
+Dragging the handle above the field up (or tapping it) shows the full results above the field, and an
+answer opens them by itself:
 
 1. **Calculation** (`Calculator.kt`): a local recursive-descent parser for `+ - × ÷ ^ %`, brackets, implicit
    products, `sqrt sin cos tan log ln pi e`. Shown only when the query has an operator and parses whole; a
@@ -81,7 +136,9 @@ Pulled down from anywhere on home, or the pill at the top of the drawer. Results
    key, a tap on Ask, or by itself 900 ms after typing stops when the query reads as a question (ends in
    `?`, opens with a question or command word and has three words, or has five) and the model is loaded.
    The system instruction asks for at most three short sentences and, for a request to do something, one
-   `ACTION <kind> <argument>` line first — `timer`, `alarm`, `open`, `call`, `web`, `map` — which becomes
+   `ACTION <kind> <argument>` line first — `timer`, `alarm`, `open`, `call`, `web`, `map`, `setting <toggle>
+   on|off` (through the bubble's `setToggle`: Wi-Fi, Bluetooth, mobile data, airplane, location, rotate,
+   saver, extra dim, hotspot), `level <brightness|volume> <percent>`, `settings <page>` — which becomes
    a pill the user taps. **Nothing the model says is ever run without that tap.** Each question is its own
    conversation.
 5. **Files**: `MediaStore.Files` by display name, newest first, six at most; works because the app already
@@ -102,5 +159,6 @@ instead. A failed download deletes the partial file.
 
 ## What is not built
 
-- Widget resizing, folders, app shortcuts in the tile menu, notification dots on icons, hiding apps from the
-  drawer, a grid size setting. Each is a roadmap item when asked for, not before.
+- Widget resizing, app shortcuts in the tile menu, notification dots on icons, hiding apps from the drawer.
+  Each is a roadmap item when asked for, not before.
+- "Total access on phone" from the 2026-12-02 sketch: the AI reaches only the actions listed above.

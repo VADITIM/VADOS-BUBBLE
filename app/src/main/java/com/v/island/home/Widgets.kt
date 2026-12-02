@@ -39,10 +39,10 @@ class HomeWidgets(private val context: Context) {
         host.deleteAppWidgetId(widgetId)
     }
 
-    fun span(provider: AppWidgetProviderInfo, cellWidth: Float, cellHeight: Float): Pair<Int, Int> {
+    fun span(provider: AppWidgetProviderInfo, cellWidth: Float, cellHeight: Float, grid: GridSize): Pair<Int, Int> {
         val width = provider.targetCellWidth.takeIf { it > 0 } ?: ceil(provider.minWidth / cellWidth).toInt()
         val height = provider.targetCellHeight.takeIf { it > 0 } ?: ceil(provider.minHeight / cellHeight).toInt()
-        return width.coerceIn(1, COLUMNS) to height.coerceIn(1, ROWS)
+        return width.coerceIn(1, grid.columns) to height.coerceIn(1, grid.rows)
     }
 
     fun choices(): List<WidgetChoice> = manager.installedProviders.map { provider ->

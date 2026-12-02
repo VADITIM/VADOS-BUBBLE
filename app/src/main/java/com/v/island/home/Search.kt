@@ -1,5 +1,6 @@
 package com.v.island.home
 
+import android.app.Activity
 import android.app.SearchManager
 import android.content.ContentResolver
 import android.content.ContentUris
@@ -9,8 +10,31 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.AlarmClock
 import android.provider.MediaStore
+import android.provider.Settings
+import android.speech.RecognizerIntent
 import android.view.View
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,10 +48,9 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -37,6 +60,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -44,12 +68,21 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -59,8 +92,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.v.island.Preferences
 import com.v.island.bubble.Appearance
+import com.v.island.bubble.Island
 import com.v.island.bubble.TypedRun
 import com.v.island.bubble.type
+import com.v.island.vas.Curves
+import com.v.island.vas.Durations
 import com.v.island.vas.Faces
 import com.v.island.vas.Haptic
 import com.v.island.vas.Haptics
@@ -73,12 +109,21 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.PI
+import kotlin.math.max
+import kotlin.math.sin
+import kotlin.math.sqrt
 
-private const val AUTO_ASK = 900L
 private const val FILE_WAIT = 220L
 private const val FILE_LIMIT = 6
 private const val APP_LIMIT = 8
+private const val FOUND_LIMIT = 5
+private const val GLOW_CYCLE = 3_600
+private const val RAYS = 22
+private const val PLACEHOLDER_TURN = 2_200L
 private val FIELD_DROP = 72.dp
+private val MORE_TRAVEL = 360.dp
+private val PLACEHOLDERS = listOf("Search", "Launch", "Ask")
 
 class Answer(val query: String) {
     var text by mutableStateOf("")
@@ -103,6 +148,26 @@ class Answer(val query: String) {
 
 class FoundFile(val name: String, val folder: String, val uri: Uri, val mime: String?)
 
+private sealed interface Found {
+    val key: String
+
+    class Shortcut(val action: AssistantAction) : Found {
+        override val key get() = "shortcut"
+    }
+
+    class Sum(val result: String) : Found {
+        override val key get() = "sum"
+    }
+
+    class Application(val app: App) : Found {
+        override val key get() = app.key
+    }
+
+    class Document(val file: FoundFile) : Found {
+        override val key get() = file.uri.toString()
+    }
+}
+
 @Composable
 fun SearchPanel(state: HomeState, assistant: Assistant) {
     val context = LocalContext.current
@@ -115,11 +180,21 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
     var query by remember { mutableStateOf("") }
     var answer by remember { mutableStateOf<Answer?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
+    val more = remember { Animatable(0f) }
     val isOpen by remember { derivedStateOf { state.search.value > 0.9f } }
+    val isMoreShown by remember { derivedStateOf { more.value > 0.02f } }
+    val listen = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
+        result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { query = it }
+    }
 
     fun close() {
         keyboard?.hide()
-        scope.launch { state.search.animateTo(0f, androidx.compose.animation.core.spring(HomeState.DAMPING, HomeState.STIFFNESS)) }
+        scope.launch { state.search.animateTo(0f, spring(HomeState.DAMPING, HomeState.STIFFNESS)) }
+    }
+
+    fun showMore(isShown: Boolean) {
+        scope.launch { more.animateTo(if (isShown) 1f else 0f, spring(HomeState.DAMPING, HomeState.STIFFNESS)) }
     }
 
     fun ask(text: String) {
@@ -127,6 +202,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
         job?.cancel()
         val next = Answer(text.trim())
         answer = next
+        showMore(true)
         if (assistant.status != AssistantStatus.Ready) {
             next.isStreaming = false
             next.error = "${Gemma.NAME} is not ready yet."
@@ -167,10 +243,6 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
             job?.cancel()
             answer = null
         }
-        if (assistant.status == AssistantStatus.Ready && Calculator.evaluate(query) == null && looksLikeQuestion(query)) {
-            delay(AUTO_ASK)
-            ask(query)
-        }
     }
 
     val calculation = remember(query) { Calculator.evaluate(query) }
@@ -186,6 +258,47 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
         delay(FILE_WAIT)
         value = withContext(Dispatchers.IO) { runCatching { findFiles(context, query.trim()) }.getOrDefault(emptyList()) }
     }
+    val found = if (query.isBlank()) emptyList() else buildList {
+        shortcut?.let { add(Found.Shortcut(it)) }
+        calculation?.let { add(Found.Sum(it)) }
+        apps.forEach { add(Found.Application(it)) }
+        files.forEach { add(Found.Document(it)) }
+    }.take(FOUND_LIMIT)
+
+    fun openFound(item: Found, bounds: Rect?) {
+        when (item) {
+            is Found.Shortcut -> {
+                perform(context, state, view, item.action)
+                close()
+            }
+            is Found.Sum -> {
+                Haptics.play(Haptic.Toggle)
+                clipboard.setText(AnnotatedString(item.result))
+            }
+            is Found.Application -> {
+                val icon = bounds ?: Rect(view.width / 2f, view.height / 2f, view.width / 2f + 1f, view.height / 2f + 1f)
+                state.catalog.launch(item.app, view, android.graphics.Rect(icon.left.toInt(), icon.top.toInt(), icon.right.toInt(), icon.bottom.toInt()))
+                scope.launch { state.search.snapTo(0f) }
+            }
+            is Found.Document -> {
+                open(context, item.file)
+                close()
+            }
+        }
+    }
+
+    fun submit() {
+        val first = found.firstOrNull()
+        when {
+            first != null -> openFound(first, null)
+            query.isBlank() -> Unit
+            assistant.status != AssistantStatus.Off -> ask(query)
+            else -> {
+                perform(context, state, view, AssistantAction.Web(query.trim()))
+                close()
+            }
+        }
+    }
 
     Column(
         Modifier
@@ -199,106 +312,261 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
             .statusBarsPadding()
             .imePadding(),
     ) {
-        Spacer(Modifier.height(28.dp))
-        Row(
-            Modifier
-                .padding(horizontal = 18.dp)
-                .fillMaxWidth()
-                .height(52.dp)
-                .glass(SquircleShape(26.dp))
-                .padding(horizontal = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SearchGlyph(Palette.textMuted)
-            BasicTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.weight(1f).padding(start = 12.dp).focusRequester(focus),
-                singleLine = true,
-                textStyle = type(0.9f, Palette.textBright, Faces.mono),
-                cursorBrush = SolidColor(accent),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { ask(query) }),
-                decorationBox = { field ->
-                    Box(contentAlignment = Alignment.CenterStart) {
-                        if (query.isEmpty()) BasicText("Search, ask, calculate", style = type(0.9f, Palette.textFaint, Faces.mono))
-                        field()
-                    }
-                },
-            )
-            if (query.isNotEmpty()) {
-                BasicText("×", Modifier.pressable { query = "" }.padding(start = 12.dp), style = type(1.2f, Palette.textMuted, Faces.mono))
-            }
-        }
-        LazyColumn(
-            Modifier.fillMaxWidth().weight(1f),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            calculation?.let { result ->
-                item(key = "calculation") {
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .glass(SquircleShape(22.dp))
-                            .pressable(pressedScale = 0.98f) { clipboard.setText(AnnotatedString(result)) }
-                            .padding(18.dp),
-                    ) {
-                        BasicText("= $result", style = type(1.9f, Palette.textBright, Faces.turnaround, lineHeight = 1.1f))
-                        BasicText("Tap to copy", Modifier.padding(top = 4.dp), style = type(0.62f, Palette.textMuted, Faces.mono))
-                    }
-                }
-            }
-            shortcut?.let { action ->
-                item(key = "shortcut") { ActionPill(action, accent) { perform(context, state, view, action); close() } }
-            }
-            if (apps.isNotEmpty()) {
-                item(key = "apps") {
-                    Column(Modifier.fillMaxWidth().glass(SquircleShape(22.dp)).padding(vertical = 10.dp)) {
-                        if (query.isBlank()) SectionLabel("Suggested")
-                        apps.chunked(COLUMNS).forEach { row ->
-                            Row(Modifier.fillMaxWidth()) {
-                                row.forEach { app ->
-                                    AppIcon(state, app, Payload.Fresh(app), Modifier.weight(1f).height(92.dp), hasLabel = true, isLiftable = false) {
-                                        scope.launch { state.search.snapTo(0f) }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (isMoreShown) {
+                LazyColumn(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            alpha = more.value.coerceIn(0f, 1f)
+                            translationY = (1f - more.value) * 60.dp.toPx()
+                        },
+                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 40.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom),
+                ) {
+                    if (query.isBlank() && apps.isNotEmpty()) {
+                        item(key = "suggested") {
+                            Column(Modifier.fillMaxWidth().glass(SquircleShape(22.dp)).padding(vertical = 10.dp)) {
+                                SectionLabel("Suggested")
+                                apps.chunked(4).forEach { row ->
+                                    Row(Modifier.fillMaxWidth()) {
+                                        row.forEach { app ->
+                                            AppIcon(state, app, Payload.Fresh(app), Modifier.weight(1f).height(92.dp), hasLabel = true, isLiftable = false) {
+                                                scope.launch { state.search.snapTo(0f) }
+                                            }
+                                        }
+                                        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                                     }
                                 }
-                                repeat(COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }
-                }
-            }
-            if (query.isNotBlank() && assistant.status != AssistantStatus.Off) {
-                item(key = "answer") { AnswerCard(answer, assistant, accent, onAsk = { ask(query) }, onAction = { perform(context, state, view, it); close() }) }
-            }
-            if (files.isNotEmpty()) {
-                item(key = "files") {
-                    Column(Modifier.fillMaxWidth().glass(SquircleShape(22.dp)).padding(vertical = 8.dp)) {
-                        SectionLabel("Files")
-                        files.forEach { file ->
+                    calculation?.let { result ->
+                        item(key = "calculation") {
                             Column(
                                 Modifier
                                     .fillMaxWidth()
-                                    .pressable(pressedScale = 0.98f) {
-                                        open(context, file)
-                                        close()
-                                    }
-                                    .padding(horizontal = 18.dp, vertical = 8.dp),
+                                    .glass(SquircleShape(22.dp))
+                                    .pressable(pressedScale = 0.98f) { clipboard.setText(AnnotatedString(result)) }
+                                    .padding(18.dp),
                             ) {
-                                IconLabel(file.name, Modifier.fillMaxWidth(), leftStyle(0.8f, Palette.textBright), isCentred = false)
-                                IconLabel(file.folder, Modifier.fillMaxWidth(), leftStyle(0.62f, Palette.textMuted), isCentred = false)
+                                BasicText("= $result", style = type(1.9f, Palette.textBright, Faces.turnaround, lineHeight = 1.1f))
+                                BasicText("Tap to copy", Modifier.padding(top = 4.dp), style = type(0.62f, Palette.textMuted, Faces.mono))
                             }
                         }
                     }
-                }
-            }
-            if (query.isNotBlank()) {
-                item(key = "web") {
-                    ActionPill(AssistantAction.Web(query.trim()), Palette.textMuted) { perform(context, state, view, AssistantAction.Web(query.trim())); close() }
+                    if (files.isNotEmpty()) {
+                        item(key = "files") {
+                            Column(Modifier.fillMaxWidth().glass(SquircleShape(22.dp)).padding(vertical = 8.dp)) {
+                                SectionLabel("Files")
+                                files.forEach { file ->
+                                    Column(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .pressable(pressedScale = 0.98f) {
+                                                open(context, file)
+                                                close()
+                                            }
+                                            .padding(horizontal = 18.dp, vertical = 8.dp),
+                                    ) {
+                                        IconLabel(file.name, Modifier.fillMaxWidth(), leftStyle(0.8f, Palette.textBright), isCentred = false)
+                                        IconLabel(file.folder, Modifier.fillMaxWidth(), leftStyle(0.62f, Palette.textMuted), isCentred = false)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (query.isNotBlank()) {
+                        item(key = "web") {
+                            ActionPill(AssistantAction.Web(query.trim()), Palette.textMuted) { perform(context, state, view, AssistantAction.Web(query.trim())); close() }
+                        }
+                    }
+                    if (query.isNotBlank() && assistant.status != AssistantStatus.Off) {
+                        item(key = "answer") { AnswerCard(answer, assistant, accent, onAsk = { ask(query) }, onAction = { perform(context, state, view, it); close() }) }
+                    }
                 }
             }
         }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(30.dp)
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures(
+                        onVerticalDrag = { change, amount ->
+                            change.consume()
+                            scope.launch { more.snapTo((more.value - amount / MORE_TRAVEL.toPx()).coerceIn(0f, 1f)) }
+                        },
+                        onDragEnd = { showMore(more.value > HomeState.OPEN_SHARE) },
+                        onDragCancel = { showMore(more.value > HomeState.OPEN_SHARE) },
+                    )
+                }
+                .pointerInput(Unit) { detectTapGestures { showMore(more.value < 0.5f) } },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.size(36.dp, 4.dp).clip(CircleShape).background(lerp(Palette.textMuted, accent, 0.5f)))
+        }
+        Box(Modifier.padding(horizontal = 18.dp).fillMaxWidth().accentRays(accent)) {
+            Column(Modifier.fillMaxWidth().glass(SquircleShape(26.dp)).pointerInput(Unit) { detectTapGestures { } }) {
+                Row(Modifier.fillMaxWidth().height(54.dp).padding(start = 18.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SearchGlyph(Palette.textMuted)
+                    BasicTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        modifier = Modifier.weight(1f).padding(start = 12.dp).focusRequester(focus),
+                        singleLine = true,
+                        textStyle = type(0.9f, Palette.textBright, Faces.mono),
+                        cursorBrush = SolidColor(accent),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                        keyboardActions = KeyboardActions(onGo = { submit() }),
+                        decorationBox = { field ->
+                            Box(contentAlignment = Alignment.CenterStart) {
+                                if (query.isEmpty()) Placeholder()
+                                field()
+                            }
+                        },
+                    )
+                    if (query.isNotEmpty()) {
+                        BasicText("×", Modifier.pressable { query = "" }.padding(horizontal = 10.dp), style = type(1.2f, Palette.textMuted, Faces.mono))
+                    }
+                    MicGlyph(
+                        Palette.textBright,
+                        Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .pressable(pressedScale = 0.85f, haptic = Haptic.Expand) {
+                                runCatching {
+                                    listen.launch(
+                                        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM),
+                                    )
+                                }
+                            },
+                    )
+                }
+                AnimatedVisibility(
+                    found.isNotEmpty(),
+                    enter = fadeIn(tween(Durations.CONTENT_DROP)) + expandVertically(spring(HomeState.DAMPING, HomeState.STIFFNESS)),
+                    exit = fadeOut(tween(Durations.POP_OUT)) + shrinkVertically(spring(HomeState.DAMPING, HomeState.STIFFNESS)),
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 10.dp)) {
+                        found.forEachIndexed { index, item ->
+                            key(item.key) { FoundItem(state, item, accent, index == 0, index, Modifier.weight(1f)) { bounds -> openFound(item, bounds) } }
+                        }
+                        repeat(FOUND_LIMIT - found.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun Placeholder() {
+    var turn by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(PLACEHOLDER_TURN)
+            turn = (turn + 1) % PLACEHOLDERS.size
+        }
+    }
+    Crossfade(turn, animationSpec = tween(Durations.MORPH), label = "placeholder") { index ->
+        BasicText(PLACEHOLDERS[index], style = type(0.9f, Palette.textFaint, Faces.mono))
+    }
+}
+
+@Composable
+private fun FoundItem(state: HomeState, item: Found, accent: Color, isFirst: Boolean, order: Int, modifier: Modifier, onOpen: (Rect) -> Unit) {
+    val bounds = remember { arrayOf(Rect.Zero) }
+    val entrance = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay(order * Durations.POP_IN_STAGGER.toLong())
+        entrance.animateTo(1f, tween(Durations.POP_IN, easing = Curves.bubble))
+    }
+    Column(
+        modifier
+            .graphicsLayer {
+                val share = entrance.value
+                scaleX = 0.6f + 0.4f * share
+                scaleY = 0.6f + 0.4f * share
+                alpha = share.coerceIn(0f, 1f)
+            }
+            .onGloballyPositioned { bounds[0] = it.boundsInRoot() }
+            .pressable(pressedScale = 0.9f) { onOpen(bounds[0]) }
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        val ring = if (isFirst) Modifier.border(1.5.dp, accent.copy(alpha = 0.8f), SquircleShape(15.dp)) else Modifier
+        Box(Modifier.size(48.dp).then(ring).padding(3.dp), contentAlignment = Alignment.Center) {
+            when (item) {
+                is Found.Application -> Image(item.app.icon, null, Modifier.fillMaxSize())
+                is Found.Document -> Chip(item.file.name.substringAfterLast('.', "file").take(4).uppercase(), Palette.textMuted)
+                is Found.Sum -> Chip("=", Palette.textBright)
+                is Found.Shortcut -> Box(Modifier.fillMaxSize().clip(SquircleShape(12.dp)).background(Palette.sunken), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(accent))
+                }
+            }
+        }
+        val label = when (item) {
+            is Found.Application -> item.app.label
+            is Found.Document -> item.file.name
+            is Found.Sum -> item.result
+            is Found.Shortcut -> item.action.label
+        }
+        IconLabel(label, Modifier.fillMaxWidth().padding(top = 4.dp, start = 2.dp, end = 2.dp), labelStyle(size = 0.58f))
+    }
+}
+
+@Composable
+private fun Chip(text: String, color: Color) {
+    Box(Modifier.fillMaxSize().clip(SquircleShape(12.dp)).background(Palette.sunken), contentAlignment = Alignment.Center) {
+        BasicText(text, style = type(0.62f, color, Faces.mono))
+    }
+}
+
+/* Rays stand above and below the field and fan outwards; each flares on its own beat inside a shared swell, in tones between the accent and white, so the field reads as alive rather than blinking. */
+@Composable
+private fun Modifier.accentRays(accent: Color): Modifier {
+    val clock = rememberInfiniteTransition(label = "rays")
+    val time by clock.animateFloat(0f, 1f, infiniteRepeatable(tween(GLOW_CYCLE, easing = LinearEasing), RepeatMode.Restart), label = "rayTime")
+    return drawBehind {
+        val gap = 10.dp.toPx()
+        val shortest = 4.dp.toPx()
+        val reach = 12.dp.toPx()
+        val stroke = 1.6.dp.toPx()
+        val swell = 0.45f + 0.55f * (0.5f + 0.5f * sin(2f * PI.toFloat() * time))
+        val centre = Offset(size.width / 2f, size.height / 2f)
+        for (side in 0..1) {
+            for (index in 0 until RAYS / 2) {
+                val seed = index * 0.618f + side * 0.31f
+                val share = (index + 0.5f) / (RAYS / 2)
+                val x = size.width * (0.04f + 0.92f * share)
+                val y = if (side == 0) -gap else size.height + gap
+                val lean = Offset((x - centre.x) * 0.35f, y - centre.y)
+                val length = sqrt(lean.x * lean.x + lean.y * lean.y)
+                val direction = Offset(lean.x / length, lean.y / length)
+                val beat = sin(2f * PI.toFloat() * (time * 2f + seed)).coerceAtLeast(0f)
+                val flare = swell * (0.25f + 0.75f * beat * beat * beat)
+                val tone = lerp(accent, Color.White, 0.5f + 0.5f * sin(2f * PI.toFloat() * (seed + time)))
+                val start = Offset(x, y)
+                drawLine(tone.copy(alpha = (0.2f + 0.8f * flare).coerceIn(0f, 1f)), start, start + direction * (shortest + reach * flare), stroke, StrokeCap.Round)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MicGlyph(color: Color, modifier: Modifier) {
+    Canvas(modifier) {
+        val stroke = 1.6.dp.toPx()
+        val width = 6.dp.toPx()
+        val height = 10.dp.toPx()
+        val top = size.height / 2f - 8.dp.toPx()
+        val centreX = size.width / 2f
+        drawRoundRect(color, Offset(centreX - width / 2f, top), androidx.compose.ui.geometry.Size(width, height), androidx.compose.ui.geometry.CornerRadius(width / 2f), style = Stroke(stroke))
+        drawArc(color, 0f, 180f, false, Offset(centreX - 6.dp.toPx(), top + 2.dp.toPx()), androidx.compose.ui.geometry.Size(12.dp.toPx(), 12.dp.toPx()), style = Stroke(stroke, cap = StrokeCap.Round))
+        drawLine(color, Offset(centreX, top + 14.dp.toPx()), Offset(centreX, top + 17.dp.toPx()), stroke, StrokeCap.Round)
     }
 }
 
@@ -373,18 +641,6 @@ private fun SectionLabel(text: String) {
 @Composable
 private fun leftStyle(size: Float, color: Color) = type(size, color, Faces.mono, lineHeight = 1.3f)
 
-private val QUESTION_WORDS = setOf(
-    "what", "how", "why", "who", "when", "where", "which", "is", "are", "can", "could", "should", "would", "do", "does",
-    "explain", "convert", "translate", "suggest", "recommend", "write", "tell", "give", "define", "set", "remind", "call", "show", "summarise", "summarize",
-)
-
-private fun looksLikeQuestion(query: String): Boolean {
-    val text = query.trim()
-    if (text.endsWith("?")) return true
-    val words = text.split(Regex("\\s+")).filter { it.isNotEmpty() }
-    return (words.size >= 3 && words.first().lowercase() in QUESTION_WORDS) || words.size >= 5
-}
-
 private val DURATION = Regex("""(\d+)\s*(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b""", RegexOption.IGNORE_CASE)
 private val TIME = Regex("""\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\b""", RegexOption.IGNORE_CASE)
 
@@ -433,9 +689,37 @@ private fun perform(context: Context, state: HomeState, view: View, action: Assi
         is AssistantAction.Call -> Intent(Intent.ACTION_DIAL, Uri.parse("tel:${action.number}"))
         is AssistantAction.Web -> Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, action.terms)
         is AssistantAction.Place -> Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(action.place)}"))
+        is AssistantAction.Toggle -> {
+            runCatching { Island.actions.setToggle(action.name, action.isOn) }
+                .onFailure { context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            return
+        }
+        is AssistantAction.Level -> {
+            runCatching { Island.actions.setLevel(action.name, action.percent, true) }
+            return
+        }
+        is AssistantAction.SettingsPage -> Intent(SETTINGS_PAGES[action.page] ?: Settings.ACTION_SETTINGS)
     }
     runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
+
+private val SETTINGS_PAGES = mapOf(
+    "wifi" to Settings.ACTION_WIFI_SETTINGS,
+    "bluetooth" to Settings.ACTION_BLUETOOTH_SETTINGS,
+    "display" to Settings.ACTION_DISPLAY_SETTINGS,
+    "sound" to Settings.ACTION_SOUND_SETTINGS,
+    "battery" to Intent.ACTION_POWER_USAGE_SUMMARY,
+    "apps" to Settings.ACTION_APPLICATION_SETTINGS,
+    "location" to Settings.ACTION_LOCATION_SOURCE_SETTINGS,
+    "notifications" to Settings.ACTION_ALL_APPS_NOTIFICATION_SETTINGS,
+    "storage" to Settings.ACTION_INTERNAL_STORAGE_SETTINGS,
+    "accessibility" to Settings.ACTION_ACCESSIBILITY_SETTINGS,
+    "security" to Settings.ACTION_SECURITY_SETTINGS,
+    "network" to Settings.ACTION_WIRELESS_SETTINGS,
+    "date" to Settings.ACTION_DATE_SETTINGS,
+    "language" to Settings.ACTION_LOCALE_SETTINGS,
+    "developer" to Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS,
+)
 
 private fun findFiles(context: Context, query: String): List<FoundFile> {
     val collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL)

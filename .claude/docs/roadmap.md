@@ -767,6 +767,28 @@ app by hand on the phone before walking any of these.
 - [ ] **H5. Widget resizing.** Not built. A held widget released in place shows a frame with handles;
       dragging a handle snaps to cells, `updateAppWidgetSize` on release. Sonnet.
 
+### H·2 — the Quicknotes sketch (2026-12-02)
+
+Built together in 0.9.6, unverified on the phone. `launcher.md` § Pulls, The Now dock, Folders, Launcher
+settings and Search.
+
+- [ ] **H6. Pulls driven by the finger.** Pull down: home elements pop out top first while the grid
+      retracts (width more than height), the Now pill moves to the centre, or is slung into Main when media
+      is on it. Pull up: elements pop out bottom first, the drawer's pop in, the Now pill is pressed down
+      and kicks back up at the threshold. `HomeScreen.kt`, `NowDock.kt`, `HomeState.kt` (`nowSquash`).
+      Contracts: motion. Opus.
+- [ ] **H7. The Now dock.** The dock becomes the Now pill with a corner app each side; a tap expands it
+      into a player and the corners pop out. `NowDock.kt`, `Layout.kt` (`DOCK_SLOTS` 2, reflow).
+      Contracts: state (reads `Island.media`, `Island.actions`). Opus.
+- [ ] **H8. Search over black.** Field above the keyboard with pulsing accent rays, cycling placeholder, mic,
+      found row of five, Enter opens the leftmost, a handle dragged up for everything, AI only on demand,
+      and `setting`/`level`/`settings` actions. `Search.kt`, `Assistant.kt`. Opus.
+- [ ] **H9. Folders.** Drop an app on another's centre; open, rename, carry out. `HomeState.kt`,
+      `HomeScreen.kt`, `Layout.kt`. Opus.
+- [ ] **H10. Launcher settings.** ⋮ in the drawer: home and drawer grid 4 × 6 | 5 × 6 | 4 × 5 (default),
+      folder grid 4 × 5 | 4 × 4 | 3 × 5 (default) | 3 × 4 | 4 × 3. `Layout.kt` (`LauncherSettings`),
+      `HomeScreen.kt`. Sonnet.
+
 ## Content marking
 
 Added 2026-08-28.

@@ -16,13 +16,16 @@ import androidx.compose.ui.graphics.ImageBitmap
 import com.v.island.vas.Haptic
 import com.v.island.vas.Haptics
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 sealed interface Payload {
     data class Placed(val tile: Tile) : Payload
     data class Fresh(val app: App) : Payload
+    data class Foldered(val folderId: Long, val app: App) : Payload
 }
 
 class Drag(val payload: Payload, val icon: ImageBitmap?, val size: Size, val grab: Offset, pointer: Offset) {
@@ -31,17 +34,22 @@ class Drag(val payload: Payload, val icon: ImageBitmap?, val size: Size, val gra
     val width get() = (payload as? Payload.Placed)?.tile?.cell?.width ?: 1
     val height get() = (payload as? Payload.Placed)?.tile?.cell?.height ?: 1
     val isFromDrawer get() = payload is Payload.Fresh
+    val isSingleApp get() = payload !is Payload.Placed || payload.tile is AppTile
 }
 
-class Menu(val app: App?, val tile: Tile?, val anchor: Rect)
+class Menu(val app: App?, val tile: Tile?, val anchor: Rect, val folderId: Long? = null)
 
 class HomeState(private val context: Context, val catalog: AppCatalog, val widgets: HomeWidgets, private val scope: CoroutineScope) {
+    val settings = LauncherSettings(context)
+    val grid get() = settings.home
+
     var tiles by mutableStateOf(HomeStore.read(context) ?: emptyList())
         private set
     private val isSeeded = HomeStore.read(context) != null
 
     val drawer = Animatable(0f)
     val search = Animatable(0f)
+    val nowSquash = Animatable(0f)
     lateinit var pager: PagerState
 
     var drag by mutableStateOf<Drag?>(null)
@@ -49,6 +57,13 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     var menu by mutableStateOf<Menu?>(null)
     var isEditing by mutableStateOf(false)
     var isPickingWidget by mutableStateOf(false)
+    var isShowingSettings by mutableStateOf(false)
+    var isNowExpanded by mutableStateOf(false)
+    var isPulling by mutableStateOf(false)
+    var openFolderId by mutableStateOf<Long?>(null)
+    val openFolder get() = openFolderId?.let { id -> tiles.firstOrNull { it.id == id } as? FolderTile }
+
+    private var bounce: Job? = null
 
     var gridBounds = Rect.Zero
     var dockBounds = Rect.Zero
@@ -57,21 +72,47 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     var onAddWidget: (AppWidgetProviderInfo) -> Unit = {}
 
     val pageCount get() = tiles.lastPage() + 1 + if (drag != null) 1 else 0
-    val cellSize get() = Size(gridBounds.width / COLUMNS, gridBounds.height / ROWS)
+    val cellSize get() = Size(gridBounds.width / grid.columns, gridBounds.height / grid.rows)
 
     fun onCatalogLoaded() {
         if (!isSeeded && tiles.isEmpty()) {
-            commit(catalog.defaultDock().mapIndexed { index, app -> AppTile(newId() + index, Cell(DOCK, index, 0), app.key) })
+            val seeds = catalog.defaultDock()
+            val corners = listOfNotNull(seeds.firstOrNull(), seeds.drop(1).lastOrNull())
+            val rest = seeds - corners.toSet()
+            commit(
+                corners.mapIndexed { index, app -> AppTile(newId() + index, Cell(DOCK, index, 0), app.key) } +
+                    rest.mapIndexed { index, app -> AppTile(newId() + 10 + index, Cell(0, index, 0), app.key) },
+            )
         } else {
-            commit(tiles.filter { it !is AppTile || catalog.find(it.key) != null })
+            commit(tiles.mapNotNull(::withoutMissingApps))
         }
+    }
+
+    private fun withoutMissingApps(tile: Tile): Tile? = when (tile) {
+        is AppTile -> tile.takeIf { catalog.find(it.key) != null }
+        is WidgetTile -> tile
+        is FolderTile -> {
+            val keys = tile.keys.filter { catalog.find(it) != null }
+            when (keys.size) {
+                0 -> null
+                1 -> AppTile(tile.id, tile.cell, keys.single())
+                else -> tile.copy(keys = keys)
+            }
+        }
+    }
+
+    fun setHomeGrid(size: GridSize) {
+        settings.chooseHome(size)
+        commit(tiles)
     }
 
     fun lift(payload: Payload, icon: ImageBitmap?, size: Size, grab: Offset, pointer: Offset) {
         Haptics.play(Haptic.Expand)
         menu = null
+        isNowExpanded = false
         drag = Drag(payload, icon, size, grab, pointer)
         if (payload is Payload.Fresh) scope.launch { drawer.animateTo(0f, spring(DAMPING, STIFFNESS)) }
+        if (payload is Payload.Foldered) openFolderId = null
     }
 
     fun move(delta: Offset) {
@@ -83,14 +124,27 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     fun target(current: Drag): Cell? {
         val pointer = current.pointer
         if (dockBounds.contains(pointer) && current.width == 1 && current.height == 1) {
-            val column = ((pointer.x - dockBounds.left) / (dockBounds.width / DOCK_SLOTS)).toInt().coerceIn(0, DOCK_SLOTS - 1)
+            val column = if (pointer.x < dockBounds.center.x) 0 else DOCK_SLOTS - 1
             return Cell(DOCK, column, 0)
         }
         if (gridBounds.isEmpty || pointer.y < gridBounds.top - cellSize.height / 2 || pointer.y > gridBounds.bottom) return null
         val topLeft = pointer - current.grab
-        val column = ((topLeft.x - gridBounds.left) / cellSize.width).roundToInt().coerceIn(0, COLUMNS - current.width)
-        val row = ((topLeft.y - gridBounds.top) / cellSize.height).roundToInt().coerceIn(0, ROWS - current.height)
+        val column = ((topLeft.x - gridBounds.left) / cellSize.width).roundToInt().coerceIn(0, grid.columns - current.width)
+        val row = ((topLeft.y - gridBounds.top) / cellSize.height).roundToInt().coerceIn(0, grid.rows - current.height)
         return Cell(pager.currentPage, column, row, current.width, current.height)
+    }
+
+    fun folderTarget(current: Drag): Tile? {
+        if (!current.isSingleApp || gridBounds.isEmpty || !gridBounds.contains(current.pointer)) return null
+        val cell = cellSize
+        val column = ((current.pointer.x - gridBounds.left) / cell.width).toInt()
+        val row = ((current.pointer.y - gridBounds.top) / cell.height).toInt()
+        val draggedId = (current.payload as? Payload.Placed)?.tile?.id
+        val occupant = tiles.firstOrNull {
+            it.id != draggedId && (it is AppTile || it is FolderTile) && it.cell.overlaps(Cell(pager.currentPage, column, row))
+        } ?: return null
+        val centre = Offset(gridBounds.left + (occupant.cell.column + 0.5f) * cell.width, gridBounds.top + (occupant.cell.row + 0.5f) * cell.height)
+        return occupant.takeIf { (current.pointer - centre).getDistance() < FOLDER_REACH * min(cell.width, cell.height) }
     }
 
     fun isOverRemove(current: Drag) = current.payload is Payload.Placed && removeBounds.contains(current.pointer)
@@ -99,32 +153,70 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         val current = drag ?: return
         drag = null
         val payload = current.payload
-        if (payload is Payload.Placed && current.travelled < MENU_TRAVEL) {
-            val app = (payload.tile as? AppTile)?.let { catalog.find(it.key) }
-            menu = Menu(app, payload.tile, Rect(current.pointer - current.grab, current.size))
-            return
-        }
-        if (payload is Payload.Fresh && current.travelled < MENU_TRAVEL) {
-            menu = Menu(payload.app, null, Rect(current.pointer - current.grab, current.size))
+        val anchor = Rect(current.pointer - current.grab, current.size)
+        if (current.travelled < MENU_TRAVEL) {
+            menu = when (payload) {
+                is Payload.Placed -> Menu((payload.tile as? AppTile)?.let { catalog.find(it.key) }, payload.tile, anchor)
+                is Payload.Fresh -> Menu(payload.app, null, anchor)
+                is Payload.Foldered -> Menu(payload.app, null, anchor, payload.folderId)
+            }
             return
         }
         if (isOverRemove(current)) {
             remove((payload as Payload.Placed).tile)
             return
         }
+        val key = when (payload) {
+            is Payload.Placed -> (payload.tile as? AppTile)?.key
+            is Payload.Fresh -> payload.app.key
+            is Payload.Foldered -> payload.app.key
+        }
+        val folder = folderTarget(current)
+        val base = if (payload is Payload.Foldered) takenOut(tiles, payload.folderId, payload.app.key) else tiles
+        if (folder != null && key != null) {
+            val landing = base.firstOrNull { it.id == folder.id }
+            if (landing != null) {
+                val without = if (payload is Payload.Placed) base.filter { it.id != payload.tile.id } else base
+                commit(without.map { if (it.id == folder.id) merged(it, key) else it })
+                Haptics.play(Haptic.Snap)
+                return
+            }
+        }
         val target = target(current)
         when (payload) {
             is Payload.Placed -> place(payload.tile, target)
-            is Payload.Fresh -> {
-                val tile = AppTile(newId(), Cell(0, 0, 0), payload.app.key)
-                val cell = target?.let { tiles.isFreeOrNearest(it, null) }
-                    ?: tiles.firstFree(pager.currentPage, 1, 1)
-                    ?: (0..tiles.lastPage()).firstNotNullOfOrNull { tiles.firstFree(it, 1, 1) }
-                    ?: Cell(tiles.lastPage() + 1, 0, 0)
-                commit(tiles + tile.at(cell))
+            is Payload.Fresh, is Payload.Foldered -> {
+                val cell = target?.let { base.isFreeOrNearest(it, null) } ?: base.firstFreeAnywhere(1, 1, grid, pager.currentPage)
+                commit(base + AppTile(newId(), cell, key!!))
             }
         }
         Haptics.play(Haptic.Release)
+    }
+
+    private fun merged(tile: Tile, key: String): Tile = when (tile) {
+        is FolderTile -> if (key in tile.keys) tile else tile.copy(keys = tile.keys + key)
+        is AppTile -> FolderTile(tile.id, tile.cell, FOLDER_NAME, listOf(tile.key, key))
+        is WidgetTile -> tile
+    }
+
+    private fun takenOut(from: List<Tile>, folderId: Long, key: String): List<Tile> = from.mapNotNull { tile ->
+        if (tile !is FolderTile || tile.id != folderId) return@mapNotNull tile
+        val keys = tile.keys - key
+        when (keys.size) {
+            0 -> null
+            1 -> AppTile(tile.id, tile.cell, keys.single())
+            else -> tile.copy(keys = keys)
+        }
+    }
+
+    fun removeFromFolder(folderId: Long, app: App) {
+        val base = takenOut(tiles, folderId, app.key)
+        commit(base + AppTile(newId(), base.firstFreeAnywhere(1, 1, grid, pager.currentPage), app.key))
+        Haptics.play(Haptic.Release)
+    }
+
+    fun renameFolder(folderId: Long, name: String) {
+        commit(tiles.map { if (it is FolderTile && it.id == folderId) it.copy(name = name) else it })
     }
 
     private fun place(tile: Tile, target: Cell?) {
@@ -147,13 +239,10 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         commit(moved)
     }
 
-    private fun List<Tile>.isFreeOrNearest(target: Cell, except: Long?) = if (isFree(target, except)) target else nearestFree(target, except)
+    private fun List<Tile>.isFreeOrNearest(target: Cell, except: Long?) = if (isFree(target, grid, except)) target else nearestFree(target, grid, except)
 
     fun addToHome(app: App) {
-        val cell = tiles.firstFree(pager.currentPage, 1, 1)
-            ?: (0..tiles.lastPage()).firstNotNullOfOrNull { tiles.firstFree(it, 1, 1) }
-            ?: Cell(tiles.lastPage() + 1, 0, 0)
-        commit(tiles + AppTile(newId(), cell, app.key))
+        commit(tiles + AppTile(newId(), tiles.firstFreeAnywhere(1, 1, grid, pager.currentPage), app.key))
         Haptics.play(Haptic.Release)
     }
 
@@ -165,11 +254,8 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
 
     fun placeWidget(widgetId: Int, provider: AppWidgetProviderInfo) {
         val size = cellSize
-        val (width, height) = widgets.span(provider, size.width, size.height)
-        val page = pager.currentPage
-        val cell = tiles.firstFree(page, width, height)
-            ?: (0..tiles.lastPage()).firstNotNullOfOrNull { tiles.firstFree(it, width, height) }
-            ?: Cell(tiles.lastPage() + 1, 0, 0, width, height)
+        val (width, height) = widgets.span(provider, size.width, size.height, grid)
+        val cell = tiles.firstFreeAnywhere(width, height, grid, pager.currentPage)
         commit(tiles + WidgetTile(newId(), cell, widgetId))
         scope.launch { pager.animateScrollToPage(cell.page) }
     }
@@ -180,18 +266,35 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     }
 
     fun snap(animatable: Animatable<Float, AnimationVector1D>, value: Float) {
+        val wasOpen = animatable.value > OPEN_SHARE
+        if (animatable === drawer && wasOpen != value > OPEN_SHARE) bounceNow()
         scope.launch { animatable.snapTo(value) }
+        if (animatable === drawer && bounce?.isActive != true) scope.launch { nowSquash.snapTo(value) }
+    }
+
+    /* The Now pill is pressed down by the pull and kicks back up the moment the drawer would open or close on release, so the threshold is felt in the hand as well as seen. */
+    private fun bounceNow() {
+        Haptics.play(Haptic.Snap)
+        bounce = scope.launch {
+            nowSquash.snapTo(nowSquash.value + NOW_KICK)
+            nowSquash.animateTo(drawer.value, spring(BOUNCE_DAMPING, STIFFNESS))
+        }
     }
 
     fun settle(animatable: Animatable<Float, AnimationVector1D>, velocity: Float) {
+        isPulling = false
         val isOpen = if (abs(velocity) > FLING) velocity > 0 else animatable.value > OPEN_SHARE
         scope.launch { animatable.animateTo(if (isOpen) 1f else 0f, spring(DAMPING, STIFFNESS), velocity.coerceIn(-MAXIMUM_VELOCITY, MAXIMUM_VELOCITY)) }
+        if (animatable === drawer) scope.launch { nowSquash.animateTo(0f, spring(BOUNCE_DAMPING, STIFFNESS)) }
     }
 
     fun close() {
         menu = null
         isEditing = false
         isPickingWidget = false
+        isShowingSettings = false
+        isNowExpanded = false
+        openFolderId = null
         scope.launch { drawer.animateTo(0f, spring(DAMPING, STIFFNESS)) }
         scope.launch { search.animateTo(0f, spring(DAMPING, STIFFNESS)) }
     }
@@ -200,6 +303,9 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         menu = null
         isEditing = false
         isPickingWidget = false
+        isShowingSettings = false
+        isNowExpanded = false
+        openFolderId = null
         scope.launch { search.snapTo(0f) }
     }
 
@@ -212,10 +318,11 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         if (isAtRest) scope.launch { pager.animateScrollToPage(0) } else close()
     }
 
-    val isAtRest get() = drawer.value == 0f && search.value == 0f && menu == null && !isEditing && !isPickingWidget
+    val isAtRest get() = drawer.value == 0f && search.value == 0f && menu == null && !isEditing && !isPickingWidget &&
+        !isShowingSettings && !isNowExpanded && openFolderId == null
 
     private fun commit(next: List<Tile>) {
-        tiles = next.withoutEmptyPages()
+        tiles = next.reflowed(grid).withoutEmptyPages()
         HomeStore.write(context, tiles)
     }
 
@@ -223,10 +330,14 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
 
     companion object {
         const val DAMPING = 0.78f
+        const val BOUNCE_DAMPING = 0.42f
         const val STIFFNESS = 420f
         const val FLING = 2.4f
         const val OPEN_SHARE = 0.35f
         const val MAXIMUM_VELOCITY = 12f
         const val MENU_TRAVEL = 36f
+        const val FOLDER_REACH = 0.3f
+        const val NOW_KICK = -0.5f
+        const val FOLDER_NAME = "Folder"
     }
 }

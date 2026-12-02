@@ -45,6 +45,12 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -100,17 +106,20 @@ import kotlin.math.roundToInt
 private val ICON = 56.dp
 private val GRID_SIDE = 10.dp
 private val BAR_ROOM = 28.dp
-private val DOCK_HEIGHT = 84.dp
 private val WIDGET_INSET = 6.dp
 private val EDGE = 28.dp
 private const val EDGE_DWELL = 520L
 private const val DRAWER_TRAVEL = 0.42f
-private val SEARCH_TRAVEL = 220.dp
+private val SEARCH_TRAVEL = 260.dp
 private val DRAWER_RISE = 120.dp
-private val HOME_SINK = 56.dp
-private const val HOME_SHRINK = 0.06f
 private const val SCRIM = 0.42f
+private const val SEARCH_SCRIM = 0.78f
 private const val LIFTED = 1.08f
+private const val RETRACT_WIDTH = 0.14f
+private const val RETRACT_HEIGHT = 0.06f
+private const val POP_SPREAD = 0.5f
+private const val POP_SHRINK = 0.45f
+private val FOLDER_CELL = 92.dp
 
 fun Modifier.glass(shape: Shape, fill: Color = Palette.panel): Modifier = clip(shape).background(fill).border(1.dp, Palette.border, shape)
 
@@ -123,26 +132,35 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit) 
         if (state.catalog.isLoaded) state.onCatalogLoaded()
     }
     LaunchedEffect(Unit) {
-        snapshotFlow { max(state.drawer.value, state.search.value).coerceIn(0f, 1f) }.collect { onBlur(it) }
+        snapshotFlow { state.drawer.value.coerceIn(0f, 1f) }.collect { onBlur(it) }
     }
     BackHandler(enabled = !state.isAtRest) { state.close() }
     EdgePaging(state, pager)
 
     val isDrawerShown by remember { derivedStateOf { state.drawer.value > 0f || state.drag?.isFromDrawer == true } }
     val isSearchShown by remember { derivedStateOf { state.search.value > 0f } }
+    val shownFolder = state.openFolder ?: (state.drag?.payload as? Payload.Foldered)?.let { held -> state.tiles.firstOrNull { it.id == held.folderId } as? FolderTile }
 
     Box(
         Modifier
             .fillMaxSize()
             .pointerInput(Unit) { pullGestures(state) },
     ) {
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = SCRIM * max(state.drawer.value, state.search.value).coerceIn(0f, 1f) }.background(Color.Black))
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = max(SCRIM * state.drawer.value, SEARCH_SCRIM * state.search.value).coerceIn(0f, 1f) }
+                .background(Color.Black),
+        )
         HomeLayer(state, pager)
         if (isDrawerShown) DrawerLayer(state)
+        NowDock(state, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
         if (isSearchShown) SearchPanel(state, assistant)
+        shownFolder?.let { FolderView(state, it) }
         RemoveZone(state)
         EditBar(state)
         state.menu?.let { TileMenuView(state, it) }
+        if (state.isShowingSettings) SettingsSheet(state)
         if (state.isPickingWidget) WidgetPicker(state)
         DragLayer(state)
     }
@@ -161,7 +179,7 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.pullGest
         },
         onVerticalDrag = { change, amount ->
             tracker.addPosition(change.uptimeMillis, change.position)
-            if (state.drag != null || state.isPickingWidget) return@detectVerticalDragGestures
+            if (state.drag != null || state.isPickingWidget || state.isShowingSettings || state.openFolderId != null) return@detectVerticalDragGestures
             if (target == null) {
                 target = when {
                     state.search.value > 0.5f -> state.search.also { sign = 1f; travel = SEARCH_TRAVEL.toPx() }
@@ -169,7 +187,11 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.pullGest
                     amount < 0f -> state.drawer.also { sign = -1f; travel = size.height * DRAWER_TRAVEL }
                     else -> state.search.also { sign = 1f; travel = SEARCH_TRAVEL.toPx() }
                 }
-                if (target != null) state.isEditing = false
+                if (target != null) {
+                    state.isEditing = false
+                    state.isNowExpanded = false
+                    state.isPulling = true
+                }
             }
             val current = target ?: return@detectVerticalDragGestures
             change.consume()
@@ -217,20 +239,22 @@ private fun EdgePaging(state: HomeState, pager: PagerState) {
     }
 }
 
+private fun popShare(progress: Float, order: Int, count: Int): Float {
+    val start = if (count > 1) POP_SPREAD * order / (count - 1) else 0f
+    return ((progress - start) / (1f - POP_SPREAD)).coerceIn(0f, 1f)
+}
+
+private fun Modifier.retracting(progress: () -> Float): Modifier = graphicsLayer {
+    val share = progress()
+    scaleX = 1f - RETRACT_WIDTH * share
+    scaleY = 1f - RETRACT_HEIGHT * share
+}
+
 @Composable
 private fun HomeLayer(state: HomeState, pager: PagerState) {
     Column(
         Modifier
             .fillMaxSize()
-            .graphicsLayer {
-                val drawer = state.drawer.value
-                val search = state.search.value
-                val away = max(drawer, search).coerceIn(0f, 1f)
-                alpha = (1f - away * 1.3f).coerceIn(0f, 1f)
-                translationY = -drawer * HOME_SINK.toPx() + search * HOME_SINK.toPx()
-                scaleX = 1f - HOME_SHRINK * away
-                scaleY = 1f - HOME_SHRINK * away
-            }
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
@@ -245,16 +269,20 @@ private fun HomeLayer(state: HomeState, pager: PagerState) {
                     val bounds = it.boundsInRoot()
                     val side = with(density) { GRID_SIDE.toPx() }
                     state.gridBounds = Rect(bounds.left + side, bounds.top, bounds.right - side, bounds.bottom)
-                },
+                }
+                .retracting { max(state.drawer.value, state.search.value).coerceIn(0f, 1f) },
             beyondViewportPageCount = 8,
         ) { page -> HomePage(state, page) }
-        PageDots(state.pageCount, pager.currentPage + pager.currentPageOffsetFraction)
-        Dock(state)
+        Box(Modifier.graphicsLayer { alpha = 1f - max(state.drawer.value, state.search.value).coerceIn(0f, 1f) }) {
+            PageDots(state.pageCount, pager.currentPage + pager.currentPageOffsetFraction)
+        }
+        Spacer(Modifier.height(DOCK_HEIGHT + 20.dp))
     }
 }
 
 @Composable
 private fun HomePage(state: HomeState, page: Int) {
+    val grid = state.grid
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -264,6 +292,7 @@ private fun HomePage(state: HomeState, page: Int) {
                     onTap = {
                         state.menu = null
                         state.isEditing = false
+                        state.isNowExpanded = false
                     },
                     onLongPress = {
                         Haptics.play(Haptic.Expand)
@@ -272,10 +301,11 @@ private fun HomePage(state: HomeState, page: Int) {
                 )
             },
     ) {
-        val cellWidth = maxWidth / COLUMNS
-        val cellHeight = maxHeight / ROWS
+        val cellWidth = maxWidth / grid.columns
+        val cellHeight = maxHeight / grid.rows
         val drag = state.drag
-        val target = drag?.let { current -> state.target(current)?.takeIf { it.page == page && !state.isOverRemove(current) } }
+        val folder = drag?.let { state.folderTarget(it) }?.takeIf { it.cell.page == page }
+        val target = drag?.takeIf { folder == null }?.let { current -> state.target(current)?.takeIf { it.page == page && !state.isOverRemove(current) } }
         if (target != null) {
             Box(
                 Modifier
@@ -285,42 +315,36 @@ private fun HomePage(state: HomeState, page: Int) {
                     .border(1.dp, Color.White.copy(alpha = 0.35f), SquircleShape(22.dp)),
             )
         }
-        state.tiles.filter { it.cell.page == page }.forEach { tile ->
+        if (folder != null) {
+            Box(
+                Modifier
+                    .offset(cellWidth * folder.cell.column, cellHeight * folder.cell.row)
+                    .size(cellWidth, cellHeight),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.padding(bottom = 18.dp).size(ICON + 16.dp).clip(SquircleShape(24.dp)).background(Color.White.copy(alpha = 0.18f)))
+            }
+        }
+        val pageTiles = state.tiles.filter { it.cell.page == page }.sortedWith(compareBy({ it.cell.row }, { it.cell.column }))
+        pageTiles.forEachIndexed { order, tile ->
             key(tile.id) {
                 val x by animateDpAsState(cellWidth * tile.cell.column, spring(HomeState.DAMPING, HomeState.STIFFNESS), label = "tileX")
                 val y by animateDpAsState(cellHeight * tile.cell.row, spring(HomeState.DAMPING, HomeState.STIFFNESS), label = "tileY")
-                val placement = Modifier.offset(x, y).size(cellWidth * tile.cell.width, cellHeight * tile.cell.height)
+                val placement = Modifier
+                    .offset(x, y)
+                    .size(cellWidth * tile.cell.width, cellHeight * tile.cell.height)
+                    .graphicsLayer {
+                        val isDown = state.search.value >= state.drawer.value
+                        val progress = max(state.drawer.value, state.search.value).coerceIn(0f, 1f)
+                        val share = popShare(progress, if (isDown) order else pageTiles.size - 1 - order, pageTiles.size)
+                        scaleX = 1f - POP_SHRINK * share
+                        scaleY = 1f - POP_SHRINK * share
+                        alpha = 1f - share
+                    }
                 when (tile) {
                     is AppTile -> state.catalog.find(tile.key)?.let { AppIcon(state, it, Payload.Placed(tile), placement, hasLabel = true) }
                     is WidgetTile -> WidgetView(state, tile, placement)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Dock(state: HomeState) {
-    BoxWithConstraints(
-        Modifier
-            .padding(horizontal = 14.dp)
-            .padding(top = 8.dp, bottom = 12.dp)
-            .fillMaxWidth()
-            .height(DOCK_HEIGHT)
-            .glass(SquircleShape(30.dp), Palette.panel.copy(alpha = 0.5f))
-            .onGloballyPositioned { state.dockBounds = it.boundsInRoot() },
-    ) {
-        val slot = maxWidth / DOCK_SLOTS
-        val drag = state.drag
-        val target = drag?.let { state.target(it) }?.takeIf { it.isDock }
-        if (target != null) {
-            Box(Modifier.offset(slot * target.column).size(slot, maxHeight).padding(10.dp).border(1.dp, Color.White.copy(alpha = 0.35f), SquircleShape(18.dp)))
-        }
-        state.tiles.filter { it.cell.isDock }.forEach { tile ->
-            key(tile.id) {
-                val x by animateDpAsState(slot * tile.cell.column, spring(HomeState.DAMPING, HomeState.STIFFNESS), label = "dockX")
-                (tile as? AppTile)?.let { state.catalog.find(it.key) }?.let { app ->
-                    AppIcon(state, app, Payload.Placed(tile), Modifier.offset(x).size(slot, maxHeight), hasLabel = false)
+                    is FolderTile -> FolderIcon(state, tile, placement)
                 }
             }
         }
@@ -434,16 +458,16 @@ private fun WidgetView(state: HomeState, tile: WidgetTile, modifier: Modifier) {
 
 @Composable
 private fun DrawerLayer(state: HomeState) {
-    val scope = rememberCoroutineScope()
     val apps = state.catalog.apps
-    val pages = remember(apps) { apps.chunked(COLUMNS * ROWS).ifEmpty { listOf(emptyList()) } }
+    val grid = state.settings.drawer
+    val pages = remember(apps, grid) { apps.chunked(grid.cells).ifEmpty { listOf(emptyList()) } }
     val pager = rememberPagerState { pages.size }
     Box(
         Modifier
             .fillMaxSize()
             .graphicsLayer {
                 val drawer = state.drawer.value
-                alpha = drawer.coerceIn(0f, 1f)
+                alpha = (drawer * 3f).coerceIn(0f, 1f)
                 translationY = (1f - drawer) * DRAWER_RISE.toPx()
             }
             .pointerInput(Unit) { detectTapGestures { state.menu = null } }
@@ -451,21 +475,40 @@ private fun DrawerLayer(state: HomeState) {
             .navigationBarsPadding(),
     ) {
         Column(Modifier.fillMaxSize()) {
-            Spacer(Modifier.height(BAR_ROOM))
-            SearchPill(Modifier.padding(horizontal = 18.dp)) {
-                scope.launch { state.search.animateTo(1f, spring(HomeState.DAMPING, HomeState.STIFFNESS)) }
+            Row(Modifier.fillMaxWidth().height(BAR_ROOM + 20.dp).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.Bottom) {
+                MoreGlyph(Modifier.size(40.dp).clip(CircleShape).pressable(pressedScale = 0.85f) { state.isShowingSettings = true })
             }
-            HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 12.dp)) { page ->
+            HorizontalPager(
+                state = pager,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+                    .graphicsLayer {
+                        val missing = 1f - state.drawer.value.coerceIn(0f, 1f)
+                        scaleX = 1f - RETRACT_WIDTH * missing
+                        scaleY = 1f - RETRACT_HEIGHT * missing
+                    },
+            ) { page ->
                 BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = GRID_SIDE)) {
-                    val cellWidth = maxWidth / COLUMNS
-                    val cellHeight = maxHeight / ROWS
+                    val cellWidth = maxWidth / grid.columns
+                    val cellHeight = maxHeight / grid.rows
+                    val count = pages[page].size
                     pages[page].forEachIndexed { index, app ->
                         key(app.key) {
                             AppIcon(
                                 state,
                                 app,
                                 Payload.Fresh(app),
-                                Modifier.offset(cellWidth * (index % COLUMNS), cellHeight * (index / COLUMNS)).size(cellWidth, cellHeight),
+                                Modifier
+                                    .offset(cellWidth * (index % grid.columns), cellHeight * (index / grid.columns))
+                                    .size(cellWidth, cellHeight)
+                                    .graphicsLayer {
+                                        val share = popShare(state.drawer.value.coerceIn(0f, 1f), count - 1 - index, count)
+                                        scaleX = 1f - POP_SHRINK + POP_SHRINK * share
+                                        scaleY = 1f - POP_SHRINK + POP_SHRINK * share
+                                        alpha = share
+                                    },
                                 hasLabel = true,
                             )
                         }
@@ -479,18 +522,11 @@ private fun DrawerLayer(state: HomeState) {
 }
 
 @Composable
-fun SearchPill(modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .glass(SquircleShape(24.dp))
-            .pressable(pressedScale = 0.97f, onClick = onClick)
-            .padding(horizontal = 18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SearchGlyph(Palette.textMuted)
-        BasicText("Search, ask, calculate", Modifier.padding(start = 12.dp), style = type(0.8f, Palette.textMuted, Faces.mono))
+private fun MoreGlyph(modifier: Modifier) {
+    Canvas(modifier) {
+        val radius = 1.8.dp.toPx()
+        val gap = 6.dp.toPx()
+        repeat(3) { index -> drawCircle(Palette.textBright, radius, Offset(size.width / 2f, size.height / 2f + (index - 1) * gap)) }
     }
 }
 
@@ -503,6 +539,170 @@ fun SearchGlyph(color: Color, modifier: Modifier = Modifier.size(18.dp)) {
         drawCircle(color, radius, centre, style = Stroke(stroke))
         val start = centre + Offset(radius * 0.72f, radius * 0.72f)
         drawLine(color, start, Offset(size.width * 0.92f, size.height * 0.92f), stroke, StrokeCap.Round)
+    }
+}
+
+@Composable
+private fun FolderIcon(state: HomeState, tile: FolderTile, modifier: Modifier) {
+    val bounds = remember { arrayOf(Rect.Zero) }
+    val payload = Payload.Placed(tile)
+    val isLifted = state.drag?.payload == payload
+    val apps = tile.keys.mapNotNull { state.catalog.find(it) }
+    Column(
+        modifier
+            .graphicsLayer { alpha = if (isLifted) 0f else 1f }
+            .onGloballyPositioned { bounds[0] = it.boundsInRoot() }
+            .liftable(
+                key = payload,
+                onLift = { local -> state.lift(payload, apps.firstOrNull()?.icon, bounds[0].size, local, bounds[0].topLeft + local) },
+                onMove = state::move,
+                onDrop = state::drop,
+            )
+            .pressable(haptic = Haptic.Expand) { state.openFolderId = tile.id },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(Modifier.size(ICON).glass(SquircleShape(18.dp), Palette.panel.copy(alpha = 0.6f)).padding(7.dp)) {
+            apps.take(4).forEachIndexed { index, app ->
+                Image(
+                    app.icon,
+                    null,
+                    Modifier
+                        .size((ICON - 14.dp) / 2)
+                        .offset((ICON - 14.dp) / 2 * (index % 2), (ICON - 14.dp) / 2 * (index / 2))
+                        .padding(2.dp),
+                )
+            }
+        }
+        IconLabel(tile.name, Modifier.fillMaxWidth().padding(top = 6.dp, start = 4.dp, end = 4.dp))
+    }
+}
+
+@Composable
+private fun FolderView(state: HomeState, folder: FolderTile) {
+    val grid = state.settings.folder
+    val apps = folder.keys.mapNotNull { state.catalog.find(it) }
+    val pages = remember(apps, grid) { apps.chunked(grid.cells).ifEmpty { listOf(emptyList()) } }
+    val pager = rememberPagerState { pages.size }
+    var name by remember(folder.id) { mutableStateOf(folder.name) }
+    val entrance = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { entrance.animateTo(1f, tween(Durations.GROW, easing = Curves.enter)) }
+    val isHidden = state.drag != null
+    Box(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = if (isHidden) 0f else entrance.value.coerceIn(0f, 1f) }
+            .background(Color.Black.copy(alpha = 0.45f))
+            .pointerInput(Unit) {
+                detectTapGestures {
+                    state.renameFolder(folder.id, name.trim().ifEmpty { HomeState.FOLDER_NAME })
+                    state.openFolderId = null
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier
+                .width(FOLDER_CELL * grid.columns + 28.dp)
+                .graphicsLayer {
+                    val scale = 0.85f + 0.15f * entrance.value
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .glass(SquircleShape(32.dp))
+                .pointerInput(Unit) { detectTapGestures { } }
+                .padding(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            BasicTextField(
+                value = name,
+                onValueChange = { name = it },
+                singleLine = true,
+                textStyle = type(1f, Palette.textBright, Faces.mono).copy(textAlign = TextAlign.Center),
+                cursorBrush = SolidColor(Palette.textBright),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { state.renameFolder(folder.id, name.trim().ifEmpty { HomeState.FOLDER_NAME }) }),
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp),
+            )
+            HorizontalPager(state = pager, modifier = Modifier.width(FOLDER_CELL * grid.columns).height(FOLDER_CELL * grid.rows)) { page ->
+                Box(Modifier.fillMaxSize()) {
+                    pages[page].forEachIndexed { index, app ->
+                        key(app.key) {
+                            AppIcon(
+                                state,
+                                app,
+                                Payload.Foldered(folder.id, app),
+                                Modifier
+                                    .offset(FOLDER_CELL * (index % grid.columns), FOLDER_CELL * (index / grid.columns))
+                                    .size(FOLDER_CELL),
+                                hasLabel = true,
+                            ) { state.openFolderId = null }
+                        }
+                    }
+                }
+            }
+            if (pages.size > 1) PageDots(pages.size, pager.currentPage + pager.currentPageOffsetFraction)
+        }
+    }
+}
+
+@Composable
+private fun SettingsSheet(state: HomeState) {
+    val context = LocalContext.current
+    val entrance = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { entrance.animateTo(1f, spring(HomeState.DAMPING, HomeState.STIFFNESS)) }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = entrance.value.coerceIn(0f, 1f) }
+            .background(Color.Black.copy(alpha = 0.4f))
+            .pointerInput(Unit) { detectTapGestures { state.isShowingSettings = false } },
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(10.dp)
+                .navigationBarsPadding()
+                .graphicsLayer { translationY = (1f - entrance.value) * 80.dp.toPx() }
+                .glass(SquircleShape(30.dp))
+                .pointerInput(Unit) { detectTapGestures { } }
+                .padding(vertical = 18.dp),
+        ) {
+            BasicText("Launcher", Modifier.padding(start = 22.dp, bottom = 10.dp), style = type(1f, Palette.textBright, Faces.mono))
+            GridChoice("Home grid", GridSize.PAGES, state.settings.home, state::setHomeGrid)
+            GridChoice("App drawer", GridSize.PAGES, state.settings.drawer, state.settings::chooseDrawer)
+            GridChoice("Folders", GridSize.FOLDERS, state.settings.folder, state.settings::chooseFolder)
+            Row(Modifier.padding(start = 18.dp, top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                EditPill("Widgets") {
+                    state.isShowingSettings = false
+                    state.isPickingWidget = true
+                }
+                EditPill("Wallpaper") {
+                    state.isShowingSettings = false
+                    runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper")) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GridChoice(label: String, choices: List<GridSize>, chosen: GridSize, onChoose: (GridSize) -> Unit) {
+    BasicText(label, Modifier.padding(start = 22.dp, top = 12.dp, bottom = 8.dp), style = type(0.62f, Palette.textMuted, Faces.mono))
+    Row(Modifier.padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        choices.forEach { size ->
+            val isChosen = size == chosen
+            BasicText(
+                size.label,
+                Modifier
+                    .clip(SquircleShape(16.dp))
+                    .background(if (isChosen) Palette.textBright else Palette.sunken)
+                    .pressable(pressedScale = 0.92f, haptic = Haptic.Toggle) { onChoose(size) }
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                style = type(0.75f, if (isChosen) Palette.panelSolid else Palette.textBright, Faces.mono),
+            )
+        }
     }
 }
 
@@ -560,6 +760,10 @@ private fun EditBar(state: HomeState) {
                     state.isEditing = false
                     runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper")) }
                 }
+                EditPill("Launcher") {
+                    state.isEditing = false
+                    state.isShowingSettings = true
+                }
             }
         }
     }
@@ -587,10 +791,12 @@ private fun TileMenuView(state: HomeState, menu: Menu) {
         val tile = menu.tile
         if (app != null) {
             add("App info" to { state.catalog.showDetails(app) })
-            if (tile == null) add("Add to home" to { state.addToHome(app) })
+            val folderId = menu.folderId
+            if (folderId != null) add("Take out of folder" to { state.removeFromFolder(folderId, app) })
+            else if (tile == null) add("Add to home" to { state.addToHome(app) })
             add("Uninstall" to { state.catalog.uninstall(app) })
         }
-        if (tile != null) add((if (tile is WidgetTile) "Remove widget" else "Remove from home") to { state.remove(tile) })
+        if (tile != null) add((when (tile) { is WidgetTile -> "Remove widget"; is FolderTile -> "Remove folder"; else -> "Remove from home" }) to { state.remove(tile) })
     }
     Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { state.menu = null } }) {
         val margin = with(density) { 12.dp.toPx() }
@@ -649,7 +855,7 @@ private fun WidgetPicker(state: HomeState) {
             } else {
                 LazyColumn(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
                     items(list, key = { it.provider.provider.flattenToString() + it.provider.profile.hashCode() }) { choice ->
-                        val (width, height) = state.widgets.span(choice.provider, state.cellSize.width, state.cellSize.height)
+                        val (width, height) = state.widgets.span(choice.provider, state.cellSize.width, state.cellSize.height, state.grid)
                         Row(
                             Modifier
                                 .fillMaxWidth()

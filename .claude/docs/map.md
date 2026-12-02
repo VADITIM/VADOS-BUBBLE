@@ -5,7 +5,7 @@ Where everything is. To change X, look in Y.
 | Path | Purpose |
 |---|---|
 | `app/src/main/java/` | Kotlin services, watchers, windows and the WebView bridge |
-| `app/src/main/java/com/v/island/home/` | The launcher: `HomeActivity`, the grid and drawer (`HomeScreen`, `HomeState`, `Layout`, `Lift`), widgets, search, calculator and the on-device assistant |
+| `app/src/main/java/com/v/island/home/` | The launcher: `HomeActivity`, the grid, drawer, folders and settings (`HomeScreen`, `HomeState`, `Layout`, `Lift`), the Now dock (`NowDock`), widgets, search, calculator and the on-device assistant |
 | `app/src/main/assets/` | The interface: `dna.css` (tokens), `pill.html` (every bubble), `panel.html` (control panel), `fonts/` |
 | `app/build.gradle.kts` | The build, and the version (`versionName`) |
 | `build-install.ps1`, `grant.ps1` | Windows build-and-install, and first-install permission grants |

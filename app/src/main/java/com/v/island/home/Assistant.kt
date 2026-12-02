@@ -63,7 +63,25 @@ sealed interface AssistantAction {
         override val label get() = "Map: $place"
     }
 
+    data class Toggle(val name: String, val isOn: Boolean) : AssistantAction {
+        override val label get() = "Turn ${TOGGLE_NAMES[name] ?: name} ${if (isOn) "on" else "off"}"
+    }
+
+    data class Level(val name: String, val percent: Int) : AssistantAction {
+        override val label get() = "Set ${name.replaceFirstChar { it.uppercase() }} to $percent%"
+    }
+
+    data class SettingsPage(val page: String) : AssistantAction {
+        override val label get() = "Open ${page.replaceFirstChar { it.uppercase() }} settings"
+    }
+
     companion object {
+        val TOGGLE_NAMES = mapOf(
+            "wifi" to "Wi-Fi", "bluetooth" to "Bluetooth", "mobile" to "Mobile data", "plane" to "Airplane mode", "gps" to "Location",
+            "rotate" to "Auto-rotate", "saver" to "Power saving", "dim" to "Extra dim", "hotspot" to "Hotspot",
+        )
+        private val LEVELS = setOf("brightness", "volume")
+        private val WORD_GAP = Regex("""\s+""")
         private val LINE = Regex("""^\s*ACTION:?\s+(\w+)\s+(.+?)\s*$""", RegexOption.IGNORE_CASE)
         private val CLOCK = Regex("""(\d{1,2})[:.](\d{2})""")
 
@@ -77,6 +95,17 @@ sealed interface AssistantAction {
                 "call" -> argument.filter { it.isDigit() || it == '+' }.takeIf { it.length >= 3 }?.let(::Call)
                 "web" -> Web(argument)
                 "map" -> Place(argument)
+                "setting" -> {
+                    val parts = argument.lowercase().split(WORD_GAP)
+                    val name = parts.firstOrNull()?.takeIf { it in TOGGLE_NAMES } ?: return null
+                    Toggle(name, parts.getOrNull(1) != "off")
+                }
+                "level" -> {
+                    val parts = argument.lowercase().split(WORD_GAP)
+                    val name = parts.firstOrNull()?.takeIf { it in LEVELS } ?: return null
+                    Level(name, parts.getOrNull(1)?.filter { it.isDigit() }?.toIntOrNull()?.coerceIn(0, 100) ?: return null)
+                }
+                "settings" -> SettingsPage(argument.lowercase().trim())
                 else -> null
             }
         }
@@ -182,6 +211,9 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
             ACTION call <phone number>
             ACTION web <search terms>
             ACTION map <place>
+            ACTION setting <wifi|bluetooth|mobile|plane|gps|rotate|saver|dim|hotspot> <on|off>
+            ACTION level <brightness|volume> <percent>
+            ACTION settings <wifi|bluetooth|display|sound|battery|apps|location|notifications|storage|accessibility|security|network|date|language|developer>
         """.trimIndent()
     }
 
