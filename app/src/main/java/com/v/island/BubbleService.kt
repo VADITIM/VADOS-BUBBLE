@@ -1026,12 +1026,10 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         }, SWIPE_AFTER)
     }
 
-    /* The sensor's square is left to the keyguard so the fingerprint reaches it, but a trusted keyguard does not read it; then the square is ours and the pill over it takes the hold. */
+    /* Trust was read once at the focus and went stale as extended unlock came and went, so a hold on the spot did nothing on a phone that was already unlocked; the square is now the pill's for the whole focus. */
     override fun closeSensor(isClosed: Boolean) {
         if (!::cover.isInitialized) return
-        val isTrusted = !getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked
-        android.util.Log.d("IslandBubble", "cover sensor closed=$isClosed trusted=$isTrusted")
-        cover.closeSensor(isClosed && isTrusted)
+        cover.closeSensor(isClosed)
     }
 }
 

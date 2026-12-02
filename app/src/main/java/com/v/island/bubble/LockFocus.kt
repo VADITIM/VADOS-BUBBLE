@@ -199,5 +199,5 @@ private const val PULSE_ALPHA = 0.5f
 private const val RING_RADIUS = 20f
 private const val RING_STROKE = 2.5f
 private const val RING_ALPHA = 0.25f
-private const val HOLD_MILLIS = 200L
+private const val HOLD_MILLIS = 120L
 private const val HOLD_RETURN = 180

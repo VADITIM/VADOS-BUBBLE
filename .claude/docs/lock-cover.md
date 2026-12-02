@@ -137,11 +137,11 @@ list's bottom fade gives way so the card stands whole; 180 ms in, `UnlockPill` e
 0.55), centred `PILL_RISE` (32) above the sensor so Samsung's fingerprint mark stays clear, with a pulsing
 ring at its middle and no icon. The notification is
 opened on `ACTION_USER_PRESENT`, so the exit homes only the focused card. A second tap on it revokes the
-focus; dismissing it does too. While focused on a trusted keyguard (`isDeviceLocked` false, extended
-unlock) the sensor reads nothing, so a fifth cover window takes the sensor's square, and holding the pill
-`HOLD_MILLIS` (200) fills the ring, stands the cover aside and dispatches a swipe up the keyguard
-(`swipeUnlock`), falling back to `UnlockActivity` if the gesture is refused. On a secure keyguard the square
-stays Samsung's and the fingerprint unlocks; a hold on the pill around it swipes up to the bouncer. A
+focus; dismissing it does too. While focused, a fifth cover window takes the sensor's square whatever the
+keyguard's trust (0.10.5: trust was read once at the focus and went stale, so the hold on the spot failed on an
+already unlocked phone), and holding the pill `HOLD_MILLIS` (120) fills the ring, stands the cover aside and
+dispatches a swipe up the keyguard (`swipeUnlock`), falling back to `UnlockActivity` if the gesture is refused.
+A trusted keyguard opens; a secure one swipes up to the bouncer, where the fingerprint reads again. A
 screen-off clears the focus with everything else.
 
 ## Motion
