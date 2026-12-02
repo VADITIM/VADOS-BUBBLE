@@ -756,11 +756,13 @@ app by hand on the phone before walking any of these.
 - [ ] **H3. Widgets.** Built in 0.9.0, unverified. Hold empty home → Widgets → picker → bind dialog →
       configure → placed at the first free spot; moved and removed like icons. `home/Widgets.kt`,
       `HomeActivity.kt`. Contracts: window (`AppWidgetHost` listening only while started). Opus.
-- [ ] **H4. Search with Gemini Nano.** Built in 0.9.0, unverified. Pull down anywhere on home: field,
-      local calculator, timer and alarm pills, apps, Gemini Nano answers streamed with an action pill,
-      MediaStore files, web search. **First check: the card reaches Ready** (or Download); if it says
-      unavailable, AICore has no model for this build. `home/Search.kt`, `home/Assistant.kt`,
-      `home/Calculator.kt`, `app/build.gradle.kts` (`genai-prompt`). Contracts: none shared with the
+- [ ] **H4. Search with on-device AI.** Built in 0.9.0 on Gemini Nano, moved to Gemma 4 E4B on LiteRT-LM
+      (GPU) in 0.9.4, unverified. Pull down anywhere on home: field, local calculator, timer and alarm
+      pills, apps, Gemma answers streamed with an action pill, MediaStore files, web search. AI services
+      is a setting (Settings → AI, off by default); turning it on the first time offers the 3.7 GB
+      download. **First check: the download finishes and the card reaches Ready, then the first answer's
+      speed.** `home/Search.kt`, `home/Assistant.kt`, `home/Gemma.kt`, `home/Calculator.kt`,
+      `MainActivity.kt`, `app/build.gradle.kts` (`litertlm-android`). Contracts: none shared with the
       bubble; the timer pill feeds the bubble's timer mod. Opus.
 - [ ] **H5. Widget resizing.** Not built. A held widget released in place shows a frame with handles;
       dragging a handle snaps to cells, `updateAppWidgetSize` on release. Sonnet.

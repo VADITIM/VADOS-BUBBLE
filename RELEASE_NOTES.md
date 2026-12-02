@@ -1,4 +1,9 @@
-# 0.9.3
+# 0.9.4
+
+- **AI services:** a new Settings → AI switch, off by default. Turning it on the first time offers to download Gemma 4 E4B (3.7 GB, over Wi-Fi). It runs on the phone's GPU and only inside the home screen's search, loaded when search opens and unloaded when it closes. It replaces Gemini Nano.
+- **New defaults:** Clock and Status at Y 5, height 25; bubble blur 50, alpha 75, Dashboard blur 30; alerts stand for 4.2 s; lock screen notifications off; clock and status pills off at 105%; the lock clock into the pill on; status icons USB 110%, hotspot 110%, Bluetooth 95%, focus 105%, Wi-Fi 120%, Ethernet 110%, mobile 110%, battery 95%; Dashboard connections without NFC, USB and Quick Share. Only a fresh install or a reset setting picks these up.
+
+## 0.9.3
 
 - **Settings → System:** an All files row shows whether the app may read the lock wallpaper and your files, and a tap grants it. Without it the lock screen has no background.
 - **Dashboard layout page:** a Save as defaults button writes the values you set into the app's own defaults, so a reinstall no longer resets them. The Now pill's position has to be set once more from the page and then saved.

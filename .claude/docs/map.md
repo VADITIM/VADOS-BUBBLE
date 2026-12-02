@@ -25,7 +25,7 @@ Where everything is. To change X, look in Y.
 | `docs/quirks.md`, `docs/known-issues.md` | Traps; open bugs and debt |
 | `docs/roadmap.md` | The phase plan with what is done |
 | `docs/lock-cover.md` | The lock cover: our own lock screen over Samsung's keyguard (planned, Phase L) |
-| `docs/launcher.md` | VADOS Home: the launcher's grid, gestures, widgets and the Gemini Nano search (Phase H) |
+| `docs/launcher.md` | VADOS Home: the launcher's grid, gestures, widgets and the search with Gemma 4 E4B on the phone (Phase H) |
 | `docs/compose-rebuild.md` | The Compose rebuild on the `compose` branch: what replaced the WebView, and the parity ledger |
 | `docs/rules/` | Bubbles, states, motion, code quality |
 | `hooks/` | Shell hooks wired in `settings.json` |

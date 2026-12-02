@@ -74,19 +74,31 @@ Pulled down from anywhere on home, or the pill at the top of the drawer. Results
    A timer is set with `EXTRA_SKIP_UI`, so it starts silently and the bubble's timer mod picks it up.
 3. **Apps**: suggested by launch count while the query is empty; otherwise prefix, word start, substring,
    then subsequence, ties broken by launch count.
-4. **VADOS · on device**: Gemini Nano through ML Kit's Prompt API (`com.google.mlkit:genai-prompt`), streamed
-   into the card with the typewriter caret. Asked on the keyboard's search key, a tap on Ask, or by itself
-   900 ms after typing stops when the query reads as a question (ends in `?`, opens with a question or command
-   word and has three words, or has five). The prompt asks for at most three short sentences and, for a request
-   to do something, one `ACTION <kind> <argument>` line first — `timer`, `alarm`, `open`, `call`, `web`,
-   `map` — which becomes a pill the user taps. **Nothing the model says is ever run without that tap.**
+4. **VADOS · Gemma 4 E4B**: shown only while AI services are on (Settings → AI, `aiServices`, off by
+   default). Gemma 4 E4B-it (`litert-community/gemma-4-E4B-it-litert-lm`, `gemma-4-E4B-it.litertlm`,
+   3.7 GB) runs through LiteRT-LM (`com.google.ai.edge.litertlm:litertlm-android`) on the GPU with
+   speculative decoding, streamed into the card with the typewriter caret. Asked on the keyboard's search
+   key, a tap on Ask, or by itself 900 ms after typing stops when the query reads as a question (ends in
+   `?`, opens with a question or command word and has three words, or has five) and the model is loaded.
+   The system instruction asks for at most three short sentences and, for a request to do something, one
+   `ACTION <kind> <argument>` line first — `timer`, `alarm`, `open`, `call`, `web`, `map` — which becomes
+   a pill the user taps. **Nothing the model says is ever run without that tap.** Each question is its own
+   conversation.
 5. **Files**: `MediaStore.Files` by display name, newest first, six at most; works because the app already
    holds `MANAGE_EXTERNAL_STORAGE`.
 6. **Search the web** for the query, a tap away.
 
-AICore answers only the top foreground app, which the launcher is while search is open. The model's state is
-shown in the card: waking, downloadable (with a Download pill), downloading, unavailable, or the failure text.
-AICore also refuses a phone with an unlocked bootloader.
+**The model lives only while search is open.** `Assistant.open()` loads the engine when the panel settles
+open (`search > 0.9`), and `close()` frees it the moment search closes, so nothing of it stays in the
+process the bubble shares. Loading blocks in native code for up to a few seconds and cannot be interrupted;
+an engine that finishes after search closed is closed at once (`NonCancellable`, `isOpen`). The card shows
+the state: not on the phone (with a Download pill), downloading with a percentage, loading, or the failure.
+
+**The download is the system's** (`Gemma.kt`): `DownloadManager` into the app's external files dir, Wi-Fi
+only, with its own notification, its id kept in `gemmaDownload` so it is picked up again after the app
+restarts. Turning AI services on in Settings for the first time offers it in a dialog
+(`MainActivity.offerGemma`); "Later" leaves the setting on and the search card offers the download
+instead. A failed download deletes the partial file.
 
 ## What is not built
 
