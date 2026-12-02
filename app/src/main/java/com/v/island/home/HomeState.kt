@@ -320,9 +320,9 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         if (animatable === drawer) bounceNow()
     }
 
-    fun release(animatable: Animatable<Float, AnimationVector1D>, start: Float) {
+    fun release(animatable: Animatable<Float, AnimationVector1D>, rest: Float) {
         isPulling = false
-        scope.launch { animatable.animateTo(start, spring(DAMPING, STIFFNESS)) }
+        scope.launch { animatable.animateTo(rest, spring(DAMPING, STIFFNESS)) }
         if (animatable === drawer) scope.launch { nowSquash.animateTo(0f, spring(BOUNCE_DAMPING, STIFFNESS)) }
     }
 

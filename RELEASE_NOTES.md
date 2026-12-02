@@ -1,4 +1,10 @@
-# 0.10.2
+# 0.10.3
+
+- **Now pill on home stays tappable:** a swipe started while search or the drawer was still springing shut could leave search resting a sliver open, which made the Now pill ignore taps until search was opened and closed again. A let-go swipe now always returns all the way.
+- **Swiping up:** the Now pill is pressed as one piece, so its content no longer shifts inside it.
+- **Page dots:** home and the app drawer share one row of dots; dots are added or removed as the page count changes and the lit dot moves across.
+
+## 0.10.2
 
 - **Chat:** messages start at the top of the chat and each sits in its own bubble, yours on the right in your accent, Gemma's on the left.
 - **Model switch:** the ⇄ is bigger and has no button behind it.

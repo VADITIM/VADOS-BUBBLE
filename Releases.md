@@ -2,9 +2,9 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
-## 0.10: llama.cpp (0.10.0 – 0.10.2)
+## 0.10: llama.cpp (0.10.0 – 0.10.3)
 
-- **On-device AI on llama.cpp:** the user's Gemma 4 E4B Uncensored GGUF in place of LiteRT-LM, a 1-minute chat, a pull down that always opens search, a chat that folds away with the close, and an unlock snap-back without a jump; the original LiteRT Gemma kept beside it, swapped by a ⇄ pill in the chat's header (0.10.1); chat messages in containers from the top, a smooth new chat, a leave without re-wrapping, and an orb that pops in from its middle and swells out before falling in (0.10.2).
+- **On-device AI on llama.cpp:** the user's Gemma 4 E4B Uncensored GGUF in place of LiteRT-LM, a 1-minute chat, a pull down that always opens search, a chat that folds away with the close, and an unlock snap-back without a jump; the original LiteRT Gemma kept beside it, swapped by a ⇄ pill in the chat's header (0.10.1); chat messages in containers from the top, a smooth new chat, a leave without re-wrapping, and an orb that pops in from its middle and swells out before falling in (0.10.2); a Now pill on home that no longer goes deaf after quick swipes, a press that keeps its face still, and one row of page dots for home and the drawer (0.10.3).
 
 ## 0.9: VADOS Home (0.9.0 – 0.9.24)
 

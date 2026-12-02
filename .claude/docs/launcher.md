@@ -71,7 +71,9 @@ the gesture. A drag from the drawer keeps the drawer composed (invisible) until 
 
 Every pull follows the finger up to its threshold, 44% of its travel (`HomeState.OPEN_SHARE`), and the
 moment it crosses it the view changes by itself with a snap haptic (`HomeState.commit`); the rest of that
-drag is ignored. Let go before it and it springs back, unless it was flung (`release`). `Pull` in
+drag is ignored. Let go before it and it springs back to the rest it left, shut or open, unless it was flung
+(`release`); a pull begun while the last one still springs is let go to that rest, never to the mid-spring
+value it started at, since search resting a sliver open keeps the Now pill untouchable. `Pull` in
 HomeScreen.kt is which value a drag moves, from where, and towards what.
 
 - **Pulling up, the leaving side rises, shrinks and fades in a quick sweep from the bottom up** (`leave`:
@@ -92,6 +94,12 @@ its last `RING_FADE` (40°). Folder names and the search's found row keep a stra
 - **Closing the drawer by pulling up** sends its grid up and away (`drawerSide`); any other close drops it.
 - **Pulling up, the Now pill stays.** It is dragged up a little and pressed down to 84% with the pull
   (`nowSquash`, read by the overlay as `HomeLink.squash`); at the threshold it kicks back up and bounces.
+  The press squeezes body and face as one layer round the pill's centre (`pressed` in NowView.kt), so the
+  face never moves inside the pill.
+- **One row of page dots serves home and the drawer** (`PageDots` in HomeScreen.kt), above the dock: it
+  counts the drawer's pages once the drawer is more than half open and home's otherwise, dots growing in or
+  shrinking away as the count changes, the lit dot springing from one pager's page to the other's. The
+  drawer's pager is held by `HomeScreen` and goes back to page 1 when the drawer shuts.
 - **Pulling down, the Now pill becomes the search field.** See Search.
 
 ## The Now dock

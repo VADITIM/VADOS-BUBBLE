@@ -152,6 +152,7 @@ private const val RING_START = -90f
 private const val RING_ARC = 320f
 private const val RING_FADE = 40f
 private val FOLDER_CELL = 92.dp
+private val DOTS_HEIGHT = 18.dp
 
 fun Modifier.glass(shape: Shape, fill: Color = Palette.panel): Modifier = clip(shape).background(fill).border(1.dp, Palette.border, shape)
 
@@ -179,6 +180,10 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit) 
     EdgePaging(state, pager)
 
     val isDrawerShown by remember { derivedStateOf { state.drawer.value > 0f || state.drag?.isFromDrawer == true } }
+    val drawerGrid = state.settings.drawer
+    val drawerPages = remember(state.catalog.apps, drawerGrid) { state.catalog.apps.chunked(drawerGrid.cells).ifEmpty { listOf(emptyList()) } }
+    val drawerPager = rememberPagerState { drawerPages.size }
+    LaunchedEffect(isDrawerShown) { if (!isDrawerShown) drawerPager.scrollToPage(0) }
     val isSearchShown by remember { derivedStateOf { state.search.value > 0f } }
     val shownFolder = state.openFolder ?: (state.drag?.payload as? Payload.Foldered)?.let { held -> state.tiles.firstOrNull { it.id == held.folderId } as? FolderTile }
 
@@ -194,7 +199,8 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit) 
                 .background(Color.Black),
         )
         HomeLayer(state, pager)
-        if (isDrawerShown) DrawerLayer(state)
+        if (isDrawerShown) DrawerLayer(state, drawerPages, drawerPager)
+        PageDots(state, pager, drawerPager, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = DOCK_HEIGHT + 20.dp))
         NowDock(state, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
         if (isSearchShown) SearchPanel(state, assistant)
         shownFolder?.let { FolderView(state, it) }
@@ -258,15 +264,16 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.pullGest
                 state.follow(current.target, next, reach)
             }
         },
+        /* A pull begun while search or the drawer still sprang shut was let go back to the value it started at, mid-spring, so search could rest at a sliver above 0 and the Now pill, untouchable until search is shut, ignored taps until a full open and close; a let-go pull returns to the rest it left. */
         onDragEnd = {
             val current = pull ?: return@detectVerticalDragGestures
             if (current.isCommitted) return@detectVerticalDragGestures
             val velocity = current.sign * tracker.calculateVelocity().y / current.travel
             if ((current.goal - current.start) * velocity > HomeState.FLING) state.commit(current.target, current.goal > 0.5f, velocity)
-            else state.release(current.target, current.start)
+            else state.release(current.target, 1f - current.goal)
         },
         onDragCancel = {
-            pull?.takeIf { !it.isCommitted }?.let { state.release(it.target, it.start) }
+            pull?.takeIf { !it.isCommitted }?.let { state.release(it.target, 1f - it.goal) }
         },
     )
 }
@@ -375,10 +382,7 @@ private fun HomeLayer(state: HomeState, pager: PagerState) {
                 .retracting { max(state.drawer.value, state.search.value).coerceIn(0f, 1f) },
             beyondViewportPageCount = 8,
         ) { page -> HomePage(state, page) }
-        Box(Modifier.graphicsLayer { alpha = 1f - max(state.drawer.value, state.search.value).coerceIn(0f, 1f) }) {
-            PageDots(state.pageCount, pager.currentPage + pager.currentPageOffsetFraction)
-        }
-        Spacer(Modifier.height(DOCK_HEIGHT + 20.dp))
+        Spacer(Modifier.height(DOTS_HEIGHT + DOCK_HEIGHT + 20.dp))
     }
 }
 
@@ -463,20 +467,40 @@ private fun HomePage(state: HomeState, page: Int) {
     }
 }
 
+private fun PagerState.position(): Float = currentPage + currentPageOffsetFraction
+
+/* Home and the drawer each drew a row of dots of their own, crossfading as the drawer opened; one row stands for both, its dots added or taken away as the page count changes and the lit dot travelling from one pager's page to the other's. */
 @Composable
-private fun PageDots(count: Int, position: Float) {
-    if (count < 2) {
-        Spacer(Modifier.height(18.dp))
-        return
+private fun PageDots(state: HomeState, home: PagerState, drawer: PagerState, modifier: Modifier) {
+    val isDrawerSide by remember { derivedStateOf { state.drawer.value > 0.5f } }
+    val pager = if (isDrawerSide) drawer else home
+    val hop = remember { Animatable(0f) }
+    var shownSide by remember { mutableStateOf(isDrawerSide) }
+    LaunchedEffect(isDrawerSide) {
+        if (shownSide == isDrawerSide) return@LaunchedEffect
+        shownSide = isDrawerSide
+        val from = if (isDrawerSide) home else drawer
+        hop.snapTo(from.position() - pager.position())
+        hop.animateTo(0f, spring(HomeState.DAMPING, HomeState.STIFFNESS))
     }
-    Row(Modifier.fillMaxWidth().height(18.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        repeat(count) { index ->
-            val nearness = (1f - kotlin.math.abs(position - index)).coerceIn(0f, 1f)
+    PageDots(pager.pageCount, { pager.position() + hop.value }, modifier.graphicsLayer { alpha = 1f - state.search.value.coerceIn(0f, 1f) })
+}
+
+@Composable
+private fun PageDots(pageCount: Int, position: () -> Float, modifier: Modifier = Modifier) {
+    val count = if (pageCount < 2) 0 else pageCount
+    var drawn by remember { mutableStateOf(count) }
+    if (count > drawn) drawn = count
+    Row(modifier.fillMaxWidth().height(DOTS_HEIGHT), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        repeat(drawn) { index ->
+            val presence by animateFloatAsState(if (index < count) 1f else 0f, spring(HomeState.DAMPING, HomeState.STIFFNESS), label = "dotPresence") { if (it == 0f && index >= count) drawn = count }
+            val nearness = (1f - abs(position() - index)).coerceIn(0f, 1f)
             Box(
                 Modifier
-                    .padding(horizontal = 3.dp)
-                    .width(5.dp + 11.dp * nearness)
+                    .padding(horizontal = 3.dp * presence)
+                    .width((5.dp + 11.dp * nearness) * presence)
                     .height(5.dp)
+                    .graphicsLayer { alpha = presence }
                     .clip(RoundedCornerShape(50))
                     .background(Color.White.copy(alpha = 0.35f + 0.55f * nearness)),
             )
@@ -598,11 +622,8 @@ private fun WidgetView(state: HomeState, tile: WidgetTile, modifier: Modifier) {
 }
 
 @Composable
-private fun DrawerLayer(state: HomeState) {
-    val apps = state.catalog.apps
+private fun DrawerLayer(state: HomeState, pages: List<List<App>>, pager: PagerState) {
     val grid = state.settings.drawer
-    val pages = remember(apps, grid) { apps.chunked(grid.cells).ifEmpty { listOf(emptyList()) } }
-    val pager = rememberPagerState { pages.size }
     Box(
         Modifier
             .fillMaxSize()
@@ -667,8 +688,7 @@ private fun DrawerLayer(state: HomeState) {
                     }
                 }
             }
-            PageDots(pages.size, pager.currentPage + pager.currentPageOffsetFraction)
-            Spacer(Modifier.height(DOCK_HEIGHT + 20.dp))
+            Spacer(Modifier.height(DOTS_HEIGHT + DOCK_HEIGHT + 20.dp))
         }
     }
 }
@@ -793,7 +813,7 @@ private fun FolderView(state: HomeState, folder: FolderTile) {
                     }
                 }
             }
-            if (pages.size > 1) PageDots(pages.size, pager.currentPage + pager.currentPageOffsetFraction)
+            if (pages.size > 1) PageDots(pages.size, { pager.position() })
         }
     }
 }

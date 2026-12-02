@@ -107,13 +107,12 @@ fun NowView(now: NowBubble) {
         val wide = width.value
         val tall = height.value
         val share = now.ballShare
-        val squash = now.homeSquash
-        val scale = now.poseScale * press.value * swipe.nowScale * (1f - HOME_SHRINK * squash)
+        val scale = now.poseScale * press.value * swipe.nowScale
         val draw = swipe.nowDraw
         val anchor = now.anchor
         val half = NowBubble.BALL / 2f
         val anchorX = Island.screenWidth / 2f + now.restShift - wide / 2f + anchor.x + now.poseX + draw.x
-        val anchorY = bottom.value - tall + anchor.y + now.poseY + draw.y - squash * HOME_PULL
+        val anchorY = bottom.value - tall + anchor.y + now.poseY + draw.y
         val left = -anchor.x + (anchor.x - half) * share
         val top = -anchor.y + (anchor.y - half) * share
         val right = wide - anchor.x + (half - wide + anchor.x) * share
@@ -143,12 +142,21 @@ fun NowView(now: NowBubble) {
         return NowFrame(box, now.homeMorphCorner(share), base.anchor + moved, base.scale, base.art + moved)
     }
 
+    /* The drawer pull pressed the pill towards its leading glyph while the face was placed apart from the box, so the face crept about inside the pill; the press squeezes body and face as one layer around the pill's centre. */
+    fun pressShare(): Float = 1f - HOME_SHRINK * now.homeSquash
+
+    fun pressed(rect: Rect): Rect {
+        val share = pressShare()
+        val centre = rect.center - Offset(0f, HOME_PULL * now.homeSquash)
+        return Rect(centre.x - rect.width / 2f * share, centre.y - rect.height / 2f * share, centre.x + rect.width / 2f * share, centre.y + rect.height / 2f * share)
+    }
+
     /* The liquid fades a blob by shrinking it from its outline, so the pill leaving search seemed to blur open from its centre; while it is the search field it draws a plain body that fades as a whole. */
     Blob(Island.liquid) {
         val frame = frame()
-        val rect = frame.rect
+        val rect = pressed(frame.rect)
         val density = Island.density
-        BlobShape(Rect(rect.left * density, rect.top * density, rect.right * density, rect.bottom * density), frame.corner * density, Palette.border, if (now.homeShare > 0f) 0f else now.opacity * lockFade.value * homeShown())
+        BlobShape(Rect(rect.left * density, rect.top * density, rect.right * density, rect.bottom * density), frame.corner * pressShare() * density, Palette.border, if (now.homeShare > 0f) 0f else now.opacity * lockFade.value * homeShown())
     }
 
     Box(
@@ -156,12 +164,15 @@ fun NowView(now: NowBubble) {
             .offset {
                 val rect = frame().rect
                 /* The lock cards cut their notch at the pill's resting box, so an expanding or lifted pill ran over them; they follow the box it is drawn in. */
-                now.frameRect = rect
+                now.frameRect = pressed(rect)
                 IntOffset((rect.left * Island.density).roundToInt(), (rect.top * Island.density).roundToInt())
             }
             .layoutAt { frame().rect }
             .graphicsLayer {
                 alpha = now.opacity * lockFade.value * homeShown()
+                scaleX = pressShare()
+                scaleY = pressShare()
+                translationY = -HOME_PULL * now.homeSquash * density
                 clip = true
                 shape = RoundedCornerShape(frame().corner.dp)
             }
@@ -248,11 +259,11 @@ fun NowView(now: NowBubble) {
             )
         }
     }
-    if (now.isCompact && !now.isTabFace && media != null) EdgeWave(now, media, { now.opacity * lockFade.value * faceShown() * homeShown() }) { frame().rect }
+    if (now.isCompact && !now.isTabFace && media != null) EdgeWave(now, media, { now.opacity * lockFade.value * faceShown() * homeShown() }) { pressed(frame().rect) }
     if (now.hasTabs) TabDots(now, Modifier.graphicsLayer { alpha = faceShown() * homeShown() }.layout { measurable, constraints ->
         val placeable = measurable.measure(Constraints())
         layout(constraints.maxWidth, constraints.maxHeight) {
-            val rect = frame().rect
+            val rect = pressed(frame().rect)
             placeable.place((rect.center.x * Island.density).roundToInt() - placeable.width / 2, ((rect.bottom + TAB_DOTS_GAP) * Island.density).roundToInt())
         }
     })
