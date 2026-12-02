@@ -97,6 +97,8 @@ class NowBubble {
     private var isFoldCentred by mutableStateOf(false)
 
     private var flight: Job? = null
+    private var away: Job? = null
+    private var isHomeBehindCover = false
     private var isMelting = false
     private var meltJob: Job? = null
 
@@ -211,11 +213,32 @@ class NowBubble {
         if (isCovered == covered) return
         val leaving = stand
         isCovered = covered
+        if (covered) {
+            away?.cancel()
+            if (isOnHome) {
+                isHomeBehindCover = true
+                isOnHome = false
+                isHomeOpen = false
+            }
+        }
         if (covered && !isInPanel) {
             tab = NowTab.Media
             isLockOpen = false
         }
-        if (!covered && !isInPanel && phase != NowPhase.Idle) {
+        /* Unlocking onto home slung the pill into Main and straight out again, since home only resumed after the cover had gone; the home that was showing when the screen locked is expected back, and the pill only moves to it. */
+        if (!covered && isHomeBehindCover) {
+            isHomeBehindCover = false
+            isOnHome = true
+            if (!isInPanel) isLockOpen = false
+            away = Island.scope.launch(AndroidUiDispatcher.Main) {
+                delay(HOME_WAIT)
+                leaveHome()
+            }
+            Island.bubble.onModsChanged()
+            settle()
+            return
+        }
+        if (!covered && !isInPanel && !isOnHome && phase != NowPhase.Idle) {
             isHomeHeld = true
             flown = leaving
             leave(null, Island.lockSwipe.takeNow())
@@ -226,12 +249,33 @@ class NowBubble {
         settle()
     }
 
+    /* Every pause of home slung the pill into Main, so the system's swipe up on home, the lock screen and the Dashboard all slung it out and back; home has to stay away for a moment before the pill leaves, a pill already on its way back turns round to home, and only an app the launcher opens throws it at once. */
     fun showHome(isShown: Boolean) {
-        if (isOnHome == isShown) return
+        away?.cancel()
+        if (isShown) {
+            isHomeBehindCover = false
+            if (isOnHome) return
+            isOnHome = true
+            if (phase == NowPhase.Leaving && !isMelting) return turnHome()
+            Island.bubble.onModsChanged()
+            settle()
+            return
+        }
+        if (!isOnHome) return
+        isHomeOpen = false
+        away = Island.scope.launch(AndroidUiDispatcher.Main) {
+            delay(HOME_GRACE)
+            leaveHome()
+        }
+    }
+
+    fun leaveHome() {
+        away?.cancel()
+        if (!isOnHome) return
         val leaving = stand
-        isOnHome = isShown
-        if (!isShown) isHomeOpen = false
-        if (isShown || isInPanel || isCovered || phase == NowPhase.Idle) {
+        isOnHome = false
+        isHomeOpen = false
+        if (isInPanel || isCovered || phase == NowPhase.Idle) {
             Island.bubble.onModsChanged()
             settle()
             return
@@ -239,6 +283,32 @@ class NowBubble {
         isHomeHeld = true
         flown = leaving
         leave(null)
+    }
+
+    private fun turnHome() {
+        flown = null
+        isHomeHeld = false
+        isArtHeld = false
+        isFoldCentred = false
+        phase = NowPhase.Rest
+        val fromX = poseX
+        val fromY = poseY
+        val fromScale = poseScale
+        val fromBall = ballShare
+        val fromMeta = metaShown
+        val fromTimeline = timelineShown
+        Island.bubble.onModsChanged()
+        launchFlight {
+            run(TURN_HOME, Curves.grow) {
+                place(Offset(fromX * (1f - it), fromY * (1f - it)))
+                poseScale = fromScale + (1f - fromScale) * it
+                ballShare = fromBall * (1f - it)
+                metaShown = fromMeta + (1f - fromMeta) * it
+                timelineShown = fromTimeline + (1f - fromTimeline) * it
+            }
+            labelsGeneration += 1
+            areLabelsShown = true
+        }
     }
 
     fun closeHome() {
@@ -597,6 +667,9 @@ class NowBubble {
         const val PANEL_RADIUS = 26f
         /* Mirrors FIELD_RADIUS in home/Search.kt. */
         const val FIELD_RADIUS = 26f
+        const val HOME_GRACE = 500L
+        const val HOME_WAIT = 1_500L
+        const val TURN_HOME = 420
         const val COMPACT_RADIUS = COMPACT_HEIGHT / 2f
         /* Mirrors the leading glyph of each face in NowView.kt and NowTabs.kt: the tab icon, the compact art, the player art; the flight folds into it and steers by it. */
         const val BALL = 44f

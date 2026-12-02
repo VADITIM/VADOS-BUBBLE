@@ -778,11 +778,11 @@ settings and Search.
       is on it. Pull up: elements pop out bottom first, the drawer's pop in, the Now pill is pressed down
       and kicks back up at the threshold. `HomeScreen.kt`, `NowDock.kt`, `HomeState.kt` (`nowSquash`).
       Contracts: motion. Opus.
-- [ ] **H7. The Now dock.** ! 0.9.7: the pill is the overlay's own Now bubble on a home stand, the dock has
+- [ ] **H7. The Now dock.** !! 0.9.11: slung only for apps opened from home; lock, Dashboard and the system swipe only move it. 0.9.7: the pill is the overlay's own Now bubble on a home stand, the dock has
       no glass. The dock becomes the Now pill with a corner app each side; a tap expands it
       into a player and the corners pop out. `NowDock.kt`, `Layout.kt` (`DOCK_SLOTS` 2, reflow).
       Contracts: state (reads `Island.media`, `Island.actions`). Opus.
-- [ ] **H8. Search over black.** !! 0.9.7: the field is the Now pill pulled up and widened, at 30% height. 0.9.8: at 36%, no late jump on landing, the found row shrinks away when the query is cleared. Field above the keyboard with pulsing accent rays, cycling placeholder, mic,
+- [ ] **H8. Search over black.** !!! 0.9.11: Enter on a `?` query asks Gemma; the field grows into the answer and docks above the keyboard. 0.9.7: the field is the Now pill pulled up and widened, at 30% height. 0.9.8: at 36%, no late jump on landing, the found row shrinks away when the query is cleared. Field above the keyboard with pulsing accent rays, cycling placeholder, mic,
       found row of five, Enter opens the leftmost, a handle dragged up for everything, AI only on demand,
       and `setting`/`level`/`settings` actions. `Search.kt`, `Assistant.kt`. Opus.
 - [ ] **H9. Folders.** Drop an app on another's centre; open, rename, carry out. `HomeState.kt`,

@@ -1,5 +1,6 @@
 package com.v.island.home
 
+import com.v.island.bubble.Island
 import android.app.ActivityOptions
 import android.content.ComponentName
 import android.content.Context
@@ -86,6 +87,7 @@ class AppCatalog(private val context: Context) {
     fun launch(app: App, source: View, bounds: Rect) {
         usage.edit().putInt(app.key, usage.getInt(app.key, 0) + 1).apply()
         val options = ActivityOptions.makeScaleUpAnimation(source, bounds.left, bounds.top, bounds.width(), bounds.height()).toBundle()
+        Island.now.leaveHome()
         runCatching { launcherApps.startMainActivity(app.component, app.user, bounds, options) }
     }
 

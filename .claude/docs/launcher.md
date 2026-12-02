@@ -89,8 +89,19 @@ HomeScreen.kt is which value a drag moves, from where, and towards what.
 overlay's own Now bubble**, not a launcher copy: home is its third stand beside the Dashboard and the lock
 screen (`NowBubble.isOnHome`, `NowStand.isOnHome`), so it has their tabs, compact and expanded faces,
 swipes, play/pause pull, hold and sling. `HomeActivity` calls `Island.now.showHome` on resume and pause:
-the pill is slung out of Main onto home and thrown back into Main when an app opens, and while home is
-showing it steals the media mod from Main as the Dashboard does. Its expanded state is `isHomeOpen`.
+and while home is showing it steals the media mod from Main as the Dashboard does. Its expanded state is
+`isHomeOpen`.
+
+**The pill slings between Main and home only for an app**: thrown into Main at once when the launcher opens
+one (`Apps.launch` calls `leaveHome`), and slung out again when that app is left for home. Every other way
+on or off home only moves it between stands:
+
+- **Home paused for another reason** (the system's swipe up, a notification, the screen going off) keeps
+  the pill on home for `HOME_GRACE` (500 ms) before it leaves; home back within that time, and nothing moved.
+- **The lock screen over home** (`isHomeBehindCover`): unlocking expects home back and moves the pill from
+  the lock stand to home; if home has not resumed after `HOME_WAIT` (1.5 s), it leaves for Main.
+- **A pill already flying into Main when home shows** (the Dashboard or the lock screen closed onto home
+  before home resumed) turns round (`turnHome`) and moves to home instead of melting and slinging out.
 
 The launcher tells the overlay where things are through `HomeLink`, which `HomeState` implements: the
 pill's bottom (`nowBottom`, from the dock's centre), the drawer pull's press (`squash`), the search pull
@@ -131,8 +142,13 @@ to black, with rays of the accent colour above and below it that flare on their 
 speech recogniser. As soon as there is a query, the field grows a row of up to five found items: a quick
 action, a calculation, apps, then files. The leftmost carries an accent ring, because Enter opens it.
 
-**The AI runs only on demand**: Enter with nothing found, or Ask on the card. Nothing is asked by itself
-while typing any more.
+**The AI runs only on demand**: Enter with nothing found, Enter on a query ending in `?` (whatever was
+found), or Ask on the card. Nothing is asked by itself while typing any more.
+
+**An asked question docks the field**: the field grows upwards into the answer (`AnswerBody`, up to
+`ANSWER_HEIGHT` 320 dp, scrolling past it) and moves down to sit `DOCK_GAP` (16 dp) above the keyboard, or
+above the navigation bar without one (`morphing`, `dock`). Changing the query drops the answer, and the
+field shrinks and rises back to its place.
 
 Dragging the handle above the field up (or tapping it) shows the full results above the field, and an
 answer opens them by itself:

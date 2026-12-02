@@ -18,6 +18,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -36,6 +37,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.State
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -131,6 +139,8 @@ private const val FIELD_FROM = 0.5f
 private const val CONTENT_FROM = 0.45f
 private const val FIELD_TO = 0.9f
 private const val MORE_SHARE = 0.35f
+private val DOCK_GAP = 16.dp
+private val ANSWER_HEIGHT = 320.dp
 private val MORE_TRAVEL = 360.dp
 private val PLACEHOLDERS = listOf("Search", "Launch", "Ask")
 
@@ -211,7 +221,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
         job?.cancel()
         val next = Answer(text.trim())
         answer = next
-        showMore(true)
+        showMore(false)
         if (assistant.status !is AssistantStatus.Ready && assistant.status !is AssistantStatus.Asleep && assistant.status !is AssistantStatus.Loading) {
             next.isStreaming = false
             next.error = "${Gemma.NAME} is not ready yet."
@@ -277,6 +287,11 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
     var leaving by remember { mutableStateOf(emptyList<Found>()) }
     if (found.isNotEmpty()) leaving = found
     val shownFound = found.ifEmpty { leaving }
+    var lastAnswer by remember { mutableStateOf<Answer?>(null) }
+    answer?.let { lastAnswer = it }
+    val dock = animateFloatAsState(if (answer != null) 1f else 0f, spring(HomeState.DAMPING, HomeState.STIFFNESS), label = "searchDock")
+    val ime = WindowInsets.ime
+    val bars = WindowInsets.navigationBars
 
     fun openFound(item: Found, bounds: Rect?) {
         when (item) {
@@ -303,6 +318,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
     fun submit() {
         val first = found.firstOrNull()
         when {
+            query.trimEnd().endsWith("?") && assistant.status != AssistantStatus.Off -> ask(query)
             first != null -> openFound(first, null)
             query.isBlank() -> Unit
             assistant.status != AssistantStatus.Off -> ask(query)
@@ -391,8 +407,8 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                             ActionPill(AssistantAction.Web(query.trim()), Palette.textMuted) { perform(context, state, view, AssistantAction.Web(query.trim())); close() }
                         }
                     }
-                    if (query.isNotBlank() && assistant.status != AssistantStatus.Off) {
-                        item(key = "answer") { AnswerCard(answer, assistant, accent, onAsk = { ask(query) }, onAction = { perform(context, state, view, it); close() }) }
+                    if (query.isNotBlank() && answer == null && assistant.status != AssistantStatus.Off) {
+                        item(key = "answer") { AnswerCard(assistant, accent, onAsk = { ask(query) }) }
                     }
                 }
             }
@@ -402,7 +418,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                 .offset(y = fieldTop - HANDLE_HEIGHT)
                 .fillMaxWidth()
                 .height(HANDLE_HEIGHT)
-                .graphicsLayer { alpha = chrome() }
+                .graphicsLayer { alpha = chrome() * (1f - dock.value) }
                 .pointerInput(Unit) {
                     detectVerticalDragGestures(
                         onVerticalDrag = { change, amount ->
@@ -418,7 +434,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
         ) {
             Box(Modifier.size(36.dp, 4.dp).clip(CircleShape).background(lerp(Palette.textMuted, accent, 0.5f)))
         }
-        Box(Modifier.morphing(state).accentRays(accent, ::chrome)) {
+        Box(Modifier.morphing(state, dock, ime, bars).accentRays(accent, ::chrome)) {
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -439,6 +455,13 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                     }
                     .pointerInput(Unit) { detectTapGestures { } },
             ) {
+                AnimatedVisibility(
+                    answer != null,
+                    enter = fadeIn(tween(Durations.CONTENT_DROP)) + expandVertically(spring(HomeState.DAMPING, HomeState.STIFFNESS), expandFrom = Alignment.Bottom),
+                    exit = fadeOut(tween(Durations.POP_OUT)) + shrinkVertically(spring(HomeState.DAMPING, HomeState.STIFFNESS), shrinkTowards = Alignment.Bottom),
+                ) {
+                    (answer ?: lastAnswer)?.let { shown -> AnswerBody(shown, assistant, accent) { perform(context, state, view, it); close() } }
+                }
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -487,7 +510,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                     )
                 }
                 AnimatedVisibility(
-                    found.isNotEmpty(),
+                    found.isNotEmpty() && answer == null,
                     enter = fadeIn(tween(Durations.CONTENT_DROP)) + expandVertically(spring(HomeState.DAMPING, HomeState.STIFFNESS)),
                     exit = fadeOut(tween(Durations.POP_OUT)) + shrinkVertically(spring(HomeState.DAMPING, HomeState.STIFFNESS)),
                 ) {
@@ -504,11 +527,13 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
 }
 
 /* The field is the Now pill pulled up and widened: it is laid out in the box the pill is drawn in for the same pull, so the two never part. */
-private fun Modifier.morphing(state: HomeState): Modifier = layout { measurable, constraints ->
+private fun Modifier.morphing(state: HomeState, dock: State<Float>, ime: WindowInsets, bars: WindowInsets): Modifier = layout { measurable, constraints ->
     val box = Island.now.homeMorph(state.search.value)
     val wide = (box.width * density).roundToInt().coerceAtLeast(1)
     val placeable = measurable.measure(constraints.copy(minWidth = wide, maxWidth = wide, minHeight = 0))
-    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place((box.left * density).roundToInt(), (box.top * density).roundToInt()) }
+    val top = box.top * density
+    val floor = (constraints.maxHeight - maxOf(ime.getBottom(this), bars.getBottom(this)) - DOCK_GAP.roundToPx() - placeable.height).toFloat()
+    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place((box.left * density).roundToInt(), (top + (floor - top) * dock.value).roundToInt()) }
 }
 
 @Composable
@@ -622,31 +647,15 @@ private fun MicGlyph(color: Color, modifier: Modifier) {
 }
 
 @Composable
-private fun AnswerCard(answer: Answer?, assistant: Assistant, accent: Color, onAsk: () -> Unit, onAction: (AssistantAction) -> Unit) {
+private fun AnswerCard(assistant: Assistant, accent: Color, onAsk: () -> Unit) {
     Column(Modifier.fillMaxWidth().glass(SquircleShape(22.dp)).padding(18.dp)) {
         BasicText("VADOS · ${Gemma.NAME}", style = type(0.62f, accent, Faces.mono))
         val status = assistant.status
-        when {
-            answer != null -> {
-                answer.action?.let { action -> ActionPill(action, accent, Modifier.padding(top = 12.dp)) { onAction(action) } }
-                if (answer.text.isNotEmpty() || answer.isStreaming) {
-                    TypedRun(
-                        answer.text,
-                        answer.text.length,
-                        answer.isStreaming,
-                        type(0.85f, Palette.textBody, Faces.mono),
-                        Modifier.fillMaxWidth().padding(top = 10.dp),
-                    )
-                }
-                if (status is AssistantStatus.Loading && answer.text.isEmpty() && answer.error == null) {
-                    BasicText("Loading ${Gemma.NAME}…", Modifier.padding(top = 10.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
-                }
-                answer.error?.let { BasicText(it, Modifier.padding(top = 10.dp), style = type(0.75f, Palette.danger, Faces.mono)) }
-            }
-            status is AssistantStatus.Ready || status is AssistantStatus.Asleep -> {
+        when (status) {
+            is AssistantStatus.Ready, is AssistantStatus.Asleep -> {
                 BasicText("Ask", Modifier.padding(top = 10.dp).pressable(onClick = onAsk), style = type(0.85f, Palette.textBright, Faces.mono))
             }
-            status is AssistantStatus.Missing -> {
+            is AssistantStatus.Missing -> {
                 BasicText("${Gemma.NAME} is not on the phone yet: ${Gemma.SIZE}, over Wi-Fi.", Modifier.padding(top = 10.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
                 BasicText(
                     "Download",
@@ -658,17 +667,46 @@ private fun AnswerCard(answer: Answer?, assistant: Assistant, accent: Color, onA
                     style = type(0.8f, Palette.textBright, Faces.mono),
                 )
             }
-            status is AssistantStatus.Downloading -> {
+            is AssistantStatus.Downloading -> {
                 val share = if (status.total > 0) " · ${status.bytes * 100 / status.total}%" else ""
                 BasicText("Downloading ${Gemma.NAME}… ${status.bytes / 1_048_576} MB$share", Modifier.padding(top = 10.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
             }
-            status is AssistantStatus.Loading -> {
+            is AssistantStatus.Loading -> {
                 BasicText("Loading ${Gemma.NAME}…", Modifier.padding(top = 10.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
             }
-            status is AssistantStatus.Failed -> {
+            is AssistantStatus.Failed -> {
                 BasicText(status.reason, Modifier.padding(top = 10.dp), style = type(0.75f, Palette.danger, Faces.mono))
             }
+            is AssistantStatus.Off -> Unit
         }
+    }
+}
+
+/* The answer opened in the list above the field, so a question asked with Enter landed out of sight under the handle; the field itself grows upwards into the answer and docks above the keyboard, or at the bottom without one. */
+@Composable
+private fun AnswerBody(answer: Answer, assistant: Assistant, accent: Color, onAction: (AssistantAction) -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(max = ANSWER_HEIGHT)
+            .verticalScroll(rememberScrollState())
+            .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 4.dp),
+    ) {
+        BasicText("VADOS · ${Gemma.NAME}", style = type(0.62f, accent, Faces.mono))
+        answer.action?.let { action -> ActionPill(action, accent, Modifier.padding(top = 12.dp)) { onAction(action) } }
+        if (answer.text.isNotEmpty() || answer.isStreaming) {
+            TypedRun(
+                answer.text,
+                answer.text.length,
+                answer.isStreaming,
+                type(0.85f, Palette.textBody, Faces.mono),
+                Modifier.fillMaxWidth().padding(top = 10.dp),
+            )
+        }
+        if (assistant.status is AssistantStatus.Loading && answer.text.isEmpty() && answer.error == null) {
+            BasicText("Loading ${Gemma.NAME}…", Modifier.padding(top = 10.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
+        }
+        answer.error?.let { BasicText(it, Modifier.padding(top = 10.dp), style = type(0.75f, Palette.danger, Faces.mono)) }
     }
 }
 
