@@ -772,7 +772,7 @@ app by hand on the phone before walking any of these.
 Built together in 0.9.6, unverified on the phone. `launcher.md` § Pulls, The Now dock, Folders, Launcher
 settings and Search.
 
-- [ ] **H6. Pulls driven by the finger.** !! 0.9.13: pulling down gathers icons and widgets to the centre and pops them away spinning.! 0.9.8: threshold 44%, was 35%. 0.9.7: the view changes at the threshold without a release;
+- [ ] **H6. Pulls driven by the finger.** !!! 0.9.15: smaller gather with fade and a random lean, spin-out at the threshold, from the drawer too; search closes with a bounce. 0.9.13: pulling down gathers icons and widgets to the centre and pops them away spinning.! 0.9.8: threshold 44%, was 35%. 0.9.7: the view changes at the threshold without a release;
       elements travel with the finger, then pop; the drawer closes upwards and pulls down into search. Pull down: home elements pop out top first while the grid
       retracts (width more than height), the Now pill moves to the centre, or is slung into Main when media
       is on it. Pull up: elements pop out bottom first, the drawer's pop in, the Now pill is pressed down
@@ -782,7 +782,7 @@ settings and Search.
       no glass. The dock becomes the Now pill with a corner app each side; a tap expands it
       into a player and the corners pop out. `NowDock.kt`, `Layout.kt` (`DOCK_SLOTS` 2, reflow).
       Contracts: state (reads `Island.media`, `Island.actions`). Opus.
-- [ ] **H8. Search over black.** !!!!! 0.9.14: a dot-matrix orb replaces the rays, bubbling while Gemma answers. 0.9.13: placeholder centred, in the symbol typewriter. 0.9.12: asking opens a chat that remembers, `+` for a new one, a white grip expands it to full height. 0.9.11: Enter on a `?` query asks Gemma; the field grows into the answer and docks above the keyboard. 0.9.7: the field is the Now pill pulled up and widened, at 30% height. 0.9.8: at 36%, no late jump on landing, the found row shrinks away when the query is cleared. Field above the keyboard with pulsing accent rays, cycling placeholder, mic,
+- [ ] **H8. Search over black.** !!!!!! 0.9.15: closing carries the docked field back into the pill; glyph switches search/AI; grip on the edge, orb inside the expanded chat. 0.9.14: a dot-matrix orb replaces the rays, bubbling while Gemma answers. 0.9.13: placeholder centred, in the symbol typewriter. 0.9.12: asking opens a chat that remembers, `+` for a new one, a white grip expands it to full height. 0.9.11: Enter on a `?` query asks Gemma; the field grows into the answer and docks above the keyboard. 0.9.7: the field is the Now pill pulled up and widened, at 30% height. 0.9.8: at 36%, no late jump on landing, the found row shrinks away when the query is cleared. Field above the keyboard with pulsing accent rays, cycling placeholder, mic,
       found row of five, Enter opens the leftmost, a handle dragged up for everything, AI only on demand,
       and `setting`/`level`/`settings` actions. `Search.kt`, `Assistant.kt`. Opus.
 - [ ] **H9. Folders.** Drop an app on another's centre; open, rename, carry out. `HomeState.kt`,

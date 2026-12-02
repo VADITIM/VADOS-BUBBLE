@@ -126,7 +126,6 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
 
     val chat = mutableStateListOf<Answer>()
     var isChatting by mutableStateOf(false)
-        private set
 
     var status by mutableStateOf<AssistantStatus>(AssistantStatus.Off)
         private set

@@ -63,6 +63,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     var isPickingWidget by mutableStateOf(false)
     var isShowingSettings by mutableStateOf(false)
     var isPulling by mutableStateOf(false)
+    var pullCount by mutableStateOf(0)
     var openFolderId by mutableStateOf<Long?>(null)
     val openFolder get() = openFolderId?.let { id -> tiles.firstOrNull { it.id == id } as? FolderTile }
 
@@ -285,7 +286,12 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         isPulling = false
         Haptics.play(Haptic.Snap)
         val goal = if (isOpening) 1f else 0f
-        scope.launch { animatable.animateTo(goal, spring(if (isOpening) LAND_DAMPING else DAMPING, STIFFNESS), velocity.coerceIn(-MAXIMUM_VELOCITY, MAXIMUM_VELOCITY)) }
+        val damping = when {
+            isOpening -> LAND_DAMPING
+            animatable === search -> SNAP_DAMPING
+            else -> DAMPING
+        }
+        scope.launch { animatable.animateTo(goal, spring(damping, STIFFNESS), velocity.coerceIn(-MAXIMUM_VELOCITY, MAXIMUM_VELOCITY)) }
         if (animatable === search && isOpening) scope.launch { drawer.animateTo(0f, spring(DAMPING, STIFFNESS)) }
         if (animatable === drawer) bounceNow()
     }
@@ -313,7 +319,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         openFolderId = null
         drawerSide = 1f
         scope.launch { drawer.animateTo(0f, spring(DAMPING, STIFFNESS)) }
-        scope.launch { search.animateTo(0f, spring(DAMPING, STIFFNESS)) }
+        scope.launch { search.animateTo(0f, spring(SNAP_DAMPING, STIFFNESS)) }
     }
 
     fun rest() {
@@ -349,6 +355,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         const val DAMPING = 0.78f
         const val BOUNCE_DAMPING = 0.42f
         const val LAND_DAMPING = 0.55f
+        const val SNAP_DAMPING = 0.6f
         const val STIFFNESS = 420f
         const val FLING = 2.4f
         const val OPEN_SHARE = 0.4375f

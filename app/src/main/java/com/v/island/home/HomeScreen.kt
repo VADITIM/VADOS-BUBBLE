@@ -73,6 +73,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.boundsInRoot
@@ -131,10 +132,13 @@ private const val POP_SPREAD = 0.5f
 private const val POP_SHRINK = 0.45f
 private const val POP_SWELL = 0.12f
 private val TILE_RISE = 56.dp
-private const val GATHER = 0.4f
+private const val GATHER = 0.22f
 private const val GATHER_SHRINK = 0.3f
-private const val SPIN_MOST = 70f
-private const val SPIN_LEAST = 20f
+private const val GATHER_FADE = 0.3f
+private const val LEAN_LEAST = 4f
+private const val LEAN_MOST = 10f
+private const val SPIN_LEAST = 30f
+private const val SPIN_MOST = 80f
 private val RING_GAP = 3.dp
 private const val RING_START = -90f
 private const val RING_ARC = 320f
@@ -223,6 +227,7 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.pullGest
                 pull = it
                 state.isEditing = false
                 state.isPulling = true
+                state.pullCount++
                 Island.now.closeHome()
             } ?: return@detectVerticalDragGestures
             change.consume()
@@ -283,6 +288,26 @@ private fun EdgePaging(state: HomeState, pager: PagerState) {
 private fun popShare(progress: Float, order: Int, count: Int): Float {
     val start = if (count > 1) POP_SPREAD * order / (count - 1) else 0f
     return ((progress - start) / (1f - POP_SPREAD)).coerceIn(0f, 1f)
+}
+
+private class Turn(val lean: Float, val spin: Float) {
+    companion object {
+        fun random(): Turn {
+            val side = if (kotlin.random.Random.nextBoolean()) -1f else 1f
+            return Turn(side * (LEAN_LEAST + kotlin.random.Random.nextFloat() * (LEAN_MOST - LEAN_LEAST)), side * (SPIN_LEAST + kotlin.random.Random.nextFloat() * (SPIN_MOST - SPIN_LEAST)))
+        }
+    }
+}
+
+/* Pulling down, an element is drawn part of the way to the page's centre, shrinking, fading and leaning its own way; from the threshold it swells and spins out of sight the same way. */
+private fun GraphicsLayerScope.gather(towardCentre: Offset, rise: Float, pop: Float, turn: Turn) {
+    translationX = towardCentre.x * GATHER * rise
+    translationY = towardCentre.y * GATHER * rise
+    val scale = (1f - GATHER_SHRINK * rise) * ((1f - pop) + POP_SWELL * 2f * sin(PI.toFloat() * pop))
+    scaleX = scale
+    scaleY = scale
+    rotationZ = turn.lean * rise + turn.spin * pop
+    alpha = (1f - GATHER_FADE * rise) * (1f - pop)
 }
 
 private fun Modifier.retracting(progress: () -> Float): Modifier = graphicsLayer {
@@ -371,7 +396,7 @@ private fun HomePage(state: HomeState, page: Int) {
         val pageHeight = constraints.maxHeight.toFloat()
         pageTiles.forEachIndexed { order, tile ->
             key(tile.id) {
-                val spin = remember { (SPIN_LEAST + kotlin.random.Random.nextFloat() * (SPIN_MOST - SPIN_LEAST)) * if (kotlin.random.Random.nextBoolean()) -1f else 1f }
+                val turn = remember(state.pullCount) { Turn.random() }
                 val x by animateDpAsState(cellWidth * tile.cell.column, spring(HomeState.DAMPING, HomeState.STIFFNESS), label = "tileX")
                 val y by animateDpAsState(cellHeight * tile.cell.row, spring(HomeState.DAMPING, HomeState.STIFFNESS), label = "tileY")
                 val placement = Modifier
@@ -387,12 +412,7 @@ private fun HomePage(state: HomeState, page: Int) {
                         if (isDown) {
                             val centreX = (cellWidth * (tile.cell.column + tile.cell.width / 2f)).toPx()
                             val centreY = (cellHeight * (tile.cell.row + tile.cell.height / 2f)).toPx()
-                            translationX = (pageWidth / 2f - centreX) * GATHER * rise
-                            translationY = (pageHeight / 2f - centreY) * GATHER * rise
-                            val scale = (1f - GATHER_SHRINK * rise) * ((1f - pop) + POP_SWELL * 2f * sin(PI.toFloat() * pop))
-                            scaleX = scale
-                            scaleY = scale
-                            rotationZ = spin * pop
+                            gather(Offset(pageWidth / 2f - centreX, pageHeight / 2f - centreY), rise, pop, turn)
                         } else {
                             translationY = -rise * TILE_RISE.toPx() * (0.5f + 0.5f * nearness)
                             val scale = 1f - POP_SHRINK * pop + POP_SWELL * sin(PI.toFloat() * pop)
@@ -556,7 +576,7 @@ private fun DrawerLayer(state: HomeState) {
             .fillMaxSize()
             .graphicsLayer {
                 val drawer = state.drawer.value
-                alpha = (drawer * 3f).coerceIn(0f, 1f) * (1f - state.search.value * 2f).coerceIn(0f, 1f)
+                alpha = (drawer * 3f).coerceIn(0f, 1f)
                 translationY = (1f - drawer) * DRAWER_RISE.toPx() * state.drawerSide
             }
             .pointerInput(Unit) { detectTapGestures { state.menu = null } }
@@ -583,8 +603,11 @@ private fun DrawerLayer(state: HomeState) {
                     val cellWidth = maxWidth / grid.columns
                     val cellHeight = maxHeight / grid.rows
                     val count = pages[page].size
+                    val pageWidth = constraints.maxWidth.toFloat()
+                    val pageHeight = constraints.maxHeight.toFloat()
                     pages[page].forEachIndexed { index, app ->
                         key(app.key) {
+                            val turn = remember(state.pullCount) { Turn.random() }
                             AppIcon(
                                 state,
                                 app,
@@ -593,10 +616,19 @@ private fun DrawerLayer(state: HomeState) {
                                     .offset(cellWidth * (index % grid.columns), cellHeight * (index / grid.columns))
                                     .size(cellWidth, cellHeight)
                                     .graphicsLayer {
-                                        val share = popShare(state.drawer.value.coerceIn(0f, 1f), count - 1 - index, count)
-                                        scaleX = 1f - POP_SHRINK + POP_SHRINK * share
-                                        scaleY = 1f - POP_SHRINK + POP_SHRINK * share
-                                        alpha = share
+                                        val down = state.search.value.coerceIn(0f, 1f)
+                                        if (down > 0f) {
+                                            val rise = (down / HomeState.OPEN_SHARE).coerceIn(0f, 1f)
+                                            val pop = popShare(((down - HomeState.OPEN_SHARE) / (1f - HomeState.OPEN_SHARE)).coerceIn(0f, 1f), index, count)
+                                            val centreX = (cellWidth * (index % grid.columns + 0.5f)).toPx()
+                                            val centreY = (cellHeight * (index / grid.columns + 0.5f)).toPx()
+                                            gather(Offset(pageWidth / 2f - centreX, pageHeight / 2f - centreY), rise, pop, turn)
+                                        } else {
+                                            val share = popShare(state.drawer.value.coerceIn(0f, 1f), count - 1 - index, count)
+                                            scaleX = 1f - POP_SHRINK + POP_SHRINK * share
+                                            scaleY = 1f - POP_SHRINK + POP_SHRINK * share
+                                            alpha = share
+                                        }
                                     },
                                 hasLabel = true,
                             )

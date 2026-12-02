@@ -134,11 +134,13 @@ private const val MORE_SHARE = 0.35f
 private val DOCK_GAP = 16.dp
 private val ORB_SIZE = 150.dp
 private val ANSWER_HEIGHT = 320.dp
-private val CHAT_GRIP = 22.dp
-private val CHAT_HEADER = 30.dp
+private val CHAT_HEADER = 28.dp
+private val ORB_CHAT = 140.dp
+private val ORB_LIFT = 36.dp
 private const val CHAT_SHARE = 0.35f
 private val MORE_TRAVEL = 360.dp
 private val PLACEHOLDER_SHIFT = 2.dp
+private const val ASK = "Ask"
 private val PLACEHOLDERS = listOf("Search", "Launch", "Ask")
 
 class Answer(val query: String) {
@@ -207,7 +209,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
 
     fun close() {
         keyboard?.hide()
-        scope.launch { state.search.animateTo(0f, spring(HomeState.DAMPING, HomeState.STIFFNESS)) }
+        scope.launch { state.search.animateTo(0f, spring(HomeState.SNAP_DAMPING, HomeState.STIFFNESS)) }
     }
 
     fun showMore(isShown: Boolean) {
@@ -284,7 +286,11 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
     if (found.isNotEmpty()) leaving = found
     val shownFound = found.ifEmpty { leaving }
     val isChatting = assistant.isChatting
-    val dock = animateFloatAsState(if (isChatting) 1f else 0f, spring(HomeState.DAMPING, HomeState.STIFFNESS), label = "searchDock")
+    /* The docked chat held the field above the keyboard while search closed, so a pull up shrank it in place instead of carrying it back into the pill; the chat and the dock leave as soon as search starts closing. */
+    val isChatShown = isChatting && isOpen
+    val isThinking = assistant.chat.lastOrNull()?.isStreaming == true
+    val isOrbInChat by remember { derivedStateOf { expand.value > 0f } }
+    val dock = animateFloatAsState(if (isChatShown) 1f else 0f, spring(HomeState.DAMPING, HomeState.STIFFNESS), label = "searchDock")
     val ime = WindowInsets.ime
     val bars = WindowInsets.navigationBars
     val top = WindowInsets.statusBars
@@ -339,9 +345,10 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
             /* The accent rays round the field read as decoration; an orb of accent dots above it turns in place and bubbles outwards while Gemma answers. */
             Orb(
                 accent,
-                assistant.chat.lastOrNull()?.isStreaming == true,
+                isThinking,
                 Modifier
                     .align(Alignment.Center)
+                    .offset(y = -ORB_LIFT)
                     .size(ORB_SIZE)
                     .graphicsLayer {
                         val shown = chrome() * (1f - more.value.coerceIn(0f, 1f)) * (1f - expand.value)
@@ -467,7 +474,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                     .pointerInput(Unit) { detectTapGestures { } },
             ) {
                 AnimatedVisibility(
-                    isChatting,
+                    isChatShown,
                     enter = fadeIn(tween(Durations.CONTENT_DROP)) + expandVertically(spring(HomeState.DAMPING, HomeState.STIFFNESS), expandFrom = Alignment.Bottom),
                     exit = fadeOut(tween(Durations.POP_OUT)) + shrinkVertically(spring(HomeState.DAMPING, HomeState.STIFFNESS), shrinkTowards = Alignment.Bottom),
                 ) {
@@ -475,7 +482,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                         Box(
                             Modifier
                                 .fillMaxWidth()
-                                .height(CHAT_GRIP)
+                                .height(CHAT_HEADER)
                                 .pointerInput(Unit) {
                                     var from = 0f
                                     detectVerticalDragGestures(
@@ -490,11 +497,9 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                                         },
                                     )
                                 },
-                            contentAlignment = Alignment.Center,
                         ) {
-                            Box(Modifier.size(36.dp, 4.dp).clip(CircleShape).background(Color.White))
-                        }
-                        Row(Modifier.fillMaxWidth().height(CHAT_HEADER).padding(start = 18.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.align(Alignment.TopCenter).size(36.dp, 3.dp).clip(CircleShape).background(Color.White))
+                            Row(Modifier.fillMaxSize().padding(start = 18.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             BasicText("VADOS · ${Gemma.NAME}", Modifier.weight(1f), style = type(0.62f, accent, Faces.mono))
                             BasicText(
                                 "+",
@@ -506,6 +511,25 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                                     .padding(horizontal = 12.dp),
                                 style = type(1.2f, Palette.textBright, Faces.mono),
                             )
+                            }
+                        }
+                        if (isOrbInChat) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .layout { measurable, constraints ->
+                                        val tall = (ORB_CHAT.toPx() * expand.value).roundToInt()
+                                        val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = ORB_CHAT.roundToPx()))
+                                        layout(constraints.maxWidth, tall) { placeable.place((constraints.maxWidth - placeable.width) / 2, (tall - placeable.height) / 2) }
+                                    }
+                                    .graphicsLayer {
+                                        alpha = expand.value
+                                        scaleX = 0.6f + 0.4f * expand.value
+                                        scaleY = 0.6f + 0.4f * expand.value
+                                    },
+                            ) {
+                                Orb(accent, isThinking, Modifier.size(ORB_CHAT))
+                            }
                         }
                         ChatBody(assistant, accent, expand, travel, ime, bars, top) { perform(context, state, view, it); close() }
                     }
@@ -519,10 +543,20 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                             layout(placeable.width, tall) { placeable.place(0, 0) }
                         }
                         .graphicsLayer { alpha = ((state.search.value - CONTENT_FROM) / (FIELD_TO - CONTENT_FROM)).coerceIn(0f, 1f) }
-                        .padding(start = 18.dp, end = 8.dp),
+                        .padding(start = 12.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SearchGlyph(Palette.textMuted)
+                    Box(
+                        Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .pressable(pressedScale = 0.85f, haptic = Haptic.Toggle) {
+                                if (assistant.status != AssistantStatus.Off) assistant.isChatting = !isChatting
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (isChatting) AskGlyph(accent) else SearchGlyph(Palette.textMuted)
+                    }
                     BasicTextField(
                         value = query,
                         onValueChange = { query = it },
@@ -534,7 +568,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                         keyboardActions = KeyboardActions(onGo = { submit() }),
                         decorationBox = { field ->
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                                if (query.isEmpty()) Placeholder()
+                                if (query.isEmpty()) Placeholder(isChatting)
                                 field()
                             }
                         },
@@ -586,7 +620,7 @@ private fun Modifier.morphing(state: HomeState, dock: State<Float>, ime: WindowI
 
 /* The placeholder stood at the field's left edge and crossfaded; it is centred on the pill and turns through the symbol typewriter the Dashboard's text uses. */
 @Composable
-private fun Placeholder() {
+private fun Placeholder(isAsking: Boolean) {
     var turn by remember { mutableStateOf(0) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -594,7 +628,7 @@ private fun Placeholder() {
             turn = (turn + 1) % PLACEHOLDERS.size
         }
     }
-    ScrambleText(PLACEHOLDERS[turn], type(0.9f, Palette.textFaint, Faces.mono), 0, Modifier.fillMaxWidth().padding(end = PLACEHOLDER_SHIFT), alignment = Alignment.CenterHorizontally)
+    ScrambleText(if (isAsking) ASK else PLACEHOLDERS[turn], type(0.9f, Palette.textFaint, Faces.mono), 0, Modifier.fillMaxWidth().padding(end = PLACEHOLDER_SHIFT), alignment = Alignment.CenterHorizontally)
 }
 
 @Composable
@@ -645,6 +679,22 @@ private fun Chip(text: String, color: Color) {
         BasicText(text, style = type(0.62f, color, Faces.mono))
     }
 }
+
+@Composable
+private fun AskGlyph(color: Color) {
+    Canvas(Modifier.size(18.dp)) {
+        val centre = Offset(size.width / 2f, size.height / 2f)
+        val ring = size.minDimension * 0.4f
+        val dot = 1.4.dp.toPx()
+        drawCircle(color, dot * 1.3f, centre)
+        repeat(8) { index ->
+            val angle = index * PI_QUARTER
+            drawCircle(color, dot, Offset(centre.x + kotlin.math.cos(angle) * ring, centre.y + kotlin.math.sin(angle) * ring))
+        }
+    }
+}
+
+private const val PI_QUARTER = (kotlin.math.PI / 4).toFloat()
 
 @Composable
 private fun MicGlyph(color: Color, modifier: Modifier) {
@@ -705,7 +755,7 @@ private fun ChatBody(assistant: Assistant, accent: Color, expand: Animatable<Flo
             .fillMaxWidth()
             .layout { measurable, constraints ->
                 val field = (Island.now.homeMorph(1f).height * density).roundToInt()
-                val full = (constraints.maxHeight - top.getTop(this) - maxOf(ime.getBottom(this), bars.getBottom(this)) - (DOCK_GAP * 2 + CHAT_GRIP + CHAT_HEADER).roundToPx() - field).coerceAtLeast(1)
+                val full = (constraints.maxHeight - top.getTop(this) - maxOf(ime.getBottom(this), bars.getBottom(this)) - (DOCK_GAP * 2 + CHAT_HEADER).roundToPx() - field - (ORB_CHAT.toPx() * expand.value).roundToInt()).coerceAtLeast(1)
                 val rest = ANSWER_HEIGHT.roundToPx().coerceAtMost(full)
                 travel[0] = (full - rest).coerceAtLeast(1).toFloat()
                 val share = expand.value

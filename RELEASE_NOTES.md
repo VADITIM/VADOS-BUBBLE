@@ -1,4 +1,11 @@
-# 0.9.14
+# 0.9.15
+
+- **Closing search:** pulling it up with the keyboard or a chat open now carries the field back into the Now pill, which lands with a small bounce.
+- **Search or AI:** tap the search glyph to switch between searching and chatting with Gemma. A question ending in "?" still switches by itself.
+- **Chat:** the white line sits on the chat's top edge, with Gemma's name and + moved up beside it. Expanding the chat brings the orb inside it, above the messages. The orb above the field sits a little higher.
+- **Pulling down:** icons and widgets move less towards the centre, fade a little and lean a random way each time, then spin away and fade out when search opens. This now works from the app drawer too.
+
+## 0.9.14
 
 - **The orb:** the lines around the search field are replaced by an orb of accent-coloured dots above it, turning slowly in place. While Gemma answers, its dots bubble outwards.
 

@@ -78,9 +78,11 @@ HomeScreen.kt is which value a drag moves, from where, and towards what.
   furthest (`TILE_RISE`), while the grid retracts (14% wide, 6% high); from the threshold they pop out, each
   over its own slice of what is left, bottom first: a small swell, then gone. The drawer's icons pop in from
   the bottom.
-- **Pulling down, the icons and widgets gather towards the page's centre**, each by `GATHER` (40%) of its
-  distance from it, shrinking by up to `GATHER_SHRINK` (30%); from the threshold each swells, then shrinks to
-  nothing while turning by its own random angle (`SPIN_LEAST`–`SPIN_MOST`, 20–70°, either way), top first.
+- **Pulling down, the icons and widgets gather towards the page's centre** (`gather`), each by `GATHER`
+  (22%) of its distance from it, shrinking by up to `GATHER_SHRINK` (30%), fading by up to `GATHER_FADE`
+  (30%) and leaning 4–10° its own way; from the threshold each swells, then spins on the same way by 30–80°
+  while shrinking and fading to nothing, top first. The direction is drawn again for every pull
+  (`pullCount`, `Turn`). The drawer's icons do the same when it is pulled down into search.
 
 **App names run round their icons** (`RingLabel`), clockwise from nine o'clock in the system face, still, as
 the Dashboard's connection names circle their buttons; a name longer than `RING_ARC` (320°) fades out over
@@ -147,7 +149,11 @@ stands at 36% of the screen's height (`FIELD_TOP_SHARE`, of the overlay's `Islan
 to black, and above the field stands the orb (`Orb.kt`, 150 dp): 420 accent dots on a Fibonacci sphere, tilted
 and turning in place once every 22 s, the far side faint and small. While Gemma answers (the newest chat line
 streaming) it thinks: travelling swells push dots outwards by up to 16% of the radius and grow them, so the
-surface bubbles; it eases in and out over 700 ms. It fades with the more list and the chat's expansion. The placeholder, centred on the pill, turns through Search, Launch, Ask in the symbol typewriter (`ScrambleText`); the mic hands the field to the system's
+surface bubbles; it eases in and out over 700 ms. It stands `ORB_LIFT` (36 dp) above the middle of the room over the
+field, and fades with the more list and the chat's expansion. The search glyph switches by hand between search and
+the chat (AI mode, `isChatting`), which a `?` question turns on by itself; in AI mode it is a ring of accent dots
+and the placeholder holds on Ask. A pull or tap closing search lands on a slightly under-damped spring
+(`SNAP_DAMPING` 0.6), so the pill snaps back with a small bounce. The placeholder, centred on the pill, turns through Search, Launch, Ask in the symbol typewriter (`ScrambleText`); the mic hands the field to the system's
 speech recogniser. As soon as there is a query, the field grows a row of up to five found items: a quick
 action, a calculation, apps, then files. The leftmost carries an accent ring, because Enter opens it.
 
@@ -165,8 +171,12 @@ the right in the accent, Gemma's on the left.
   (3 min) after it closes, released with the engine; reopening search within that time shows the chat again.
 - **`+` at the top right starts a new chat**: the conversation is dropped and the field stays docked, empty.
   An empty chat ends when search closes.
-- **The white grip at the top centre** expands the chat by the finger to the full height between the status
-  bar and the field (`expand`); released past `CHAT_SHARE` (35%) it opens or closes.
+- **The white grip sits on the card's top edge**, over the row with Gemma's name and `+`; dragging that row
+  expands the chat by the finger to the full height between the status bar and the field (`expand`), and
+  released past `CHAT_SHARE` (35%) it opens or closes. Expanding moves the orb into the chat: it grows to
+  `ORB_CHAT` (140 dp) at the chat's top, the messages below it, while the one above the field fades.
+- **The chat and the dock leave as soon as search starts closing** (`isChatShown`), so a pull up carries the
+  field back into the pill rather than shrinking it in place above the keyboard.
 
 Dragging the handle above the field up (or tapping it) shows the full results above the field, and an
 answer opens them by itself:
