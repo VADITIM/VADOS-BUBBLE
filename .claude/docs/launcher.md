@@ -146,14 +146,15 @@ field out in the same box (`morphing` in Search.kt), its fill and content fading
 pill's body fades out from 70%, so the two read as one element changing its content. At the threshold it
 snaps into place on an under-damped spring and bounces, settling to a 0.0005 threshold (`SETTLED`) so the last few dp are not jumped; closing runs it backwards into the pill. The field
 stands at 36% of the screen's height (`FIELD_TOP_SHARE`, of the overlay's `Island.screenHeight`, so the keyboard never moves it), in the pill's fill and hairline. The wallpaper fades
-to black, and above the field stands the orb (`Orb.kt`, 150 dp): 420 accent dots on a Fibonacci sphere, tilted
+to black. In AI mode the orb (`Orb.kt`, up to 150 dp) stands above the chat: 420 accent dots on a Fibonacci sphere, tilted
 and turning in place once every 22 s, the far side faint and small. While Gemma answers (the newest chat line
 streaming) it thinks: travelling swells push dots outwards by up to 16% of the radius and grow them, so the
-surface bubbles; it eases in and out over 700 ms. It stands `ORB_LIFT` (36 dp) above the middle of the room over the
-field, and fades with the more list and the chat's expansion. The search glyph switches by hand between search and
+surface bubbles; it eases in and out over 700 ms. Its dots grow in one by one over `ORB_APPEAR` (1.1 s) as AI mode
+starts and shrink away the same way as it ends. It stands still in the middle of the room the chat leaves above
+itself at rest (`chatFrame`), shrinking to `ORB_LEAST` (88 dp) when the keyboard leaves little. The search glyph switches by hand between search and
 the chat (AI mode, `isChatting`), which a `?` question turns on by itself; in AI mode it is a ring of accent dots
 and the placeholder holds on Ask. A pull or tap closing search lands on a slightly under-damped spring
-(`SNAP_DAMPING` 0.6), so the pill snaps back with a small bounce. The placeholder, centred on the pill, turns through Search, Launch, Ask in the symbol typewriter (`ScrambleText`); the mic hands the field to the system's
+(`SNAP_DAMPING` 0.6), so the pill snaps back with a small bounce. The placeholder, centred on the pill, turns through Search, Launch, Ask in the symbol typewriter (`ScrambleText`): each word scrambles back out from its last letter (`isAwayFromEnd`) before the next types in; in AI mode it holds on Ask. The mic hands the field to the system's
 speech recogniser. As soon as there is a query, the field grows a row of up to five found items: a quick
 action, a calculation, apps, then files. The leftmost carries an accent ring, because Enter opens it.
 
@@ -173,8 +174,11 @@ the right in the accent, Gemma's on the left.
   An empty chat ends when search closes.
 - **The white grip sits on the card's top edge**, over the row with Gemma's name and `+`; dragging that row
   expands the chat by the finger to the full height between the status bar and the field (`expand`), and
-  released past `CHAT_SHARE` (35%) it opens or closes. Expanding moves the orb into the chat: it grows to
-  `ORB_CHAT` (140 dp) at the chat's top, the messages below it, while the one above the field fades.
+  released past `CHAT_SHARE` (35%) it opens or closes. The card's top follows the finger exactly: the travel is
+  the full height less the rest height, both from one frame (`chatFrame`, `chatCut`), so the keyboard shrinking
+  the room can no longer make a drag jump. The card grows over the orb, which stays put and draws above it; the
+  messages flow around it, drawn twice through two clipped windows of one scroll (`ChatBody`, `Band`) — below the
+  orb, then above it once the card reaches past it — fading towards it by `CHAT_FADE` (18 dp).
 - **The chat and the dock leave as soon as search starts closing** (`isChatShown`), so a pull up carries the
   field back into the pill rather than shrinking it in place above the keyboard.
 

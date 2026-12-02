@@ -266,7 +266,7 @@ private const val AWAY_OUT = 90
 private const val AWAY_STAGGER = 8
 
 @Composable
-fun ScrambleText(text: String, style: TextStyle, delayMilliseconds: Int, modifier: Modifier = Modifier, alignment: Alignment.Horizontal = Alignment.Start, isAway: Boolean = false, isScrambledOnChange: Boolean = true) {
+fun ScrambleText(text: String, style: TextStyle, delayMilliseconds: Int, modifier: Modifier = Modifier, alignment: Alignment.Horizontal = Alignment.Start, isAway: Boolean = false, isScrambledOnChange: Boolean = true, isAwayFromEnd: Boolean = false) {
     var previous by remember { androidx.compose.runtime.mutableStateOf("") }
     var isLeaving by remember { androidx.compose.runtime.mutableStateOf(false) }
     val starts = remember { androidx.compose.runtime.mutableStateListOf<Long>() }
@@ -278,9 +278,9 @@ fun ScrambleText(text: String, style: TextStyle, delayMilliseconds: Int, modifie
             if (isLeaving || previous.isEmpty()) return@LaunchedEffect
             isLeaving = true
             val begin = System.currentTimeMillis()
-            val stagger = if (text.length > 1) minOf(SCRAMBLE_STAGGER, maxOf(0L, SCRAMBLE_BUDGET - SCRAMBLE_SPIN) / (text.length - 1)) else SCRAMBLE_STAGGER
+            val stagger = scrambleStagger(text.length)
             starts.clear()
-            starts.addAll(List(text.length) { index -> begin + index * stagger })
+            starts.addAll(List(text.length) { index -> begin + (if (isAwayFromEnd) text.length - 1 - index else index) * stagger })
             val end = (starts.maxOrNull() ?: 0L) + SCRAMBLE_SPIN
             do {
                 now = androidx.compose.runtime.withFrameMillis { System.currentTimeMillis() }
@@ -346,6 +346,10 @@ fun ScrambleText(text: String, style: TextStyle, delayMilliseconds: Int, modifie
         }
     }
 }
+
+private fun scrambleStagger(characters: Int): Long = if (characters > 1) minOf(SCRAMBLE_STAGGER, maxOf(0L, SCRAMBLE_BUDGET - SCRAMBLE_SPIN) / (characters - 1)) else SCRAMBLE_STAGGER
+
+fun scrambleDuration(characters: Int): Long = scrambleStagger(characters) * (characters - 1).coerceAtLeast(0) + SCRAMBLE_SPIN
 
 private fun firstDifference(previous: String, next: String): Int {
     val shared = minOf(previous.length, next.length)

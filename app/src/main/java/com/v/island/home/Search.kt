@@ -36,9 +36,22 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.rememberScrollableState
+import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.State
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -102,6 +115,7 @@ import com.v.island.Preferences
 import com.v.island.bubble.Appearance
 import com.v.island.bubble.Island
 import com.v.island.bubble.ScrambleText
+import com.v.island.bubble.scrambleDuration
 import com.v.island.bubble.TypedRun
 import com.v.island.bubble.type
 import com.v.island.vas.Curves
@@ -135,8 +149,10 @@ private val DOCK_GAP = 16.dp
 private val ORB_SIZE = 150.dp
 private val ANSWER_HEIGHT = 320.dp
 private val CHAT_HEADER = 28.dp
-private val ORB_CHAT = 140.dp
-private val ORB_LIFT = 36.dp
+private val ORB_LEAST = 88.dp
+private val LOWER_LEAST = 96.dp
+private val CHAT_FADE = 18.dp
+private const val ORB_APPEAR = 1_100
 private const val CHAT_SHARE = 0.35f
 private val MORE_TRAVEL = 360.dp
 private val PLACEHOLDER_SHIFT = 2.dp
@@ -289,7 +305,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
     /* The docked chat held the field above the keyboard while search closed, so a pull up shrank it in place instead of carrying it back into the pill; the chat and the dock leave as soon as search starts closing. */
     val isChatShown = isChatting && isOpen
     val isThinking = assistant.chat.lastOrNull()?.isStreaming == true
-    val isOrbInChat by remember { derivedStateOf { expand.value > 0f } }
+    val orbShown by animateFloatAsState(if (isChatShown) 1f else 0f, tween(ORB_APPEAR, easing = Curves.split), label = "orbShown")
     val dock = animateFloatAsState(if (isChatShown) 1f else 0f, spring(HomeState.DAMPING, HomeState.STIFFNESS), label = "searchDock")
     val ime = WindowInsets.ime
     val bars = WindowInsets.navigationBars
@@ -342,21 +358,6 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
             .pointerInput(Unit) { detectTapGestures { close() } },
     ) {
         Box(Modifier.fillMaxWidth().height(fieldTop - HANDLE_HEIGHT).graphicsLayer { alpha = chrome() }.statusBarsPadding()) {
-            /* The accent rays round the field read as decoration; an orb of accent dots above it turns in place and bubbles outwards while Gemma answers. */
-            Orb(
-                accent,
-                isThinking,
-                Modifier
-                    .align(Alignment.Center)
-                    .offset(y = -ORB_LIFT)
-                    .size(ORB_SIZE)
-                    .graphicsLayer {
-                        val shown = chrome() * (1f - more.value.coerceIn(0f, 1f)) * (1f - expand.value)
-                        alpha = shown
-                        scaleX = 0.8f + 0.2f * shown
-                        scaleY = 0.8f + 0.2f * shown
-                    },
-            )
             if (isMoreShown) {
                 LazyColumn(
                     Modifier
@@ -513,24 +514,6 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                             )
                             }
                         }
-                        if (isOrbInChat) {
-                            Box(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .layout { measurable, constraints ->
-                                        val tall = (ORB_CHAT.toPx() * expand.value).roundToInt()
-                                        val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = ORB_CHAT.roundToPx()))
-                                        layout(constraints.maxWidth, tall) { placeable.place((constraints.maxWidth - placeable.width) / 2, (tall - placeable.height) / 2) }
-                                    }
-                                    .graphicsLayer {
-                                        alpha = expand.value
-                                        scaleX = 0.6f + 0.4f * expand.value
-                                        scaleY = 0.6f + 0.4f * expand.value
-                                    },
-                            ) {
-                                Orb(accent, isThinking, Modifier.size(ORB_CHAT))
-                            }
-                        }
                         ChatBody(assistant, accent, expand, travel, ime, bars, top) { perform(context, state, view, it); close() }
                     }
                 }
@@ -605,7 +588,50 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                 }
             }
         }
+        /* The orb rode inside the chat card and jumped as it grew; it stands still in the room the chat leaves above itself, and the card grows over it while the messages flow around it. */
+        if (orbShown > 0f) {
+            Box(
+                Modifier.layout { measurable, constraints ->
+                    val frame = chatFrame(constraints.maxHeight, ime, bars, top)
+                    val side = frame.orbSize.roundToInt()
+                    val placeable = measurable.measure(Constraints.fixed(side, side))
+                    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place((constraints.maxWidth - side) / 2, (frame.orbCentre - side / 2f).roundToInt()) }
+                },
+            ) {
+                Orb(accent, isThinking, orbShown, Modifier.fillMaxSize())
+            }
+        }
     }
+}
+
+/* Dragging measured the chat against a height the keyboard could shrink to a pixel, so the card jumped between rest and full; the card, its drag and the orb are measured from one frame. */
+private class ChatFrame(val fullTop: Float, val bottom: Float, val orbCentre: Float, val orbSize: Float)
+
+private fun Density.chatFrame(screen: Int, ime: WindowInsets, bars: WindowInsets, top: WindowInsets): ChatFrame {
+    val bottom = screen - maxOf(ime.getBottom(this), bars.getBottom(this)) - DOCK_GAP.toPx() - Island.now.homeMorph(1f).height * density
+    val fullTop = top.getTop(this) + DOCK_GAP.toPx()
+    val freeTop = fullTop + CHAT_HEADER.toPx()
+    val freeBottom = bottom - CHAT_HEADER.toPx() - ANSWER_HEIGHT.toPx()
+    val orbSize = (freeBottom - freeTop).coerceIn(ORB_LEAST.toPx(), ORB_SIZE.toPx())
+    return ChatFrame(fullTop, bottom, maxOf((freeTop + freeBottom) / 2f, freeTop + orbSize / 2f), orbSize)
+}
+
+private class ChatCut(val window: Int, val upper: Int, val lowerTop: Int, val lower: Int, val travel: Float, val reach: Int)
+
+private fun Density.chatCut(frame: ChatFrame, content: Int, expand: Float): ChatCut {
+    val full = (frame.bottom - frame.fullTop - CHAT_HEADER.toPx()).coerceAtLeast(1f)
+    val rest = minOf(content.toFloat(), ANSWER_HEIGHT.toPx(), full)
+    val window = rest + (full - rest) * expand
+    val messagesTop = frame.bottom - window
+    val orbTop = frame.orbCentre - frame.orbSize / 2f
+    val lowerTop = maxOf(messagesTop, minOf(frame.orbCentre + frame.orbSize / 2f, frame.bottom - LOWER_LEAST.toPx()))
+    val upper = (minOf(orbTop, lowerTop) - messagesTop).coerceAtLeast(0f).roundToInt()
+    val lower = (frame.bottom - lowerTop).roundToInt()
+    return ChatCut(window.roundToInt(), upper, (lowerTop - messagesTop).roundToInt(), lower, (full - rest).coerceAtLeast(1f), (content - lower - upper).coerceAtLeast(0))
+}
+
+private class Band(val top: Float, val bottom: Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) = Outline.Rectangle(Rect(0f, top, size.width, bottom))
 }
 
 /* The field is the Now pill pulled up and widened: it is laid out in the box the pill is drawn in for the same pull, so the two never part. */
@@ -618,17 +644,27 @@ private fun Modifier.morphing(state: HomeState, dock: State<Float>, ime: WindowI
     layout(constraints.maxWidth, constraints.maxHeight) { placeable.place((box.left * density).roundToInt(), (top + (floor - top) * dock.value).roundToInt()) }
 }
 
-/* The placeholder stood at the field's left edge and crossfaded; it is centred on the pill and turns through the symbol typewriter the Dashboard's text uses. */
+/* The placeholder stood at the field's left edge and crossfaded; it is centred on the pill, and each word types itself back out from its end before the next types in. */
 @Composable
 private fun Placeholder(isAsking: Boolean) {
     var turn by remember { mutableStateOf(0) }
-    LaunchedEffect(Unit) {
-        while (true) {
+    LaunchedEffect(isAsking) {
+        while (!isAsking) {
             delay(PLACEHOLDER_TURN)
             turn = (turn + 1) % PLACEHOLDERS.size
         }
     }
-    ScrambleText(if (isAsking) ASK else PLACEHOLDERS[turn], type(0.9f, Palette.textFaint, Faces.mono), 0, Modifier.fillMaxWidth().padding(end = PLACEHOLDER_SHIFT), alignment = Alignment.CenterHorizontally)
+    val target = if (isAsking) ASK else PLACEHOLDERS[turn]
+    var shown by remember { mutableStateOf(target) }
+    var isAway by remember { mutableStateOf(false) }
+    LaunchedEffect(target) {
+        if (target == shown) return@LaunchedEffect
+        isAway = true
+        delay(scrambleDuration(shown.length))
+        shown = target
+        isAway = false
+    }
+    ScrambleText(shown, type(0.9f, Palette.textFaint, Faces.mono), 0, Modifier.fillMaxWidth().padding(end = PLACEHOLDER_SHIFT), alignment = Alignment.CenterHorizontally, isAway = isAway, isAwayFromEnd = true)
 }
 
 @Composable
@@ -749,23 +785,69 @@ private fun AnswerCard(assistant: Assistant, accent: Color, onAsk: () -> Unit) {
 /* The answer opened in the list above the field, so a question asked with Enter landed out of sight under the handle; the field itself grows upwards into the chat and docks above the keyboard, or at the bottom without one. */
 @Composable
 private fun ChatBody(assistant: Assistant, accent: Color, expand: Animatable<Float, *>, travel: FloatArray, ime: WindowInsets, bars: WindowInsets, top: WindowInsets, onAction: (AssistantAction) -> Unit) {
-    val scroll = remember { ScrollState(0) }
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .layout { measurable, constraints ->
-                val field = (Island.now.homeMorph(1f).height * density).roundToInt()
-                val full = (constraints.maxHeight - top.getTop(this) - maxOf(ime.getBottom(this), bars.getBottom(this)) - (DOCK_GAP * 2 + CHAT_HEADER).roundToPx() - field - (ORB_CHAT.toPx() * expand.value).roundToInt()).coerceAtLeast(1)
-                val rest = ANSWER_HEIGHT.roundToPx().coerceAtMost(full)
-                travel[0] = (full - rest).coerceAtLeast(1).toFloat()
-                val share = expand.value
-                val ceiling = (rest + (full - rest) * share).roundToInt()
-                val placeable = measurable.measure(constraints.copy(minHeight = (full * share).roundToInt().coerceAtMost(ceiling), maxHeight = ceiling))
-                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    var offset by remember { mutableFloatStateOf(0f) }
+    val reach = remember { intArrayOf(0) }
+    val bands = remember { arrayOf(mutableStateOf(Band(0f, 0f)), mutableStateOf(Band(0f, 0f))) }
+    val scrolling = rememberScrollableState { delta ->
+        val next = (offset + delta).coerceIn(0f, reach[0].toFloat())
+        val used = next - offset
+        offset = next
+        used
+    }
+    Layout(
+        {
+            bands.forEachIndexed { index, band ->
+                Box(
+                    Modifier
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            val shown = band.value
+                            val fade = minOf(CHAT_FADE.toPx(), (shown.bottom - shown.top) / 2f)
+                            if (fade <= 0f) return@drawWithContent
+                            val tall = shown.bottom - shown.top
+                            val end = if (index == 1) 1f - fade / tall else 1f
+                            drawRect(
+                                Brush.verticalGradient(0f to Color.Transparent, fade / tall to Color.Black, end to Color.Black, 1f to (if (index == 1) Color.Transparent else Color.Black), startY = shown.top, endY = shown.bottom),
+                                Offset(0f, shown.top), Size(size.width, tall), blendMode = BlendMode.DstIn,
+                            )
+                        },
+                ) { ChatLines(assistant, accent, onAction) }
             }
-            .verticalScroll(scroll, reverseScrolling = true)
-            .padding(start = 18.dp, end = 18.dp, bottom = 4.dp),
-    ) {
+        },
+        Modifier.fillMaxWidth().scrollable(scrolling, Orientation.Vertical),
+    ) { measurables, constraints ->
+        val loose = Constraints(minWidth = constraints.maxWidth, maxWidth = constraints.maxWidth)
+        val lower = measurables[0].measure(loose)
+        val upper = measurables[1].measure(loose)
+        val content = lower.height
+        val cut = chatCut(chatFrame(constraints.maxHeight, ime, bars, top), content, expand.value)
+        travel[0] = cut.travel
+        reach[0] = cut.reach
+        layout(constraints.maxWidth, cut.window) {
+            val shift = offset.coerceIn(0f, cut.reach.toFloat()).roundToInt()
+            val lowerEnd = content - shift
+            val lowerBand = Band((lowerEnd - cut.lower).toFloat(), lowerEnd.toFloat())
+            val upperBand = Band((lowerEnd - cut.lower - cut.upper).toFloat(), (lowerEnd - cut.lower).toFloat())
+            bands[0].value = lowerBand
+            bands[1].value = upperBand
+            lower.placeWithLayer(0, cut.lowerTop + cut.lower - lowerEnd) {
+                clip = true
+                this.shape = lowerBand
+            }
+            if (cut.upper > 0) {
+                upper.placeWithLayer(0, cut.upper - (lowerEnd - cut.lower)) {
+                    clip = true
+                    this.shape = upperBand
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChatLines(assistant: Assistant, accent: Color, onAction: (AssistantAction) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 4.dp)) {
         if (assistant.chat.isEmpty()) {
             BasicText("New chat", Modifier.padding(vertical = 6.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
         }

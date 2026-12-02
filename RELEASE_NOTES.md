@@ -1,4 +1,10 @@
-# 0.9.15
+# 0.9.16
+
+- **Chat dragging:** the chat's top follows your finger, with the keyboard open too, instead of jumping.
+- **The orb:** it appears in AI mode only, its dots growing in one by one, and shrinks away when you leave. It stays where it is while you drag the chat over it, and the messages flow around it.
+- **Placeholder:** each word types itself back out from the end before the next one types in. In AI mode it stays on Ask.
+
+## 0.9.15
 
 - **Closing search:** pulling it up with the keyboard or a chat open now carries the field back into the Now pill, which lands with a small bounce.
 - **Search or AI:** tap the search glyph to switch between searching and chatting with Gemma. A question ending in "?" still switches by itself.

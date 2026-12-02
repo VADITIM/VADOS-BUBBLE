@@ -25,6 +25,7 @@ private const val TURN_SECONDS = 22f
 private const val TILT = 0.38f
 private const val PROTRUDE = 0.16f
 private const val THINK_RAMP = 700
+private const val APPEAR_SPREAD = 1.6f
 private val DOT = 1.7.dp
 
 private class Point(val x: Float, val y: Float, val z: Float, val seed: Float)
@@ -47,7 +48,7 @@ private fun bubble(point: Point, seconds: Float): Float {
 }
 
 @Composable
-fun Orb(accent: Color, isThinking: Boolean, modifier: Modifier) {
+fun Orb(accent: Color, isThinking: Boolean, shown: Float, modifier: Modifier) {
     val points = remember { fibonacciSphere() }
     val start = remember { System.currentTimeMillis() }
     val now by produceState(0L) {
@@ -63,7 +64,7 @@ fun Orb(accent: Color, isThinking: Boolean, modifier: Modifier) {
         val turnSin = sin(turn)
         val tiltCos = cos(TILT)
         val tiltSin = sin(TILT)
-        drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.16f + 0.1f * thinking), Color.Transparent), centre, radius * 1.35f), radius * 1.35f, centre)
+        drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = (0.16f + 0.1f * thinking) * shown), Color.Transparent), centre, radius * 1.35f), radius * 1.35f, centre)
         val dot = DOT.toPx()
         for (pass in 0..1) {
             points.forEach { point ->
@@ -72,12 +73,15 @@ fun Orb(accent: Color, isThinking: Boolean, modifier: Modifier) {
                 val y = point.y * tiltCos - z * tiltSin
                 val depth = point.y * tiltSin + z * tiltCos
                 if ((depth >= 0f) != (pass == 1)) return@forEach
+                val own = (shown * (1f + APPEAR_SPREAD) - point.seed * APPEAR_SPREAD).coerceIn(0f, 1f)
+                if (own <= 0f) return@forEach
+                val grown = 1f - (1f - own) * (1f - own)
                 val near = (depth + 1f) / 2f
                 val rise = if (thinking > 0f) thinking * bubble(point, seconds) else 0f
-                val reach = radius * (1f + PROTRUDE * rise)
+                val reach = radius * (1f + PROTRUDE * rise) * (0.7f + 0.3f * grown)
                 drawCircle(
-                    accent.copy(alpha = (0.12f + 0.88f * near.pow(1.6f)) * accent.alpha),
-                    dot * (0.5f + 0.5f * near) * (1f + 0.9f * rise),
+                    accent.copy(alpha = (0.12f + 0.88f * near.pow(1.6f)) * accent.alpha * grown),
+                    dot * (0.5f + 0.5f * near) * (1f + 0.9f * rise) * grown,
                     Offset(centre.x + x * reach, centre.y + y * reach),
                 )
             }
