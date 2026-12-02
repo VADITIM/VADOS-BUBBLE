@@ -24,13 +24,16 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 private const val DOTS = 420
-private const val TURN_SECONDS = 22f
+private const val TURN_SECONDS = 12f
 private const val TILT = 0.38f
 private const val PROTRUDE = 0.26f
 private const val BODY = 1.16f
 private const val THINK_RAMP = 700
-private const val ENTER_MILLISECONDS = 900
-const val ORB_LEAVE_MILLISECONDS = 700
+private const val ENTER_MILLISECONDS = 560
+const val ORB_LEAVE_MILLISECONDS = 460
+private const val IDLE_RISE = 0.35f
+private const val BREATH_SPEED = 2.4f
+private const val BREATH_DEPTH = 0.035f
 private const val ENTER_SPREAD = 1.4f
 private const val LEAVE_SWELL = 0.22f
 private const val LEAVE_TURN = 0.35f
@@ -51,8 +54,8 @@ private fun fibonacciSphere(): List<Point> {
 
 /* How far a dot stands out while thinking: slow travelling swells over the surface, sharpened so they rise as separate bubbles rather than a wave. */
 private fun bubble(point: Point, seconds: Float): Float {
-    val swell = sin(point.x * 3.1f + seconds * 1.9f + point.seed * 2f) * sin(point.y * 2.7f - seconds * 1.4f) +
-        0.6f * sin(point.z * 3.7f + seconds * 2.3f) + 0.35f * sin(seconds * 3.1f + point.seed * 6.28f)
+    val swell = sin(point.x * 3.1f + seconds * 3.2f + point.seed * 2f) * sin(point.y * 2.7f - seconds * 2.4f) +
+        0.6f * sin(point.z * 3.7f + seconds * 3.9f) + 0.35f * sin(seconds * 5.2f + point.seed * 6.28f)
     return ((swell + 0.3f) / 1.9f).coerceIn(0f, 1f).pow(3)
 }
 
@@ -94,7 +97,7 @@ fun Orb(accent: Color, isThinking: Boolean, isShown: Boolean, modifier: Modifier
         val radius = size.minDimension / 2f / BODY * 0.92f
         val shown = enter.value.coerceIn(0f, 1f) * (1f - leave.value)
         if (shown <= 0f) return@Canvas
-        val reachShare = leaveReach(leave.value)
+        val reachShare = leaveReach(leave.value) * (1f + BREATH_DEPTH * sin(seconds * BREATH_SPEED))
         val centre = Offset(size.width / 2f, size.height / 2f)
         val turn = seconds / TURN_SECONDS * 2f * PI.toFloat()
         val turnCos = cos(turn)
@@ -115,7 +118,8 @@ fun Orb(accent: Color, isThinking: Boolean, isShown: Boolean, modifier: Modifier
                 if (own <= 0f) return@forEach
                 val pop = popOf(own)
                 val near = (depth + 1f) / 2f
-                val rise = if (thinking > 0f) thinking * bubble(point, seconds) else 0f
+                /* The orb stood still as a turning ball until Gemma thought, so it read as a static picture; it always breathes and ripples a little, and thinking lifts the ripple to full height. */
+                val rise = (IDLE_RISE + (1f - IDLE_RISE) * thinking) * bubble(point, seconds)
                 val reach = radius * (1f + PROTRUDE * rise) * reachShare
                 drawCircle(
                     accent.copy(alpha = ((0.12f + 0.88f * near.pow(1.6f)) * accent.alpha * own.coerceIn(0f, 1f) * (1f - leave.value)).coerceIn(0f, 1f)),

@@ -493,7 +493,9 @@ private fun PageDots(pageCount: Int, position: () -> Float, modifier: Modifier =
     if (count > drawn) drawn = count
     Row(modifier.fillMaxWidth().height(DOTS_HEIGHT), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         repeat(drawn) { index ->
-            val presence by animateFloatAsState(if (index < count) 1f else 0f, spring(HomeState.DAMPING, HomeState.STIFFNESS), label = "dotPresence") { if (it == 0f && index >= count) drawn = count }
+            val spring by animateFloatAsState(if (index < count) 1f else 0f, spring(HomeState.DAMPING, HomeState.STIFFNESS), label = "dotPresence") { if (it == 0f && index >= count) drawn = count }
+            // The presence spring dips below 0 as a dot leaves, and a negative padding crashed the launcher on closing the drawer, so the share is held to 0..1.
+            val presence = spring.coerceIn(0f, 1f)
             val nearness = (1f - abs(position() - index)).coerceIn(0f, 1f)
             Box(
                 Modifier

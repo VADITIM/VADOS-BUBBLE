@@ -162,11 +162,11 @@ height remembered from the last time it showed (`KEYBOARD_GUESS` 40% of the scre
 travels only that far (`aimField` at every pull towards search forgets the keyboard of the last open) and the snap lands where the keyboard leaves it; once the keyboard is up it follows it, in
 the pill's fill and hairline. The wallpaper fades
 to black. In AI mode the orb (`Orb.kt`, up to 150 dp) stands above the chat: 420 accent dots on a Fibonacci sphere, tilted
-and turning in place once every 22 s, the far side faint and small. While Gemma answers (the newest chat line
+and turning in place once every 12 s, always breathing (radius ±3.5%) and rippling at `IDLE_RISE` (35%) of the thinking height, the far side faint and small. While Gemma answers (the newest chat line
 streaming) it thinks: travelling swells push dots outwards by up to `PROTRUDE` (26%) of the radius and grow them, so the
-surface bubbles; it eases in and out over 700 ms. As AI mode starts it fades in over 900 ms with its dots popping
+surface bubbles; it eases in and out over 700 ms. As AI mode starts it fades in over 560 ms with its dots popping
 (an overshooting back-out) from the middle of the disc outwards; as it ends it fades over `ORB_LEAVE_MILLISECONDS`
-(700 ms) while the sphere swells `LEAVE_SWELL` (22%) outwards for the first 35% and then falls in on its centre.
+(460 ms) while the sphere swells `LEAVE_SWELL` (22%) outwards for the first 35% and then falls in on its centre.
 It keeps one size, keyboard or not, and stands still at the top, `ORB_TOP` (16 dp) under
 the status bar and the Now pill (`chatFrame`). The search glyph switches by hand between search and
 the chat (AI mode, `isChatting`), which a `?` question turns on by itself; in AI mode it is a ring of accent dots

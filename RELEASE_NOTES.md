@@ -1,4 +1,9 @@
-# 0.10.3
+# 0.10.4
+
+- **Launcher crash fixed:** closing the app drawer no longer crashes the launcher.
+- **The orb:** turns faster, always breathes and ripples a little, bubbles faster while Gemma thinks, and pops in and out quicker.
+
+## 0.10.3
 
 - **Now pill on home stays tappable:** a swipe started while search or the drawer was still springing shut could leave search resting a sliver open, which made the Now pill ignore taps until search was opened and closed again. A let-go swipe now always returns all the way.
 - **Swiping up:** the Now pill is pressed as one piece, so its content no longer shifts inside it.
