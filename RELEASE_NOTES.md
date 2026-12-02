@@ -1,4 +1,12 @@
-# 0.10.1
+# 0.10.2
+
+- **Chat:** messages start at the top of the chat and each sits in its own bubble, yours on the right in your accent, Gemma's on the left.
+- **Model switch:** the ⇄ is bigger and has no button behind it.
+- **New chat:** the messages fade out and the chat shrinks smoothly instead of snapping.
+- **Leaving the chat:** the text no longer rewraps while the pill shrinks back home.
+- **The orb:** sits a little lower, fades in with its dots popping from the middle outwards, swells out and then falls in when it leaves, and bubbles higher while Gemma thinks.
+
+## 0.10.1
 
 - **Switch models in the chat:** the chat's header now has a ⇄ button with the model's name. Tap it to swap between Gemma 4 E4B Uncensored (llama.cpp) and the original Gemma 4 E4B (LiteRT, on the GPU). Switching starts a new chat.
 

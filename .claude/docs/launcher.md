@@ -155,9 +155,11 @@ travels only that far (`aimField` at every pull towards search forgets the keybo
 the pill's fill and hairline. The wallpaper fades
 to black. In AI mode the orb (`Orb.kt`, up to 150 dp) stands above the chat: 420 accent dots on a Fibonacci sphere, tilted
 and turning in place once every 22 s, the far side faint and small. While Gemma answers (the newest chat line
-streaming) it thinks: travelling swells push dots outwards by up to 16% of the radius and grow them, so the
-surface bubbles; it eases in and out over 700 ms. Its dots grow in one by one over `ORB_APPEAR` (1.1 s) as AI mode
-starts and shrink away the same way as it ends. It keeps one size, keyboard or not, and stands still at the top, `ORB_TOP` (0 dp) under
+streaming) it thinks: travelling swells push dots outwards by up to `PROTRUDE` (26%) of the radius and grow them, so the
+surface bubbles; it eases in and out over 700 ms. As AI mode starts it fades in over 900 ms with its dots popping
+(an overshooting back-out) from the middle of the disc outwards; as it ends it fades over `ORB_LEAVE_MILLISECONDS`
+(700 ms) while the sphere swells `LEAVE_SWELL` (22%) outwards for the first 35% and then falls in on its centre.
+It keeps one size, keyboard or not, and stands still at the top, `ORB_TOP` (16 dp) under
 the status bar and the Now pill (`chatFrame`). The search glyph switches by hand between search and
 the chat (AI mode, `isChatting`), which a `?` question turns on by itself; in AI mode it is a ring of accent dots
 and the placeholder holds on Ask. A pull or tap closing search lands on a slightly under-damped spring
@@ -171,8 +173,13 @@ found), or Ask on the card. Nothing is asked by itself while typing any more.
 **An asked question opens a chat and docks the field**: the field grows upwards into the chat (`ChatBody`,
 up to `ANSWER_HEIGHT` 320 dp, scrolling past it and pinned to its newest line) and moves down to sit
 `DOCK_GAP` (16 dp) above the keyboard, or above the navigation bar without one (`morphing`, `dock`). The
-query empties after each question and Enter asks whatever is typed while chatting; the user's lines stand on
-the right in the accent, Gemma's on the left.
+query empties after each question and Enter asks whatever is typed while chatting. Each message is its own
+container, at most `MESSAGE_WIDTH` (290 dp), with a `MESSAGE_CORNER` (18 dp) squircle: the user's on the right in the accent
+over a `QUERY_TINT` (14%) accent fill, Gemma's on the left over the sunken fill. The lines start at the top
+of the card; only a chat taller than the card is held at its newest line. The card's height follows the
+lines on a spring rather than jumping to them, and a new chat or a model switch (`startOver`) fades the lines
+out, clears them, lets the card shrink, and fades the empty chat in. While search closes the chat is laid out
+at the open field's width and clipped by the narrowing pill, so its text never re-wraps on the way out.
 
 - **One conversation for the chat** (`Assistant.chat`, `isChatting`, the llama.cpp context and its message list
   held between questions), so Gemma remembers what was said. It lives while search is open and for `KEEP`
@@ -180,7 +187,7 @@ the right in the accent, Gemma's on the left.
 - **`+` at the top right starts a new chat**: the conversation is dropped and the field stays docked, empty.
   A pull down always opens search, never the chat: closing search turns AI mode off (`isChatLeaving`), and the
   kept chat waits behind the glyph.
-- **The model switch** stands where "VADOS · Gemma" stood: a small pill, `⇄` and the current model's name,
+- **The model switch** stands where "VADOS · Gemma" stood: a bare `⇄` at 1.3× and the current model's name,
   that swaps between the two Gemmas (`GemmaModel`, kept in `gemmaModel`). The models remember nothing of each
   other, so a switch starts a new chat and frees the loaded model; the other loads on the next question.
 - **The white grip sits on the card's top edge**, over the row with the model switch and `+`; dragging that row

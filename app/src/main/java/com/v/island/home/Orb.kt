@@ -1,9 +1,12 @@
 package com.v.island.home
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -23,9 +26,15 @@ import kotlin.math.sqrt
 private const val DOTS = 420
 private const val TURN_SECONDS = 22f
 private const val TILT = 0.38f
-private const val PROTRUDE = 0.16f
+private const val PROTRUDE = 0.26f
+private const val BODY = 1.16f
 private const val THINK_RAMP = 700
-private const val APPEAR_SPREAD = 1.6f
+private const val ENTER_MILLISECONDS = 900
+const val ORB_LEAVE_MILLISECONDS = 700
+private const val ENTER_SPREAD = 1.4f
+private const val LEAVE_SWELL = 0.22f
+private const val LEAVE_TURN = 0.35f
+private const val BACK = 1.70158f
 private val DOT = 1.7.dp
 
 private class Point(val x: Float, val y: Float, val z: Float, val seed: Float)
@@ -47,8 +56,33 @@ private fun bubble(point: Point, seconds: Float): Float {
     return ((swell + 0.3f) / 1.9f).coerceIn(0f, 1f).pow(3)
 }
 
+private fun popOf(share: Float): Float {
+    val past = share - 1f
+    return 1f + (BACK + 1f) * past * past * past + BACK * past * past
+}
+
+/* The orb grew in and out as one surface; it fades in with its dots popping from the middle outwards, and leaves by swelling outwards before it falls in on its centre. */
+private fun leaveReach(share: Float): Float = if (share < LEAVE_TURN) {
+    val out = share / LEAVE_TURN
+    1f + LEAVE_SWELL * (1f - (1f - out) * (1f - out))
+} else {
+    val fall = (share - LEAVE_TURN) / (1f - LEAVE_TURN)
+    (1f + LEAVE_SWELL) * (1f - fall * fall)
+}
+
 @Composable
-fun Orb(accent: Color, isThinking: Boolean, shown: Float, modifier: Modifier) {
+fun Orb(accent: Color, isThinking: Boolean, isShown: Boolean, modifier: Modifier) {
+    val enter = remember { Animatable(0f) }
+    val leave = remember { Animatable(0f) }
+    LaunchedEffect(isShown) {
+        if (isShown) {
+            leave.snapTo(0f)
+            enter.snapTo(0f)
+            enter.animateTo(1f, tween(ENTER_MILLISECONDS, easing = LinearEasing))
+        } else {
+            leave.animateTo(1f, tween(ORB_LEAVE_MILLISECONDS, easing = LinearEasing))
+        }
+    }
     val points = remember { fibonacciSphere() }
     val start = remember { System.currentTimeMillis() }
     val now by produceState(0L) {
@@ -57,7 +91,10 @@ fun Orb(accent: Color, isThinking: Boolean, shown: Float, modifier: Modifier) {
     val thinking by animateFloatAsState(if (isThinking) 1f else 0f, tween(THINK_RAMP, easing = Curves.split), label = "orbThinking")
     Canvas(modifier) {
         val seconds = now / 1000f
-        val radius = size.minDimension / 2f / (1f + PROTRUDE) * 0.92f
+        val radius = size.minDimension / 2f / BODY * 0.92f
+        val shown = enter.value.coerceIn(0f, 1f) * (1f - leave.value)
+        if (shown <= 0f) return@Canvas
+        val reachShare = leaveReach(leave.value)
         val centre = Offset(size.width / 2f, size.height / 2f)
         val turn = seconds / TURN_SECONDS * 2f * PI.toFloat()
         val turnCos = cos(turn)
@@ -73,15 +110,16 @@ fun Orb(accent: Color, isThinking: Boolean, shown: Float, modifier: Modifier) {
                 val y = point.y * tiltCos - z * tiltSin
                 val depth = point.y * tiltSin + z * tiltCos
                 if ((depth >= 0f) != (pass == 1)) return@forEach
-                val own = (shown * (1f + APPEAR_SPREAD) - point.seed * APPEAR_SPREAD).coerceIn(0f, 1f)
+                val middle = sqrt(x * x + y * y).coerceIn(0f, 1f)
+                val own = (enter.value * (1f + ENTER_SPREAD) - middle * ENTER_SPREAD).coerceIn(0f, 1f)
                 if (own <= 0f) return@forEach
-                val grown = 1f - (1f - own) * (1f - own)
+                val pop = popOf(own)
                 val near = (depth + 1f) / 2f
                 val rise = if (thinking > 0f) thinking * bubble(point, seconds) else 0f
-                val reach = radius * (1f + PROTRUDE * rise) * (0.7f + 0.3f * grown)
+                val reach = radius * (1f + PROTRUDE * rise) * reachShare
                 drawCircle(
-                    accent.copy(alpha = (0.12f + 0.88f * near.pow(1.6f)) * accent.alpha * grown),
-                    dot * (0.5f + 0.5f * near) * (1f + 0.9f * rise) * grown,
+                    accent.copy(alpha = ((0.12f + 0.88f * near.pow(1.6f)) * accent.alpha * own.coerceIn(0f, 1f) * (1f - leave.value)).coerceIn(0f, 1f)),
+                    dot * (0.5f + 0.5f * near) * (1f + 0.9f * rise) * pop.coerceAtLeast(0f),
                     Offset(centre.x + x * reach, centre.y + y * reach),
                 )
             }

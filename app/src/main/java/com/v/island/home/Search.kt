@@ -40,6 +40,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.rememberScrollableState
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -150,12 +151,15 @@ private val DOCK_GAP = HomeState.FIELD_GAP.dp
 private val ORB_SIZE = 150.dp
 private val ANSWER_HEIGHT = 320.dp
 private val CHAT_HEADER = 28.dp
-private val ORB_TOP = 0.dp
+private val ORB_TOP = 16.dp
+private val MESSAGE_WIDTH = 290.dp
+private val MESSAGE_CORNER = 18.dp
+private const val QUERY_TINT = 0.14f
 private const val NOTE_ALPHA = 0.7f
 private val ORB_GAP = 6.dp
 private const val NOTE = "AI can make mistakes."
 private val CHAT_FADE = 18.dp
-private const val ORB_APPEAR = 1_100
+private const val ORB_LEAVE = ORB_LEAVE_MILLISECONDS
 private const val CHAT_SHARE = 0.35f
 private const val CHAT_GONE = 0.3f
 private val MORE_TRAVEL = 360.dp
@@ -219,6 +223,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
     var job by remember { mutableStateOf<Job?>(null) }
     val more = remember { Animatable(0f) }
     val expand = remember { Animatable(0f) }
+    val chatFade = remember { Animatable(1f) }
     val travel = remember { floatArrayOf(1f) }
     val isOpen by remember { derivedStateOf { state.search.value > 0.9f } }
     val isMoreShown by remember { derivedStateOf { more.value > 0.02f } }
@@ -234,6 +239,16 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
 
     fun showMore(isShown: Boolean) {
         scope.launch { more.animateTo(if (isShown) 1f else 0f, spring(HomeState.DAMPING, HomeState.STIFFNESS)) }
+    }
+
+    /* A new chat or a model switch cleared the lines at once, so the card dropped to its bare height in one frame; the lines fade out first, the card then shrinks on its own spring, and the empty chat fades in. */
+    fun startOver(change: () -> Unit) {
+        job?.cancel()
+        scope.launch {
+            chatFade.animateTo(0f, tween(Durations.POP_OUT))
+            change()
+            chatFade.animateTo(1f, tween(Durations.CONTENT_DROP))
+        }
     }
 
     fun ask(text: String) {
@@ -320,7 +335,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
         }
     }
     val isThinking = assistant.chat.lastOrNull()?.isStreaming == true
-    val orbShown by animateFloatAsState(if (isChatShown) 1f else 0f, tween(ORB_APPEAR, easing = Curves.split), label = "orbShown")
+    val orbPresence by animateFloatAsState(if (isChatShown) 1f else 0f, tween(ORB_LEAVE), label = "orbPresence")
     val ime = WindowInsets.ime
     val bars = WindowInsets.navigationBars
     val top = WindowInsets.statusBars
@@ -504,9 +519,10 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                         Modifier
                             .fillMaxWidth()
                             .layout { measurable, constraints ->
-                                val placeable = measurable.measure(constraints)
+                                val wide = (Island.now.homeMorph(1f).width * density).roundToInt().coerceAtMost(constraints.maxWidth)
+                                val placeable = measurable.measure(constraints.copy(minWidth = wide, maxWidth = wide))
                                 val tall = (placeable.height * chatLeave(state.search.value)).roundToInt()
-                                layout(placeable.width, tall) { placeable.place(0, tall - placeable.height) }
+                                layout(constraints.maxWidth, tall) { placeable.place((constraints.maxWidth - wide) / 2, tall - placeable.height) }
                             }
                             .graphicsLayer { alpha = chatLeave(state.search.value) },
                     ) {
@@ -532,32 +548,24 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                             Box(Modifier.align(Alignment.TopCenter).size(36.dp, 3.dp).clip(CircleShape).background(Color.White))
                             Row(Modifier.fillMaxSize().padding(start = 18.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.weight(1f)) {
-                                BasicText(
-                                    "⇄ ${assistant.model.title}",
-                                    Modifier
-                                        .clip(CircleShape)
-                                        .pressable(pressedScale = 0.9f, haptic = Haptic.Toggle) {
-                                            job?.cancel()
-                                            assistant.switchModel()
-                                        }
-                                        .background(Palette.sunken)
-                                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                                    style = type(0.62f, accent, Faces.mono),
-                                )
+                                Row(
+                                    Modifier.pressable(pressedScale = 0.9f, haptic = Haptic.Toggle) { startOver { assistant.switchModel() } },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    BasicText("⇄", Modifier.padding(end = 6.dp), style = type(1.3f, accent, Faces.mono))
+                                    BasicText(assistant.model.title, style = type(0.62f, accent, Faces.mono))
+                                }
                             }
                             BasicText(
                                 "+",
                                 Modifier
-                                    .pressable(haptic = Haptic.Toggle) {
-                                        job?.cancel()
-                                        assistant.newChat()
-                                    }
+                                    .pressable(haptic = Haptic.Toggle) { startOver { assistant.newChat() } }
                                     .padding(horizontal = 12.dp),
                                 style = type(1.2f, Palette.textBright, Faces.mono),
                             )
                             }
                         }
-                        ChatBody(assistant, accent, expand, travel, ime, bars, top) { perform(context, state, view, it); close() }
+                        ChatBody(assistant, accent, expand, chatFade, travel, ime, bars, top) { perform(context, state, view, it); close() }
                     }
                 }
                 Row(
@@ -646,7 +654,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
             }
         }
         /* The orb rode inside the chat card and jumped as it grew, and shrank with the keyboard; it keeps one size at the top under the Now pill, and the chat stops below it. */
-        if (orbShown > 0f) {
+        if (orbPresence > 0f) {
             Box(
                 Modifier.layout { measurable, constraints ->
                     val frame = chatFrame(constraints.maxHeight, ime, bars, top)
@@ -655,7 +663,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                     layout(constraints.maxWidth, constraints.maxHeight) { placeable.place((constraints.maxWidth - side) / 2, (frame.orbCentre - side / 2f).roundToInt()) }
                 },
             ) {
-                Orb(accent, isThinking, orbShown, Modifier.fillMaxSize())
+                Orb(accent, isThinking, isChatShown, Modifier.fillMaxSize())
             }
         }
     }
@@ -837,8 +845,14 @@ private fun AnswerCard(assistant: Assistant, accent: Color, onAsk: () -> Unit) {
 
 /* The answer opened in the list above the field, so a question asked with Enter landed out of sight under the handle; the field itself grows upwards into the chat and docks above the keyboard, or at the bottom without one. */
 @Composable
-private fun ChatBody(assistant: Assistant, accent: Color, expand: Animatable<Float, *>, travel: FloatArray, ime: WindowInsets, bars: WindowInsets, top: WindowInsets, onAction: (AssistantAction) -> Unit) {
+private fun ChatBody(assistant: Assistant, accent: Color, expand: Animatable<Float, *>, fade: Animatable<Float, *>, travel: FloatArray, ime: WindowInsets, bars: WindowInsets, top: WindowInsets, onAction: (AssistantAction) -> Unit) {
     var offset by remember { mutableFloatStateOf(0f) }
+    var measured by remember { mutableIntStateOf(-1) }
+    val content = remember { Animatable(-1f) }
+    LaunchedEffect(measured) {
+        if (measured < 0) return@LaunchedEffect
+        if (content.value < 0f) content.snapTo(measured.toFloat()) else content.animateTo(measured.toFloat(), spring(HomeState.DAMPING, HomeState.STIFFNESS))
+    }
     val reach = remember { intArrayOf(0) }
     val scrolling = rememberScrollableState { delta ->
         val next = (offset + delta).coerceIn(0f, reach[0].toFloat())
@@ -848,7 +862,7 @@ private fun ChatBody(assistant: Assistant, accent: Color, expand: Animatable<Flo
     }
     Layout(
         {
-            ChatLines(assistant, accent, onAction)
+            Box(Modifier.graphicsLayer { alpha = fade.value.coerceIn(0f, 1f) }) { ChatLines(assistant, accent, onAction) }
         },
         Modifier
             .fillMaxWidth()
@@ -862,12 +876,14 @@ private fun ChatBody(assistant: Assistant, accent: Color, expand: Animatable<Flo
             .scrollable(scrolling, Orientation.Vertical),
     ) { measurables, constraints ->
         val lines = measurables[0].measure(Constraints(minWidth = constraints.maxWidth, maxWidth = constraints.maxWidth))
-        val cut = chatCut(chatFrame(constraints.maxHeight, ime, bars, top), lines.height, expand.value)
+        if (lines.height != measured) measured = lines.height
+        val shown = if (content.value < 0f) lines.height else content.value.roundToInt()
+        val cut = chatCut(chatFrame(constraints.maxHeight, ime, bars, top), shown, expand.value)
         travel[0] = cut.travel
-        reach[0] = cut.reach
-        layout(constraints.maxWidth, cut.window) {
-            lines.place(0, cut.window - lines.height + offset.coerceIn(0f, cut.reach.toFloat()).roundToInt())
-        }
+        reach[0] = (lines.height - cut.window).coerceAtLeast(0)
+        /* The lines stood at the foot of the card, so an expanded or short chat opened on empty space above them; they start at the top, and only a chat taller than the card is held at its newest line. */
+        val y = if (lines.height <= cut.window) 0 else cut.window - lines.height + offset.coerceIn(0f, reach[0].toFloat()).roundToInt()
+        layout(constraints.maxWidth, cut.window) { lines.place(0, y) }
     }
 }
 
@@ -879,17 +895,28 @@ private fun ChatLines(assistant: Assistant, accent: Color, onAction: (AssistantA
         }
         assistant.chat.forEach { answer ->
             Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.CenterEnd) {
-                BasicText(answer.query, Modifier.widthIn(max = 260.dp), style = type(0.85f, accent, Faces.mono).copy(textAlign = TextAlign.End))
+                BasicText(
+                    answer.query,
+                    Modifier
+                        .widthIn(max = MESSAGE_WIDTH)
+                        .clip(SquircleShape(MESSAGE_CORNER))
+                        .background(accent.copy(alpha = QUERY_TINT))
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                    style = type(0.85f, accent, Faces.mono),
+                )
             }
             answer.action?.let { action -> ActionPill(action, accent, Modifier.padding(top = 10.dp)) { onAction(action) } }
             if (answer.text.isNotEmpty() || answer.isStreaming) {
-                TypedRun(
-                    answer.text,
-                    answer.text.length,
-                    answer.isStreaming,
-                    type(0.85f, Palette.textBody, Faces.mono),
-                    Modifier.fillMaxWidth().padding(top = 10.dp),
-                )
+                Box(
+                    Modifier
+                        .padding(top = 10.dp)
+                        .widthIn(max = MESSAGE_WIDTH)
+                        .clip(SquircleShape(MESSAGE_CORNER))
+                        .background(Palette.sunken)
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                ) {
+                    TypedRun(answer.text, answer.text.length, answer.isStreaming, type(0.85f, Palette.textBody, Faces.mono))
+                }
             }
             if (assistant.status is AssistantStatus.Loading && answer.text.isEmpty() && answer.error == null) {
                 BasicText("Loading ${assistant.model.title}…", Modifier.padding(top = 10.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
