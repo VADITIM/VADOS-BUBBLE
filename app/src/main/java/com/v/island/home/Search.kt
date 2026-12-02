@@ -238,7 +238,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
 
     fun close() {
         keyboard?.hide()
-        scope.launch { state.search.animateTo(0f, state.closingSpring()) }
+        state.closeSearch()
     }
 
     fun showMore(isShown: Boolean) {

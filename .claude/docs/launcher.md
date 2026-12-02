@@ -71,7 +71,7 @@ the gesture. A drag from the drawer keeps the drawer composed (invisible) until 
 
 Every pull follows the finger up to its threshold, 44% of its travel (`HomeState.OPEN_SHARE`), and the
 moment it crosses it the view changes by itself with a snap haptic (`HomeState.commit`); the rest of that
-drag is ignored. Let go before it and it springs back to the rest it left, shut or open, unless it was flung
+drag is ignored. Every animation of `search` runs on home's scope, never the search panel's: the panel unmounts the moment search drops below 0 (the close bounce does), and an animation on its scope would die there and leave search stuck off 0, which keeps the Now pill untouchable. Let go before it and it springs back to the rest it left, shut or open, unless it was flung
 (`release`); a pull begun while the last one still springs is let go to that rest, never to the mid-spring
 value it started at, since search resting a sliver open keeps the Now pill untouchable. `Pull` in
 HomeScreen.kt is which value a drag moves, from where, and towards what.

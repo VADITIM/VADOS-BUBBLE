@@ -343,6 +343,11 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         openFolderId = null
         drawerSide = 1f
         scope.launch { drawer.animateTo(0f, spring(DAMPING, STIFFNESS)) }
+        closeSearch()
+    }
+
+    /* The search panel closed itself on its own scope, which died when the spring dipped below 0 and unmounted the panel, leaving search stuck just under 0 and the Now pill untouchable; the close runs on home's scope. */
+    fun closeSearch() {
         scope.launch { search.animateTo(0f, closingSpring()) }
     }
 
