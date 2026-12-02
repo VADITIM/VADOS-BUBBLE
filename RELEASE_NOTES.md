@@ -1,4 +1,8 @@
-# 0.9.0
+# 0.9.1
+
+- **Build:** Kotlin 2.4, which the on-device Gemini Nano library needs. Nothing changes on screen.
+
+## 0.9.0
 
 - **VADOS Home:** a launcher in the bubble's look. Set it as the default home app (Settings → Apps → Default apps → Home app → VADOS Home).
 - **Home screen:** pages of 4 × 6 swiped sideways, a glass dock of four. Hold an app or widget to lift it and carry it anywhere; hold it at the side to turn the page, drop it on Remove at the top, or let go without moving for App info, Uninstall and Remove.
