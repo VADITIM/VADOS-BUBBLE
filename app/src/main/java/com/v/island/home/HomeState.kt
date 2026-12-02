@@ -86,12 +86,16 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     /* The pull aimed the field at a fixed height and the open docked it above the keyboard, so the pill shot up and came back down; it aims at where the keyboard will put it, remembered from the last time it showed, and follows the keyboard once it has. */
     override val field: Rect get() {
         val keyboard = keyboardInset()
-        if (search.value == 0f) hasKeyboardArrived = false
         keyboardRoom = max(keyboardRoom, keyboard)
         val expected = if (keyboardRoom > 0f) keyboardRoom else Island.screenHeight * KEYBOARD_GUESS
         if (keyboard >= expected - 1f) hasKeyboardArrived = true
         val top = Island.screenHeight - max(barInset(), if (hasKeyboardArrived) keyboard else max(keyboard, expected)) - FIELD_GAP - FIELD_HEIGHT
         return Rect(FIELD_SIDE, top, Island.screenWidth - FIELD_SIDE, top + FIELD_HEIGHT)
+    }
+
+    /* The field only forgot the keyboard when search read exactly 0, so a pull begun while the close still bounced aimed at the keyboard already gone, at the bottom, and the pill never rose; every pull towards search aims afresh. */
+    fun aimField() {
+        hasKeyboardArrived = false
     }
 
     var onAddWidget: (AppWidgetProviderInfo) -> Unit = {}

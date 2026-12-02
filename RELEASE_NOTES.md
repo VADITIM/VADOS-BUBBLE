@@ -1,4 +1,8 @@
-# 0.9.23
+# 0.9.24
+
+- **Pulling down on home:** the Now pill always rises into the search field, also when the pull starts right after closing search, instead of sometimes staying at the bottom.
+
+## 0.9.23
 
 - **Unlocking onto home after a long pull:** the Now pill springs straight from where the pull left it to its place on home, its labels returning with it, instead of wandering between the lock and home positions.
 

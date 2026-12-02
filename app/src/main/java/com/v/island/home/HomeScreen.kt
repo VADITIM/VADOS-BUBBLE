@@ -215,17 +215,21 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.pullGest
     val tracker = VelocityTracker()
     var pull: Pull? = null
     fun searchTravel() = max(SEARCH_TRAVEL.toPx(), (Island.now.rest().top - state.field.top) * density)
+    fun openSearch(): Pull {
+        state.aimField()
+        return Pull(state.search, state.search.value, 1f, 1f, searchTravel())
+    }
     fun startPull(amount: Float): Pull? = when {
         state.search.value > 0.5f -> if (amount < 0f) Pull(state.search, state.search.value, 0f, 1f, searchTravel()) else null
         state.drawer.value > 0.5f -> if (amount < 0f) {
             state.drawerSide = -1f
             Pull(state.drawer, state.drawer.value, 0f, 1f, size.height * DRAWER_TRAVEL)
-        } else Pull(state.search, state.search.value, 1f, 1f, searchTravel())
+        } else openSearch()
         amount < 0f -> {
             state.drawerSide = 1f
             Pull(state.drawer, state.drawer.value, 1f, -1f, size.height * DRAWER_TRAVEL)
         }
-        else -> Pull(state.search, state.search.value, 1f, 1f, searchTravel())
+        else -> openSearch()
     }
     detectVerticalDragGestures(
         onDragStart = {
