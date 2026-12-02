@@ -1,0 +1,127 @@
+package com.v.island.home
+
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
+import android.content.Intent
+import android.graphics.Color
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.addCallback
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import com.v.island.vas.Haptics
+import kotlin.math.roundToInt
+
+class HomeActivity : ComponentActivity() {
+    private lateinit var catalog: AppCatalog
+    private lateinit var widgets: HomeWidgets
+    private lateinit var assistant: Assistant
+    private var state: HomeState? = null
+    private var pendingWidget: Pair<Int, AppWidgetProviderInfo>? = null
+
+    private val bindWidget = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val (widgetId, provider) = pendingWidget ?: return@registerForActivityResult
+        if (result.resultCode == RESULT_OK) configure(widgetId, provider) else discard(widgetId)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
+        super.onCreate(savedInstanceState)
+        Haptics.attach(this)
+        onBackPressedDispatcher.addCallback(this) { }
+        catalog = AppCatalog(applicationContext).also { it.start() }
+        widgets = HomeWidgets(this)
+        assistant = Assistant(lifecycleScope)
+        setContent {
+            val scope = rememberCoroutineScope()
+            val home = remember {
+                HomeState(applicationContext, catalog, widgets, scope).also {
+                    it.onAddWidget = ::addWidget
+                    state = it
+                }
+            }
+            HomeScreen(home, assistant, ::blur)
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        widgets.host.startListening()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        widgets.host.stopListening()
+        state?.rest()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
+            state?.goHome(isAnimated = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        catalog.stop()
+        assistant.close()
+    }
+
+    private fun blur(progress: Float) {
+        if (windowManager.isCrossWindowBlurEnabled) window.setBackgroundBlurRadius((progress * BLUR_RADIUS).roundToInt())
+    }
+
+    private fun addWidget(provider: AppWidgetProviderInfo) {
+        val widgetId = widgets.host.allocateAppWidgetId()
+        pendingWidget = widgetId to provider
+        if (widgets.manager.bindAppWidgetIdIfAllowed(widgetId, provider.profile, provider.provider, null)) {
+            configure(widgetId, provider)
+        } else {
+            bindWidget.launch(
+                Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, provider.provider)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, provider.profile),
+            )
+        }
+    }
+
+    private fun configure(widgetId: Int, provider: AppWidgetProviderInfo) {
+        val needsConfiguration = provider.configure != null &&
+            provider.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL == 0
+        if (!needsConfiguration) return place(widgetId, provider)
+        runCatching { widgets.host.startAppWidgetConfigureActivityForResult(this, widgetId, 0, REQUEST_CONFIGURE, null) }
+            .onFailure { place(widgetId, provider) }
+    }
+
+    private fun place(widgetId: Int, provider: AppWidgetProviderInfo) {
+        pendingWidget = null
+        state?.placeWidget(widgetId, provider)
+    }
+
+    private fun discard(widgetId: Int) {
+        pendingWidget = null
+        widgets.host.deleteAppWidgetId(widgetId)
+    }
+
+    @Deprecated("The widget host starts its configure activity through the platform's request code, not the result API.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_CONFIGURE) return
+        val (widgetId, provider) = pendingWidget ?: return
+        if (resultCode == RESULT_OK) place(widgetId, provider) else discard(widgetId)
+    }
+
+    private companion object {
+        const val REQUEST_CONFIGURE = 0x57D
+        const val BLUR_RADIUS = 90f
+    }
+}

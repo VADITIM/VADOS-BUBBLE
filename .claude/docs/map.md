@@ -5,6 +5,7 @@ Where everything is. To change X, look in Y.
 | Path | Purpose |
 |---|---|
 | `app/src/main/java/` | Kotlin services, watchers, windows and the WebView bridge |
+| `app/src/main/java/com/v/island/home/` | The launcher: `HomeActivity`, the grid and drawer (`HomeScreen`, `HomeState`, `Layout`, `Lift`), widgets, search, calculator and the on-device assistant |
 | `app/src/main/assets/` | The interface: `dna.css` (tokens), `pill.html` (every bubble), `panel.html` (control panel), `fonts/` |
 | `app/build.gradle.kts` | The build, and the version (`versionName`) |
 | `build-install.ps1`, `grant.ps1` | Windows build-and-install, and first-install permission grants |
@@ -24,6 +25,7 @@ Where everything is. To change X, look in Y.
 | `docs/quirks.md`, `docs/known-issues.md` | Traps; open bugs and debt |
 | `docs/roadmap.md` | The phase plan with what is done |
 | `docs/lock-cover.md` | The lock cover: our own lock screen over Samsung's keyguard (planned, Phase L) |
+| `docs/launcher.md` | VADOS Home: the launcher's grid, gestures, widgets and the Gemini Nano search (Phase H) |
 | `docs/compose-rebuild.md` | The Compose rebuild on the `compose` branch: what replaced the WebView, and the parity ledger |
 | `docs/rules/` | Bubbles, states, motion, code quality |
 | `hooks/` | Shell hooks wired in `settings.json` |

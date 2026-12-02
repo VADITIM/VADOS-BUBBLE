@@ -1,4 +1,12 @@
-# 0.8.68
+# 0.9.0
+
+- **VADOS Home:** a launcher in the bubble's look. Set it as the default home app (Settings → Apps → Default apps → Home app → VADOS Home).
+- **Home screen:** pages of 4 × 6 swiped sideways, a glass dock of four. Hold an app or widget to lift it and carry it anywhere; hold it at the side to turn the page, drop it on Remove at the top, or let go without moving for App info, Uninstall and Remove.
+- **Widgets:** hold an empty spot, then Widgets.
+- **App drawer:** pull up from anywhere; every app, alphabetical, in pages you swipe sideways. Hold an app to drag it onto the home screen. Pull down to close.
+- **Search:** pull down from anywhere on the home screen. It calculates as you type, sets timers and alarms ("timer 5 min", "alarm 7:30"), finds apps and files, and answers questions with Gemini Nano on the phone itself. When an answer can be acted on (a timer, an app, a call, a map, a web search) it offers a button; nothing runs until you tap it.
+
+## 0.8.68
 
 - **Media Now pill:** the play-pause pull also sinks the times; the skip buttons and the timeline wave stay put.
 

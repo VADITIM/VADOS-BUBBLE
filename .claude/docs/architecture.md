@@ -187,6 +187,14 @@ accessibility service on the phone), the listener is `cmd notification allow_lis
 `POST_NOTIFICATIONS` is `pm grant`; the settings deep link is the fallback for the one run before
 Shizuku exists. `HeadsUp` is no longer asked about at all — see `.claude/docs/decisions.md`.
 
+## The launcher
+
+`home/` is a second interface in the same APK: an ordinary `HOME` activity in Compose, not a window of the
+service. It shares `vas/` (palette, faces, curves, haptics, `pressable`, `SquircleShape`) and the typewriter
+in `bubble/Type.kt`, and reads `Appearance` once for the accent; it shares no state with `Island` and the
+service does not know it exists. The bubble's stage stands above it like above any app. Its own window blur
+(`setBackgroundBlurRadius`) is separate from the stage's Samsung blur panes. See [launcher.md](launcher.md).
+
 ## The page
 
 **`window.innerWidth` is not the screen, and on this phone it is out by 44.** The canvas window is

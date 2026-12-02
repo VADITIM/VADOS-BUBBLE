@@ -735,6 +735,36 @@ Open questions are at the end of `lock-cover.md`.
       Connections grid (tap hides, drag moves). Contracts: mirrored constant (the three lists),
       the push-to-close gesture (`isConnectionTouch`). Model: Opus.
 
+## Phase H — the launcher (2026-12-02)
+
+VADOS Home: a home screen, app drawer and pull-down search in the V/AS look, in the same APK as the
+bubble. The design is [`launcher.md`](launcher.md); read it before any item. Set as the default home
+app by hand on the phone before walking any of these.
+
+- [ ] **H1. Home pages, dock and drawer.** Built in 0.9.0, unverified. 4 × 6 pages swiped sideways with
+      dots, a glass dock of four seeded with dialer, messages, browser and camera, a pull up that the
+      drawer follows (alphabetical pages of 24, swiped sideways, closed by a pull down), the window blur
+      and scrim behind it, scale-up app launches, home button closing everything or returning to page 1.
+      `home/HomeActivity.kt`, `home/HomeScreen.kt`, `home/HomeState.kt`, `home/Apps.kt`,
+      `home/Layout.kt`, `AndroidManifest.xml`, `res/values/themes.xml`. Contracts: window (a new
+      activity, wallpaper-showing, its own blur). Opus.
+- [ ] **H2. Holding and moving.** Built in 0.9.0, unverified. Hold lifts an icon or widget
+      (`home/Lift.kt`, Initial pass), the drop ghost shows the cell, a lone icon swaps, anything else
+      takes the nearest free cell, a side edge turns the page after 520 ms and makes a new page past the
+      last, the top band removes, a release without moving opens the tile menu. Drawer apps drag onto
+      home. Contracts: state (`HomeState`), motion. Opus.
+- [ ] **H3. Widgets.** Built in 0.9.0, unverified. Hold empty home → Widgets → picker → bind dialog →
+      configure → placed at the first free spot; moved and removed like icons. `home/Widgets.kt`,
+      `HomeActivity.kt`. Contracts: window (`AppWidgetHost` listening only while started). Opus.
+- [ ] **H4. Search with Gemini Nano.** Built in 0.9.0, unverified. Pull down anywhere on home: field,
+      local calculator, timer and alarm pills, apps, Gemini Nano answers streamed with an action pill,
+      MediaStore files, web search. **First check: the card reaches Ready** (or Download); if it says
+      unavailable, AICore has no model for this build. `home/Search.kt`, `home/Assistant.kt`,
+      `home/Calculator.kt`, `app/build.gradle.kts` (`genai-prompt`). Contracts: none shared with the
+      bubble; the timer pill feeds the bubble's timer mod. Opus.
+- [ ] **H5. Widget resizing.** Not built. A held widget released in place shows a frame with handles;
+      dragging a handle snaps to cells, `updateAppWidgetSize` on release. Sonnet.
+
 ## Content marking
 
 Added 2026-08-28.

@@ -30,6 +30,8 @@
     
 
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- The home screen lists every app and every widget provider; sideload only, so no Play policy applies. -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
     
 
@@ -83,6 +85,27 @@
 
 
 
+
+        <activity
+            android:name=".home.HomeActivity"
+            android:label="VADOS Home"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:clearTaskOnLaunch="true"
+            android:stateNotNeeded="true"
+            android:excludeFromRecents="true"
+            android:resumeWhilePausing="true"
+            android:taskAffinity=""
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Home">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
 
         <activity
             android:name=".StatusPanelActivity"
