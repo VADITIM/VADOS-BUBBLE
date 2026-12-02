@@ -821,9 +821,6 @@ private fun TransferStrip(dashboard: Dashboard, appearance: Appearance, modifier
             if (transfer != null) {
                 GlyphIcon(if (isDone) Glyphs.transferDone else if (transfer.isUpload) Glyphs.upload else Glyphs.download, Color.White, Modifier.size(15.dp))
                 BasicText(if (isDone) "Done" else "${(share * 100f).roundToInt()}%", style = mono)
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    FadingStart(transfer.label, mono.copy(color = Palette.textMuted))
-                }
             }
         }
         if (transfer != null) {
@@ -850,27 +847,6 @@ private fun TransferStrip(dashboard: Dashboard, appearance: Appearance, modifier
             }
         }
     }
-}
-
-@Composable
-private fun FadingStart(text: String, style: TextStyle) {
-    BasicText(
-        text,
-        Modifier
-            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                val fade = (22.4f * density).coerceAtMost(size.width)
-                drawRect(
-                    Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 0f, endX = fade),
-                    size = size.copy(width = fade),
-                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
-                )
-            },
-        style = style,
-        maxLines = 1,
-        softWrap = false,
-    )
 }
 
 @Composable
