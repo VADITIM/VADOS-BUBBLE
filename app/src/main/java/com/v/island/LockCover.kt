@@ -39,7 +39,7 @@ class LockCover(
 
     private val params = layout(HIDDEN_FLAGS)
 
-    /* One full-screen touch window took the press on the fingerprint sensor away from SystemUI, which saw the finger acquired and never authenticated it; the touch is four windows around the sensor, and the sensor's square reaches the keyguard. */
+    /* One full-screen touch window took the press on the fingerprint sensor away from SystemUI, which saw the finger acquired and never authenticated it; the touch is four windows around the sensor, and a fifth over its square takes it from the keyguard too, since the unlock hold on the square has to work whatever the keyguard's trust. */
     private val blockers = List(5) {
         object : View(context) {
             override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -51,9 +51,6 @@ class LockCover(
 
     var isShown = false
         private set
-    var isSensorClosed = false
-        private set
-    private var areas: List<Rect> = emptyList()
     private var isScreenOn = true
     private var reveal: AnimatorSet? = null
 
@@ -77,7 +74,6 @@ class LockCover(
             Rect(hole.right, hole.top, width - strip, hole.bottom),
             hole,
         )
-        areas = rects
         blockers.forEachIndexed { index, (blocker, layout) ->
             val rect = rects[index]
             layout.x = rect.left
@@ -144,19 +140,9 @@ class LockCover(
         }
     }
 
-    fun isOnSensor(x: Float, y: Float): Boolean = areas.getOrNull(SENSOR_INDEX)?.contains(x.toInt(), y.toInt()) == true
-
-    fun isOnBlockers(x: Float, y: Float): Boolean = isShown && areas.take(SENSOR_INDEX).any { it.contains(x.toInt(), y.toInt()) }
-
-    fun closeSensor(isClosed: Boolean) {
-        if (isSensorClosed == isClosed) return
-        isSensorClosed = isClosed
-        applyBlockers()
-    }
-
     private fun applyBlockers() {
-        blockers.forEachIndexed { index, (blocker, layout) ->
-            layout.flags = if (isShown && (index < SENSOR_INDEX || isSensorClosed)) BLOCK_FLAGS else HIDDEN_FLAGS
+        blockers.forEach { (blocker, layout) ->
+            layout.flags = if (isShown) BLOCK_FLAGS else HIDDEN_FLAGS
             runCatching { windowManager.updateViewLayout(blocker, layout) }
         }
     }
@@ -210,7 +196,6 @@ class LockCover(
     companion object {
         /* How much darker the keyguard draws the lock wallpaper than the bitmap is; measured against Samsung's own lock screen with the escape. */
         private const val KEYGUARD_SCRIM = 0f
-        private const val SENSOR_INDEX = 4
         private const val EDGE_STRIP_DP = 18f
         private const val AWAKE_MILLIS = 10_000L
         private const val FADE_MILLIS = 260L

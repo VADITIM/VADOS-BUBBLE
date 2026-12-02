@@ -46,7 +46,6 @@ interface HostActions {
     fun sleepScreen()
     fun unlock()
     fun swipeUnlock()
-    fun closeSensor(isClosed: Boolean)
 }
 
 object Island {

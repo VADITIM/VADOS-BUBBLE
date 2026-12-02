@@ -42,7 +42,6 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
 
     companion object {
         private const val WAKE_MILLIS = 6_000L
-        private const val SENSOR_WATCH_CHECK = 500L
         private const val SYSTEM_WAKE_MILLIS = 1_500L
         private const val DARK_BRIGHTNESS = 0.07f
         private const val TAP_MILLIS = 40L
@@ -337,53 +336,6 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
 
     override fun onInterrupt() = Unit
 
-    /* A swipe that started on the fingerprint sensor's square went to the keyguard alone, since the square is left open for the finger, so the unlock pull never began there; while the cover stands the service observes the touchscreen without taking it and hands a touch that began on the square to the stage too. */
-    private var isWatchingSensor = false
-    private var isSensorWatchRefused = false
-    private var isSensorTouch = false
-    private var lastCoverDown = 0L
-
-    private fun watchSensor(isOn: Boolean) {
-        val shouldWatch = isOn && !isSensorWatchRefused
-        if (shouldWatch == isWatchingSensor) return
-        isWatchingSensor = shouldWatch
-        val info = serviceInfo ?: return
-        val sources = if (shouldWatch) android.view.InputDevice.SOURCE_TOUCHSCREEN else 0
-        val isObserving = runCatching {
-            info.javaClass.getMethod("setObservedMotionEventSources", Int::class.javaPrimitiveType).invoke(info, sources)
-        }.onFailure { android.util.Log.w("IslandBubble", "sensor watch cannot observe: $it") }.isSuccess
-        if (shouldWatch && !isObserving) {
-            isWatchingSensor = false
-            isSensorWatchRefused = true
-            return
-        }
-        info.motionEventSources = sources
-        serviceInfo = info
-        android.util.Log.d("IslandBubble", "sensor watch on=$shouldWatch")
-    }
-
-    override fun onMotionEvent(event: MotionEvent) {
-        if (!isWatchingSensor) return
-        val action = event.actionMasked
-        if (action == MotionEvent.ACTION_DOWN) {
-            isSensorTouch = Island.isCovered && !cover.isSensorClosed && cover.isOnSensor(event.rawX, event.rawY)
-            /* Observing the touchscreen has to leave every touch to the windows; if a touch on the cover never reaches it, the watch is consuming them and is switched off for good. */
-            if (!isSensorTouch && cover.isOnBlockers(event.rawX, event.rawY)) {
-                val down = event.eventTime
-                composeView.postDelayed({
-                    if (lastCoverDown < down && isWatchingSensor) {
-                        android.util.Log.w("IslandBubble", "sensor watch swallowed a cover touch; off")
-                        watchSensor(false)
-                        isSensorWatchRefused = true
-                    }
-                }, SENSOR_WATCH_CHECK)
-            }
-        }
-        if (!isSensorTouch) return
-        forwardTouch(event, Region.Cover)
-        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) isSensorTouch = false
-    }
-
     override fun onServiceConnected() {
         super.onServiceConnected()
         if (instance != null) return
@@ -672,7 +624,6 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
 
     private fun forwardTouch(event: MotionEvent, region: Region) {
         val action = event.actionMasked
-        if (action == MotionEvent.ACTION_DOWN && region == Region.Cover && !isSensorTouch) lastCoverDown = event.eventTime
         cover.keepAwake()
         if (action == MotionEvent.ACTION_DOWN) Island.onTouch(isDown = true, isCancel = false)
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
@@ -781,7 +732,6 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         val isShown = Island.isLocked && !isEscaped && !Island.isScreenDark && !isOccluded()
         cover.show(isShown)
         Island.isCovered = isShown
-        watchSensor(isShown)
     }
 
     private fun wakeScreen() {
@@ -1024,12 +974,6 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
             }.getOrDefault(false)
             if (!isSent) fallback()
         }, SWIPE_AFTER)
-    }
-
-    /* Trust was read once at the focus and went stale as extended unlock came and went, so a hold on the spot did nothing on a phone that was already unlocked; the square is now the pill's for the whole focus. */
-    override fun closeSensor(isClosed: Boolean) {
-        if (!::cover.isInitialized) return
-        cover.closeSensor(isClosed)
     }
 }
 

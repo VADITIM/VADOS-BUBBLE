@@ -1,3 +1,3 @@
-# 0.10.5
+# 0.10.6
 
-- **Lock screen unlock hold:** holding the spot on a focused notification unlocks every time, even when the phone is already trusted, and the hold is shorter (0.12 s).
+- **Lock screen unlock hold, everywhere:** holding the fingerprint spot for 0.12 s unlocks the phone whether a notification is focused or not; without one there is no pill. The fingerprint is no longer read on the lock screen itself; on a locked phone the hold opens the PIN screen, where it is.

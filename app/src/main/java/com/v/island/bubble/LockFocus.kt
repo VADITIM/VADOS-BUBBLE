@@ -57,7 +57,6 @@ class LockFocus {
         target = if (isRevoking) null else group
         if (!isRevoking) cardId = group.id
         Haptics.play(if (isRevoking) Haptic.Release else Haptic.Expand)
-        Island.actions.closeSensor(!isRevoking)
         val from = progress
         job?.cancel()
         job = Island.scope.launch {
@@ -83,7 +82,6 @@ class LockFocus {
         target = null
         cardId = null
         progress = 0f
-        Island.actions.closeSensor(false)
     }
 
     fun unlock() {
@@ -96,12 +94,20 @@ class LockFocus {
     /* Mirrors LockCover's sensor hole: 30.87 mm up from the bottom edge, centred, at 416 ppi. */
     fun sensorCentre(): Float = Island.screenHeight - SENSOR_FROM_BOTTOM_MM * PIXELS_PER_MM / Island.density
 
+    /* Mirrors LockCover's sensor hole: 15 mm square. */
+    fun isOnSensor(point: androidx.compose.ui.geometry.Offset): Boolean {
+        val half = SENSOR_SIDE_MM * PIXELS_PER_MM / Island.density / 2f
+        return kotlin.math.abs(point.x - Island.screenWidth / 2f) <= half && kotlin.math.abs(point.y - sensorCentre()) <= half
+    }
+
     companion object {
         const val FOCUS_DAMPING = 0.82f
         const val FOCUS_STIFFNESS = 240f
         const val CARD_GAP = 12f
         const val SENSOR_FROM_BOTTOM_MM = 30.87f
         const val PIXELS_PER_MM = 416f / 25.4f
+        const val SENSOR_SIDE_MM = 15f
+        const val HOLD_MILLIS = 120L
     }
 }
 
@@ -152,8 +158,8 @@ fun UnlockPill() {
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     down.consume()
-                    val ring = scope.launch { hold.animateTo(1f, tween(HOLD_MILLIS.toInt(), easing = androidx.compose.animation.core.LinearEasing)) }
-                    val lifted = withTimeoutOrNull(HOLD_MILLIS) {
+                    val ring = scope.launch { hold.animateTo(1f, tween(LockFocus.HOLD_MILLIS.toInt(), easing = androidx.compose.animation.core.LinearEasing)) }
+                    val lifted = withTimeoutOrNull(LockFocus.HOLD_MILLIS) {
                         while (true) {
                             val event = awaitPointerEvent()
                             val change = event.changes.firstOrNull { it.id == down.id }
@@ -199,5 +205,4 @@ private const val PULSE_ALPHA = 0.5f
 private const val RING_RADIUS = 20f
 private const val RING_STROKE = 2.5f
 private const val RING_ALPHA = 0.25f
-private const val HOLD_MILLIS = 120L
 private const val HOLD_RETURN = 180

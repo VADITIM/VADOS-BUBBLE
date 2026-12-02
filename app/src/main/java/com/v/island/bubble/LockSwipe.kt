@@ -229,12 +229,19 @@ suspend fun PointerInputScope.followUnlock() = awaitEachGesture {
     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
     if (!Island.isCovered || Island.isStageHidden) return@awaitEachGesture
     val start = Offset(down.position.x / density, down.position.y / density)
+    val holdUntil = if (!Island.lockFocus.isFocused && Island.lockFocus.isOnSensor(start)) down.uptimeMillis + LockFocus.HOLD_MILLIS else null
     /* An upward swipe on a card at the end of the list unlocked the phone, though a swipe on a notification is meant for the notification; a swipe that starts on a card never unlocks. */
     if (Island.bubble.rowBounds.values.any { it.contains(start) }) return@awaitEachGesture
     var isClaimed = false
     val trail = ArrayList<Triple<Float, Float, Long>>()
     while (true) {
-        val event = awaitPointerEvent(PointerEventPass.Initial)
+        val event = if (holdUntil != null && !isClaimed) {
+            withTimeoutOrNull((holdUntil - android.os.SystemClock.uptimeMillis()).coerceAtLeast(0L)) { awaitPointerEvent(PointerEventPass.Initial) }
+                ?: run {
+                    Island.lockFocus.unlock()
+                    return@awaitEachGesture
+                }
+        } else awaitPointerEvent(PointerEventPass.Initial)
         val change = event.changes.firstOrNull { it.id == down.id } ?: break
         val rise = (down.position.y - change.position.y) / density
         val sideways = (change.position.x - down.position.x) / density
