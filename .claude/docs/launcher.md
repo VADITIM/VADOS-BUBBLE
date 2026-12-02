@@ -171,7 +171,7 @@ It keeps one size, keyboard or not, and stands still at the top, `ORB_TOP` (16 d
 the status bar and the Now pill (`chatFrame`). The search glyph switches by hand between search and
 the chat (AI mode, `isChatting`), which a `?` question turns on by itself; in AI mode it is a ring of accent dots
 and the placeholder holds on Ask. A pull or tap closing search lands on a slightly under-damped spring
-(`SNAP_DAMPING` 0.6), so the pill snaps back with a small bounce. The placeholder, centred on the pill, turns through Search, Launch, Ask in the symbol typewriter (`ScrambleText`): each word scrambles back out from its last letter (`isAwayFromEnd`) before the next types in; in AI mode it holds on Ask. The mic hands the field to the system's
+(`SNAP_DAMPING` 0.6), so the pill snaps back with a small bounce. The placeholder, centred on the pill, turns through Search, Launch, Ask in the symbol typewriter (`ScrambleText`): each word scrambles back out from its last letter (`isAwayFromEnd`) before the next types in; in AI mode it holds on Ask. Once the field holds text the placeholder scrambles out from its end the same way (it stays composed under the text rather than vanishing), and types back in when the field empties. In AI mode a send button (accent circle, up arrow) grows in at the far right while the field holds text, pushing the mic left; it submits like Go. The mic hands the field to the system's
 speech recogniser. As soon as there is a query, the field grows a row of up to five found items: a quick
 action, a calculation, apps, then files. The leftmost carries an accent ring, because Enter opens it.
 

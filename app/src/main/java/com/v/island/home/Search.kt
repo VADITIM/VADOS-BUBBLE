@@ -20,9 +20,13 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -602,7 +606,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                         keyboardActions = KeyboardActions(onGo = { submit() }),
                         decorationBox = { field ->
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                                if (query.isEmpty()) Placeholder(isChatting)
+                                Placeholder(isChatting, query.isNotEmpty())
                                 field()
                             }
                         },
@@ -624,6 +628,20 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                                 }
                             },
                     )
+                    AnimatedVisibility(
+                        isChatting && query.isNotBlank(),
+                        enter = fadeIn(tween(Durations.CONTENT_DROP)) + scaleIn(spring(HomeState.DAMPING, HomeState.STIFFNESS), initialScale = 0.4f) + expandHorizontally(spring(HomeState.DAMPING, HomeState.STIFFNESS)),
+                        exit = fadeOut(tween(Durations.POP_OUT)) + scaleOut(spring(HomeState.DAMPING, HomeState.STIFFNESS), targetScale = 0.4f) + shrinkHorizontally(spring(HomeState.DAMPING, HomeState.STIFFNESS)),
+                    ) {
+                        SendGlyph(
+                            accent,
+                            Modifier
+                                .padding(start = 4.dp)
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .pressable(pressedScale = 0.85f, haptic = Haptic.Expand) { submit() },
+                        )
+                    }
                 }
                 AnimatedVisibility(
                     found.isNotEmpty() && !isChatting,
@@ -707,10 +725,10 @@ private fun Modifier.morphing(state: HomeState, panelTop: MutableFloatState): Mo
 
 /* The placeholder stood at the field's left edge and crossfaded; it is centred on the pill, and each word types itself back out from its end before the next types in. */
 @Composable
-private fun Placeholder(isAsking: Boolean) {
+private fun Placeholder(isAsking: Boolean, isHidden: Boolean) {
     var turn by remember { mutableStateOf(0) }
-    LaunchedEffect(isAsking) {
-        while (!isAsking) {
+    LaunchedEffect(isAsking, isHidden) {
+        while (!isAsking && !isHidden) {
             delay(PLACEHOLDER_TURN)
             turn = (turn + 1) % PLACEHOLDERS.size
         }
@@ -725,7 +743,7 @@ private fun Placeholder(isAsking: Boolean) {
         shown = target
         isAway = false
     }
-    ScrambleText(shown, type(0.9f, Palette.textFaint, Faces.mono), 0, Modifier.fillMaxWidth().padding(end = PLACEHOLDER_SHIFT), alignment = Alignment.CenterHorizontally, isAway = isAway, isAwayFromEnd = true)
+    ScrambleText(shown, type(0.9f, Palette.textFaint, Faces.mono), 0, Modifier.fillMaxWidth().padding(end = PLACEHOLDER_SHIFT), alignment = Alignment.CenterHorizontally, isAway = isAway || isHidden, isAwayFromEnd = true)
 }
 
 @Composable
@@ -792,6 +810,19 @@ private fun AskGlyph(color: Color) {
 }
 
 private const val PI_QUARTER = (kotlin.math.PI / 4).toFloat()
+
+@Composable
+private fun SendGlyph(color: Color, modifier: Modifier) {
+    Canvas(modifier) {
+        val stroke = 2.dp.toPx()
+        val centre = Offset(size.width / 2f, size.height / 2f)
+        val reach = 6.dp.toPx()
+        drawCircle(color, size.minDimension / 2f, centre)
+        drawLine(Color.Black, Offset(centre.x, centre.y + reach), Offset(centre.x, centre.y - reach), stroke, StrokeCap.Round)
+        drawLine(Color.Black, Offset(centre.x - reach * 0.75f, centre.y - reach * 0.25f), Offset(centre.x, centre.y - reach), stroke, StrokeCap.Round)
+        drawLine(Color.Black, Offset(centre.x + reach * 0.75f, centre.y - reach * 0.25f), Offset(centre.x, centre.y - reach), stroke, StrokeCap.Round)
+    }
+}
 
 @Composable
 private fun MicGlyph(color: Color, modifier: Modifier) {
