@@ -653,13 +653,19 @@ class MainBubble {
     val isAlertCard: Boolean get() = size == Size.Alert || size == Size.Image || size == Size.AlertCentre
 
     fun target(): Frame {
-        if (isPunched) return punchFrame()
+        if (isPunched) return retractedFrame()
         if (size == Size.Notifications || isAlertCard) return frame(closedSizeOf(liveMods.firstOrNull()))
         return frame()
     }
 
     /* The circle took its side from the pill height and its top from the Y setting, so a short pill made it narrower than the cutout and hid its border under the hole, and it moved with the settings; it is a fixed ring around the camera. */
     private fun punchFrame() = Frame(PUNCH_SIDE, PUNCH_SIDE, PUNCH_SIDE / 2f, PUNCH_TOP, 0f)
+
+    /* Retracting for the menu, an Alert or the Dashboard moved Main up and across to enclose the punch hole; it scales down to nothing about its own centre instead. */
+    private fun retractedFrame(): Frame {
+        val rest = frame(Size.Idle)
+        return Frame(0f, 0f, 0f, rest.top + rest.height / 2f, rest.shift)
+    }
 
     fun menuFrame() = frame(Size.Notifications)
 

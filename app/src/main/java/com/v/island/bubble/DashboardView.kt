@@ -1292,7 +1292,7 @@ private fun levelFrame(name: String, isCall: Boolean, held: String?): LevelFrame
 
 @Composable
 private fun Levels(dashboard: Dashboard, geometry: PanelGeometry) {
-    val isCall = dashboard.toggles.isCall
+    val isCall = dashboard.toggles.isCall || Island.appearance.isCallSliderShown
     val held = dashboard.soloLevel
     var isSettled by remember { mutableStateOf(true) }
     LaunchedEffect(held) {
@@ -1499,7 +1499,7 @@ private fun KnobRow(dashboard: Dashboard, geometry: PanelGeometry, appearance: A
     val now = Island.now
     /* The toggles took their expanded height only with media playing, so an expanded alarm, uptime or moon tab left them at the closed height; any expanded Now pill counts, and a call's extra slider has heights of its own. */
     val isNowExpanded = now.isInPanel && now.isExpanded
-    val isCall = dashboard.toggles.isCall
+    val isCall = dashboard.toggles.isCall || Island.appearance.isCallSliderShown
     val togglesX = Island.appearance.shift(DashboardGroup.Toggles).x
     val togglesY = animateFloatAsState(
         when {

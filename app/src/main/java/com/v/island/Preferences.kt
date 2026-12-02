@@ -68,6 +68,7 @@ object Preferences {
     const val SIDE_PILLS_SIZE = "sidePillsSize"
 
     const val ALERT_ZONE_SHOWN = "alertZoneShown"
+    const val CALL_SLIDER_SHOWN = "callSliderShown"
 
     // Mirrors DATE_FORMATS in js/clock.js and the Date format labels in panel.html: an index into that list, which is written once on the page's side.
     const val DATE_FORMAT = "dateFormat"
@@ -140,10 +141,10 @@ object Preferences {
 
 
     val defaults = mapOf(
-        MAIN_WIDTH to 60,
-        MAIN_HEIGHT to 30,
-        MAIN_VERTICAL_OFFSET to 3,
-        MOD_WIDTH to 40,
+        MAIN_WIDTH to 53,
+        MAIN_HEIGHT to 24,
+        MAIN_VERTICAL_OFFSET to 6,
+        MOD_WIDTH to 20,
         SIDE_WIDTH to 0,
         SIDE_HEIGHT to 25,
         SIDE_VERTICAL_OFFSET to 5,
@@ -152,18 +153,19 @@ object Preferences {
         BLUE to 0,
         BACKGROUND_ALPHA to 75,
 
-        ACCENT to 0xFFFFFF,
+        ACCENT to 0xFF0062,
         BLUR to 50,
         SCRIM_BLUR to 30,
         NOTIFICATION_IDENTITY to 2,
         NOW_PUSHES to 0,
-        ALERT_DWELL to 42,
+        ALERT_DWELL to 38,
         STATUS_BATTERY_WHITE to 0,
         QUICK_DIVIDERS to 0,
         LOCK_NOTES to 0,
         SIDE_PILLS to 0,
         SIDE_PILLS_SIZE to 105,
         ALERT_ZONE_SHOWN to 0,
+        CALL_SLIDER_SHOWN to 0,
         DATE_FORMAT to 0,
         LOCK_CLOCK_TO_PILL to 1,
         AI_SERVICES to 0,
@@ -199,24 +201,24 @@ object Preferences {
         ICON_SIZE_MOBILE to 110,
         ICON_SIZE_BATTERY to 95,
 
-        SHIFT_BATTERY_X to 0,
-        SHIFT_BATTERY_Y to 0,
+        SHIFT_BATTERY_X to 6,
+        SHIFT_BATTERY_Y to 21,
         SHIFT_WEATHER_X to 0,
-        SHIFT_WEATHER_Y to 0,
-        SHIFT_DATA_X to 0,
-        SHIFT_DATA_Y to 0,
+        SHIFT_WEATHER_Y to -112,
+        SHIFT_DATA_X to -180,
+        SHIFT_DATA_Y to -99,
         SHIFT_CONNECTIONS_X to 0,
         SHIFT_CONNECTIONS_Y to 0,
         SHIFT_SLIDERS_X to 0,
         SHIFT_SLIDERS_Y to 0,
         SHIFT_NOW_X to 0,
-        SHIFT_NOW_Y to 0,
+        SHIFT_NOW_Y to 102,
         SHIFT_TOGGLES_X to 0,
         SHIFT_TOGGLES_Y to -122,
         SHIFT_TOGGLES_CLOSED_Y to -96,
         SHIFT_TOGGLES_CALL_Y to -106,
         SHIFT_TOGGLES_CALL_CLOSED_Y to -87,
-        SIZE_BATTERY_WIDTH to 0,
+        SIZE_BATTERY_WIDTH to -8,
         SIZE_BATTERY_HEIGHT to 0,
     )
 

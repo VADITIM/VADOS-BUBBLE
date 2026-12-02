@@ -1,4 +1,10 @@
-# 0.9.4
+# 0.9.5
+
+- **Main:** when the menu, an Alert or the Dashboard opens, Main scales down to nothing where it stands instead of moving up to ring the punch hole.
+- **Debug:** a *Call slider* setting shows the Dashboard's call volume bar, with the call toggle heights, without a call.
+- **New defaults:** Main 53 wide, 24 tall, Y 6; mod width 20; accent #FF0062; alerts stand for 3.8 s; Dashboard battery shifted 6, 21 and 8 narrower, weather Y -112, data -180, -99, Now pill Y 102. Only a fresh install or a reset setting picks these up.
+
+## 0.9.4
 
 - **AI services:** a new Settings → AI switch, off by default. Turning it on the first time offers to download Gemma 4 E4B (3.7 GB, over Wi-Fi). It runs on the phone's GPU and only inside the home screen's search, loaded when search opens and unloaded when it closes. It replaces Gemini Nano.
 - **New defaults:** Clock and Status at Y 5, height 25; bubble blur 50, alpha 75, Dashboard blur 30; alerts stand for 4.2 s; lock screen notifications off; clock and status pills off at 105%; the lock clock into the pill on; status icons USB 110%, hotspot 110%, Bluetooth 95%, focus 105%, Wi-Fi 120%, Ethernet 110%, mobile 110%, battery 95%; Dashboard connections without NFC, USB and Quick Share. Only a fresh install or a reset setting picks these up.
