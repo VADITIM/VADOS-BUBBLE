@@ -78,6 +78,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     override val squash get() = nowSquash.value
     override val searchShare get() = search.value
     override val isVeiled get() = isShowingSettings || isPickingWidget || openFolderId != null || menu != null || drag != null && drag?.payload !is Payload.Placed
+    var isChatOpen = false
     var keyboardInset: () -> Float = { 0f }
     var barInset: () -> Float = { 0f }
     private var keyboardRoom = 0f
@@ -309,12 +310,12 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         isPulling = false
         Haptics.play(Haptic.Snap)
         val goal = if (isOpening) 1f else 0f
-        val damping = when {
-            isOpening -> LAND_DAMPING
-            animatable === search -> SNAP_DAMPING
-            else -> DAMPING
+        val motion = when {
+            isOpening -> spring(LAND_DAMPING, STIFFNESS)
+            animatable === search -> closingSpring()
+            else -> spring(DAMPING, STIFFNESS)
         }
-        scope.launch { animatable.animateTo(goal, spring(damping, STIFFNESS), velocity.coerceIn(-MAXIMUM_VELOCITY, MAXIMUM_VELOCITY)) }
+        scope.launch { animatable.animateTo(goal, motion, velocity.coerceIn(-MAXIMUM_VELOCITY, MAXIMUM_VELOCITY)) }
         if (animatable === search && isOpening) scope.launch { drawer.animateTo(0f, spring(DAMPING, STIFFNESS)) }
         if (animatable === drawer) bounceNow()
     }
@@ -342,8 +343,11 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         openFolderId = null
         drawerSide = 1f
         scope.launch { drawer.animateTo(0f, spring(DAMPING, STIFFNESS)) }
-        scope.launch { search.animateTo(0f, spring(SNAP_DAMPING, STIFFNESS)) }
+        scope.launch { search.animateTo(0f, closingSpring()) }
     }
+
+    /* Closing an open chat used the field's snappy close, which was over before the chat had folded away; the chat leaves on a slower, settled spring. */
+    fun closingSpring() = if (isChatOpen) spring<Float>(DAMPING, CHAT_LEAVE_STIFFNESS) else spring(SNAP_DAMPING, STIFFNESS)
 
     fun rest() {
         menu = null
@@ -380,6 +384,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         const val LAND_DAMPING = 0.55f
         const val SNAP_DAMPING = 0.6f
         const val STIFFNESS = 420f
+        const val CHAT_LEAVE_STIFFNESS = 160f
         const val FLING = 2.4f
         const val OPEN_SHARE = 0.4375f
         const val MAXIMUM_VELOCITY = 12f

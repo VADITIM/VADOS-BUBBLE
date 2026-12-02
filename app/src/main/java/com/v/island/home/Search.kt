@@ -73,6 +73,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -156,6 +157,7 @@ private const val NOTE = "AI can make mistakes."
 private val CHAT_FADE = 18.dp
 private const val ORB_APPEAR = 1_100
 private const val CHAT_SHARE = 0.35f
+private const val CHAT_GONE = 0.3f
 private val MORE_TRAVEL = 360.dp
 private val PLACEHOLDER_SHIFT = 2.dp
 private const val ASK = "Ask"
@@ -227,7 +229,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
 
     fun close() {
         keyboard?.hide()
-        scope.launch { state.search.animateTo(0f, spring(HomeState.SNAP_DAMPING, HomeState.STIFFNESS)) }
+        scope.launch { state.search.animateTo(0f, state.closingSpring()) }
     }
 
     fun showMore(isShown: Boolean) {
@@ -276,9 +278,6 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
             keyboard?.hide()
         }
     }
-    LaunchedEffect(assistant.isChatting) {
-        if (!assistant.isChatting) expand.snapTo(0f)
-    }
 
     val calculation = remember(query) { Calculator.evaluate(query) }
     val shortcut = remember(query) { quickAction(query) }
@@ -306,6 +305,20 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
     val isChatting = assistant.isChatting
     /* The docked chat held the field above the keyboard while search closed, so a pull up shrank it in place instead of carrying it back into the pill; the chat and the dock leave as soon as search starts closing. */
     val isChatShown = isChatting && isOpen
+    /* The chat shrank on a spring of its own while the field became the Now pill, so it hung out of the pill and was gone before the pill landed; it collapses with the close itself, and the next pull down opens search rather than the chat. */
+    var isChatLeaving by remember { mutableStateOf(false) }
+    val isShown by remember { derivedStateOf { state.search.value > 0f } }
+    SideEffect { state.isChatOpen = isChatShown || isChatLeaving }
+    LaunchedEffect(isOpen, isShown) {
+        if (!isOpen && assistant.isChatting) {
+            isChatLeaving = true
+            assistant.isChatting = false
+        }
+        if (isOpen || !isShown) {
+            isChatLeaving = false
+            if (!assistant.isChatting) expand.snapTo(0f)
+        }
+    }
     val isThinking = assistant.chat.lastOrNull()?.isStreaming == true
     val orbShown by animateFloatAsState(if (isChatShown) 1f else 0f, tween(ORB_APPEAR, easing = Curves.split), label = "orbShown")
     val ime = WindowInsets.ime
@@ -483,11 +496,20 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                     .pointerInput(Unit) { detectTapGestures { } },
             ) {
                 AnimatedVisibility(
-                    isChatShown,
+                    isChatShown || isChatLeaving,
                     enter = fadeIn(tween(Durations.CONTENT_DROP)) + expandVertically(spring(HomeState.DAMPING, HomeState.STIFFNESS), expandFrom = Alignment.Bottom),
                     exit = fadeOut(tween(Durations.POP_OUT)) + shrinkVertically(spring(HomeState.DAMPING, HomeState.STIFFNESS), shrinkTowards = Alignment.Bottom),
                 ) {
-                    Column(Modifier.fillMaxWidth()) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .layout { measurable, constraints ->
+                                val placeable = measurable.measure(constraints)
+                                val tall = (placeable.height * chatLeave(state.search.value)).roundToInt()
+                                layout(placeable.width, tall) { placeable.place(0, tall - placeable.height) }
+                            }
+                            .graphicsLayer { alpha = chatLeave(state.search.value) },
+                    ) {
                         Box(
                             Modifier
                                 .fillMaxWidth()
@@ -624,6 +646,11 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
             }
         }
     }
+}
+
+private fun chatLeave(search: Float): Float {
+    val share = ((search - CHAT_GONE) / (1f - CHAT_GONE)).coerceIn(0f, 1f)
+    return share * share * (3f - 2f * share)
 }
 
 /* Dragging measured the chat against a height the keyboard could shrink to a pixel, so the card jumped between rest and full; the card, its drag and the orb are measured from one frame. */

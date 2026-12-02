@@ -111,7 +111,7 @@ on or off home only moves it between stands:
   the pill on home for `HOME_GRACE` (500 ms) before it leaves; home back within that time, and nothing moved.
 - **The lock screen over home** (`isHomeBehindCover`): unlocking expects home back and moves the pill from
   the lock stand to home; if home has not resumed after `HOME_WAIT` (1.5 s), it leaves for Main. The unlock
-  pull that drew the pill back is taken over (`snapBack`) and springs from where the pull left it on the lock to home's rest with a bounce (`isSnappingBack` holds the rest box still so only the spring moves it), its face returning with it
+  pull that drew the pill back is taken over (`snapBack`) and springs from where the pull left it on the lock to home's rest with a bounce (`isSnappingBack` holds the rest box still so only the spring moves it), its face returning with it; its start is measured against home's live rest every frame, since the launcher reports where its pill rests a frame or two after the unlock
   instead of hanging drawn until something resets it.
 - **A pill already flying into Main when home shows** (the Dashboard or the lock screen closed onto home
   before home resumed) turns round (`turnHome`) and moves to home instead of melting and slinging out.
@@ -174,12 +174,12 @@ up to `ANSWER_HEIGHT` 320 dp, scrolling past it and pinned to its newest line) a
 query empties after each question and Enter asks whatever is typed while chatting; the user's lines stand on
 the right in the accent, Gemma's on the left.
 
-- **One conversation for the chat** (`Assistant.chat`, `isChatting`, the LiteRT-LM `Conversation` held
-  between questions), so Gemma remembers what was said. It lives while search is open and for `KEEP`
-  (3 min) after it closes, released with the engine; reopening search within that time shows the chat again.
+- **One conversation for the chat** (`Assistant.chat`, `isChatting`, the llama.cpp context and its message list
+  held between questions), so Gemma remembers what was said. It lives while search is open and for `KEEP`
+  (1 min) after it closes, released with the model; the search glyph brings it back within that time.
 - **`+` at the top right starts a new chat**: the conversation is dropped and the field stays docked, empty.
-  AI mode itself outlives closing search for the same `KEEP`, even with an empty chat, so search reopens where
-  it was left.
+  A pull down always opens search, never the chat: closing search turns AI mode off (`isChatLeaving`), and the
+  kept chat waits behind the glyph.
 - **The white grip sits on the card's top edge**, over the row with Gemma's name and `+`; dragging that row
   expands the chat by the finger to the full height between the status bar and the field (`expand`), and
   released past `CHAT_SHARE` (35%) it opens or closes. The card's top follows the finger exactly: the travel is
@@ -188,7 +188,10 @@ the right in the accent, Gemma's on the left.
   ("AI can make mistakes.", small, at `NOTE_ALPHA` 70%) takes no room and stands in the `DOCK_GAP` under the field; its messages scroll in one window
   (`ChatBody`) and fade out at its top over `CHAT_FADE` (18 dp).
 - **The chat and the dock leave as soon as search starts closing** (`isChatShown`), so a pull up carries the
-  field back into the pill rather than shrinking it in place above the keyboard.
+  field back into the pill rather than shrinking it in place above the keyboard. The chat collapses with the
+  close itself (`chatLeave`: its height and alpha follow `search` down to `CHAT_GONE` 0.3, so it never hangs
+  out of the shrinking pill), and a close from an open chat runs on `closingSpring` (damping 0.78, stiffness
+  `CHAT_LEAVE_STIFFNESS` 160) instead of the field's snappy one.
 - **Search docks the same way**: the field is the one box above the keyboard (`HomeState.field`), shared with
   the overlay, so the overlay's Now pill and the field are one box throughout and the panel is laid out upwards from it (`morphing`). While the overlay
   pill is the field (`homeShare` > 0) it draws a plain body that fades whole instead of its liquid blob, which
@@ -208,31 +211,32 @@ answer opens them by itself:
 3. **Apps**: suggested by launch count while the query is empty; otherwise prefix, word start, substring,
    then subsequence, ties broken by launch count.
 4. **VADOS · Gemma 4 E4B**: shown only while AI services are on (Settings → AI, `aiServices`, off by
-   default). Gemma 4 E4B-it (`litert-community/gemma-4-E4B-it-litert-lm`, `gemma-4-E4B-it.litertlm`,
-   3.7 GB) runs through LiteRT-LM (`com.google.ai.edge.litertlm:litertlm-android`) on the GPU with
-   speculative decoding, streamed into the card with the typewriter caret. Asked on the keyboard's search
+   default). Gemma 4 E4B Uncensored (`HauhauCS/Gemma-4-E4B-Uncensored-HauhauCS-Aggressive`,
+   `…-Q4_K_M.gguf`, 5.3 GB, in the phone's `Download/` folder) runs through llama.cpp (tag `b12931`,
+   fetched by CMake and built into `libvados_llama.so`, `app/src/main/cpp/`) on the CPU, 4096 tokens of
+   context, the GGUF's own Jinja chat template with thinking off, streamed into the card with the typewriter caret. Asked on the keyboard's search
    key, a tap on Ask, or by itself 900 ms after typing stops when the query reads as a question (ends in
    `?`, opens with a question or command word and has three words, or has five) and the model is loaded.
    The system instruction asks for at most three short sentences and, for a request to do something, one
    `ACTION <kind> <argument>` line first — `timer`, `alarm`, `open`, `call`, `web`, `map`, `setting <toggle>
    on|off` (through the bubble's `setToggle`: Wi-Fi, Bluetooth, mobile data, airplane, location, rotate,
    saver, extra dim, hotspot), `level <brightness|volume> <percent>`, `settings <page>` — which becomes
-   a pill the user taps. **Nothing the model says is ever run without that tap.** Each question is its own
-   conversation.
+   a pill the user taps. **Nothing the model says is ever run without that tap.**
 5. **Files**: `MediaStore.Files` by display name, newest first, six at most; works because the app already
    holds `MANAGE_EXTERNAL_STORAGE`.
 6. **Search the web** for the query, a tap away.
 
-**The model loads on the first question, not when search opens.** Uploading its weights to the GPU stalls
-the GPU the whole screen draws with, so loading it on every open froze the phone for a second or two a few
-seconds into each search. `Assistant.ask` loads the engine if it is asleep (`AssistantStatus.Asleep`) and
-the answer card says "Loading" meanwhile; `close()` keeps it for `KEEP` (3 minutes) after search closes, so
+**The model loads on the first question, not when search opens.** Loading it on every open froze the phone
+for a second or two a few seconds into each search. `Assistant.ask` loads the engine if it is asleep (`AssistantStatus.Asleep`) and
+the answer card says "Loading" meanwhile; `close()` keeps it for `KEEP` (1 minute) after search closes, so
 follow-up searches answer at once, then frees it; `release()` frees it at once (the activity's destroy).
 Loading blocks in native code and cannot be interrupted; an engine that finishes after search closed is
-closed at once (`NonCancellable`, `isOpen`). The card shows the state: not on the phone (with a Download
+unloaded at once (`NonCancellable`, `isOpen`). Every native call holds one `Mutex`, so an unload never lands
+between two tokens; each question re-renders the whole chat and only decodes past the tokens the cache
+already holds. The card shows the state: not on the phone (with a Download
 pill), downloading with a percentage, loading, or the failure.
 
-**The download is the system's** (`Gemma.kt`): `DownloadManager` into the app's external files dir, Wi-Fi
+**The download is the system's** (`Gemma.kt`): `DownloadManager` into the public `Download/` folder, Wi-Fi
 only, with its own notification, its id kept in `gemmaDownload` so it is picked up again after the app
 restarts. Turning AI services on in Settings for the first time offers it in a dialog
 (`MainActivity.offerGemma`); "Later" leaves the setting on and the search card offers the download

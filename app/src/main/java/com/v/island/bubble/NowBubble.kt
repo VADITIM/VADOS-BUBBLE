@@ -243,7 +243,7 @@ class NowBubble {
             Island.bubble.onModsChanged()
             settle()
             /* The unlock pull drew the pill back to sling it into Main, so unlocking onto home held it drawn until something else reset it, then jumped; on home it snaps back where it stands with a bounce. */
-            if (phase == NowPhase.Rest) Island.lockSwipe.takeNow()?.let { snapBack(it, lockBottom - restBottom) }
+            if (phase == NowPhase.Rest) Island.lockSwipe.takeNow()?.let { snapBack(it, lockBottom) }
             return
         }
         if (!covered && !isInPanel && !isOnHome && phase != NowPhase.Idle) {
@@ -294,17 +294,18 @@ class NowBubble {
     }
 
     /* A pull past the snap left the pill far from home while its rest box eased from the lock to home under the spring, so two motions fought and the face stayed pulled away until the lock reset; the spring alone carries it from where the pull left it to home's rest, face and all. */
-    private fun snapBack(wound: NowWound, lift: Float) {
-        val from = wound.draw + Offset(0f, lift)
+    /* The start was measured once against home's rest as it stood at the unlock, and the launcher reports where its pill rests a frame or two later, so a pill whose rest barely moved jumped by the correction mid-spring; the start is measured against the live rest every frame. */
+    private fun snapBack(wound: NowWound, lockBottom: Float) {
+        fun from() = wound.draw + Offset(0f, lockBottom - restBottom)
         isFoldCentred = true
         isSnappingBack = true
-        place(from)
+        place(from())
         poseScale = wound.scale
         ballShare = wound.fold
         launchFlight {
             try {
                 animate(1f, 0f, animationSpec = spring(SNAP_BACK_DAMPING, SNAP_BACK_STIFFNESS)) { value, _ ->
-                    place(from * value)
+                    place(from() * value)
                     poseScale = 1f + (wound.scale - 1f) * value
                     ballShare = (wound.fold * value).coerceAtLeast(0f)
                     Island.lockSwipe.showTakenFace((1f - (1f - wound.face) * value).coerceIn(0f, 1f))

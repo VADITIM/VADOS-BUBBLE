@@ -1,4 +1,12 @@
-# 0.9.24
+# 0.10.0
+
+- **New AI model:** search's AI now runs the Gemma 4 E4B Uncensored model you downloaded (the `.gguf` in Downloads), through llama.cpp on the phone.
+- **Chat:** kept for 1 minute after search closes instead of 3.
+- **Pulling down:** always opens search, never the AI chat; the kept chat is one tap on the glyph away.
+- **Leaving the chat:** it folds away with the closing pill, more slowly, instead of spilling out of it.
+- **Unlocking onto home:** the Now pill drawn back by the unlock pull no longer jumps on its way to its place at the bottom.
+
+## 0.9.24
 
 - **Pulling down on home:** the Now pill always rises into the search field, also when the pull starts right after closing search, instead of sometimes staying at the bottom.
 

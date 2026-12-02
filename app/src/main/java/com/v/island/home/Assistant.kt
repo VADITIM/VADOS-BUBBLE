@@ -5,16 +5,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.google.ai.edge.litertlm.Backend
-import com.google.ai.edge.litertlm.Content
-import com.google.ai.edge.litertlm.Contents
-import com.google.ai.edge.litertlm.Conversation
-import com.google.ai.edge.litertlm.ConversationConfig
-import com.google.ai.edge.litertlm.Engine
-import com.google.ai.edge.litertlm.EngineConfig
-import com.google.ai.edge.litertlm.ExperimentalApi
-import com.google.ai.edge.litertlm.ExperimentalFlags
-import com.google.ai.edge.litertlm.SamplerConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24,6 +14,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -115,14 +107,14 @@ sealed interface AssistantAction {
     }
 }
 
-@OptIn(ExperimentalApi::class)
 class Assistant(private val context: Context, private val scope: CoroutineScope) {
-    private var engine: Engine? = null
+    private var isLoaded = false
+    private val native = Mutex()
     private var loading: Job? = null
     private var polling: Job? = null
     private var sleeping: Job? = null
     private var isOpen = false
-    @Volatile private var conversation: Conversation? = null
+    @Volatile private var hasConversation = false
 
     val chat = mutableStateListOf<Answer>()
     var isChatting by mutableStateOf(false)
@@ -130,7 +122,7 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
     var status by mutableStateOf<AssistantStatus>(AssistantStatus.Off)
         private set
 
-    /* Opening search loaded the model onto the GPU every time and dropped it on close, and the upload stalls the GPU the whole screen draws with, so the phone froze for a second or two a few seconds into every search; it loads on the first question and stays a while after search closes. */
+    /* Opening search loaded the model every time and dropped it on close, and loading it stalls the phone for a second or two, so it loads on the first question and stays a while after search closes. */
     fun open() {
         isOpen = true
         sleeping?.cancel()
@@ -141,7 +133,7 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
         when {
             Gemma.isDownloading(context) -> poll()
             !Gemma.isDownloaded(context) -> status = AssistantStatus.Missing
-            engine != null -> status = AssistantStatus.Ready
+            isLoaded -> status = AssistantStatus.Ready
             loading?.isActive == true -> status = AssistantStatus.Loading
             else -> status = AssistantStatus.Asleep
         }
@@ -169,38 +161,36 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
         loading?.takeIf { it.isActive }?.let { return it }
         status = AssistantStatus.Loading
         return scope.launch {
-            ExperimentalFlags.enableSpeculativeDecoding = true
-            // Initialising blocks in native code and cannot be interrupted, so it is never cancelled; an engine that finishes loading after search closed is closed at once instead of being leaked.
-            val result = withContext(NonCancellable + Dispatchers.IO) {
-                runCatching {
-                    Engine(EngineConfig(modelPath = Gemma.file(context).path, backend = Backend.GPU(), cacheDir = context.cacheDir.path)).apply { initialize() }
-                }
+            // Loading blocks in native code and cannot be interrupted, so it is never cancelled; a model that finishes loading after search closed is unloaded at once instead of being leaked.
+            val isDone = withContext(NonCancellable + Dispatchers.IO) {
+                native.withLock { Gemma.load(Gemma.file.path, TEMPERATURE, TOP_P, TOP_K) }
             }
-            result
-                .onSuccess { loaded ->
-                    if (isOpen) {
-                        engine = loaded
-                        status = AssistantStatus.Ready
-                    } else withContext(Dispatchers.IO) { loaded.close() }
+            when {
+                !isDone -> status = AssistantStatus.Failed("${Gemma.NAME} could not be loaded")
+                isOpen -> {
+                    isLoaded = true
+                    hasConversation = false
+                    status = AssistantStatus.Ready
                 }
-                .onFailure { status = AssistantStatus.Failed(it.message ?: it.javaClass.simpleName) }
+                else -> withContext(NonCancellable + Dispatchers.IO) { native.withLock { Gemma.unload() } }
+            }
         }.also { loading = it }
     }
 
-    /* Every question opened a conversation of its own and closed it, so Gemma forgot the last answer at once; one conversation is held for the chat until a new one is started or the chat expires with the model. */
-    fun ask(query: String): Flow<String> {
-        val config = ConversationConfig(
-            systemInstruction = Contents.of(instruction()),
-            samplerConfig = SamplerConfig(topK = TOP_K, topP = TOP_P, temperature = TEMPERATURE),
-        )
-        return flow {
-            val ready = engine ?: withContext(Dispatchers.Main) { load().join(); engine } ?: throw IllegalStateException((status as? AssistantStatus.Failed)?.reason ?: "${Gemma.NAME} did not load")
-            val talk = conversation ?: ready.createConversation(config).also { conversation = it }
-            talk.sendMessageAsync(query).collect { message ->
-                emit(message.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text })
+    /* Every question opened a conversation of its own, so Gemma forgot the last answer at once; one conversation is held for the chat until a new one is started or the chat expires with the model. */
+    fun ask(query: String): Flow<String> = flow {
+        if (!isLoaded) withContext(Dispatchers.Main) { load().join() }
+        if (!isLoaded) throw IllegalStateException((status as? AssistantStatus.Failed)?.reason ?: "${Gemma.NAME} did not load")
+        native.withLock {
+            if (!hasConversation) Gemma.forget(instruction())
+            hasConversation = true
+            if (!Gemma.ask(query)) throw IllegalStateException("${Gemma.NAME} could not read the question")
+            while (true) {
+                val piece = Gemma.next() ?: break
+                if (piece.isNotEmpty()) emit(piece)
             }
-        }.flowOn(Dispatchers.IO)
-    }
+        }
+    }.flowOn(Dispatchers.IO)
 
     fun startChat(answer: Answer) {
         isChatting = true
@@ -209,20 +199,14 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
 
     fun newChat() {
         chat.clear()
-        dropConversation()
-    }
-
-    private fun dropConversation() {
-        val closing = conversation ?: return
-        conversation = null
-        scope.launch(NonCancellable + Dispatchers.IO) { runCatching { closing.close() } }
+        hasConversation = false
     }
 
     fun close() {
         isOpen = false
         polling?.cancel()
         sleeping?.cancel()
-        if (engine == null && chat.isEmpty() && !isChatting) return
+        if (!isLoaded && chat.isEmpty() && !isChatting) return
         sleeping = scope.launch {
             delay(KEEP)
             release()
@@ -235,15 +219,11 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
         sleeping?.cancel()
         chat.clear()
         isChatting = false
-        val talk = conversation
-        conversation = null
-        val closing = engine ?: return
-        engine = null
+        hasConversation = false
+        if (!isLoaded) return
+        isLoaded = false
         if (status == AssistantStatus.Ready) status = AssistantStatus.Asleep
-        scope.launch(NonCancellable + Dispatchers.IO) {
-            runCatching { talk?.close() }
-            closing.close()
-        }
+        scope.launch(NonCancellable + Dispatchers.IO) { native.withLock { Gemma.unload() } }
     }
 
     private fun instruction(): String {
@@ -265,10 +245,10 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
     }
 
     private companion object {
-        const val TEMPERATURE = 0.3
-        const val TOP_P = 0.95
+        const val TEMPERATURE = 0.3f
+        const val TOP_P = 0.95f
         const val TOP_K = 40
         const val POLL = 1_000L
-        const val KEEP = 180_000L
+        const val KEEP = 60_000L
     }
 }
