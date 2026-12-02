@@ -74,8 +74,9 @@ class HomeActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        /* The home gesture pauses the launcher before its intent lands, so search over home snapped shut instead of leaving; only a launcher brought back from another app snaps. */
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
-            state?.goHome(isAnimated = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+            state?.goHome(isAnimated = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
         }
     }
 

@@ -143,11 +143,12 @@ fun NowView(now: NowBubble) {
         return NowFrame(box, now.homeMorphCorner(share), base.anchor + moved, base.scale, base.art + moved)
     }
 
+    /* The liquid fades a blob by shrinking it from its outline, so the pill leaving search seemed to blur open from its centre; while it is the search field it draws a plain body that fades as a whole. */
     Blob(Island.liquid) {
         val frame = frame()
         val rect = frame.rect
         val density = Island.density
-        BlobShape(Rect(rect.left * density, rect.top * density, rect.right * density, rect.bottom * density), frame.corner * density, Palette.border, now.opacity * lockFade.value * homeShown())
+        BlobShape(Rect(rect.left * density, rect.top * density, rect.right * density, rect.bottom * density), frame.corner * density, Palette.border, if (now.homeShare > 0f) 0f else now.opacity * lockFade.value * homeShown())
     }
 
     Box(
@@ -166,7 +167,7 @@ fun NowView(now: NowBubble) {
             }
             .drawBehind {
                 val frame = frame()
-                val shown = now.bodyShown(frame.rect)
+                val shown = if (now.homeShare > 0f) 1f else now.bodyShown(frame.rect)
                 if (shown <= 0f) return@drawBehind
                 val fill = Island.appearance.pillFill
                 drawRect(fill.copy(alpha = fill.alpha * shown))

@@ -1,4 +1,10 @@
-# 0.9.20
+# 0.9.21
+
+- **One pill:** search and the AI chat are the same pill as the Now pill all the way, with no invisible copy left behind.
+- **Search docks:** search sits above the keyboard like the AI chat. Its red bar is gone; drag or tap just above it to see all results.
+- **Closing:** the home gesture plays the full close, and the pill no longer seems to blur open from its centre as it returns.
+
+## 0.9.20
 
 - **Chat:** the expanded chat reaches a little higher, and the field no longer moves up for the note.
 - **Note:** smaller and fainter, in the gap under the field.

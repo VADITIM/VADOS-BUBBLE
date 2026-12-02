@@ -40,6 +40,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.rememberScrollableState
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -104,6 +105,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.AnnotatedString
@@ -306,10 +308,21 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
     val isChatShown = isChatting && isOpen
     val isThinking = assistant.chat.lastOrNull()?.isStreaming == true
     val orbShown by animateFloatAsState(if (isChatShown) 1f else 0f, tween(ORB_APPEAR, easing = Curves.split), label = "orbShown")
-    val dock = animateFloatAsState(if (isChatShown) 1f else 0f, spring(HomeState.DAMPING, HomeState.STIFFNESS), label = "searchDock")
+    /* Only the chat docked above the keyboard, so search stood at a fixed height over it; both dock, and the field tells the overlay pill where it is. */
+    val dock = animateFloatAsState(if (isOpen) 1f else 0f, spring(HomeState.DAMPING, HomeState.STIFFNESS), label = "searchDock")
     val ime = WindowInsets.ime
     val bars = WindowInsets.navigationBars
     val top = WindowInsets.statusBars
+    val screenDensity = LocalDensity.current
+    val panelTop = remember { mutableFloatStateOf(0f) }
+    DisposableEffect(state) {
+        state.fieldDock = { dock.value }
+        state.dockedFieldTop = { Island.screenHeight - (maxOf(ime.getBottom(screenDensity), bars.getBottom(screenDensity)) / screenDensity.density) - DOCK_GAP.value - HomeState.FIELD_HEIGHT }
+        onDispose {
+            state.fieldDock = { 0f }
+            state.dockedFieldTop = { 0f }
+        }
+    }
 
     fun openFound(item: Found, bounds: Rect?) {
         when (item) {
@@ -351,13 +364,22 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
     fun chrome(): Float = ((state.search.value - CHROME_FROM) / (1f - CHROME_FROM)).coerceIn(0f, 1f)
     fun fieldShown(): Float = ((state.search.value - FIELD_FROM) / (FIELD_TO - FIELD_FROM)).coerceIn(0f, 1f)
     val fill = remember { Appearance.read(Preferences.of(context)).pillFill }
-    val fieldTop = state.field.top.dp
     Box(
         Modifier
             .fillMaxSize()
             .pointerInput(Unit) { detectTapGestures { close() } },
     ) {
-        Box(Modifier.fillMaxWidth().height(fieldTop - HANDLE_HEIGHT).graphicsLayer { alpha = chrome() }.statusBarsPadding()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .layout { measurable, constraints ->
+                    val tall = panelTop.floatValue.roundToInt().coerceAtLeast(0)
+                    val placeable = measurable.measure(constraints.copy(minHeight = tall, maxHeight = tall))
+                    layout(placeable.width, tall) { placeable.place(0, 0) }
+                }
+                .graphicsLayer { alpha = chrome() }
+                .statusBarsPadding(),
+        ) {
             if (isMoreShown) {
                 LazyColumn(
                     Modifier
@@ -432,28 +454,25 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                 }
             }
         }
-        Box(
-            Modifier
-                .offset(y = fieldTop - HANDLE_HEIGHT)
-                .fillMaxWidth()
-                .height(HANDLE_HEIGHT)
-                .graphicsLayer { alpha = chrome() * (1f - dock.value) }
-                .pointerInput(Unit) {
-                    detectVerticalDragGestures(
-                        onVerticalDrag = { change, amount ->
-                            change.consume()
-                            scope.launch { more.snapTo((more.value - amount / MORE_TRAVEL.toPx()).coerceIn(0f, 1f)) }
-                        },
-                        onDragEnd = { showMore(more.value > MORE_SHARE) },
-                        onDragCancel = { showMore(more.value > MORE_SHARE) },
-                    )
-                }
-                .pointerInput(Unit) { detectTapGestures { showMore(more.value < 0.5f) } },
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(Modifier.size(36.dp, 4.dp).clip(CircleShape).background(lerp(Palette.textMuted, accent, 0.5f)))
-        }
-        Column(Modifier.morphing(state, dock, ime, bars)) {
+        Column(Modifier.morphing(state, panelTop)) {
+            if (!isChatShown) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(HANDLE_HEIGHT)
+                        .pointerInput(Unit) {
+                            detectVerticalDragGestures(
+                                onVerticalDrag = { change, amount ->
+                                    change.consume()
+                                    scope.launch { more.snapTo((more.value - amount / MORE_TRAVEL.toPx()).coerceIn(0f, 1f)) }
+                                },
+                                onDragEnd = { showMore(more.value > MORE_SHARE) },
+                                onDragCancel = { showMore(more.value > MORE_SHARE) },
+                            )
+                        }
+                        .pointerInput(Unit) { detectTapGestures { showMore(more.value < 0.5f) } },
+                )
+            }
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -638,13 +657,15 @@ private fun Density.chatCut(frame: ChatFrame, content: Int, expand: Float): Chat
 }
 
 /* The field is the Now pill pulled up and widened: it is laid out in the box the pill is drawn in for the same pull, so the two never part. */
-private fun Modifier.morphing(state: HomeState, dock: State<Float>, ime: WindowInsets, bars: WindowInsets): Modifier = layout { measurable, constraints ->
+private fun Modifier.morphing(state: HomeState, panelTop: MutableFloatState): Modifier = layout { measurable, constraints ->
     val box = Island.now.homeMorph(state.search.value)
     val wide = (box.width * density).roundToInt().coerceAtLeast(1)
     val placeable = measurable.measure(constraints.copy(minWidth = wide, maxWidth = wide, minHeight = 0))
-    val top = box.top * density
-    val floor = (constraints.maxHeight - maxOf(ime.getBottom(this), bars.getBottom(this)) - DOCK_GAP.roundToPx() - placeable.height).toFloat()
-    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place((box.left * density).roundToInt(), (top + (floor - top) * dock.value).roundToInt()) }
+    val top = (box.bottom * density).roundToInt() - placeable.height
+    layout(constraints.maxWidth, constraints.maxHeight) {
+        panelTop.floatValue = top.toFloat()
+        placeable.place((box.left * density).roundToInt(), top)
+    }
 }
 
 /* The placeholder stood at the field's left edge and crossfaded; it is centred on the pill, and each word types itself back out from its end before the next types in. */

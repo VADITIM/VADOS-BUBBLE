@@ -77,7 +77,15 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     override val squash get() = nowSquash.value
     override val searchShare get() = search.value
     override val isVeiled get() = isShowingSettings || isPickingWidget || openFolderId != null || menu != null || drag != null
-    override val field get() = (Island.screenHeight * FIELD_TOP_SHARE).let { top -> Rect(FIELD_SIDE, top, Island.screenWidth - FIELD_SIDE, top + FIELD_HEIGHT) }
+    var fieldDock: () -> Float = { 0f }
+    var dockedFieldTop: () -> Float = { 0f }
+
+    /* The overlay pill drew the field where it stands before docking, so the docked search and chat left a second, invisible pill behind them that reappeared there on closing; the field reports where it really is. */
+    override val field: Rect get() {
+        val free = Island.screenHeight * FIELD_TOP_SHARE
+        val top = free + (dockedFieldTop() - free) * fieldDock()
+        return Rect(FIELD_SIDE, top, Island.screenWidth - FIELD_SIDE, top + FIELD_HEIGHT)
+    }
     var removeBounds = Rect.Zero
 
     var onAddWidget: (AppWidgetProviderInfo) -> Unit = {}

@@ -47,7 +47,7 @@ app → VADOS Home); nothing in the app asks for the role.
 | Drawer | ⋮ at the top right | the launcher settings |
 | Now pill | everything | the Dashboard's and the lock screen's: tap expands it, sideways turns its tabs or skips, down is play/pause, hold opens the app. Expanded, the corner apps pop out; tap home or pull to close |
 | Search | pull up on empty space (closes at 44%), tap on empty space, back | the field shrinks back into the Now pill |
-| Search | drag the handle above the field up, or tap it | shows everything found above the field |
+| Search | drag the strip above the field (and its found row) up, or tap it | shows everything found above the field |
 | Search | Enter | opens the leftmost found item; with nothing found, asks Gemma (AI services on) or searches the web |
 | Icon | dropped on the middle of another icon or a folder | makes a folder, or adds to it |
 | Folder | tap | opens it; its name is edited in place; hold an app to carry it out |
@@ -182,8 +182,16 @@ the right in the accent, Gemma's on the left.
   (`ChatBody`) and fade out at its top over `CHAT_FADE` (18 dp).
 - **The chat and the dock leave as soon as search starts closing** (`isChatShown`), so a pull up carries the
   field back into the pill rather than shrinking it in place above the keyboard.
+- **Search docks the same way once open** (`dock` follows `isOpen`), and the field reports its docked box to
+  the overlay (`HomeState.field`, mixed by `fieldDock` towards `dockedFieldTop`), so the overlay's Now pill and
+  the field are one box throughout and the panel is laid out upwards from it (`morphing`). While the overlay
+  pill is the field (`homeShare` > 0) it draws a plain body that fades whole instead of its liquid blob, which
+  fades by shrinking from its outline and read as blurring open from the centre. The search has no visible
+  grip; an invisible `HANDLE_HEIGHT` strip on top of the panel opens the full results.
+- **The home gesture over open search plays the full close**: the launcher counts as animated from `STARTED`,
+  since the gesture pauses it before the home intent lands.
 
-Dragging the handle above the field up (or tapping it) shows the full results above the field, and an
+Dragging the strip above the panel up (or tapping it) shows the full results above the field, and an
 answer opens them by itself:
 
 1. **Calculation** (`Calculator.kt`): a local recursive-descent parser for `+ - × ÷ ^ %`, brackets, implicit
