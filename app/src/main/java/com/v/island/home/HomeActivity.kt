@@ -82,7 +82,7 @@ class HomeActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         catalog.stop()
-        assistant.close()
+        assistant.release()
     }
 
     private fun blur(progress: Float) {

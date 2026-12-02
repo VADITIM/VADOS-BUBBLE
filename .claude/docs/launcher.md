@@ -160,11 +160,14 @@ answer opens them by itself:
    holds `MANAGE_EXTERNAL_STORAGE`.
 6. **Search the web** for the query, a tap away.
 
-**The model lives only while search is open.** `Assistant.open()` loads the engine when the panel settles
-open (`search > 0.9`), and `close()` frees it the moment search closes, so nothing of it stays in the
-process the bubble shares. Loading blocks in native code for up to a few seconds and cannot be interrupted;
-an engine that finishes after search closed is closed at once (`NonCancellable`, `isOpen`). The card shows
-the state: not on the phone (with a Download pill), downloading with a percentage, loading, or the failure.
+**The model loads on the first question, not when search opens.** Uploading its weights to the GPU stalls
+the GPU the whole screen draws with, so loading it on every open froze the phone for a second or two a few
+seconds into each search. `Assistant.ask` loads the engine if it is asleep (`AssistantStatus.Asleep`) and
+the answer card says "Loading" meanwhile; `close()` keeps it for `KEEP` (3 minutes) after search closes, so
+follow-up searches answer at once, then frees it; `release()` frees it at once (the activity's destroy).
+Loading blocks in native code and cannot be interrupted; an engine that finishes after search closed is
+closed at once (`NonCancellable`, `isOpen`). The card shows the state: not on the phone (with a Download
+pill), downloading with a percentage, loading, or the failure.
 
 **The download is the system's** (`Gemma.kt`): `DownloadManager` into the app's external files dir, Wi-Fi
 only, with its own notification, its id kept in `gemmaDownload` so it is picked up again after the app

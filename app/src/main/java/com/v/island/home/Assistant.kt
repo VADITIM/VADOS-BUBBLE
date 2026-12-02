@@ -31,6 +31,7 @@ sealed interface AssistantStatus {
     data object Off : AssistantStatus
     data object Missing : AssistantStatus
     data class Downloading(val bytes: Long, val total: Long) : AssistantStatus
+    data object Asleep : AssistantStatus
     data object Loading : AssistantStatus
     data object Ready : AssistantStatus
     data class Failed(val reason: String) : AssistantStatus
@@ -117,13 +118,16 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
     private var engine: Engine? = null
     private var loading: Job? = null
     private var polling: Job? = null
+    private var sleeping: Job? = null
     private var isOpen = false
 
     var status by mutableStateOf<AssistantStatus>(AssistantStatus.Off)
         private set
 
+    /* Opening search loaded the model onto the GPU every time and dropped it on close, and the upload stalls the GPU the whole screen draws with, so the phone froze for a second or two a few seconds into every search; it loads on the first question and stays a while after search closes. */
     fun open() {
         isOpen = true
+        sleeping?.cancel()
         if (!Gemma.isEnabled(context)) {
             status = AssistantStatus.Off
             return
@@ -132,7 +136,8 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
             Gemma.isDownloading(context) -> poll()
             !Gemma.isDownloaded(context) -> status = AssistantStatus.Missing
             engine != null -> status = AssistantStatus.Ready
-            else -> load()
+            loading?.isActive == true -> status = AssistantStatus.Loading
+            else -> status = AssistantStatus.Asleep
         }
     }
 
@@ -154,10 +159,10 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
         }
     }
 
-    private fun load() {
-        if (loading?.isActive == true) return
+    private fun load(): Job {
+        loading?.takeIf { it.isActive }?.let { return it }
         status = AssistantStatus.Loading
-        loading = scope.launch {
+        return scope.launch {
             ExperimentalFlags.enableSpeculativeDecoding = true
             // Initialising blocks in native code and cannot be interrupted, so it is never cancelled; an engine that finishes loading after search closed is closed at once instead of being leaked.
             val result = withContext(NonCancellable + Dispatchers.IO) {
@@ -173,16 +178,16 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
                     } else withContext(Dispatchers.IO) { loaded.close() }
                 }
                 .onFailure { status = AssistantStatus.Failed(it.message ?: it.javaClass.simpleName) }
-        }
+        }.also { loading = it }
     }
 
     fun ask(query: String): Flow<String> {
-        val ready = engine ?: throw IllegalStateException("${Gemma.NAME} is not loaded")
         val config = ConversationConfig(
             systemInstruction = Contents.of(instruction()),
             samplerConfig = SamplerConfig(topK = TOP_K, topP = TOP_P, temperature = TEMPERATURE),
         )
         return flow {
+            val ready = engine ?: withContext(Dispatchers.Main) { load().join(); engine } ?: throw IllegalStateException((status as? AssistantStatus.Failed)?.reason ?: "${Gemma.NAME} did not load")
             ready.createConversation(config).use { conversation ->
                 conversation.sendMessageAsync(query).collect { message ->
                     emit(message.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text })
@@ -194,9 +199,22 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
     fun close() {
         isOpen = false
         polling?.cancel()
+        sleeping?.cancel()
+        if (engine == null) return
+        sleeping = scope.launch {
+            delay(KEEP)
+            release()
+        }
+    }
+
+    fun release() {
+        isOpen = false
+        polling?.cancel()
+        sleeping?.cancel()
         val closing = engine ?: return
         engine = null
-        scope.launch(Dispatchers.IO) { closing.close() }
+        if (status == AssistantStatus.Ready) status = AssistantStatus.Asleep
+        scope.launch(NonCancellable + Dispatchers.IO) { closing.close() }
     }
 
     private fun instruction(): String {
@@ -222,5 +240,6 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
         const val TOP_P = 0.95
         const val TOP_K = 40
         const val POLL = 1_000L
+        const val KEEP = 180_000L
     }
 }

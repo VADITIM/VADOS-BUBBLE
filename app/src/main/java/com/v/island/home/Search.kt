@@ -212,7 +212,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
         val next = Answer(text.trim())
         answer = next
         showMore(true)
-        if (assistant.status != AssistantStatus.Ready) {
+        if (assistant.status !is AssistantStatus.Ready && assistant.status !is AssistantStatus.Asleep && assistant.status !is AssistantStatus.Loading) {
             next.isStreaming = false
             next.error = "${Gemma.NAME} is not ready yet."
             return
@@ -638,9 +638,12 @@ private fun AnswerCard(answer: Answer?, assistant: Assistant, accent: Color, onA
                         Modifier.fillMaxWidth().padding(top = 10.dp),
                     )
                 }
+                if (status is AssistantStatus.Loading && answer.text.isEmpty() && answer.error == null) {
+                    BasicText("Loading ${Gemma.NAME}…", Modifier.padding(top = 10.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
+                }
                 answer.error?.let { BasicText(it, Modifier.padding(top = 10.dp), style = type(0.75f, Palette.danger, Faces.mono)) }
             }
-            status is AssistantStatus.Ready -> {
+            status is AssistantStatus.Ready || status is AssistantStatus.Asleep -> {
                 BasicText("Ask", Modifier.padding(top = 10.dp).pressable(onClick = onAsk), style = type(0.85f, Palette.textBright, Faces.mono))
             }
             status is AssistantStatus.Missing -> {
