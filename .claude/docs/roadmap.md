@@ -820,7 +820,7 @@ Q1 and Q2 share its state input. Q2–Q4 share the per-dot draw loop.
       (`AssistantAction.parse`). Executing Command, Checking and Browsing need Q6's step model
       first. `Orb.kt`, `Search.kt` (`SearchPanel`, orb `Box`), `Assistant.kt`, `Type.kt`.
       Contracts: state (the AI state vocabulary is new; add it to `launcher.md`), motion. Opus.
-- [ ] **Q2!. ⚑ An animation per state, each a continuous loop.** Built 0.11.1; 0.11.5 keeps the turn while Off; 0.11.6 spikes only a third of the dots per cycle. Unverified; Executing Command, Checking and Browsing are not built, having no source before Q6. Off: stationary, with no breath
+- [ ] **Q2!. ⚑ An animation per state, each a continuous loop.** Built 0.11.1; 0.11.5 keeps the turn while Off; 0.11.6 spikes only a third of the dots per cycle. Unverified. **Held until Q6 (user, 2026-12-03):** Executing Command's blast and Checking/Browsing's ring are not built, since nothing can enter those states yet; Q6 builds them together with the states. Off: stationary, with no breath
       or ripple (today `IDLE_RISE` and `BREATH_DEPTH` always move it). Starting: dots extrude as
       spikes from the surface. Thinking: unchanged (`bubble()` at full rise). Executing Command:
       periodically blasts some dots outward and retracts them. Browsing and Checking: a ring of
@@ -948,9 +948,13 @@ Animatable and `chatCut()`. Q20, Q8 and Q17 share `ask()` / `submit()` and the `
       Building this means a step model: the model emits a check, `Assistant` runs it (read a
       setting, a level, a file count), the result goes back into the conversation, and the
       answer continues in the same bubble. This is also what gives Q1/Q2 their Executing
-      Command, Checking and Browsing states. Design with the user first: which checks exist, and
+      Command, Checking and Browsing states. **Q6 owns their orb animations too**, held from Q2:
+      add the three to `OrbState` and its label, then build Executing Command's blast (some dots
+      shot outward and retracted, periodically) and Checking/Browsing's ring (a band of dots
+      around the matrix turning on its own axis in 3D, apart from the sphere's turn, travelling
+      forward along itself with stop-and-go motion), each cross-faded like `THINK_RAMP`. `Orb.kt`. Design with the user first: which checks exist, and
       which may run without a tap. `Assistant.kt` (`ask`, `instruction`), `Search.kt` (`ask`,
-      `Answer.absorb`, `perform`). Contracts: state (the AI state vocabulary). Opus.
+      `Answer.absorb`, `perform`), `Orb.kt`. Contracts: state (the AI state vocabulary), motion. Opus.
 
 ### Q·C — Lock screen (one session)
 
