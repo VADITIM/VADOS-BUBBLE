@@ -163,7 +163,7 @@ travels only that far (`aimField` at every pull towards search forgets the keybo
 the pill's fill and hairline. The wallpaper fades
 to black. In AI mode the orb (`Orb.kt`, up to 150 dp) stands above the chat: 420 accent dots on a Fibonacci sphere, tilted
 the far side faint and small. Each state has its own continuous loop, cross-faded over 700 ms (`THINK_RAMP`): the orb turns once every 12 s in
-every state; **Off** only turns, with no breath or ripple; **Starting** breathes (radius ±3.5%) and extrudes dots as spikes, each on its own phase, out to `SPIKE_REACH` (32%) past
+every state; **Off** only turns, with no breath or ripple; **Starting** breathes (radius ±3.5%) and extrudes dots as spikes, each on its own phase, a fresh `SPIKE_SHARE` (30%) of them drawn every cycle, out to `SPIKE_REACH` (32%) past
 the surface with a stroke back to it; **Thinking** breathes, and travelling swells push dots outwards by up to
 `PROTRUDE` (26%) of the radius and grow them, so the surface bubbles. As AI mode starts it fades in over 560 ms with its dots popping
 (an overshooting back-out) from the middle of the disc outwards; as it ends it leaves over `ORB_LEAVE_MILLISECONDS`

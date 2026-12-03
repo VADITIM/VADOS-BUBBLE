@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.v.island.vas.Curves
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -42,6 +43,7 @@ private const val DOT_STEP = 1f / 120f
 private const val SPIKE_REACH = 0.32f
 private const val SPIKE_SPEED = 2.6f
 private const val SPIKE_SHARPNESS = 12
+private const val SPIKE_SHARE = 0.3f
 private const val BREATH_SPEED = 2.4f
 private const val BREATH_DEPTH = 0.035f
 private const val ENTER_SPREAD = 1.4f
@@ -77,7 +79,14 @@ private fun bubble(point: Point, seconds: Float): Float {
     return ((swell + 0.3f) / 1.9f).coerceIn(0f, 1f).pow(3)
 }
 
-private fun spike(point: Point, seconds: Float): Float = sin(seconds * SPIKE_SPEED + point.seed * 37f).coerceAtLeast(0f).pow(SPIKE_SHARPNESS)
+/* Every dot spiked once per cycle, which read as too many at once; each cycle now draws a fresh third of the dots, switching while a dot is flat so none pops. */
+private fun spike(point: Point, seconds: Float): Float {
+    val phase = seconds * SPIKE_SPEED + point.seed * 37f
+    val cycle = floor(phase / (2f * PI.toFloat()))
+    val draw = sin(cycle * 12.9898f + point.seed * 78.233f) * 43758.547f
+    if (draw - floor(draw) >= SPIKE_SHARE) return 0f
+    return sin(phase).coerceAtLeast(0f).pow(SPIKE_SHARPNESS)
+}
 
 private fun popOf(share: Float): Float {
     val past = share - 1f
