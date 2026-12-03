@@ -348,6 +348,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
     val bars = WindowInsets.navigationBars
     val top = WindowInsets.statusBars
     val panelTop = remember { mutableFloatStateOf(0f) }
+    val heldOrbTop = remember { floatArrayOf(0f) }
 
     fun openFound(item: Found, bounds: Rect?) {
         when (item) {
@@ -675,18 +676,18 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                 }
             }
         }
-        /* The orb rode inside the chat card and jumped as it grew, and shrank with the keyboard; it keeps one size and stands ORB_GAP above the chat's top edge, which reaches the frame's top only at full height. */
+        /* The orb rode inside the chat card and jumped as it grew, and shrank with the keyboard; it keeps one size and stands ORB_GAP above the chat's top edge, which reaches the frame's top only at full height. It followed the collapsing chat down as it left, so it is held where it stood once the chat is closing. */
         if (orbPresence > 0f) {
             Box(
                 Modifier.layout { measurable, constraints ->
                     val frame = chatFrame(constraints.maxHeight, ime, bars, top)
                     val side = frame.orbSize.roundToInt()
                     val placeable = measurable.measure(Constraints.fixed(side, side))
-                    val orbTop = maxOf(panelTop.floatValue - ORB_GAP.toPx() - side, frame.orbCentre - side / 2f)
-                    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place((constraints.maxWidth - side) / 2, orbTop.roundToInt()) }
+                    if (isChatShown) heldOrbTop[0] = maxOf(panelTop.floatValue - ORB_GAP.toPx() - side, frame.orbCentre - side / 2f)
+                    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place((constraints.maxWidth - side) / 2, heldOrbTop[0].roundToInt()) }
                 },
             ) {
-                Orb(accent, orbState, isChatShown, Modifier.fillMaxSize())
+                Orb(accent, orbState, isChatShown, { panelTop.floatValue - heldOrbTop[0] }, Modifier.fillMaxSize())
                 OrbLabel(orbState, Modifier.align(Alignment.TopCenter).layout { measurable, constraints ->
                     val placeable = measurable.measure(constraints)
                     layout(placeable.width, placeable.height) { placeable.place(0, -placeable.height) }

@@ -820,7 +820,7 @@ Q1 and Q2 share its state input. Q2–Q4 share the per-dot draw loop.
       (`AssistantAction.parse`). Executing Command, Checking and Browsing need Q6's step model
       first. `Orb.kt`, `Search.kt` (`SearchPanel`, orb `Box`), `Assistant.kt`, `Type.kt`.
       Contracts: state (the AI state vocabulary is new; add it to `launcher.md`), motion. Opus.
-- [ ] **Q2. ⚑ An animation per state, each a continuous loop.** Off: stationary, with no breath
+- [ ] **Q2!. ⚑ An animation per state, each a continuous loop.** Built 0.11.1; 0.11.5 keeps the turn while Off. Unverified. Off: stationary, with no breath
       or ripple (today `IDLE_RISE` and `BREATH_DEPTH` always move it). Starting: dots extrude as
       spikes from the surface. Thinking: unchanged (`bubble()` at full rise). Executing Command:
       periodically blasts some dots outward and retracts them. Browsing and Checking: a ring of
@@ -830,7 +830,7 @@ Q1 and Q2 share its state input. Q2–Q4 share the per-dot draw loop.
       `THINK_RAMP`. **⚑ "Ring":** the sphere has no rings. Read as a latitude band (dots sorted by
       `point.y`), or a band of projected radius around the centre. `Orb.kt`. Contracts: motion.
       After Q1. Opus.
-- [ ] **Q3. Matrix above the chat, following its height, each dot bouncing into place.** Today
+- [ ] **Q3!. Matrix above the chat, following its height, each dot bouncing into place.** Built 0.11.2; 0.11.5 narrows the spring spread so a move no longer runs two ways, makes the chat's top edge a floor the dots are repelled from and bounce off, and holds the orb in place while the chat closes. Unverified. Today
       the orb is fixed at the top: `chatFrame()` puts `orbCentre` at `statusBars + ORB_TOP`, and
       the chat stops `ORB_GAP` below it. Instead the orb stands above the chat's top edge, at the
       gap it has when the chat is fully expanded, and moves with the live window from `chatCut()`

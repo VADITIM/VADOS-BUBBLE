@@ -35,7 +35,9 @@ private const val THINK_RAMP = 700
 private const val ENTER_MILLISECONDS = 560
 const val ORB_LEAVE_MILLISECONDS = 720
 private const val DOT_STIFFNESS = 260f
-private const val DOT_DAMPING = 0.45f
+private const val DOT_DAMPING = 0.6f
+private const val CHAT_REPEL = 900f
+private const val CHAT_BOUNCE = 0.5f
 private const val DOT_STEP = 1f / 120f
 private const val SPIKE_REACH = 0.32f
 private const val SPIKE_SPEED = 2.6f
@@ -48,6 +50,7 @@ private const val LEAVE_SPREAD = 1.2f
 private const val LEAVE_TURN = 0.35f
 private const val BACK = 1.70158f
 private val DOT = 1.7.dp
+private val CHAT_REPEL_RANGE = 4.dp
 
 enum class OrbState(val label: String) {
     Off(""),
@@ -91,7 +94,7 @@ private fun leaveReach(share: Float): Float = if (share < LEAVE_TURN) {
 }
 
 @Composable
-fun Orb(accent: Color, orbState: OrbState, isShown: Boolean, modifier: Modifier) {
+fun Orb(accent: Color, orbState: OrbState, isShown: Boolean, chatTop: () -> Float, modifier: Modifier) {
     val enter = remember { Animatable(0f) }
     val leave = remember { Animatable(0f) }
     LaunchedEffect(isShown) {
@@ -115,15 +118,21 @@ fun Orb(accent: Color, orbState: OrbState, isShown: Boolean, modifier: Modifier)
     val boxTop = remember { floatArrayOf(Float.NaN) }
     val dotTop = remember { FloatArray(DOTS) { Float.NaN } }
     val dotSpeed = remember { FloatArray(DOTS) }
+    val dotDrop = remember { FloatArray(DOTS) }
+    val lastTarget = remember { floatArrayOf(Float.NaN) }
     Canvas(modifier.onGloballyPositioned { boxTop[0] = it.positionInRoot().y }) {
         val seconds = now / 1000f
         val radius = size.minDimension / 2f / BODY * 0.92f
         val shown = enter.value.coerceIn(0f, 1f) * (1f - leave.value)
         if (shown <= 0f) return@Canvas
         val elapsed = (seconds - turnClock[0]).coerceIn(0f, 0.1f)
-        turnClock[1] += elapsed * moving
+        turnClock[1] += elapsed
         turnClock[0] = seconds
         val target = boxTop[0].takeIf { !it.isNaN() } ?: 0f
+        val targetSpeed = if (lastTarget[0].isNaN() || elapsed <= 0f) 0f else (target - lastTarget[0]) / elapsed
+        lastTarget[0] = target
+        val floor = chatTop() - size.height / 2f - DOT.toPx()
+        val repelRange = CHAT_REPEL_RANGE.toPx()
         var left = elapsed
         while (left > 0f) {
             val step = minOf(left, DOT_STEP)
@@ -134,9 +143,18 @@ fun Orb(accent: Color, orbState: OrbState, isShown: Boolean, modifier: Modifier)
                     dotSpeed[index] = 0f
                     return@forEachIndexed
                 }
-                val stiffness = DOT_STIFFNESS * (0.55f + 0.9f * point.seed)
-                dotSpeed[index] += (stiffness * (target - dotTop[index]) - 2f * DOT_DAMPING * sqrt(stiffness) * dotSpeed[index]) * step
+                /* Stiffnesses 0.55–1.45× apart let the quick dots overshoot while the slow ones still trailed, so at the start and end of a move the sphere ran two ways at once; the spread is narrowed and the spring damped harder. */
+                val stiffness = DOT_STIFFNESS * (0.8f + 0.4f * point.seed)
+                val room = floor - dotDrop[index] - (dotTop[index] - target)
+                val repel = if (room < repelRange) CHAT_REPEL * (repelRange - room) else 0f
+                dotSpeed[index] += (stiffness * (target - dotTop[index]) - 2f * DOT_DAMPING * sqrt(stiffness) * dotSpeed[index] - repel) * step
                 dotTop[index] += dotSpeed[index] * step
+                val lowest = target + floor - dotDrop[index]
+                if (dotTop[index] > lowest) {
+                    dotTop[index] = lowest
+                    val towards = dotSpeed[index] - targetSpeed
+                    if (towards > 0f) dotSpeed[index] = targetSpeed - CHAT_BOUNCE * towards
+                }
             }
         }
         val breath = 1f + BREATH_DEPTH * moving * sin(seconds * BREATH_SPEED)
@@ -166,6 +184,7 @@ fun Orb(accent: Color, orbState: OrbState, isShown: Boolean, modifier: Modifier)
                 val extruded = starting * spike(point, seconds)
                 val surface = radius * (1f + PROTRUDE * rise) * breath * leaveReach(gone)
                 val reach = surface * (1f + SPIKE_REACH * extruded)
+                dotDrop[index] = y * surface
                 val color = accent.copy(alpha = ((0.12f + 0.88f * near.pow(1.6f)) * accent.alpha * own.coerceIn(0f, 1f) * (1f - gone)).coerceIn(0f, 1f))
                 val tip = Offset(centre.x + x * reach, centre.y + lag + y * reach)
                 if (extruded > 0.02f) drawLine(color, Offset(centre.x + x * surface, centre.y + lag + y * surface), tip, dot * (0.5f + 0.5f * near) * extruded, StrokeCap.Round)
