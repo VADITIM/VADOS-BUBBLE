@@ -167,8 +167,10 @@ still, with no turn, breath or ripple (the turn is integrated, so it slows to a 
 once every 12 s, breathes (radius ±3.5%) and extrudes dots as spikes, each on its own phase, out to `SPIKE_REACH` (32%) past
 the surface with a stroke back to it; **Thinking** turns, breathes, and travelling swells push dots outwards by up to
 `PROTRUDE` (26%) of the radius and grow them, so the surface bubbles. As AI mode starts it fades in over 560 ms with its dots popping
-(an overshooting back-out) from the middle of the disc outwards; as it ends it fades over `ORB_LEAVE_MILLISECONDS`
-(460 ms) while the sphere swells `LEAVE_SWELL` (22%) outwards for the first 35% and then falls in on its centre.
+(an overshooting back-out) from the middle of the disc outwards; as it ends it leaves over `ORB_LEAVE_MILLISECONDS`
+(720 ms, mirrored by `ORB_LEAVE` in `Search.kt`, which times `orbPresence`) dot by dot, the outermost first: each dot
+starts later the nearer it is to the middle of the disc (`LEAVE_SPREAD` 1.2, the enter's stagger reversed), swells
+`LEAVE_SWELL` (22%) outwards for the first 35% of its own leave, then falls in on the centre and fades.
 Under it a label names the AI's state (`OrbState`, derived in `SearchPanel`) in the symbol typewriter: **Off** (no label; nothing asked or answering), **Starting** (the model is loading, `AssistantStatus.Loading`) and **Thinking** (the newest chat line is streaming). A change un-types the old label from its end before the new one types in, as the placeholder does. Executing Command, Checking and Browsing join the vocabulary once the assistant runs steps (roadmap Q6); today it only parses one `ACTION` line after the answer. It keeps one size, keyboard or not, and stands `ORB_GAP` (6 dp) above the chat's top edge
 (`panelTop`), so it rises and falls with the chat's live height; at full height that is `ORB_TOP` (16 dp) under the status
 bar and the Now pill (`chatFrame`), which it never goes above. Each dot follows the orb on its own under-damped spring

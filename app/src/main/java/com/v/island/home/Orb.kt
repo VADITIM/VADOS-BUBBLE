@@ -33,7 +33,7 @@ private const val PROTRUDE = 0.26f
 private const val BODY = 1.16f
 private const val THINK_RAMP = 700
 private const val ENTER_MILLISECONDS = 560
-const val ORB_LEAVE_MILLISECONDS = 460
+const val ORB_LEAVE_MILLISECONDS = 720
 private const val DOT_STIFFNESS = 260f
 private const val DOT_DAMPING = 0.45f
 private const val DOT_STEP = 1f / 120f
@@ -44,6 +44,7 @@ private const val BREATH_SPEED = 2.4f
 private const val BREATH_DEPTH = 0.035f
 private const val ENTER_SPREAD = 1.4f
 private const val LEAVE_SWELL = 0.22f
+private const val LEAVE_SPREAD = 1.2f
 private const val LEAVE_TURN = 0.35f
 private const val BACK = 1.70158f
 private val DOT = 1.7.dp
@@ -80,7 +81,7 @@ private fun popOf(share: Float): Float {
     return 1f + (BACK + 1f) * past * past * past + BACK * past * past
 }
 
-/* The orb grew in and out as one surface; it fades in with its dots popping from the middle outwards, and leaves by swelling outwards before it falls in on its centre. */
+/* The orb grew in and out as one surface; it fades in with its dots popping from the middle outwards, and each dot leaves by swelling outwards before it falls in on the centre, the outermost first. */
 private fun leaveReach(share: Float): Float = if (share < LEAVE_TURN) {
     val out = share / LEAVE_TURN
     1f + LEAVE_SWELL * (1f - (1f - out) * (1f - out))
@@ -138,7 +139,7 @@ fun Orb(accent: Color, orbState: OrbState, isShown: Boolean, modifier: Modifier)
                 dotTop[index] += dotSpeed[index] * step
             }
         }
-        val reachShare = leaveReach(leave.value) * (1f + BREATH_DEPTH * moving * sin(seconds * BREATH_SPEED))
+        val breath = 1f + BREATH_DEPTH * moving * sin(seconds * BREATH_SPEED)
         val centre = Offset(size.width / 2f, size.height / 2f)
         val turn = turnClock[1] / TURN_SECONDS * 2f * PI.toFloat()
         val turnCos = cos(turn)
@@ -159,12 +160,13 @@ fun Orb(accent: Color, orbState: OrbState, isShown: Boolean, modifier: Modifier)
                 val own = (enter.value * (1f + ENTER_SPREAD) - middle * ENTER_SPREAD).coerceIn(0f, 1f)
                 if (own <= 0f) return@forEachIndexed
                 val pop = popOf(own)
+                val gone = (leave.value * (1f + LEAVE_SPREAD) - (1f - middle) * LEAVE_SPREAD).coerceIn(0f, 1f)
                 val near = (depth + 1f) / 2f
                 val rise = thinking * bubble(point, seconds)
                 val extruded = starting * spike(point, seconds)
-                val surface = radius * (1f + PROTRUDE * rise) * reachShare
+                val surface = radius * (1f + PROTRUDE * rise) * breath * leaveReach(gone)
                 val reach = surface * (1f + SPIKE_REACH * extruded)
-                val color = accent.copy(alpha = ((0.12f + 0.88f * near.pow(1.6f)) * accent.alpha * own.coerceIn(0f, 1f) * (1f - leave.value)).coerceIn(0f, 1f))
+                val color = accent.copy(alpha = ((0.12f + 0.88f * near.pow(1.6f)) * accent.alpha * own.coerceIn(0f, 1f) * (1f - gone)).coerceIn(0f, 1f))
                 val tip = Offset(centre.x + x * reach, centre.y + lag + y * reach)
                 if (extruded > 0.02f) drawLine(color, Offset(centre.x + x * surface, centre.y + lag + y * surface), tip, dot * (0.5f + 0.5f * near) * extruded, StrokeCap.Round)
                 drawCircle(color, dot * (0.5f + 0.5f * near) * (1f + 0.9f * rise) * pop.coerceAtLeast(0f), tip)
