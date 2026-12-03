@@ -12,6 +12,7 @@ object Faces {
     val tanker = FontFamily(Font(R.font.tanker))
     val turnaround = FontFamily(Font(R.font.turnaround))
     val clashMedium = FontFamily(Font(R.font.clash_medium))
+    val clashSemibold = FontFamily(Font(R.font.clash_semibold))
 
     /* Mirrors FONT_STACKS in panel.html: the index a font preference holds has to mean the same face on both sides. */
     private val stacks: List<FontFamily> = listOf(
@@ -24,7 +25,7 @@ object Faces {
         FontFamily(Font(R.font.clash_light)),
         FontFamily(Font(R.font.clash_regular)),
         clashMedium,
-        FontFamily(Font(R.font.clash_semibold)),
+        clashSemibold,
         FontFamily(Font(R.font.clash_bold)),
         FontFamily(Font(R.font.general_extralight)),
         FontFamily(Font(R.font.general_extralight_italic)),

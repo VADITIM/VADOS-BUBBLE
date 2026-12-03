@@ -168,13 +168,22 @@ height remembered from the last time it showed (`KEYBOARD_GUESS` 40% of the scre
 travels only that far (`aimField` at every pull towards search forgets the keyboard of the last open) and the snap lands where the keyboard leaves it; once the keyboard is up it follows it, in
 the pill's fill and hairline. The wallpaper fades
 to black. In AI mode the orb (`Orb.kt`, up to 150 dp) stands above the chat: 420 accent dots on a Fibonacci sphere, tilted
-and turning in place once every 12 s, always breathing (radius ±3.5%) and rippling at `IDLE_RISE` (35%) of the thinking height, the far side faint and small. While Gemma answers (the newest chat line
-streaming) it thinks: travelling swells push dots outwards by up to `PROTRUDE` (26%) of the radius and grow them, so the
-surface bubbles; it eases in and out over 700 ms. As AI mode starts it fades in over 560 ms with its dots popping
-(an overshooting back-out) from the middle of the disc outwards; as it ends it fades over `ORB_LEAVE_MILLISECONDS`
-(460 ms) while the sphere swells `LEAVE_SWELL` (22%) outwards for the first 35% and then falls in on its centre.
-It keeps one size, keyboard or not, and stands still at the top, `ORB_TOP` (16 dp) under
-the status bar and the Now pill (`chatFrame`). The search glyph switches by hand between search and
+the far side faint and small. Each state has its own continuous loop, cross-faded over 700 ms (`THINK_RAMP`): the orb turns once every 12 s in
+every state; **Off** only turns, with no breath or ripple; **Starting** breathes (radius ±3.5%) and extrudes dots as spikes, each on its own phase, a fresh `SPIKE_SHARE` (30%) of them drawn every cycle, out to `SPIKE_REACH` (32%) past
+the surface with a stroke back to it; **Thinking** breathes, and travelling swells push dots outwards by up to
+`PROTRUDE` (26%) of the radius and grow them, so the surface bubbles. As AI mode starts it fades in over 560 ms with its dots popping
+(an overshooting back-out) from the middle of the disc outwards; as it ends it leaves over `ORB_LEAVE_MILLISECONDS`
+(720 ms, mirrored by `ORB_LEAVE` in `Search.kt`, which times `orbPresence`) dot by dot, the outermost first: each dot
+starts later the nearer it is to the middle of the disc (`LEAVE_SPREAD` 1.2, the enter's stagger reversed), swells
+`LEAVE_SWELL` (22%) outwards for the first 35% of its own leave, then falls in on the centre and fades.
+Above it a label names the AI's state (`OrbState`, derived in `SearchPanel`) in the symbol typewriter, set in Clash Semibold: **Off** (no label; nothing asked or answering), **Starting** (the model is loading, `AssistantStatus.Loading`) and **Thinking** (the newest chat line is streaming). A change un-types the old label from its end before the new one types in, as the placeholder does. Executing Command, Checking and Browsing join the vocabulary, with their orb loops, once the assistant runs steps (roadmap Q6); today it only parses one `ACTION` line after the answer. It keeps one size, keyboard or not, and stands `ORB_GAP` (6 dp) above the chat's top edge
+(`panelTop`), so it rises and falls with the chat's live height; at full height that is `ORB_TOP` (16 dp) under the status
+bar and the Now pill (`chatFrame`), which it never goes above. Each dot follows the orb on its own under-damped spring
+(`DOT_STIFFNESS` 260, scaled 0.8–1.2× by the dot's seed, `DOT_DAMPING` 0.6), so as the orb moves its dots trail,
+arrive at staggered moments and settle with a slight bounce. The chat's top edge is a floor for the dots: within
+`CHAT_REPEL_RANGE` (4 dp) of it they are pushed back (`CHAT_REPEL`), and one that reaches it bounces off at half its
+speed towards it (`CHAT_BOUNCE`). Once the chat starts closing the orb is held where it stood and leaves from there
+rather than following the collapsing chat down. The search glyph switches by hand between search and
 the chat (AI mode, `isChatting`), which a `?` question turns on by itself; in AI mode it is a ring of accent dots
 and the placeholder holds on Ask. A pull or tap closing search lands on a slightly under-damped spring
 (`SNAP_DAMPING` 0.6), so the pill snaps back with a small bounce. The placeholder, centred on the pill, turns through Search, Launch, Ask in the symbol typewriter (`ScrambleText`): each word scrambles back out from its last letter (`isAwayFromEnd`) before the next types in; in AI mode it holds on Ask. Once the field holds text the placeholder scrambles out from its end the same way (it stays composed under the text rather than vanishing), and types back in when the field empties. In AI mode a send button (accent circle, up arrow) grows in at the far right while the field holds text, pushing the mic left; it submits like Go. The mic hands the field to the system's
@@ -208,7 +217,7 @@ at the open field's width and clipped by the narrowing pill, so its text never r
   expands the chat by the finger to the full height between the status bar and the field (`expand`), and
   released past `CHAT_SHARE` (35%) it opens or closes. The card's top follows the finger exactly: the travel is
   the full height less the rest height, both from one frame (`chatFrame`, `chatCut`), so the keyboard shrinking
-  the room can no longer make a drag jump. At full height the card stops `ORB_GAP` (6 dp) under the orb; the note
+  the room can no longer make a drag jump. The orb rides `ORB_GAP` (6 dp) above the card at every height; the note
   ("AI can make mistakes.", small, at `NOTE_ALPHA` 70%) takes no room and stands in the `DOCK_GAP` under the field; its messages scroll in one window
   (`ChatBody`) and fade out at its top over `CHAT_FADE` (18 dp).
 - **The chat and the dock leave as soon as search starts closing** (`isChatShown`), so a pull up carries the

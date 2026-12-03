@@ -712,7 +712,7 @@ before it on the phone.
       (`UnlockActivity`): a trusted keyguard unlocks, a secure one shows Samsung's PIN or pattern.
       `bubble/LockSwipe.kt`, `Stage.kt`, `LockFace.kt`, `NowView.kt`, `NotificationsFace.kt`, `BubbleService.kt`.
       Contracts: motion, state, window (activity over the keyguard). Opus.
-- [ ] **L8!!. Tap a lock card to open it after the unlock.** Built in 0.8.39; 0.8.40 holds the card at the bottom and shrinks the pill; 0.10.10 stands it under the clock's spread line, grows its icon, blurs the wallpaper, keeps the Now pill and makes the unlock pill a circle. Unverified. A tap on a cover
+- [ ] **L8!!. Tap a lock card to open it after the unlock.** Built in 0.8.39; 0.8.40 holds the card at the bottom and shrinks the pill; 0.11.7 stands it under the clock's spread line, grows its icon, blurs the wallpaper, keeps the Now pill and makes the unlock pill a circle. Unverified. A tap on a cover
       card focuses it (`LockFocus`): it rises under the clock, whose figures spread into one line, the other cards
       fade out, and a circle pops in at the fingerprint sensor (`UnlockPill`). The notification opens on
       `ACTION_USER_PRESENT`; a second tap on the card revokes it. With extended unlock (`!isDeviceLocked`) the
@@ -792,6 +792,378 @@ settings and Search.
 - [ ] **H10. Launcher settings.** ⋮ in the drawer: home and drawer grid 4 × 6 | 5 × 6 | 4 × 5 (default),
       folder grid 4 × 5 | 4 × 4 | 3 × 5 (default) | 3 × 4 | 4 × 3. `Layout.kt` (`LauncherSettings`),
       `HomeScreen.kt`. Sonnet.
+
+## Phase Q — braindump (2026-12-03)
+
+Folded from the user's braindump of 2026-12-03, traced to the code before being written down.
+Items keep the braindump's numbers (Q1–Q41). Sub-phases Q·A to Q·F are the braindump's batches A–F,
+one session each. Within a sub-phase, items that route through the same function sit together and
+the function is named, since the same bug is usually live in every sibling that calls it. **⚑** marks
+an interpretation the code could not confirm; settle it with the user before building. None of
+these duplicates a ticked item.
+
+### Q·A — Dot Matrix (one session)
+
+The matrix is `Orb` in `home/Orb.kt`: a 420-dot Fibonacci sphere drawn per frame in one
+`points.forEach` loop, driven by `isThinking` and `isShown` from `SearchPanel` (`home/Search.kt`).
+Q1 and Q2 share its state input. Q2–Q4 share the per-dot draw loop.
+
+- [ ] **Q1!. ⚑ State label under the matrix in the symbol typewriter.** Built 0.11.0; 0.11.4 moves the label above the orb in Clash Semibold. Unverified. Under the orb, show the
+      state (Starting, Thinking, Executing Command, Checking, Browsing). It types in through
+      `ScrambleText` (`bubble/Type.kt`). On a change, the old label un-types from its end
+      (`isAway`, `isAwayFromEnd = true`) before the new one types, as `Placeholder` in `Search.kt`
+      already does. **Shared:** `Orb(accent, isThinking, isShown, …)` takes one state value instead
+      of `isThinking`. That state is derived in `SearchPanel` (today
+      `assistant.chat.lastOrNull()?.isStreaming`). **⚑ Only two states have a source in code:**
+      Starting = `AssistantStatus.Loading`, Thinking = the last `Answer.isStreaming`. `Assistant`
+      runs no commands, checks or browsing; it parses one `ACTION` line after the answer
+      (`AssistantAction.parse`). Executing Command, Checking and Browsing need Q6's step model
+      first. `Orb.kt`, `Search.kt` (`SearchPanel`, orb `Box`), `Assistant.kt`, `Type.kt`.
+      Contracts: state (the AI state vocabulary is new; add it to `launcher.md`), motion. Opus.
+- [ ] **Q2!. ⚑ An animation per state, each a continuous loop.** Built 0.11.1; 0.11.5 keeps the turn while Off; 0.11.6 spikes only a third of the dots per cycle. Unverified. **Held until Q6 (user, 2026-12-03):** Executing Command's blast and Checking/Browsing's ring are not built, since nothing can enter those states yet; Q6 builds them together with the states. Off: stationary, with no breath
+      or ripple (today `IDLE_RISE` and `BREATH_DEPTH` always move it). Starting: dots extrude as
+      spikes from the surface. Thinking: unchanged (`bubble()` at full rise). Executing Command:
+      periodically blasts some dots outward and retracts them. Browsing and Checking: a ring of
+      dots circles clockwise with stop-and-go traffic motion. **Shared:** the per-dot `reach` and
+      dot size in the `points.forEach` loop, plus `bubble()`, which today mixes only idle and
+      thinking through `thinking`. Each state becomes its own share, cross-faded like
+      `THINK_RAMP`. **"Ring", settled 2026-12-03:** a band of dots around the matrix that turns
+      on its own axis in 3D, apart from the sphere's turn, and travels "forward" along itself. `Orb.kt`. Contracts: motion.
+      After Q1. Opus.
+- [ ] **Q3!. Matrix above the chat, following its height, each dot bouncing into place.** Built 0.11.2; 0.11.5 narrows the spring spread so a move no longer runs two ways, makes the chat's top edge a floor the dots are repelled from and bounce off, and holds the orb in place while the chat closes. Unverified. Today
+      the orb is fixed at the top: `chatFrame()` puts `orbCentre` at `statusBars + ORB_TOP`, and
+      the chat stops `ORB_GAP` below it. Instead the orb stands above the chat's top edge, at the
+      gap it has when the chat is fully expanded, and moves with the live window from `chatCut()`
+      (`rest + (full - rest) * expand`). Each dot is pulled up or down on its own and snaps into
+      place with a slight bounce: a per-dot spring lagging the orb's centre, staggered by
+      `point.seed`. **Shared:** `chatFrame` / `chatCut` also drive the card height, the drag
+      `travel` and Q18's empty height, so build Q18 against the new frame. `Search.kt`
+      (`chatFrame`, `chatCut`, the orb `Box` layout), `Orb.kt`. Contracts: motion. Opus.
+- [ ] **Q4. ⚑ Leave: each dot pushed out, then pulled into the centre, outermost ring first.**
+      Today the whole surface swells by `LEAVE_SWELL` and falls in together (`leaveReach`). The
+      new leave applies `leaveReach` per dot, with a start delay by ring, from the outermost
+      inwards. It mirrors the enter, which already staggers by `middle` with `ENTER_SPREAD`.
+      **⚑ "Ring"** as in Q2; the enter's `middle` (projected distance from the centre) is the
+      likeliest reading. `ORB_LEAVE_MILLISECONDS` is mirrored by `ORB_LEAVE` in `Search.kt`, which
+      times `orbPresence`; lengthen both together. `Orb.kt`, `Search.kt`. Contracts: motion,
+      mirrored constant (`ORB_LEAVE_MILLISECONDS` ↔ `ORB_LEAVE`). Sonnet.
+
+### Q·B — AI chat (one session)
+
+The chat is in `home/Search.kt`: `SearchPanel` (header, field, send row), `ChatBody` (window,
+scroll, fade), `ChatLines` (messages). The model side is `home/Assistant.kt` and `home/Gemma.kt` /
+`cpp/llama_bridge.cpp`. Q9 through Q15 share `ChatLines`. Q10 through Q19 share the `expand`
+Animatable and `chatCut()`. Q20, Q8 and Q17 share `ask()` / `submit()` and the `SendGlyph` row.
+
+- [ ] **Q9. No typing caret in AI messages.** The caret is `TypedRun`'s (`bubble/Type.kt`), drawn
+      while `isTyping`; `ChatLines` passes `answer.isStreaming`. Stop passing it from the chat only;
+      every other `TypedRun` keeps the caret (V1). `Search.kt` (`ChatLines`). Contracts: none
+      beyond the look. Sonnet.
+- [ ] **Q7. Reply characters fade in as a wave while they generate.** `ChatLines` draws
+      `TypedRun(answer.text, answer.text.length, …)`, so each streamed piece appears at once. New
+      characters fade in over a short wave behind the newest one (an alpha ramp over the last N
+      characters, by arrival time). This replaces `TypedRun` in the chat, so build it with Q9.
+      `Search.kt` (`ChatLines`), `Type.kt` if the wave becomes a shared run. Contracts: motion.
+      Opus.
+- [ ] **Q12. ⚑ Message containers shaped and at most 90% wide from their side.** Today both
+      bubbles are `widthIn(max = MESSAGE_WIDTH)`, a fixed 290 dp, clipped to
+      `SquircleShape(MESSAGE_CORNER)`. Replace it with 90% of the chat's width, anchored to the
+      message's own side: the query to the right (`CenterEnd`), the reply to the left. Neither
+      reaches the opposite side. **⚑ "Get a shape":** they already have an 18 dp squircle. Read
+      as a side-specific shape (a tighter corner on the sender's side), unconfirmed.
+      `Search.kt` (`ChatLines`, `MESSAGE_WIDTH`). Contracts: none beyond the look. Sonnet.
+- [ ] **Q15. Long-press a message to copy it, with a haptic.** `ChatLines` messages take no
+      touch at all. Only `AnswerCard` copies, on a tap through `pressable`. Add a long-press on
+      both the query and the reply bubble that copies its text through `LocalClipboardManager`
+      and plays a haptic (`Haptics.play`). It must not steal the vertical scroll in `ChatBody`.
+      `Search.kt` (`ChatLines`). Contracts: touch. Sonnet.
+- [ ] **Q10. Remove the "New chat" string.** `ChatLines` draws `BasicText("New chat", …)` when
+      `assistant.chat.isEmpty()`. Delete it. Do it with Q18, which depends on the empty chat
+      measuring 0. `Search.kt`. Contracts: none. Sonnet.
+- [ ] **Q18. No messages: the chat window is 0 tall, leaving only the input and the model
+      header.** With Q10 done, `ChatLines` still pads `bottom = 4.dp`, so `chatCut()`'s `rest`
+      (`minOf(content, ANSWER_HEIGHT, full)`) stays above 0. Make an empty chat 0, so the card
+      is `CHAT_HEADER` plus the field, and its drag `travel` stays sane at 0. `Search.kt`
+      (`ChatLines`, `chatCut`, `ChatBody`). Contracts: motion (the card's spring from 0). Sonnet.
+- [ ] **Q11. Fade the bottom of the chat like the top, with slight padding at both ends.**
+      `ChatBody`'s `drawWithContent` draws one `DstIn` gradient over the top `CHAT_FADE` 18 dp.
+      Draw the mirror at the bottom, and pad the scroll content at the top and bottom so the first
+      and last messages can scroll clear of the fades. `Search.kt` (`ChatBody`, `ChatLines`
+      padding). Contracts: none beyond the look. Sonnet.
+- [ ] **Q14. Tapping the chat outside the input enlarges it.** Only the header's vertical drag
+      moves `expand`, and the panel's `Column` swallows taps (`detectTapGestures { }`). A tap on
+      the chat body (not a message long-press, not the field) runs
+      `expand.animateTo(1f, spring(DAMPING, STIFFNESS))`. **Shared:** `expand`, the Animatable
+      that the header drag and Q19 also drive. `Search.kt` (`ChatBody`, header `pointerInput`).
+      Contracts: touch, motion. Sonnet.
+- [ ] **Q19. Pressing + shrinks the chat back to small.** `+` calls
+      `startOver { assistant.newChat() }`, which fades the lines and leaves `expand` where it was.
+      Animate `expand` to 0 as part of the new chat. **Shared:** `startOver` also runs the model
+      switch (`⇄`). Decide with the user whether the switch shrinks too; by default only `+` does.
+      `Search.kt` (`startOver`, `+`). Contracts: motion. Sonnet.
+- [ ] **Q13. The switch icon centred with the model name.** The header `Row` sets `⇄` at
+      `type(1.3f)` and the title at `type(0.62f)`. `CenterVertically` centres their line boxes,
+      not their glyphs, so the arrow sits low. Align the glyph optically with the title's
+      x-height, or lift it in its own box. `Search.kt` (chat header `Row`). Contracts: none beyond
+      the look. Sonnet.
+- [ ] **Q20. Sending a message dismisses the keyboard.** `ask()` clears `query` and calls
+      `showMore(false)`, but the keyboard stays. Call `keyboard?.hide()` there, and clear the
+      field's focus so it does not reopen. The docked field then drops to the bars (`chatFrame`'s
+      `bottom` follows `ime`), so check that the card does not jump. **Shared:** `ask()`, reached
+      from `submit()`, Enter and `SendGlyph`. `Search.kt`. Contracts: motion (the dock falling
+      with the keyboard). Sonnet.
+- [ ] **Q8. Animate the send.** Today the query clears and a bubble appears in `ChatLines`. The
+      send plays as one gesture: the typed text leaves the field into the new query bubble, the
+      send glyph kicks, and the bubble lands in the list. **Shared:** `ask()` and the
+      `AnimatedVisibility` around `SendGlyph`. Build it after Q20, since the keyboard leaving is
+      part of the same frame. `Search.kt` (`ask`, `SendGlyph`, `ChatLines`). Contracts: motion.
+      Opus.
+- [ ] **Q17. The send button may overflow.** Two clips cut it. The `AnimatedVisibility` around
+      `SendGlyph` enters with `scaleIn(spring)` plus `expandHorizontally`, and `expandHorizontally`
+      clips to its animated bounds by default, cutting the spring's overshoot. The field
+      `Column`'s `graphicsLayer { clip = true }` (the morph corner) also cuts anything past the
+      pill. Unclip the visibility, and keep the glyph's overshoot inside the pill's padding or lift
+      the clip for that row only. `Search.kt`. Contracts: motion. Sonnet.
+- [ ] **Q16. ⚑ A 10% background blur behind the AI pill, the search pill and the app drawer.**
+      The only blur is the window's: `HomeActivity.blur(progress)` sets
+      `setBackgroundBlurRadius(progress * BLUR_RADIUS)` with `BLUR_RADIUS` 90, fed only by
+      `state.drawer` (`HomeScreen`'s `snapshotFlow`). Search and the AI chat get none. Feed
+      `max(drawer, search)` into it. **⚑ "10%":** read as a radius of 10% of today's 90 (9 px)
+      for all three. It could instead mean 10 dp, or 10% added to the drawer's. `HomeActivity.kt`,
+      `HomeScreen.kt`. Contracts: blur (window background blur, cross-window blur gate). Sonnet.
+- [ ] **Q5. Use GPU and CPU together for inference: report first, then change.** What is there
+      today: the Uncensored GGUF runs on llama.cpp **CPU only**. `cpp/CMakeLists.txt` builds no
+      GPU backend (no `GGML_OPENCL`, no `GGML_VULKAN`), `llama_bridge.cpp` sets
+      `n_threads = n_threads_batch = clamp(cores - 2, 2, 6)`, and no `n_gpu_layers` is set. The
+      Standard model runs on LiteRT-LM with `Backend.GPU()` only. The session first reports what
+      the S25's Adreno 830 can take: llama.cpp's OpenCL backend for Adreno with partial
+      `n_gpu_layers` offload (CPU and GPU split by layer), a thread count across the
+      Snapdragon 8 Elite's eight cores, and whether LiteRT-LM can run a CPU prefill beside its GPU
+      decode. Then it changes only what measured faster. `cpp/CMakeLists.txt`,
+      `cpp/llama_bridge.cpp`, `Gemma.kt` (`load`), `Assistant.kt` (`load`), `app/build.gradle.kts`.
+      Contracts: none shared with the bubble. Opus.
+- [ ] **Q6. ⚑ A check runs to its end and the answer is appended after it.** **⚑ There are no
+      checks in code.** The assistant streams one answer, and an `ACTION` line becomes a pill the
+      user taps (`AssistantAction`, `perform()`). Nothing runs on the phone and feeds back.
+      Building this means a step model: the model emits a check, `Assistant` runs it (read a
+      setting, a level, a file count), the result goes back into the conversation, and the
+      answer continues in the same bubble. This is also what gives Q1/Q2 their Executing
+      Command, Checking and Browsing states. **Q6 owns their orb animations too**, held from Q2:
+      add the three to `OrbState` and its label, then build Executing Command's blast (some dots
+      shot outward and retracted, periodically) and Checking/Browsing's ring (a band of dots
+      around the matrix turning on its own axis in 3D, apart from the sphere's turn, travelling
+      forward along itself with stop-and-go motion), each cross-faded like `THINK_RAMP`. `Orb.kt`. Design with the user first: which checks exist, and
+      which may run without a tap. `Assistant.kt` (`ask`, `instruction`), `Search.kt` (`ask`,
+      `Answer.absorb`, `perform`), `Orb.kt`. Contracts: state (the AI state vocabulary), motion. Opus.
+
+### Q·C — Lock screen (one session)
+
+The unlock swipe is `LockSwipe` (`bubble/LockSwipe.kt`). Q23, Q22 and Q21 all live in its
+`follow()` and the getters the faces read (`faceRise`, `nowDraw`, `nowFace`, `nowFold`).
+Q24 and Q25 share `LockFocus.toggle` (`bubble/LockFocus.kt`) and `NotificationRow.focused()`
+(`bubble/NotificationsFace.kt`).
+
+- [ ] **Q23. A held swipe without movement does not move the Now pill up.** **Cause:**
+      `LockSwipe.follow()` starts `tensionJob`, which eases `tension` from 1 to `TENSION_HELD`
+      0.55 after `HOLD_EASE_AFTER` 600 ms. `nowDraw` multiplies the pull by `tension`, so a still
+      finger lets the drawn-back pill creep up. Relax the tension only while the finger moves, or
+      drop the easing for the pill and keep it for the cards. `LockSwipe.kt` (`follow`, `nowDraw`).
+      Contracts: motion. Sonnet.
+- [ ] **Q22. The clock keeps rising with the swipe, never stopping at a set distance.**
+      **Cause:** `faceRise()` follows at `FOLLOW` 0.55 up to `FACE_REACH` 190 dp, then at
+      `PAST_FOLLOW` 0.12, so it nearly stops. `chaseGone()` holds `gone` to `PULL_EFFECT` 0.1
+      while the finger is down, so the clock's `leaveWave` barely starts. The clock characters
+      (`LockFace.kt`, `clock.top - swipe.faceRise(CLOCK_LIFT)`) keep following the finger the
+      whole way. **Shared:** `faceRise` also drives the weather (`WEATHER_LIFT`) and the date row,
+      so change it for all three, not the clock alone. `LockSwipe.kt` (`faceRise`, `chaseGone`),
+      `LockFace.kt`. Contracts: motion. Sonnet.
+- [ ] **Q21. On the unlock swipe the Now pill's media icon is one element moving left to
+      centre.** **Cause:** there are two artworks. As the pull folds the pill (`nowFold`), the face's
+      own `Art` tile fades out with the readings (`nowFace`). A second, separate `Image(media.art)`
+      ball, placed at `frame().art` and clipped to a circle, fades in through `artShown()` /
+      `pullArtShare()` (`PULL_ART_FROM` 0.1 to `PULL_ART_TO` 0.45). The icon is crossfaded, not
+      moved. Draw one artwork that travels from the face's slot to the fold's centre and rounds
+      into the ball, as the player fold does (`foldInto` in `Panels.kt`).
+      **Shared:** `nowFold` / `nowFace` also feed the snap-back to home (`NowBubble.snapBack`,
+      `showTakenFace`), so the home landing must show the same element. `LockSwipe.kt`,
+      `NowView.kt` (media face under `ballShare`), `NowBubble.kt` (`snapBack`). Contracts: motion,
+      liquid. Opus.
+- [ ] **Q27. On lock-screen entry the Now pill scales in first and is never already there.**
+      The intended path already exists. Screen-off hides the stage (`BubbleService`, the
+      `isHidden` branch), which calls `Island.now.vanish()`. Showing the stage calls
+      `Island.now.settle()` → `arrive()` → `popIn()`, which starts at `poseScale` `POP_FLOOR`
+      0.01 with `ballShare` 1 and unrolls the labels after. **Cause unconfirmed:** the report
+      means some wake skips that, either a path where `phase` is not `Idle` when the stage shows
+      (so `settle()` does not arrive) or one where `onCover(true)` lands after the stage is shown.
+      Log `phase` and `isStageHidden` at `onCover` and at stage show on the phone first. Then it
+      must scale in first, before the clock and cards (L5's order). Its ball artwork (`artShown()`
+      in `NowView`) must scale with it rather than fade in at full size.
+      **Shared:** `popIn` / `unrollIn` also run the Dashboard-on-lock path (`enterPanel`).
+      `NowBubble.kt` (`onCover`, `vanish`, `popIn`), `NowView.kt`, `LockCover.kt`. Contracts:
+      state, motion. Opus.
+- [ ] **Q24. A tapped notification floods to 15% transparency from the tap point and holds it.**
+      `LockFocus.toggle` springs `progress` (`FOCUS_DAMPING` / `FOCUS_STIFFNESS`), and
+      `NotificationRow.focused(fade)` lifts the focused card from its fade to fully opaque along
+      that spring, evenly over the whole card. The new fill grows as a circle from the tap
+      position and stops at 85% opacity. It keeps that while the card sits at the bottom after a
+      tap or a long-press. The tap position has to reach `toggle`, which takes only the group
+      today. `LockFocus.kt` (`toggle`), `NotificationsFace.kt` (`NotificationRow`, `focused`,
+      `cardFill`). Contracts: state, motion. Opus.
+- [ ] **Q25. With a card focused at the bottom, a background tap returns it to the list, and the
+      other pills' blur scales with them.** Today only a second tap on the card revokes
+      (`LockFocus.toggle`). A tap on the cover's background revokes too. **Cause of the blur:**
+      when the card moves down, the other cards only fade (`alpha *= 1 - focus.progress` in
+      `NotificationRow`'s `graphicsLayer`), and the Now pill fades through `lockFade`. Each
+      card's blur pane (`Island.glass[group.id]`, a `BlobShape` over the full `card` /
+      `rowBounds` rect cut by `clipGlass`) fades its radius with `focused()`
+      (`BubbleService`: `radius * shape.opacity`) but keeps its full size, so a full-size frost
+      hangs there until the alpha is nearly 0. The other pills shrink as they leave, and their
+      blur pane's rect shrinks with that same scale. `LockFocus.kt`, `NotificationsFace.kt`
+      (`clipGlass`, `glassShown`, `focused`), `Stage.kt` (background tap on the cover).
+      Contracts: blur, window (touch on the cover), motion. Opus.
+- [ ] **Q26. ⚑ AOD-only notifications are blocked on the lock screen; new ones append from the
+      bottom.** **⚑ No AOD marker exists in code.** `IslandNotificationListener` admits by
+      `belongsInList` / `isSystemEntry`, and nothing reads a Samsung AOD flag or package. The
+      only "always-on" path is our own dark alert (`Island.showDarkAlert`,
+      `BubbleService.kt:731`). First log which notifications the user means (package, channel,
+      `visibility`, Samsung extras) on the phone, then filter them at the source, so the
+      Notification Center follows. The cover list is built bottom-up from the Now pill
+      (`clusters.values.reversed()` in `NotificationsFace`). An arrival must enter at the bottom
+      and push the rest up, never insert at the top. `IslandNotificationListener.kt`
+      (`belongsInList`, `shade`), `NotificationsFace.kt`. Contracts: state. Sonnet.
+
+### Q·D — Launcher, drawer and search (one session)
+
+Q28, Q29 and Q31 share `HomeState.commit` / `follow` / `release` and the sweep pair `leave` /
+`arrive` / `sweep` in `HomeScreen.kt`, which `HomePage` and `DrawerLayer` both call. Q30 is
+`gather()` and `retracting()`, also called by both. Q33 and Q35 are the drawer's chrome. Q34 and
+Q32 are inside `SearchPanel`.
+
+- [ ] **Q28. Pull-up sweep runs right to left.** `sweep(progress, height, delay)` staggers by
+      the tile's height share (bottom first). The fade in and out is staggered by column instead,
+      right to left, at roughly today's `SWEEP_SPREAD` / `SWEEP_LENGTH` pace. **Shared:** `leave`
+      and `arrive` take `height` from both `HomePage` and `DrawerLayer`; pass a horizontal share
+      from both. `HomeScreen.kt` (`sweep`, `leave`, `arrive`, `HomePage`, `DrawerLayer`).
+      Contracts: motion. Sonnet.
+- [ ] **Q29. Pull-up from the drawer snap-bounces the home icons too.** **Cause:**
+      `HomeState.commit` opens with `spring(LAND_DAMPING 0.55)`, and the bounce comes from that
+      overshoot through `arrive`. Closing the drawer takes the `else` branch,
+      `spring(DAMPING 0.78)`, which barely overshoots, so home's icons land flat. The drawer close
+      lands on a bouncy spring too, and `arrive` lets the overshoot read on the icons.
+      `HomeState.kt` (`commit`), `HomeScreen.kt` (`arrive`). Contracts: motion. Sonnet.
+- [ ] **Q31. ⚑ On pull-up from home the Now pill does not bounce; the snap vibration and the pop
+      bounce stay.** The pill's bounce is `nowSquash`: `follow()` presses it with the pull's
+      `reach`, `commit()` calls `bounceNow()` (`NOW_KICK`), and `release()` springs it back. Remove
+      the press and the kick for the drawer pull. `Haptics.play(Haptic.Snap)` in `commit` stays,
+      and so do the icons' pop. **⚑ Read as a request** (no bounce wanted), not a report that the
+      bounce is missing. H6 describes the press and kick as built. `HomeState.kt` (`follow`,
+      `commit`, `release`, `bounceNow`), `NowDock.kt`, `NowView.kt` (reads `squash`).
+      Contracts: motion. Sonnet.
+- [ ] **Q30. Pull-down: icons dip individually, then rise 75% before the snap; the background
+      zooms out.** `gather()` draws each tile toward the page centre with `GATHER * rise`, a
+      random `Turn` lean and a fade. New shape: each tile first drops a little, by its own random
+      offset (from `Turn`), then travels up to 75% of the way before the threshold pop. Lean,
+      spin and fade stay. The wallpaper/background zooms out slightly with the pull. The scrim
+      `Box` is plain black, so the zoom is on the home layer's `retracting()` or on the window,
+      not on the wallpaper itself (an activity cannot scale the system wallpaper; check
+      `WallpaperManager.setWallpaperZoomOut` on the phone). `HomeScreen.kt` (`gather`,
+      `retracting`, `HomePage`, `DrawerLayer`), `HomeActivity.kt`. Contracts: motion. Opus.
+- [ ] **Q35. Page dots pop in left to right and out right to left, on every change.**
+      `PageDots(pageCount, position)` gives every dot its own `animateFloatAsState` presence
+      spring at once. Added dots stagger left to right, removed dots right to left. This includes
+      the home ↔ drawer swap, where the count changes as the pager changes (`PageDots(state, home,
+      drawer, …)`). **Shared:** `FolderView` uses the same `PageDots`. `HomeScreen.kt`
+      (`PageDots` both overloads, `FolderView`). Contracts: motion. Sonnet.
+- [ ] **Q33. The drawer's ⋮ dots animate in and out one by one, after the apps.** `MoreGlyph`
+      draws three circles in one `Canvas` that fades with the drawer layer. Each dot pops in on
+      its own stagger once the apps' `arrive` has finished, and out the reverse way on close.
+      `HomeScreen.kt` (`MoreGlyph`, `DrawerLayer`). Contracts: motion. Sonnet.
+- [ ] **Q34. No swipe-up inside the search pill; a pull down on the AI or search pill closes the
+      view.** The swipe up is the "more" handle in `SearchPanel`: a `detectVerticalDragGestures`
+      that drives `more` over `MORE_TRAVEL` 360 dp, plus a tap toggling it. Remove it and the
+      `more` list it reveals if nothing else opens it; confirm with the user. Pulls down on the
+      pill do nothing because the field `Column`'s `pointerInput` swallows them and
+      `pullGestures.startPull` returns `null` for a downward pull while `search > 0.5`. A pull
+      down on the pill closes search (and the chat). **Shared:** `startPull`, which also routes
+      the drawer and home pulls. `Search.kt` (`more`, `showMore`, the field `Column`),
+      `HomeScreen.kt` (`pullGestures`, `startPull`), `HomeState.kt` (`closeSearch`). Contracts:
+      touch, motion. Opus.
+- [ ] **Q32. Long-press an app in search: Delete / Find menu, or drag it onto home.**
+      `FoundItem` takes a tap only (`pressable { onOpen }`). A long-press lifts the app as the
+      drawer does (`HomeState.lift` with `Payload.Fresh`). Released without moving, it opens the
+      tile menu (`HomeState.drop` → `Menu`, `TileMenuView`) with Delete (uninstall,
+      `ACTION_DELETE`) and Find. Find closes search, opens the drawer on the app's page and marks
+      it. Dragging while still holding closes search and carries the app onto home, where it is
+      placed like a drawer drag (`DragLayer`, `drop`). `Search.kt` (`FoundItem`),
+      `HomeState.kt` (`lift`, `drop`), `HomeScreen.kt` (`TileMenuView`, `DrawerLayer`,
+      `DragLayer`). Contracts: state (`HomeState.drag`, `menu`), touch, motion. Opus.
+
+### Q·E — Now pill (one session)
+
+Q36 and Q37 share the home stand in `bubble/NowBubble.kt` / `bubble/NowView.kt`. Q39 and Q38
+share `MediaControl.select()`.
+
+- [ ] **Q36. A lifted app released without moving: the Remove pill turns back into the Now
+      pill.** **Cause:** `HomeState.drop()` opens the tile menu when `travelled < MENU_TRAVEL`,
+      and `HomeState.isVeiled` counts `menu != null`, so `NowView`'s `veil` fades the pill to 0
+      while `RemoveZone` turns `showRemove(false)`. The pill vanishes instead of swapping back.
+      Keep the pill unveiled for the menu a lift opens and let `swapFace` play back to the
+      original face. `HomeState.kt` (`isVeiled`, `drop`), `HomeScreen.kt` (`RemoveZone`),
+      `NowBubble.kt` (`showRemove`, `swapFace`), `NowView.kt` (`veil`). Contracts: state, motion.
+      Sonnet.
+- [ ] **Q37. After leaving an app, home pulls answer at once, interrupting the Now pill's
+      flight.** **Cause, probable:** `NowView`'s `isTouchable` holds `Region.Now` at `now.rest()`
+      while `phase == NowPhase.Arriving`. The Now proxy covers the pill's rest on the canvas
+      overlay for the whole flight, and a pull starting there never reaches
+      `HomeScreen.pullGestures`. Confirm on the phone (which window takes the down), then let the
+      flight be interrupted: a pull or a commit cancels or retargets `launchFlight` from its live
+      pose, as `turnHome()` already does for a pill turning round. `NowView.kt` (`isTouchable`),
+      `NowBubble.kt` (`arrive`, `launchFlight`, `turnHome`), `HomeScreen.kt` (`pullGestures`).
+      Contracts: window (`Region.Now` proxy), motion. Opus.
+- [ ] **Q39. Telegram media never reaches any pill.** Telegram voice and video sessions reach
+      `MediaControl` like any player. Drop `org.telegram.messenger` (and `.web`) sessions in
+      `select()` / `attach()`, so Main, the satellites, the Now pill and the lock screen all
+      follow. `Panels.kt:532` keeps a `SpeedToggle` for `media.app == "telegram"`, which becomes
+      dead for Telegram: remove that half of the test. `MediaControl.kt`, `Panels.kt`.
+      Contracts: state (Media mod eligibility). Sonnet.
+- [ ] **Q38. The last music output persists in the Now pill and resumes even with the app
+      closed.** When no session is offered, the Now pill shows the last song (title, artist, art,
+      app) kept in `Preferences`. A tap resumes it: a media-button intent to the stored package
+      (`ACTION_MEDIA_BUTTON` / `MediaBrowser` connect), which starts a closed player. **This
+      reverses a ticked fix on purpose** ("The bubble expanded into the media mod with nothing
+      playing", "Closing YouTube handed the bubble Spotify"). The persisted song is shown in the
+      Now pill only and must never put Main into the Media mod. Keep it out of
+      `select()`'s choice and publish it separately. **Shared:** `select()` with Q39, so filter
+      Telegram before persisting. `MediaControl.kt` (`select`, `publish`, `command`),
+      `Preferences.kt`, `Models.kt`, `NowBubble.kt`, `NowView.kt`. Contracts: state (Now's
+      media face without a session; `states.md`), motion. Opus.
+
+### Q·F — General (one session)
+
+- [ ] **Q40. Warm-up on start, and an investigation of what degrades over a long run.** Two
+      halves. **Warm-up:** at boot (`BOOT_COMPLETED`, before the user reaches home) and on service
+      start, compose every stage once off-screen, so shaders, fonts, `RenderEffect`s and the
+      `panel.html` WebView are compiled before the first real frame (`BubbleService`, `Stage.kt`,
+      `HomeActivity`). Consider a baseline profile. **Investigation, reported before any fix:**
+      the user sees animations degrade after long use without a reinstall. Look for what
+      accumulates: `Island.scope` launches never cancelled (`NowBubble` `flight`/`away`/
+      `meltJob`, `LockSwipe` jobs), `MediaControl` callbacks on dead controllers,
+      `Island.regions` and blur panes never removed, infinite frame loops kept composed
+      (`Orb`'s `produceState`, `rememberNow`), the WebView's history and caches, the
+      `HorizontalPager`'s `beyondViewportPageCount = 8`. Measure with `dumpsys gfxinfo` and a heap
+      dump after a day, against a fresh install. `BubbleService.kt`, `Island.kt`, `Stage.kt`,
+      `MainActivity.kt`, `HomeActivity.kt`, `AndroidManifest.xml`. Contracts: window, blur
+      (panes), state. Opus.
+- [ ] **Q41. The Dashboard volume slider steps by 1.** Reported: it moves by 10. **Cause,
+      probable:** the read and the write disagree on the scale. `SystemToggles.volumeOf` reads
+      `cmd media_session volume --stream 3 --get` and sets `volumeTop` from its range. The write
+      (`"volume"`) resets `volumeTop = audio.getStreamMaxVolume(STREAM_MUSIC)` and calls
+      `setStreamVolume`. If the shell reports Samsung's fine range (0–150) while `AudioManager`
+      sets 15 coarse steps, every set lands 10 fine steps apart. Log both ranges on the phone,
+      then write on the same scale the read uses. Touches V2's knee (`Dashboard.valueAt` /
+      `positionOf`, `volumeIndex`), still unticked, so walk both together. `SystemToggles.kt`,
+      `Dashboard.kt`. Contracts: mirrored constant (one volume scale for the read and the
+      write). Sonnet.
 
 ## Content marking
 

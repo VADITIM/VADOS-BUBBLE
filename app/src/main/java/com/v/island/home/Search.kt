@@ -343,12 +343,17 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
             if (!assistant.isChatting) expand.snapTo(0f)
         }
     }
-    val isThinking = assistant.chat.lastOrNull()?.isStreaming == true
+    val orbState = when {
+        assistant.status is AssistantStatus.Loading -> OrbState.Starting
+        assistant.chat.lastOrNull()?.isStreaming == true -> OrbState.Thinking
+        else -> OrbState.Off
+    }
     val orbPresence by animateFloatAsState(if (isChatShown) 1f else 0f, tween(ORB_LEAVE), label = "orbPresence")
     val ime = WindowInsets.ime
     val bars = WindowInsets.navigationBars
     val top = WindowInsets.statusBars
     val panelTop = remember { mutableFloatStateOf(0f) }
+    val heldOrbTop = remember { floatArrayOf(0f) }
 
     fun openFound(item: Found, bounds: Rect?) {
         when (item) {
@@ -698,17 +703,22 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                 }
             }
         }
-        /* The orb rode inside the chat card and jumped as it grew, and shrank with the keyboard; it keeps one size at the top under the Now pill, and the chat stops below it. */
+        /* The orb rode inside the chat card and jumped as it grew, and shrank with the keyboard; it keeps one size and stands ORB_GAP above the chat's top edge, which reaches the frame's top only at full height. It followed the collapsing chat down as it left, so it is held where it stood once the chat is closing. */
         if (orbPresence > 0f) {
             Box(
                 Modifier.layout { measurable, constraints ->
                     val frame = chatFrame(constraints.maxHeight, ime, bars, top)
                     val side = frame.orbSize.roundToInt()
                     val placeable = measurable.measure(Constraints.fixed(side, side))
-                    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place((constraints.maxWidth - side) / 2, (frame.orbCentre - side / 2f).roundToInt()) }
+                    if (isChatShown) heldOrbTop[0] = maxOf(panelTop.floatValue - ORB_GAP.toPx() - side, frame.orbCentre - side / 2f)
+                    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place((constraints.maxWidth - side) / 2, heldOrbTop[0].roundToInt()) }
                 },
             ) {
-                Orb(accent, isThinking, isChatShown, Modifier.fillMaxSize())
+                Orb(accent, orbState, isChatShown, { panelTop.floatValue - heldOrbTop[0] }, Modifier.fillMaxSize())
+                OrbLabel(orbState, Modifier.align(Alignment.TopCenter).layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints)
+                    layout(placeable.width, placeable.height) { placeable.place(0, -placeable.height) }
+                })
             }
         }
     }
@@ -771,6 +781,20 @@ private fun Placeholder(isAsking: Boolean, isHidden: Boolean) {
         isAway = false
     }
     ScrambleText(shown, type(0.9f, Palette.textFaint, Faces.mono), 0, Modifier.fillMaxWidth().padding(end = PLACEHOLDER_SHIFT), alignment = Alignment.CenterHorizontally, isAway = isAway || isHidden, isAwayFromEnd = true)
+}
+
+@Composable
+private fun OrbLabel(orbState: OrbState, modifier: Modifier) {
+    var shown by remember { mutableStateOf(orbState.label) }
+    var isAway by remember { mutableStateOf(false) }
+    LaunchedEffect(orbState) {
+        if (orbState.label == shown) return@LaunchedEffect
+        isAway = true
+        delay(scrambleDuration(shown.length))
+        shown = orbState.label
+        isAway = false
+    }
+    ScrambleText(shown, type(0.6f, Palette.textMuted, Faces.clashSemibold), 0, modifier.fillMaxWidth(), alignment = Alignment.CenterHorizontally, isAway = isAway || shown.isEmpty(), isAwayFromEnd = true)
 }
 
 @Composable
