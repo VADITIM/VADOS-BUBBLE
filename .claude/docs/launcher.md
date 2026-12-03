@@ -46,7 +46,7 @@ app → VADOS Home); nothing in the app asks for the role.
 | Drawer | pull down | the Now pill becomes the search field, as from home, and the drawer goes |
 | Drawer | ⋮ at the top right | the launcher settings |
 | Now pill | everything | the Dashboard's and the lock screen's: tap expands it, sideways turns its tabs or skips, down is play/pause, hold opens the app. Expanded, the corner apps pop out; tap home or pull to close |
-| Search | pull up on empty space (closes at 44%), tap on empty space, back | the field shrinks back into the Now pill |
+| Search | pull up on empty space (closes at 44%), tap on empty space, back | the field shrinks back into the Now pill; the found row keeps its open width and folds away with it, as the chat does |
 | Search | drag the strip above the field (and its found row) up, or tap it | shows everything found above the field |
 | Search | Enter | opens the leftmost found item; with nothing found, asks Gemma (AI services on) or searches the web |
 | Search | typing | every slot of the found row whose item changed pops in at once, each icon from its own random turn (12–40°, either way); a slot that kept its item stays still. A changed name scrambles out from its end and types the new one in with symbols, at three times the usual scramble pace (`FoundLabel`, `LABEL_PACE`) |

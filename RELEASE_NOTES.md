@@ -1,6 +1,7 @@
-# 0.10.14
+# 0.10.15
 
-- **Search found row:** each icon pops in from its own random turn, and a changed app name scrambles out and types the new one in with symbols, very fast.
+- **Closing search with apps found:** the found row folds away inside the shrinking field instead of its icons crushing together and standing out of the pill.
+- **Search found row (0.10.14):** each icon pops in from its own random turn, and a changed app name scrambles out and types the new one in with symbols, very fast.
 - **App launch (0.10.13):** every app opened from the launcher (home, dock, drawer, folders, search) bursts open from its icon: the app's own content shows through a 9:16 window centred on the icon that grows to the full screen, its far edges running faster. This replaces the drawn expansion from 0.10.11.
 - **Search found row (0.10.12):** the icons whose result changed pop in together with a turn, while unchanged ones stay still; APPS and FILES filters left of the × show only apps or only files.
 - **Opening an app from search (0.10.11):** the app expands from its icon: a rounded shape in the icon's colour grows into a 16:9 portrait card, then to the full screen, and the app fades in over it.

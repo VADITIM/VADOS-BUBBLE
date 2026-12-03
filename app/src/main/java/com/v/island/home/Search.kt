@@ -663,7 +663,19 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                     enter = fadeIn(tween(Durations.CONTENT_DROP)) + expandVertically(spring(HomeState.DAMPING, HomeState.STIFFNESS)),
                     exit = fadeOut(tween(Durations.POP_OUT)) + shrinkVertically(spring(HomeState.DAMPING, HomeState.STIFFNESS)),
                 ) {
-                    Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 10.dp)) {
+                    /* Closing with apps found kept the row at its full height while the field narrowed into the pill, so the icons crushed into each other and stood out of it; the row keeps the field's open width and folds away with the close, as the chat does. */
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .layout { measurable, constraints ->
+                                val wide = (Island.now.homeMorph(1f).width * density).roundToInt().coerceAtMost(constraints.maxWidth)
+                                val placeable = measurable.measure(constraints.copy(minWidth = wide, maxWidth = wide))
+                                val tall = (placeable.height * chatLeave(state.search.value)).roundToInt()
+                                layout(constraints.maxWidth, tall) { placeable.place((constraints.maxWidth - wide) / 2, 0) }
+                            }
+                            .graphicsLayer { alpha = chatLeave(state.search.value) }
+                            .padding(start = 8.dp, end = 8.dp, bottom = 10.dp),
+                    ) {
                         shownFound.forEachIndexed { index, item ->
                             key(index) { FoundItem(state, item, accent, index == 0, Modifier.weight(1f)) { bounds -> openFound(item, bounds) } }
                         }
