@@ -162,9 +162,11 @@ height remembered from the last time it showed (`KEYBOARD_GUESS` 40% of the scre
 travels only that far (`aimField` at every pull towards search forgets the keyboard of the last open) and the snap lands where the keyboard leaves it; once the keyboard is up it follows it, in
 the pill's fill and hairline. The wallpaper fades
 to black. In AI mode the orb (`Orb.kt`, up to 150 dp) stands above the chat: 420 accent dots on a Fibonacci sphere, tilted
-and turning in place once every 12 s, always breathing (radius ±3.5%) and rippling at `IDLE_RISE` (35%) of the thinking height, the far side faint and small. While Gemma answers (the newest chat line
-streaming) it thinks: travelling swells push dots outwards by up to `PROTRUDE` (26%) of the radius and grow them, so the
-surface bubbles; it eases in and out over 700 ms. As AI mode starts it fades in over 560 ms with its dots popping
+the far side faint and small. Each state has its own continuous loop, cross-faded over 700 ms (`THINK_RAMP`): **Off** stands
+still, with no turn, breath or ripple (the turn is integrated, so it slows to a stop rather than jumping); **Starting** turns
+once every 12 s, breathes (radius ±3.5%) and extrudes dots as spikes, each on its own phase, out to `SPIKE_REACH` (32%) past
+the surface with a stroke back to it; **Thinking** turns, breathes, and travelling swells push dots outwards by up to
+`PROTRUDE` (26%) of the radius and grow them, so the surface bubbles. As AI mode starts it fades in over 560 ms with its dots popping
 (an overshooting back-out) from the middle of the disc outwards; as it ends it fades over `ORB_LEAVE_MILLISECONDS`
 (460 ms) while the sphere swells `LEAVE_SWELL` (22%) outwards for the first 35% and then falls in on its centre.
 Under it a label names the AI's state (`OrbState`, derived in `SearchPanel`) in the symbol typewriter: **Off** (no label; nothing asked or answering), **Starting** (the model is loading, `AssistantStatus.Loading`) and **Thinking** (the newest chat line is streaming). A change un-types the old label from its end before the new one types in, as the placeholder does. Executing Command, Checking and Browsing join the vocabulary once the assistant runs steps (roadmap Q6); today it only parses one `ACTION` line after the answer. It keeps one size, keyboard or not, and stands still at the top, `ORB_TOP` (16 dp) under

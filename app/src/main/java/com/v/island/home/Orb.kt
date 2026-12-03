@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
 import com.v.island.vas.Curves
 import kotlin.math.PI
@@ -31,7 +32,9 @@ private const val BODY = 1.16f
 private const val THINK_RAMP = 700
 private const val ENTER_MILLISECONDS = 560
 const val ORB_LEAVE_MILLISECONDS = 460
-private const val IDLE_RISE = 0.35f
+private const val SPIKE_REACH = 0.32f
+private const val SPIKE_SPEED = 2.6f
+private const val SPIKE_SHARPNESS = 12
 private const val BREATH_SPEED = 2.4f
 private const val BREATH_DEPTH = 0.035f
 private const val ENTER_SPREAD = 1.4f
@@ -64,6 +67,8 @@ private fun bubble(point: Point, seconds: Float): Float {
         0.6f * sin(point.z * 3.7f + seconds * 3.9f) + 0.35f * sin(seconds * 5.2f + point.seed * 6.28f)
     return ((swell + 0.3f) / 1.9f).coerceIn(0f, 1f).pow(3)
 }
+
+private fun spike(point: Point, seconds: Float): Float = sin(seconds * SPIKE_SPEED + point.seed * 37f).coerceAtLeast(0f).pow(SPIKE_SHARPNESS)
 
 private fun popOf(share: Float): Float {
     val past = share - 1f
@@ -98,14 +103,19 @@ fun Orb(accent: Color, orbState: OrbState, isShown: Boolean, modifier: Modifier)
         while (true) value = withFrameMillis { System.currentTimeMillis() - start }
     }
     val thinking by animateFloatAsState(if (orbState == OrbState.Thinking) 1f else 0f, tween(THINK_RAMP, easing = Curves.split), label = "orbThinking")
+    val starting by animateFloatAsState(if (orbState == OrbState.Starting) 1f else 0f, tween(THINK_RAMP, easing = Curves.split), label = "orbStarting")
+    val moving by animateFloatAsState(if (orbState == OrbState.Off) 0f else 1f, tween(THINK_RAMP, easing = Curves.split), label = "orbMoving")
+    val turnClock = remember { floatArrayOf(0f, 0f) }
     Canvas(modifier) {
         val seconds = now / 1000f
         val radius = size.minDimension / 2f / BODY * 0.92f
         val shown = enter.value.coerceIn(0f, 1f) * (1f - leave.value)
         if (shown <= 0f) return@Canvas
-        val reachShare = leaveReach(leave.value) * (1f + BREATH_DEPTH * sin(seconds * BREATH_SPEED))
+        turnClock[1] += (seconds - turnClock[0]).coerceIn(0f, 0.1f) * moving
+        turnClock[0] = seconds
+        val reachShare = leaveReach(leave.value) * (1f + BREATH_DEPTH * moving * sin(seconds * BREATH_SPEED))
         val centre = Offset(size.width / 2f, size.height / 2f)
-        val turn = seconds / TURN_SECONDS * 2f * PI.toFloat()
+        val turn = turnClock[1] / TURN_SECONDS * 2f * PI.toFloat()
         val turnCos = cos(turn)
         val turnSin = sin(turn)
         val tiltCos = cos(TILT)
@@ -124,14 +134,14 @@ fun Orb(accent: Color, orbState: OrbState, isShown: Boolean, modifier: Modifier)
                 if (own <= 0f) return@forEach
                 val pop = popOf(own)
                 val near = (depth + 1f) / 2f
-                /* The orb stood still as a turning ball until Gemma thought, so it read as a static picture; it always breathes and ripples a little, and thinking lifts the ripple to full height. */
-                val rise = (IDLE_RISE + (1f - IDLE_RISE) * thinking) * bubble(point, seconds)
-                val reach = radius * (1f + PROTRUDE * rise) * reachShare
-                drawCircle(
-                    accent.copy(alpha = ((0.12f + 0.88f * near.pow(1.6f)) * accent.alpha * own.coerceIn(0f, 1f) * (1f - leave.value)).coerceIn(0f, 1f)),
-                    dot * (0.5f + 0.5f * near) * (1f + 0.9f * rise) * pop.coerceAtLeast(0f),
-                    Offset(centre.x + x * reach, centre.y + y * reach),
-                )
+                val rise = thinking * bubble(point, seconds)
+                val extruded = starting * spike(point, seconds)
+                val surface = radius * (1f + PROTRUDE * rise) * reachShare
+                val reach = surface * (1f + SPIKE_REACH * extruded)
+                val color = accent.copy(alpha = ((0.12f + 0.88f * near.pow(1.6f)) * accent.alpha * own.coerceIn(0f, 1f) * (1f - leave.value)).coerceIn(0f, 1f))
+                val tip = Offset(centre.x + x * reach, centre.y + y * reach)
+                if (extruded > 0.02f) drawLine(color, Offset(centre.x + x * surface, centre.y + y * surface), tip, dot * (0.5f + 0.5f * near) * extruded, StrokeCap.Round)
+                drawCircle(color, dot * (0.5f + 0.5f * near) * (1f + 0.9f * rise) * pop.coerceAtLeast(0f), tip)
             }
         }
     }

@@ -1,3 +1,4 @@
-# 0.11.0
+# 0.11.1
 
-- **The AI's state under the orb:** a label under the dot matrix types in Starting while the model loads and Thinking while it answers, un-typing the old label from its end before the new one types in.
+- **An animation per AI state:** the orb stands still while nothing is asked, extrudes its dots as spikes while the model starts, and bubbles while it answers, each a continuous loop cross-faded into the next.
+- **State label (0.11.0):** Starting and Thinking type in under the orb.
