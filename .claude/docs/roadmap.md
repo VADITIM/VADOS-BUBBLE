@@ -974,36 +974,47 @@ Q24 and Q25 share `LockFocus.toggle` (`bubble/LockFocus.kt`) and `NotificationRo
       so change it for all three, not the clock alone. `LockSwipe.kt` (`faceRise`, `chaseGone`),
       `LockFace.kt`. Contracts: motion. Sonnet.
 - [ ] **Q21. On the unlock swipe the Now pill's media icon is one element moving left to
-      centre.** Today, as the pill folds toward its glyph (`nowFace` fading the readings, `nowFold`
-      → `ballShare`), the left-hand artwork tile fades while a centred glyph is drawn separately,
-      so the icon reads as replaced. Make the tile itself travel from its slot to the fold's
-      centre and shrink into the ball, as the player fold does (`foldInto` in `Panels.kt`).
+      centre.** **Cause:** there are two artworks. As the pull folds the pill (`nowFold`), the face's
+      own `Art` tile fades out with the readings (`nowFace`). A second, separate `Image(media.art)`
+      ball, placed at `frame().art` and clipped to a circle, fades in through `artShown()` /
+      `pullArtShare()` (`PULL_ART_FROM` 0.1 to `PULL_ART_TO` 0.45). The icon is crossfaded, not
+      moved. Draw one artwork that travels from the face's slot to the fold's centre and rounds
+      into the ball, as the player fold does (`foldInto` in `Panels.kt`).
       **Shared:** `nowFold` / `nowFace` also feed the snap-back to home (`NowBubble.snapBack`,
       `showTakenFace`), so the home landing must show the same element. `LockSwipe.kt`,
       `NowView.kt` (media face under `ballShare`), `NowBubble.kt` (`snapBack`). Contracts: motion,
       liquid. Opus.
 - [ ] **Q27. On lock-screen entry the Now pill scales in first and is never already there.**
-      A covered stage arrives through `NowBubble.popIn()` (`poseScale` from `POP_FLOOR`,
-      `ballShare` 1 → 0, labels after). The pill is still seen whole at wake, so a path reaches the
-      cover without `vanish()` resetting it (the screen-off path in `onCover` / `vanish`), or
-      `popIn` runs after the stage shows. It must scale in first, before the clock and cards
-      (L5's order), with its icon scaling inside it rather than appearing at full size.
+      The intended path already exists. Screen-off hides the stage (`BubbleService`, the
+      `isHidden` branch), which calls `Island.now.vanish()`. Showing the stage calls
+      `Island.now.settle()` → `arrive()` → `popIn()`, which starts at `poseScale` `POP_FLOOR`
+      0.01 with `ballShare` 1 and unrolls the labels after. **Cause unconfirmed:** the report
+      means some wake skips that, either a path where `phase` is not `Idle` when the stage shows
+      (so `settle()` does not arrive) or one where `onCover(true)` lands after the stage is shown.
+      Log `phase` and `isStageHidden` at `onCover` and at stage show on the phone first. Then it
+      must scale in first, before the clock and cards (L5's order). Its ball artwork (`artShown()`
+      in `NowView`) must scale with it rather than fade in at full size.
       **Shared:** `popIn` / `unrollIn` also run the Dashboard-on-lock path (`enterPanel`).
       `NowBubble.kt` (`onCover`, `vanish`, `popIn`), `NowView.kt`, `LockCover.kt`. Contracts:
       state, motion. Opus.
 - [ ] **Q24. A tapped notification floods to 15% transparency from the tap point and holds it.**
-      `LockFocus.toggle` springs `progress` and the focused card's fill (`cardFill()` through
-      `NotificationRow.focused()`) snaps opaque. The new fill grows as a circle from the tap
-      position to a fill at 85% opacity, and keeps that while the card sits at the bottom after
-      a tap or a long-press. The tap position has to reach `toggle`, which takes only the group
+      `LockFocus.toggle` springs `progress` (`FOCUS_DAMPING` / `FOCUS_STIFFNESS`), and
+      `NotificationRow.focused(fade)` lifts the focused card from its fade to fully opaque along
+      that spring, evenly over the whole card. The new fill grows as a circle from the tap
+      position and stops at 85% opacity. It keeps that while the card sits at the bottom after a
+      tap or a long-press. The tap position has to reach `toggle`, which takes only the group
       today. `LockFocus.kt` (`toggle`), `NotificationsFace.kt` (`NotificationRow`, `focused`,
       `cardFill`). Contracts: state, motion. Opus.
 - [ ] **Q25. With a card focused at the bottom, a background tap returns it to the list, and the
       other pills' blur scales with them.** Today only a second tap on the card revokes
-      (`LockFocus.toggle`). A tap on the cover's background revokes too. When the card moves
-      down, the other cards and the Now pill shrink away, but their glass blur (the blur frames
-      cut by `clipGlass` / `glassShown`) keeps the full-size rect until they are fully gone. The
-      blur rect follows each pill's live scale. `LockFocus.kt`, `NotificationsFace.kt`
+      (`LockFocus.toggle`). A tap on the cover's background revokes too. **Cause of the blur:**
+      when the card moves down, the other cards only fade (`alpha *= 1 - focus.progress` in
+      `NotificationRow`'s `graphicsLayer`), and the Now pill fades through `lockFade`. Each
+      card's blur pane (`Island.glass[group.id]`, a `BlobShape` over the full `card` /
+      `rowBounds` rect cut by `clipGlass`) fades its radius with `focused()`
+      (`BubbleService`: `radius * shape.opacity`) but keeps its full size, so a full-size frost
+      hangs there until the alpha is nearly 0. The other pills shrink as they leave, and their
+      blur pane's rect shrinks with that same scale. `LockFocus.kt`, `NotificationsFace.kt`
       (`clipGlass`, `glassShown`, `focused`), `Stage.kt` (background tap on the cover).
       Contracts: blur, window (touch on the cover), motion. Opus.
 - [ ] **Q26. ⚑ AOD-only notifications are blocked on the lock screen; new ones append from the
