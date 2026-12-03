@@ -12,8 +12,8 @@ app → VADOS Home); nothing in the app asks for the role.
   through its window (`@style/Home`, `windowShowWallpaper`). The bubble's stage stands above it like above any
   app, so the launcher leaves `BAR_ROOM` (28 dp) under the status bar and never draws its own bar.
 - **One `ComposeView`, layers in one `Box`:** the scrim, the home pages, the drawer, the Now dock, the search
-  panel, an open folder, then the edit bar, tile menu, launcher settings, widget picker and the drag
-  layer.
+  panel, an open folder, then the edit bar, tile menu, launcher settings, widget picker, the drag
+  layer and an app's launch expansion.
 - **The blur is the window's own, and only the drawer's.** `Window.setBackgroundBlurRadius` blurs the wallpaper
   behind the window, driven every frame by the drawer up to `BLUR_RADIUS` (90 px), under a black scrim of up to
   42%. Search has no blur: it fades the wallpaper to black, a scrim of up to 78%.
@@ -49,6 +49,7 @@ app → VADOS Home); nothing in the app asks for the role.
 | Search | pull up on empty space (closes at 44%), tap on empty space, back | the field shrinks back into the Now pill |
 | Search | drag the strip above the field (and its found row) up, or tap it | shows everything found above the field |
 | Search | Enter | opens the leftmost found item; with nothing found, asks Gemma (AI services on) or searches the web |
+| Search | tap a found app | the app expands from its icon: a rounded shape in the icon's colour grows into a 16:9 portrait card, then to the full screen, and the app fades in over it (`Expansion`, `HomeState.expandInto`, `Apps.launchExpanded`) |
 | Icon | dropped on the middle of another icon or a folder | makes a folder, or adds to it |
 | Folder | tap | opens it; its name is edited in place; hold an app to carry it out |
 | Icon | tap | opens the app with a scale-up from the icon |
@@ -112,7 +113,7 @@ and while home is showing it steals the media mod from Main as the Dashboard doe
 `isHomeOpen`.
 
 **The pill slings between Main and home only for an app**: thrown into Main at once when the launcher opens
-one (`Apps.launch` calls `leaveHome`), and slung out again when that app is left for home. Every other way
+one (`Apps.launch` and `Apps.launchExpanded` call `leaveHome`), and slung out again when that app is left for home. Every other way
 on or off home only moves it between stands:
 
 - **Home paused for another reason** (the system's swipe up, a notification, the screen going off) keeps

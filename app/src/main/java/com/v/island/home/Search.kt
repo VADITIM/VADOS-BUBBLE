@@ -356,9 +356,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                 clipboard.setText(AnnotatedString(item.result))
             }
             is Found.Application -> {
-                val icon = bounds ?: Rect(view.width / 2f, view.height / 2f, view.width / 2f + 1f, view.height / 2f + 1f)
-                state.catalog.launch(item.app, view, android.graphics.Rect(icon.left.toInt(), icon.top.toInt(), icon.right.toInt(), icon.bottom.toInt()))
-                scope.launch { state.search.snapTo(0f) }
+                state.expandInto(item.app, bounds ?: Rect(view.width / 2f, view.height / 2f, view.width / 2f + 1f, view.height / 2f + 1f))
             }
             is Found.Document -> {
                 open(context, item.file)

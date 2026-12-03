@@ -1,5 +1,6 @@
 package com.v.island.home
 
+import com.v.island.R
 import com.v.island.bubble.Island
 import android.app.ActivityOptions
 import android.content.ComponentName
@@ -89,6 +90,13 @@ class AppCatalog(private val context: Context) {
         val options = ActivityOptions.makeScaleUpAnimation(source, bounds.left, bounds.top, bounds.width(), bounds.height()).toBundle()
         Island.now.leaveHome()
         runCatching { launcherApps.startMainActivity(app.component, app.user, bounds, options) }
+    }
+
+    fun launchExpanded(app: App) {
+        usage.edit().putInt(app.key, usage.getInt(app.key, 0) + 1).apply()
+        val options = ActivityOptions.makeCustomAnimation(context, R.anim.expand_enter, R.anim.expand_hold).toBundle()
+        Island.now.leaveHome()
+        runCatching { launcherApps.startMainActivity(app.component, app.user, null, options) }
     }
 
     fun showDetails(app: App) {

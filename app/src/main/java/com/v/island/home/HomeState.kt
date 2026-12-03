@@ -20,6 +20,7 @@ import com.v.island.vas.Haptic
 import com.v.island.vas.Haptics
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
@@ -66,6 +67,8 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     var isPulling by mutableStateOf(false)
     var pullCount by mutableStateOf(0)
     var openFolderId by mutableStateOf<Long?>(null)
+    var expansion by mutableStateOf<Expansion?>(null)
+        private set
     val openFolder get() = openFolderId?.let { id -> tiles.firstOrNull { it.id == id } as? FolderTile }
 
     private var bounce: Job? = null
@@ -354,7 +357,25 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     /* Closing an open chat used the field's snappy close, which was over before the chat had folded away; the chat leaves on a slower, settled spring. */
     fun closingSpring() = if (isChatOpen) spring<Float>(DAMPING, CHAT_LEAVE_STIFFNESS) else spring(SNAP_DAMPING, STIFFNESS)
 
+    fun expandInto(app: App, from: Rect) {
+        val opening = Expansion(app, from)
+        expansion = opening
+        scope.launch {
+            var isLaunched = false
+            opening.progress.animateTo(1f, spring(EXPAND_DAMPING, EXPAND_STIFFNESS)) {
+                if (!isLaunched && value >= EXPAND_LAUNCH_AT) {
+                    isLaunched = true
+                    catalog.launchExpanded(app)
+                }
+            }
+            search.snapTo(0f)
+            delay(EXPAND_TIMEOUT)
+            if (expansion === opening) expansion = null
+        }
+    }
+
     fun rest() {
+        expansion = null
         menu = null
         isEditing = false
         isPickingWidget = false

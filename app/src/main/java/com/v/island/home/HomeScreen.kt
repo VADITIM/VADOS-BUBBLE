@@ -210,6 +210,7 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit) 
         if (state.isShowingSettings) SettingsSheet(state)
         if (state.isPickingWidget) WidgetPicker(state)
         DragLayer(state)
+        state.expansion?.let { ExpansionLayer(it) }
     }
 }
 
