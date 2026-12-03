@@ -675,14 +675,15 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                 }
             }
         }
-        /* The orb rode inside the chat card and jumped as it grew, and shrank with the keyboard; it keeps one size at the top under the Now pill, and the chat stops below it. */
+        /* The orb rode inside the chat card and jumped as it grew, and shrank with the keyboard; it keeps one size and stands ORB_GAP above the chat's top edge, which reaches the frame's top only at full height. */
         if (orbPresence > 0f) {
             Box(
                 Modifier.layout { measurable, constraints ->
                     val frame = chatFrame(constraints.maxHeight, ime, bars, top)
                     val side = frame.orbSize.roundToInt()
                     val placeable = measurable.measure(Constraints.fixed(side, side))
-                    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place((constraints.maxWidth - side) / 2, (frame.orbCentre - side / 2f).roundToInt()) }
+                    val orbTop = maxOf(panelTop.floatValue - ORB_GAP.toPx() - side, frame.orbCentre - side / 2f)
+                    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place((constraints.maxWidth - side) / 2, orbTop.roundToInt()) }
                 },
             ) {
                 Orb(accent, orbState, isChatShown, Modifier.fillMaxSize())

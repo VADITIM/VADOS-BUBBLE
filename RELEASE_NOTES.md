@@ -1,4 +1,5 @@
-# 0.11.1
+# 0.11.2
 
-- **An animation per AI state:** the orb stands still while nothing is asked, extrudes its dots as spikes while the model starts, and bubbles while it answers, each a continuous loop cross-faded into the next.
+- **The orb rides the chat:** it stands just above the chat's top edge and moves with its height, each dot pulled along on its own spring and bouncing into place.
+- **An animation per AI state (0.11.1):** still while idle, spikes while the model starts, bubbles while it answers.
 - **State label (0.11.0):** Starting and Thinking type in under the orb.

@@ -16,6 +16,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
 import com.v.island.vas.Curves
 import kotlin.math.PI
@@ -32,6 +34,9 @@ private const val BODY = 1.16f
 private const val THINK_RAMP = 700
 private const val ENTER_MILLISECONDS = 560
 const val ORB_LEAVE_MILLISECONDS = 460
+private const val DOT_STIFFNESS = 260f
+private const val DOT_DAMPING = 0.45f
+private const val DOT_STEP = 1f / 120f
 private const val SPIKE_REACH = 0.32f
 private const val SPIKE_SPEED = 2.6f
 private const val SPIKE_SHARPNESS = 12
@@ -106,13 +111,33 @@ fun Orb(accent: Color, orbState: OrbState, isShown: Boolean, modifier: Modifier)
     val starting by animateFloatAsState(if (orbState == OrbState.Starting) 1f else 0f, tween(THINK_RAMP, easing = Curves.split), label = "orbStarting")
     val moving by animateFloatAsState(if (orbState == OrbState.Off) 0f else 1f, tween(THINK_RAMP, easing = Curves.split), label = "orbMoving")
     val turnClock = remember { floatArrayOf(0f, 0f) }
-    Canvas(modifier) {
+    val boxTop = remember { floatArrayOf(Float.NaN) }
+    val dotTop = remember { FloatArray(DOTS) { Float.NaN } }
+    val dotSpeed = remember { FloatArray(DOTS) }
+    Canvas(modifier.onGloballyPositioned { boxTop[0] = it.positionInRoot().y }) {
         val seconds = now / 1000f
         val radius = size.minDimension / 2f / BODY * 0.92f
         val shown = enter.value.coerceIn(0f, 1f) * (1f - leave.value)
         if (shown <= 0f) return@Canvas
-        turnClock[1] += (seconds - turnClock[0]).coerceIn(0f, 0.1f) * moving
+        val elapsed = (seconds - turnClock[0]).coerceIn(0f, 0.1f)
+        turnClock[1] += elapsed * moving
         turnClock[0] = seconds
+        val target = boxTop[0].takeIf { !it.isNaN() } ?: 0f
+        var left = elapsed
+        while (left > 0f) {
+            val step = minOf(left, DOT_STEP)
+            left -= step
+            points.forEachIndexed { index, point ->
+                if (dotTop[index].isNaN() || enter.value <= 0f) {
+                    dotTop[index] = target
+                    dotSpeed[index] = 0f
+                    return@forEachIndexed
+                }
+                val stiffness = DOT_STIFFNESS * (0.55f + 0.9f * point.seed)
+                dotSpeed[index] += (stiffness * (target - dotTop[index]) - 2f * DOT_DAMPING * sqrt(stiffness) * dotSpeed[index]) * step
+                dotTop[index] += dotSpeed[index] * step
+            }
+        }
         val reachShare = leaveReach(leave.value) * (1f + BREATH_DEPTH * moving * sin(seconds * BREATH_SPEED))
         val centre = Offset(size.width / 2f, size.height / 2f)
         val turn = turnClock[1] / TURN_SECONDS * 2f * PI.toFloat()
@@ -123,15 +148,16 @@ fun Orb(accent: Color, orbState: OrbState, isShown: Boolean, modifier: Modifier)
         drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = (0.16f + 0.1f * thinking) * shown), Color.Transparent), centre, radius * 1.35f), radius * 1.35f, centre)
         val dot = DOT.toPx()
         for (pass in 0..1) {
-            points.forEach { point ->
+            points.forEachIndexed { index, point ->
+                val lag = (dotTop[index] - target).takeIf { !it.isNaN() } ?: 0f
                 val x = point.x * turnCos + point.z * turnSin
                 val z = -point.x * turnSin + point.z * turnCos
                 val y = point.y * tiltCos - z * tiltSin
                 val depth = point.y * tiltSin + z * tiltCos
-                if ((depth >= 0f) != (pass == 1)) return@forEach
+                if ((depth >= 0f) != (pass == 1)) return@forEachIndexed
                 val middle = sqrt(x * x + y * y).coerceIn(0f, 1f)
                 val own = (enter.value * (1f + ENTER_SPREAD) - middle * ENTER_SPREAD).coerceIn(0f, 1f)
-                if (own <= 0f) return@forEach
+                if (own <= 0f) return@forEachIndexed
                 val pop = popOf(own)
                 val near = (depth + 1f) / 2f
                 val rise = thinking * bubble(point, seconds)
@@ -139,8 +165,8 @@ fun Orb(accent: Color, orbState: OrbState, isShown: Boolean, modifier: Modifier)
                 val surface = radius * (1f + PROTRUDE * rise) * reachShare
                 val reach = surface * (1f + SPIKE_REACH * extruded)
                 val color = accent.copy(alpha = ((0.12f + 0.88f * near.pow(1.6f)) * accent.alpha * own.coerceIn(0f, 1f) * (1f - leave.value)).coerceIn(0f, 1f))
-                val tip = Offset(centre.x + x * reach, centre.y + y * reach)
-                if (extruded > 0.02f) drawLine(color, Offset(centre.x + x * surface, centre.y + y * surface), tip, dot * (0.5f + 0.5f * near) * extruded, StrokeCap.Round)
+                val tip = Offset(centre.x + x * reach, centre.y + lag + y * reach)
+                if (extruded > 0.02f) drawLine(color, Offset(centre.x + x * surface, centre.y + lag + y * surface), tip, dot * (0.5f + 0.5f * near) * extruded, StrokeCap.Round)
                 drawCircle(color, dot * (0.5f + 0.5f * near) * (1f + 0.9f * rise) * pop.coerceAtLeast(0f), tip)
             }
         }

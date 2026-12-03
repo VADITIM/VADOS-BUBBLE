@@ -169,8 +169,11 @@ the surface with a stroke back to it; **Thinking** turns, breathes, and travelli
 `PROTRUDE` (26%) of the radius and grow them, so the surface bubbles. As AI mode starts it fades in over 560 ms with its dots popping
 (an overshooting back-out) from the middle of the disc outwards; as it ends it fades over `ORB_LEAVE_MILLISECONDS`
 (460 ms) while the sphere swells `LEAVE_SWELL` (22%) outwards for the first 35% and then falls in on its centre.
-Under it a label names the AI's state (`OrbState`, derived in `SearchPanel`) in the symbol typewriter: **Off** (no label; nothing asked or answering), **Starting** (the model is loading, `AssistantStatus.Loading`) and **Thinking** (the newest chat line is streaming). A change un-types the old label from its end before the new one types in, as the placeholder does. Executing Command, Checking and Browsing join the vocabulary once the assistant runs steps (roadmap Q6); today it only parses one `ACTION` line after the answer. It keeps one size, keyboard or not, and stands still at the top, `ORB_TOP` (16 dp) under
-the status bar and the Now pill (`chatFrame`). The search glyph switches by hand between search and
+Under it a label names the AI's state (`OrbState`, derived in `SearchPanel`) in the symbol typewriter: **Off** (no label; nothing asked or answering), **Starting** (the model is loading, `AssistantStatus.Loading`) and **Thinking** (the newest chat line is streaming). A change un-types the old label from its end before the new one types in, as the placeholder does. Executing Command, Checking and Browsing join the vocabulary once the assistant runs steps (roadmap Q6); today it only parses one `ACTION` line after the answer. It keeps one size, keyboard or not, and stands `ORB_GAP` (6 dp) above the chat's top edge
+(`panelTop`), so it rises and falls with the chat's live height; at full height that is `ORB_TOP` (16 dp) under the status
+bar and the Now pill (`chatFrame`), which it never goes above. Each dot follows the orb on its own under-damped spring
+(`DOT_STIFFNESS` 260, scaled 0.55–1.45× by the dot's seed, `DOT_DAMPING` 0.45), so as the orb moves its dots trail,
+arrive at staggered moments and settle with a slight bounce. The search glyph switches by hand between search and
 the chat (AI mode, `isChatting`), which a `?` question turns on by itself; in AI mode it is a ring of accent dots
 and the placeholder holds on Ask. A pull or tap closing search lands on a slightly under-damped spring
 (`SNAP_DAMPING` 0.6), so the pill snaps back with a small bounce. The placeholder, centred on the pill, turns through Search, Launch, Ask in the symbol typewriter (`ScrambleText`): each word scrambles back out from its last letter (`isAwayFromEnd`) before the next types in; in AI mode it holds on Ask. Once the field holds text the placeholder scrambles out from its end the same way (it stays composed under the text rather than vanishing), and types back in when the field empties. In AI mode a send button (accent circle, up arrow) grows in at the far right while the field holds text, pushing the mic left; it submits like Go. The mic hands the field to the system's
@@ -204,7 +207,7 @@ at the open field's width and clipped by the narrowing pill, so its text never r
   expands the chat by the finger to the full height between the status bar and the field (`expand`), and
   released past `CHAT_SHARE` (35%) it opens or closes. The card's top follows the finger exactly: the travel is
   the full height less the rest height, both from one frame (`chatFrame`, `chatCut`), so the keyboard shrinking
-  the room can no longer make a drag jump. At full height the card stops `ORB_GAP` (6 dp) under the orb; the note
+  the room can no longer make a drag jump. The orb rides `ORB_GAP` (6 dp) above the card at every height; the note
   ("AI can make mistakes.", small, at `NOTE_ALPHA` 70%) takes no room and stands in the `DOCK_GAP` under the field; its messages scroll in one window
   (`ChatBody`) and fade out at its top over `CHAT_FADE` (18 dp).
 - **The chat and the dock leave as soon as search starts closing** (`isChatShown`), so a pull up carries the
