@@ -12,8 +12,8 @@ app → VADOS Home); nothing in the app asks for the role.
   through its window (`@style/Home`, `windowShowWallpaper`). The bubble's stage stands above it like above any
   app, so the launcher leaves `BAR_ROOM` (28 dp) under the status bar and never draws its own bar.
 - **One `ComposeView`, layers in one `Box`:** the scrim, the home pages, the drawer, the Now dock, the search
-  panel, an open folder, then the edit bar, tile menu, launcher settings, widget picker, the drag
-  layer and an app's launch expansion.
+  panel, an open folder, then the edit bar, tile menu, launcher settings, widget picker and the drag
+  layer.
 - **The blur is the window's own, and only the drawer's.** `Window.setBackgroundBlurRadius` blurs the wallpaper
   behind the window, driven every frame by the drawer up to `BLUR_RADIUS` (90 px), under a black scrim of up to
   42%. Search has no blur: it fades the wallpaper to black, a scrim of up to 78%.
@@ -51,10 +51,9 @@ app → VADOS Home); nothing in the app asks for the role.
 | Search | Enter | opens the leftmost found item; with nothing found, asks Gemma (AI services on) or searches the web |
 | Search | typing | every slot of the found row whose item changed pops in at once with a turn; a slot that kept its item stays still |
 | Search | APPS / FILES left of the × | shows only apps or only files in the found row; tapping the lit one shows everything again |
-| Search | tap a found app | the app expands from its icon: a rounded shape in the icon's colour grows into a 16:9 portrait card, then to the full screen, and the app fades in over it (`Expansion`, `HomeState.expandInto`, `Apps.launchExpanded`) |
 | Icon | dropped on the middle of another icon or a folder | makes a folder, or adds to it |
 | Folder | tap | opens it; its name is edited in place; hold an app to carry it out |
-| Icon | tap | opens the app with a scale-up from the icon |
+| Icon | tap (home, dock, drawer, folder, search) | opens the app with the system clip reveal: its own content shows through a 9:16 window centred on the icon, whose edges reach the screen's edges together, so the far ones run faster (`Apps.launch`, `BURST_ASPECT`); the system can only reveal an app's content rectangularly, so the burst has no rounded corners |
 | Icon or widget | hold | lifts it; carried, it drops on the cell under it, swaps with a lone icon, or takes the nearest free cell |
 | Lifted tile | held at a side edge for 520 ms | turns the page; past the last page a new one is made |
 | Lifted tile | dropped on the Now pill | removed (a widget's id is deleted); lifting turns the pill over to a red "Remove" face with an X (`showRemove`, the tab swap), which deepens and swells while the icon is over it (`REMOVE_REACH` 24 dp around the pill) |
@@ -115,7 +114,7 @@ and while home is showing it steals the media mod from Main as the Dashboard doe
 `isHomeOpen`.
 
 **The pill slings between Main and home only for an app**: thrown into Main at once when the launcher opens
-one (`Apps.launch` and `Apps.launchExpanded` call `leaveHome`), and slung out again when that app is left for home. Every other way
+one (`Apps.launch` calls `leaveHome`), and slung out again when that app is left for home. Every other way
 on or off home only moves it between stands:
 
 - **Home paused for another reason** (the system's swipe up, a notification, the screen going off) keeps
