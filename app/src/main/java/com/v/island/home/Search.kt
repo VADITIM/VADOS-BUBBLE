@@ -16,6 +16,7 @@ import android.view.View
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -311,11 +312,14 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
         delay(FILE_WAIT)
         value = withContext(Dispatchers.IO) { runCatching { findFiles(context, query.trim()) }.getOrDefault(emptyList()) }
     }
+    var filter by remember { mutableStateOf(SearchFilter.All) }
     val found = if (query.isBlank()) emptyList() else buildList {
-        shortcut?.let { add(Found.Shortcut(it)) }
-        calculation?.let { add(Found.Sum(it)) }
-        apps.forEach { add(Found.Application(it)) }
-        files.forEach { add(Found.Document(it)) }
+        if (filter == SearchFilter.All) {
+            shortcut?.let { add(Found.Shortcut(it)) }
+            calculation?.let { add(Found.Sum(it)) }
+        }
+        if (filter != SearchFilter.Files) apps.forEach { add(Found.Application(it)) }
+        if (filter != SearchFilter.Apps) files.forEach { add(Found.Document(it)) }
     }.take(FOUND_LIMIT)
     /* Clearing the query emptied the found row before its exit ran, so the field dropped to its bare height at once instead of shrinking; the row keeps its last items while it leaves. */
     var leaving by remember { mutableStateOf(emptyList<Found>()) }
@@ -609,6 +613,16 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                             }
                         },
                     )
+                    AnimatedVisibility(
+                        query.isNotEmpty() && !isChatting,
+                        enter = fadeIn(tween(Durations.CONTENT_DROP)) + scaleIn(spring(HomeState.DAMPING, HomeState.STIFFNESS), initialScale = 0.4f) + expandHorizontally(spring(HomeState.DAMPING, HomeState.STIFFNESS)),
+                        exit = fadeOut(tween(Durations.POP_OUT)) + scaleOut(spring(HomeState.DAMPING, HomeState.STIFFNESS), targetScale = 0.4f) + shrinkHorizontally(spring(HomeState.DAMPING, HomeState.STIFFNESS)),
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            FilterChip("APPS", filter == SearchFilter.Apps, accent) { filter = if (filter == SearchFilter.Apps) SearchFilter.All else SearchFilter.Apps }
+                            FilterChip("FILES", filter == SearchFilter.Files, accent) { filter = if (filter == SearchFilter.Files) SearchFilter.All else SearchFilter.Files }
+                        }
+                    }
                     if (query.isNotEmpty()) {
                         BasicText("×", Modifier.pressable { query = "" }.padding(horizontal = 10.dp), style = type(1.2f, Palette.textMuted, Faces.mono))
                     }
@@ -648,7 +662,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                 ) {
                     Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 10.dp)) {
                         shownFound.forEachIndexed { index, item ->
-                            key(item.key) { FoundItem(state, item, accent, index == 0, index, Modifier.weight(1f)) { bounds -> openFound(item, bounds) } }
+                            key(index) { FoundItem(state, item, accent, index == 0, Modifier.weight(1f)) { bounds -> openFound(item, bounds) } }
                         }
                         repeat(FOUND_LIMIT - shownFound.size) { Spacer(Modifier.weight(1f)) }
                     }
@@ -745,19 +759,20 @@ private fun Placeholder(isAsking: Boolean, isHidden: Boolean) {
 }
 
 @Composable
-private fun FoundItem(state: HomeState, item: Found, accent: Color, isFirst: Boolean, order: Int, modifier: Modifier, onOpen: (Rect) -> Unit) {
+private fun FoundItem(state: HomeState, item: Found, accent: Color, isFirst: Boolean, modifier: Modifier, onOpen: (Rect) -> Unit) {
     val bounds = remember { arrayOf(Rect.Zero) }
     val entrance = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        delay(order * Durations.POP_IN_STAGGER.toLong())
-        entrance.animateTo(1f, tween(Durations.POP_IN, easing = Curves.bubble))
+    LaunchedEffect(item.key) {
+        entrance.snapTo(0f)
+        entrance.animateTo(1f, spring(FOUND_POP_DAMPING, FOUND_POP_STIFFNESS))
     }
     Column(
         modifier
             .graphicsLayer {
                 val share = entrance.value
-                scaleX = 0.6f + 0.4f * share
-                scaleY = 0.6f + 0.4f * share
+                scaleX = 0.4f + 0.6f * share
+                scaleY = 0.4f + 0.6f * share
+                rotationZ = FOUND_POP_TURN * (1f - share)
                 alpha = share.coerceIn(0f, 1f)
             }
             .onGloballyPositioned { bounds[0] = it.boundsInRoot() }
@@ -783,6 +798,23 @@ private fun FoundItem(state: HomeState, item: Found, accent: Color, isFirst: Boo
             is Found.Shortcut -> item.action.label
         }
         IconLabel(label, Modifier.fillMaxWidth().padding(top = 4.dp, start = 2.dp, end = 2.dp), labelStyle(size = 0.58f))
+    }
+}
+
+private enum class SearchFilter { All, Apps, Files }
+
+@Composable
+private fun FilterChip(text: String, isOn: Boolean, accent: Color, onTap: () -> Unit) {
+    val tint by animateColorAsState(if (isOn) accent.copy(alpha = 0.3f) else Palette.sunken, tween(Durations.CONTENT_DROP), label = "filterTint")
+    Box(
+        Modifier
+            .clip(CircleShape)
+            .background(tint)
+            .pressable(pressedScale = 0.85f, haptic = Haptic.Toggle, onClick = onTap)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicText(text, style = type(0.55f, if (isOn) Palette.textBright else Palette.textMuted, Faces.mono))
     }
 }
 
@@ -1089,3 +1121,7 @@ private fun open(context: Context, file: FoundFile) {
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
     runCatching { context.startActivity(Intent.createChooser(intent, file.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
+
+private const val FOUND_POP_DAMPING = 0.5f
+private const val FOUND_POP_STIFFNESS = 500f
+private const val FOUND_POP_TURN = -25f

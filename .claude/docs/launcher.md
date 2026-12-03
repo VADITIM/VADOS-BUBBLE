@@ -49,6 +49,8 @@ app → VADOS Home); nothing in the app asks for the role.
 | Search | pull up on empty space (closes at 44%), tap on empty space, back | the field shrinks back into the Now pill |
 | Search | drag the strip above the field (and its found row) up, or tap it | shows everything found above the field |
 | Search | Enter | opens the leftmost found item; with nothing found, asks Gemma (AI services on) or searches the web |
+| Search | typing | every slot of the found row whose item changed pops in at once with a turn; a slot that kept its item stays still |
+| Search | APPS / FILES left of the × | shows only apps or only files in the found row; tapping the lit one shows everything again |
 | Search | tap a found app | the app expands from its icon: a rounded shape in the icon's colour grows into a 16:9 portrait card, then to the full screen, and the app fades in over it (`Expansion`, `HomeState.expandInto`, `Apps.launchExpanded`) |
 | Icon | dropped on the middle of another icon or a folder | makes a folder, or adds to it |
 | Folder | tap | opens it; its name is edited in place; hold an app to carry it out |
