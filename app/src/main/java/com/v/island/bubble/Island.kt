@@ -66,6 +66,7 @@ object Island {
     var isWaking by mutableStateOf(false)
     var isLocked by mutableStateOf(false)
     var isCovered by mutableStateOf(false)
+    var isLaunchPending = false
     var onEscape: () -> Unit = {}
 
     var unread by mutableStateOf(0)

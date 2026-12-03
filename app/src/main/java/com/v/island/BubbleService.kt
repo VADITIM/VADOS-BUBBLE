@@ -770,10 +770,12 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         windowManager.defaultDisplay.supportedModes.maxOfOrNull { it.refreshRate } ?: 60f
 
     override fun openNotification(key: String) {
+        if (Island.isCovered) Island.isLaunchPending = true
         if (!IslandNotificationListener.open(key)) android.util.Log.w("IslandBubble", "nothing opened for $key")
     }
 
     override fun openApp(packageName: String) {
+        if (Island.isCovered) Island.isLaunchPending = true
         if (packageName == MediaControl.packageName && MediaControl.open(this)) return
         val intent = packageManager.getLaunchIntentForPackage(packageName) ?: return
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -781,6 +783,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
     }
 
     override fun openClock() {
+        if (Island.isCovered) Island.isLaunchPending = true
         val alarms = Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)
         val clockPackage = packageManager.resolveActivity(alarms, 0)?.activityInfo?.packageName
         val launch = clockPackage?.let { packageManager.getLaunchIntentForPackage(it) }

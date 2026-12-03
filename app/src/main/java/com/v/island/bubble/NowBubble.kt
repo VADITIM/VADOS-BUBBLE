@@ -219,6 +219,10 @@ class NowBubble {
         val leaving = stand
         val lockBottom = restBottom
         isCovered = covered
+        val isLaunching = Island.isLaunchPending || Island.lockFocus.isFocused
+        Island.isLaunchPending = false
+        /* An app opened from the lock screen still took the unlock as a return to home, so the pill set in on home and slung into Main only once HOME_WAIT had passed; an unlock that opens an app slings it from the lock stand at once. */
+        if (!covered && isLaunching) isHomeBehindCover = false
         if (covered) {
             away?.cancel()
             if (isOnHome) {

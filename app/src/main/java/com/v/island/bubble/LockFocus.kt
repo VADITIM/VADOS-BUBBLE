@@ -74,6 +74,7 @@ class LockFocus {
     fun onUnlocked() {
         val key = target?.head?.key ?: return
         target = null
+        Island.isLaunchPending = true
         Island.actions.openNotification(key)
     }
 

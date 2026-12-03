@@ -121,6 +121,10 @@ on or off home only moves it between stands:
   the lock stand to home; if home has not resumed after `HOME_WAIT` (1.5 s), it leaves for Main. The unlock
   pull that drew the pill back is taken over (`snapBack`) and springs from where the pull left it on the lock to home's rest with a bounce (`isSnappingBack` holds the rest box still so only the spring moves it), its face returning with it; its start is measured against home's live rest every frame, since the launcher reports where its pill rests a frame or two after the unlock
   instead of hanging drawn until something resets it.
+- **An unlock that opens an app** (a focused lock card, or anything the lock screen launched:
+  `Island.isLaunchPending`, set by `openNotification`/`openApp`/`openClock` while covered and by
+  `LockFocus.onUnlocked`) is not a return to home: the pill slings into Main from the lock stand at once
+  rather than setting in on home and leaving after `HOME_WAIT`.
 - **A pill already flying into Main when home shows** (the Dashboard or the lock screen closed onto home
   before home resumed) turns round (`turnHome`) and moves to home instead of melting and slinging out.
 
