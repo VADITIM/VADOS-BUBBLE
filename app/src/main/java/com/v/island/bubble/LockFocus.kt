@@ -90,8 +90,6 @@ class LockFocus {
         Island.actions.swipeUnlock()
     }
 
-    fun cardBottom(): Float = Island.screenHeight - CARD_GAP
-
     /* Mirrors LockCover's sensor hole: 30.87 mm up from the bottom edge, centred, at 416 ppi. */
     fun sensorCentre(): Float = Island.screenHeight - SENSOR_FROM_BOTTOM_MM * PIXELS_PER_MM / Island.density
 
@@ -104,11 +102,10 @@ class LockFocus {
     companion object {
         const val FOCUS_DAMPING = 0.82f
         const val FOCUS_STIFFNESS = 240f
-        const val CARD_GAP = 12f
         const val SENSOR_FROM_BOTTOM_MM = 30.87f
         const val PIXELS_PER_MM = 416f / 25.4f
         const val SENSOR_SIDE_MM = 15f
-        const val HOLD_MILLIS = 120L
+        const val HOLD_MILLIS = 200L
     }
 }
 
@@ -140,10 +137,8 @@ fun UnlockPill() {
     val centreX = Island.screenWidth / 2f
     val centreY = focus.sensorCentre() - PILL_RISE
     fun pill(): Rect {
-        val grow = shown.value.coerceAtLeast(0f)
-        val wide = PILL_HEIGHT + (PILL_WIDTH - PILL_HEIGHT) * grow
-        val tall = PILL_HEIGHT * minOf(1f, grow * 2f)
-        return Rect(centreX - wide / 2f, centreY - tall / 2f, centreX + wide / 2f, centreY + tall / 2f)
+        val half = PILL_SIDE * shown.value.coerceAtLeast(0f) / 2f
+        return Rect(centreX - half, centreY - half, centreX + half, centreY + half)
     }
     Blob(Island.liquid) {
         val rect = pill()
@@ -152,8 +147,8 @@ fun UnlockPill() {
     }
     Box(
         Modifier
-            .offset { IntOffset(((centreX - PILL_WIDTH / 2f) * Island.density).roundToInt(), ((centreY - PILL_HEIGHT / 2f) * Island.density).roundToInt()) }
-            .size(PILL_WIDTH.dp, PILL_HEIGHT.dp)
+            .offset { IntOffset(((centreX - PILL_SIDE / 2f) * Island.density).roundToInt(), ((centreY - PILL_SIDE / 2f) * Island.density).roundToInt()) }
+            .size(PILL_SIDE.dp)
             .lockLifted(1f)
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -176,7 +171,11 @@ fun UnlockPill() {
                     scope.launch { hold.animateTo(0f, tween(HOLD_RETURN, easing = Curves.leave)) }
                 }
             }
-            .graphicsLayer { alpha = ((shown.value - CONTENT_FROM) / (1f - CONTENT_FROM)).coerceIn(0f, 1f) },
+            .graphicsLayer {
+                alpha = ((shown.value - CONTENT_FROM) / (1f - CONTENT_FROM)).coerceIn(0f, 1f)
+                scaleX = shown.value.coerceAtLeast(0f)
+                scaleY = scaleX
+            },
     ) {
         Canvas(Modifier.align(Alignment.Center).size((RING_RADIUS * 2f + RING_STROKE * 2f + PULSE_REACH * 2f).dp)) {
             val radius = RING_RADIUS * density
@@ -189,12 +188,12 @@ fun UnlockPill() {
     }
 }
 
-private const val PILL_WIDTH = 132f
-private const val PILL_HEIGHT = 60f
+/* The unlock target was a wide pill that stretched out of a dot; it is a circle that pops in from nothing on a bouncing spring. */
+private const val PILL_SIDE = 60f
 /* The pill stood centred on the sensor and covered Samsung's own fingerprint mark; it stands a third of its old 96 dp height higher. */
 private const val PILL_RISE = 32f
 private const val PILL_DELAY = 180L
-private const val PILL_DAMPING = 0.55f
+private const val PILL_DAMPING = 0.45f
 private const val PILL_STIFFNESS = 260f
 private const val PILL_LEAVE = 200
 private const val CONTENT_FROM = 0.45f

@@ -28,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
@@ -54,6 +53,11 @@ import kotlin.math.roundToInt
 var lockClock by mutableStateOf(androidx.compose.ui.geometry.Rect.Zero)
     private set
 private var lockDigits by mutableStateOf(androidx.compose.ui.geometry.Size.Zero)
+private var lockHourHeight by androidx.compose.runtime.mutableFloatStateOf(0f)
+private var lockLineGrow by androidx.compose.runtime.mutableFloatStateOf(1f)
+
+/* A focused card dropped to the bottom of the screen and pushed the Now pill out; it stands under the clock's focused line instead. */
+fun lockFocusTop(): Float = (lockLineBottom() ?: 0f) + lockHourHeight * lockLineGrow + FOCUS_CARD_GAP
 
 fun lockLineBottom(): Float? = if (lockClock.isEmpty) null else lockClock.bottom - lockDigits.height
 
@@ -134,7 +138,6 @@ fun LockFace() {
     LaunchedEffect(bubble.groups) { Island.lockFocus.forget(bubble.groups) }
 
     if (clock.value <= 0f && line.value <= 0f) return
-    val focus = Island.lockFocus.progress.coerceIn(0f, 1f)
     val now = rememberNow(1000)
     val appearance = Island.appearance
     val weather = Island.dashboard.weather
@@ -146,7 +149,6 @@ fun LockFace() {
     if (weather != null) Row(
         Modifier.fillMaxWidth()
             .offset(y = (appearance.grab + appearance.compactHeight + LINE_GAP).dp)
-            .rise(1f - focus)
             .graphicsLayer { translationY = -swipe.faceRise(WEATHER_LIFT) * density },
         horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
@@ -179,19 +181,38 @@ fun LockFace() {
                 val bounds = at.boundsInRoot()
                 lockClock = androidx.compose.ui.geometry.Rect(bounds.left / Island.density, bounds.top / Island.density, bounds.right / Island.density, bounds.bottom / Island.density)
             }
-            .rise(1f - focus)
             .graphicsLayer { translationY = -swipe.faceRise(CLOCK_LIFT) * density },
     ) {
         WaveText(date, style, 0, time, gone, Modifier.padding(start = DATE_INSET.dp, bottom = DATE_GAP.dp).graphicsLayer { if (appearance.isClockToPill) alpha = 0f })
-        Row(Modifier.onSizeChanged { lockDigits = androidx.compose.ui.geometry.Size(it.width / Island.density, it.height / Island.density) }.graphicsLayer { clockPulled() }, verticalAlignment = Alignment.CenterVertically) {
-            val clockTime = { clock.value }
-            Column {
+        val clockTime = { clock.value }
+        androidx.compose.ui.layout.Layout(
+            content = {
                 DigitRow(hours, timeStyle, timeCell, 0, clockTime, gone, Modifier.graphicsLayer { rowPulled(0, ROW_CLOSE) })
                 DigitRow(minutes, timeStyle, timeCell, 2, clockTime, gone, Modifier.graphicsLayer { rowPulled(1, ROW_CLOSE) })
-            }
-            Column(Modifier.padding(start = SECONDS_GAP.dp)) {
                 DigitRow(seconds.substring(0, 1), digitStyle, digitCell, 4, clockTime, gone, Modifier.graphicsLayer { rowPulled(0, -SECONDS_OPEN) })
                 DigitRow(seconds.substring(1, 2), digitStyle, digitCell, 5, clockTime, gone, Modifier.graphicsLayer { rowPulled(1, -SECONDS_OPEN) })
+            },
+            modifier = Modifier.onSizeChanged { lockDigits = androidx.compose.ui.geometry.Size(it.width / Island.density, it.height / Island.density) }.graphicsLayer { clockPulled() },
+        ) { measurables, constraints ->
+            val loose = constraints.copy(minWidth = 0, minHeight = 0)
+            val (hour, minute, tens, ones) = measurables.map { it.measure(loose) }
+            val tuck = (hour.height * MINUTES_TUCK).roundToInt()
+            val secondsGap = SECONDS_GAP.dp.roundToPx()
+            val lineGap = LINE_FORM_GAP.dp.roundToPx()
+            val textWidth = maxOf(hour.width, minute.width)
+            val height = hour.height + minute.height - tuck
+            val secondsTop = (height - tens.height - ones.height) / 2
+            val lineSecondsX = hour.width + lineGap + minute.width + secondsGap
+            lockHourHeight = hour.height / density
+            lockLineGrow = ((Island.screenWidth - CLOCK_LEFT * 2f) * density / (lineSecondsX + tens.width + ones.width)).coerceIn(1f, LINE_GROW_LIMIT)
+            layout(textWidth + secondsGap + maxOf(tens.width, ones.width), height) {
+                /* A focused card made the clock fade away; its figures spread out into one line along the hours instead. */
+                val focus = Island.lockFocus.progress
+                fun toward(rest: Int, formed: Int) = (rest + (formed - rest) * focus).roundToInt()
+                hour.place(0, 0)
+                minute.place(toward(0, hour.width + lineGap), toward(hour.height - tuck, 0))
+                tens.place(toward(textWidth + secondsGap, lineSecondsX), toward(secondsTop, hour.height - tens.height))
+                ones.place(toward(textWidth + secondsGap, lineSecondsX + tens.width), toward(secondsTop + tens.height, hour.height - ones.height))
             }
         }
     }
@@ -200,7 +221,7 @@ fun LockFace() {
 /* The clock lifted and dimmed as one block under the unlock pull; it shrinks toward its corner, its rows close up on the ones above them until the snap, and past the snap its figures roll out from the seconds to the hours instead of fading. */
 private fun androidx.compose.ui.graphics.GraphicsLayerScope.clockPulled() {
     val swipe = Island.lockSwipe
-    val scale = 1f - swipe.faceDrive * CLOCK_SHRINK + swipe.bounce * LockSwipe.BOUNCE_SCALE
+    val scale = (1f - swipe.faceDrive * CLOCK_SHRINK + swipe.bounce * LockSwipe.BOUNCE_SCALE) * (1f + (lockLineGrow - 1f) * Island.lockFocus.progress.coerceIn(0f, 1f))
     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
     scaleX = scale
     scaleY = scale
@@ -297,13 +318,6 @@ private fun Modifier.leaveUp(leave: () -> Float): Modifier = composed {
             translationY = -left * rest.value.bottom / scale.floatValue * LEAVE_ROOM_PAST
         }
 }
-private fun Modifier.rise(shown: Float): Modifier = this
-    /* The blur's default edge clipped the clock, date and weather to their own boxes, so figures rolling or lifting out under the unlock pull were cut off; the edge is unbounded. */
-    .blur((RISE_BLUR * (1f - shown)).coerceAtLeast(0f).dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded)
-    .graphicsLayer {
-        alpha = shown.coerceIn(0f, 1f)
-        translationY = RISE * (1f - shown) * density
-    }
 
 private const val CLOCK_LEFT = 24f
 private const val CLOCK_SIZE = 5.6f
@@ -326,6 +340,11 @@ private const val BACKDROP_BLUR = 6f
 private const val LEAVE_SPAN = 16 * LEAVE_STAGGER + LEAVE_CHAR_MILLIS
 private const val CLOCK_LEAVE_STAGGER = 50L
 private const val SECONDS_GAP = 10f
+/* The minutes stood a full line under the hours and the two read as apart; they tuck up under them. */
+private const val MINUTES_TUCK = 0.14f
+private const val LINE_FORM_GAP = 14f
+private const val LINE_GROW_LIMIT = 1.3f
+private const val FOCUS_CARD_GAP = 16f
 private const val LAST_DIGIT = 5
 private const val CARRY_STAGGER = 50L
 private const val TICK_DAMPING = 0.78f
@@ -335,8 +354,6 @@ private const val TICK_SQUASH = 0.2f
 private const val TICK_BLUR = 6f
 private const val LINE_GAP = 8f
 private const val LINE_SIZE = 0.85f
-private const val RISE = 14f
-private const val RISE_BLUR = 12f
 private const val DIGIT_STAGGER = 70L
 private const val DIGIT_MILLIS = 560L
 private const val CLOCK_SPAN = 5 * DIGIT_STAGGER + DIGIT_MILLIS

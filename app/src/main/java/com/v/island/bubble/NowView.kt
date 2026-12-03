@@ -89,7 +89,6 @@ fun NowView(now: NowBubble) {
     val veil = animateFloatAsState(if (now.isOnHome && now.home?.isVeiled == true) 0f else 1f, tween(VEIL_FADE, easing = Curves.split), label = "nowVeil")
     fun homeShown(): Float = (1f - (now.homeShare - HOME_BODY_FADE) / (1f - HOME_BODY_FADE)).coerceIn(0f, 1f) * veil.value
     fun faceShown(): Float = (1f - now.homeShare / HOME_FACE_GONE).coerceIn(0f, 1f)
-    val lockFade = animateFloatAsState(if (isCovered) 1f - Island.lockFocus.progress.coerceIn(0f, 1f) else 1f, if (isCovered) snap() else tween(LOCK_SETTLE, easing = Curves.grow), label = "nowLockFade")
 
     val isTouchable = (now.phase == NowPhase.Rest || now.phase == NowPhase.Arriving) && (Island.media != null || now.hasTabs) && !(isCovered && Island.lockFocus.isFocused) &&
         now.homeShare == 0f && !(now.isOnHome && now.home?.isVeiled == true)
@@ -156,7 +155,7 @@ fun NowView(now: NowBubble) {
         val frame = frame()
         val rect = pressed(frame.rect)
         val density = Island.density
-        BlobShape(Rect(rect.left * density, rect.top * density, rect.right * density, rect.bottom * density), frame.corner * pressShare() * density, Palette.border, if (now.homeShare > 0f) 0f else now.opacity * lockFade.value * homeShown())
+        BlobShape(Rect(rect.left * density, rect.top * density, rect.right * density, rect.bottom * density), frame.corner * pressShare() * density, Palette.border, if (now.homeShare > 0f) 0f else now.opacity * homeShown())
     }
 
     Box(
@@ -169,7 +168,7 @@ fun NowView(now: NowBubble) {
             }
             .layoutAt { frame().rect }
             .graphicsLayer {
-                alpha = now.opacity * lockFade.value * homeShown()
+                alpha = now.opacity * homeShown()
                 scaleX = pressShare()
                 scaleY = pressShare()
                 translationY = -HOME_PULL * now.homeSquash * density
@@ -259,7 +258,7 @@ fun NowView(now: NowBubble) {
             )
         }
     }
-    if (now.isCompact && !now.isTabFace && media != null) EdgeWave(now, media, { now.opacity * lockFade.value * faceShown() * homeShown() }) { pressed(frame().rect) }
+    if (now.isCompact && !now.isTabFace && media != null) EdgeWave(now, media, { now.opacity * faceShown() * homeShown() }) { pressed(frame().rect) }
     if (now.hasTabs) TabDots(now, Modifier.graphicsLayer { alpha = faceShown() * homeShown() }.layout { measurable, constraints ->
         val placeable = measurable.measure(Constraints())
         layout(constraints.maxWidth, constraints.maxHeight) {
@@ -281,8 +280,6 @@ private const val HOME_BODY_FADE = 0.7f
 private const val HOME_SHRINK = 0.16f
 
 private const val HOME_PULL = 22f
-
-private const val LOCK_SETTLE = 300
 
 private class NowFrame(val rect: Rect, val corner: Float, val anchor: Offset, val scale: Float, val art: Offset)
 

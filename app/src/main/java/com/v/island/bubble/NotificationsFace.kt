@@ -493,8 +493,8 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
         endBounce.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = END_BOUNCE_DAMPING, stiffness = END_BOUNCE_STIFFNESS), initialVelocity = bubble.endBounceSpeed)
     }
     var rowTop by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    var baseBottom by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    /* A card held up for the fingerprint stands over the clock's fade, and the others step back out of its way. */
+    var baseTop by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    /* A card held up for the fingerprint stands under the clock, and the others step back out of its way. */
     fun focused(fade: Float): Float {
         val focus = Island.lockFocus
         val progress = focus.progress.coerceIn(0f, 1f)
@@ -564,7 +564,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 val floor = if (depth in 1..STACK_LAYERS && out < 1f) (STACK_PEEK + CLUSTER_SEAM) * density else 0f
                 layout(placeable.width, maxOf(placeable.height * (1f - collapse.value) * out, floor).roundToInt()) { placeable.place(0, 0) }
             }
-            .onGloballyPositioned { baseBottom = (it.positionInRoot().y + it.size.height) / Island.density }
+            .onGloballyPositioned { baseTop = it.positionInRoot().y / Island.density }
             .graphicsLayer {
                 val focus = Island.lockFocus
                 val entering = 1f - rise.value
@@ -573,7 +573,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 scaleX = 1f - entering * LOCK_POP_SCALE
                 scaleY = scaleX
                 alpha = rise.value.coerceIn(0f, 1f)
-                if (focus.cardId == group.id) translationY += (focus.cardBottom() - baseBottom) * focus.progress * density
+                if (focus.cardId == group.id) translationY += (lockFocusTop() - baseTop) * focus.progress * density
                 else alpha *= (1f - focus.progress).coerceIn(0f, 1f)
             }
             /* The row clipped on both axes to hide what a fold or a collapse had taken off its height, so a card swiped out was sliced at the list's side; it clips only top and bottom. */
@@ -635,8 +635,8 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
             letterStyle = type(0.9f, Palette.ground, appearance.headingFont),
         )
         Column {
-        Row(
-        Modifier.fillMaxWidth()
+        androidx.compose.ui.layout.Layout(
+        modifier = Modifier.fillMaxWidth()
             .graphicsLayer {
                 translationX = offset() * density
                 /* On the lock cover the cards only faded toward the clock and the sensor, so the far ones read as flat ghosts; they also blur the further they are from the clear band. */
@@ -804,8 +804,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 translationY = -ROW_LEAVE_RISE * leave.value * density
                 renderEffect = if (hazy > 0.01f) androidx.compose.ui.graphics.BlurEffect(hazy * CONTENT_BLUR * density, hazy * CONTENT_BLUR * density, androidx.compose.ui.graphics.TileMode.Decal) else null
             },
-        horizontalArrangement = Arrangement.spacedBy(13.6.dp),
-    ) {
+        content = {
         /* Rows after the first in an app's card had no icon at all, so a card of several senders read as one blurred block; each shows its sender's picture and the first keeps the app's. */
         val badge = if (isClusterStart) entry.appIcon ?: entry.icon else entry.icon ?: entry.appIcon
         val popping = Modifier.graphicsLayer {
@@ -814,20 +813,14 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
             rotationZ = (1f - iconPop.value) * ICON_POP_TILT
         }
         if (badge != null) {
-            Image(badge, null, popping.size(ICON_SIZE.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+            Image(badge, null, popping.fillMaxWidth().fillMaxHeight().clip(CircleShape), contentScale = ContentScale.Crop)
         } else {
-            Box(popping.size(ICON_SIZE.dp).clip(CircleShape).background(entry.accent), contentAlignment = Alignment.Center) {
+            Box(popping.fillMaxWidth().fillMaxHeight().clip(CircleShape).background(entry.accent), contentAlignment = Alignment.Center) {
                 BasicText(entry.appName.ifEmpty { entry.app }.trim().take(1).uppercase(), style = type(0.9f, Palette.ground, appearance.headingFont))
             }
         }
-        /* The body was measured inside the card's height cap, so it never read taller than the cap, the fade never switched on and a long message was sliced at the card's edge; it is measured uncapped and only laid out at the cap. */
-        Column(Modifier.weight(1f).layout { measurable, constraints ->
-            val placeable = measurable.measure(constraints.copy(maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
-            fullHeight = placeable.height / density + ROW_PADDING * 2f
-            layout(placeable.width, minOf(placeable.height, constraints.maxHeight)) { placeable.place(0, 0) }
-        }) {
-            val age = agoText(group.entries.maxOf { it.postedAt })
-            val ageStyle = type(0.68f, Palette.textMuted, appearance.headingFont, appearance.headingScale)
+        val age = agoText(group.entries.maxOf { it.postedAt })
+        val ageStyle = type(0.68f, Palette.textMuted, appearance.headingFont, appearance.headingScale)
             // The name shared the header with a count chip and a +N chip, so a long app name was cut wherever the chips began; the name holds 90% fading over its last 5% and the age stands right-aligned in the last 10%.
             if (isClusterStart) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val reach = maxWidth * NAME_FADE_SHARE
@@ -847,7 +840,8 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(top = if (isClusterStart) 3.2.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (entry.title.isNotEmpty()) {
                     val interval = if (isUnfolding) 0f else typeInterval(entry.title.length) * MENU_TYPE_SHARE
                     TypedText(entry.title, type(0.95f, Palette.textBright, FontFamily.SansSerif, appearance.headingScale, lineHeight = 1.3f), 0, Modifier.weight(1f), interval = interval, isHeld = !isContentIn)
@@ -893,6 +887,29 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                     }
                 }
             }
+        }
+        },
+    ) { measurables, constraints ->
+        /* A focused card kept the small icon beside its text; the icon grows, the app's name centres on it and the title and body move down to start under it. */
+        val held = if (Island.isCovered && Island.lockFocus.cardId == group.id) Island.lockFocus.progress.coerceIn(0f, 1f) else 0f
+        val width = constraints.maxWidth
+        val iconSide = ((ICON_SIZE + (FOCUS_ICON_SIZE - ICON_SIZE) * held) * density).roundToInt()
+        val beside = iconSide + ICON_GAP.dp.roundToPx()
+        val icon = measurables.first().measure(androidx.compose.ui.unit.Constraints.fixed(iconSide, iconSide))
+        val header = if (isClusterStart) measurables[1].measure(androidx.compose.ui.unit.Constraints.fixedWidth((width - beside).coerceAtLeast(0))) else null
+        val bodyX = (beside * (1f - held)).roundToInt()
+        /* The body was measured inside the card's height cap, so it never read taller than the cap, the fade never switched on and a long message was sliced at the card's edge; it is measured uncapped and only laid out at the cap. */
+        val body = measurables.last().measure(androidx.compose.ui.unit.Constraints.fixedWidth((width - bodyX).coerceAtLeast(0)))
+        val headerHeight = header?.height ?: 0
+        val headerY = ((iconSide - headerHeight) / 2f * held).roundToInt()
+        val restBodyY = if (header != null) headerHeight + HEADER_GAP.dp.roundToPx() else 0
+        val bodyY = (restBodyY + (iconSide + FOCUS_BODY_GAP.dp.roundToPx() - restBodyY) * held).roundToInt()
+        val total = maxOf(iconSide, headerY + headerHeight, bodyY + body.height)
+        fullHeight = total / density + ROW_PADDING * 2f
+        layout(width, minOf(total, constraints.maxHeight)) {
+            icon.place(0, 0)
+            header?.place(beside, headerY)
+            body.place(bodyX, bodyY)
         }
     }
         if (hidden > 0) Column(Modifier.zIndex(-1f).fillMaxWidth().graphicsLayer { translationX = offset() * density }.padding(top = CLUSTER_SEAM.dp)) {
@@ -958,6 +975,8 @@ private const val PULL_STIFFNESS = 500f
 private const val CLUSTER_UNFOLD = 300
 private const val ICON_LEFT = 12f
 private const val ICON_SIZE = 40f
+private const val FOCUS_ICON_SIZE = 56f
+private const val FOCUS_BODY_GAP = 10f
 private const val ICON_GRAB = 8f
 private const val ACTIONS_PULL = 26f
 private const val PULL_REST = 180L
