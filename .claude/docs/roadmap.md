@@ -808,7 +808,7 @@ The matrix is `Orb` in `home/Orb.kt`: a 420-dot Fibonacci sphere drawn per frame
 `points.forEach` loop, driven by `isThinking` and `isShown` from `SearchPanel` (`home/Search.kt`).
 Q1 and Q2 share its state input. Q2–Q4 share the per-dot draw loop.
 
-- [ ] **Q1. ⚑ State label under the matrix in the symbol typewriter.** Under the orb, show the
+- [ ] **Q1!. ⚑ State label under the matrix in the symbol typewriter.** Built 0.11.0; 0.11.4 moves the label above the orb in Clash Semibold. Unverified. Under the orb, show the
       state (Starting, Thinking, Executing Command, Checking, Browsing). It types in through
       `ScrambleText` (`bubble/Type.kt`). On a change, the old label un-types from its end
       (`isAway`, `isAwayFromEnd = true`) before the new one types, as `Placeholder` in `Search.kt`

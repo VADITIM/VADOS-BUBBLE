@@ -2,9 +2,9 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
-## 0.11: Dot Matrix (0.11.0 – 0.11.3)
+## 0.11: Dot Matrix (0.11.0 – 0.11.4)
 
-- **The orb as the AI's face:** a state label under it, Starting and Thinking, in the symbol typewriter (0.11.0); a still orb while idle, spikes while starting and bubbles while thinking (0.11.1); an orb riding the chat's top edge, its dots bouncing into place (0.11.2); a leave dot by dot, pushed out and pulled into the centre from the outermost in (0.11.3).
+- **The orb as the AI's face:** a state label under it, Starting and Thinking, in the symbol typewriter (0.11.0); a still orb while idle, spikes while starting and bubbles while thinking (0.11.1); an orb riding the chat's top edge, its dots bouncing into place (0.11.2); a leave dot by dot, pushed out and pulled into the centre from the outermost in (0.11.3); the label above the orb in Clash Semibold (0.11.4).
 
 ## 0.10: llama.cpp (0.10.0 – 0.10.8)
 

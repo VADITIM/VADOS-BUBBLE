@@ -687,7 +687,10 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                 },
             ) {
                 Orb(accent, orbState, isChatShown, Modifier.fillMaxSize())
-                OrbLabel(orbState, Modifier.align(Alignment.BottomCenter))
+                OrbLabel(orbState, Modifier.align(Alignment.TopCenter).layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints)
+                    layout(placeable.width, placeable.height) { placeable.place(0, -placeable.height) }
+                })
             }
         }
     }
@@ -763,7 +766,7 @@ private fun OrbLabel(orbState: OrbState, modifier: Modifier) {
         shown = orbState.label
         isAway = false
     }
-    ScrambleText(shown, type(0.6f, Palette.textMuted, Faces.mono), 0, modifier.fillMaxWidth(), alignment = Alignment.CenterHorizontally, isAway = isAway || shown.isEmpty(), isAwayFromEnd = true)
+    ScrambleText(shown, type(0.6f, Palette.textMuted, Faces.clashSemibold), 0, modifier.fillMaxWidth(), alignment = Alignment.CenterHorizontally, isAway = isAway || shown.isEmpty(), isAwayFromEnd = true)
 }
 
 @Composable
