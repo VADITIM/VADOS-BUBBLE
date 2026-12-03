@@ -138,6 +138,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.random.Random
 import kotlinx.coroutines.withContext
 import kotlin.math.max
 
@@ -764,6 +765,7 @@ private fun Placeholder(isAsking: Boolean, isHidden: Boolean) {
 private fun FoundItem(state: HomeState, item: Found, accent: Color, isFirst: Boolean, modifier: Modifier, onOpen: (Rect) -> Unit) {
     val bounds = remember { arrayOf(Rect.Zero) }
     val entrance = remember { Animatable(0f) }
+    val turn = remember(item.key) { (if (Random.nextBoolean()) 1f else -1f) * Random.nextDouble(FOUND_TURN_LEAST, FOUND_TURN_MOST).toFloat() }
     LaunchedEffect(item.key) {
         entrance.snapTo(0f)
         entrance.animateTo(1f, spring(FOUND_POP_DAMPING, FOUND_POP_STIFFNESS))
@@ -774,7 +776,7 @@ private fun FoundItem(state: HomeState, item: Found, accent: Color, isFirst: Boo
                 val share = entrance.value
                 scaleX = 0.4f + 0.6f * share
                 scaleY = 0.4f + 0.6f * share
-                rotationZ = FOUND_POP_TURN * (1f - share)
+                rotationZ = turn * (1f - share)
                 alpha = share.coerceIn(0f, 1f)
             }
             .onGloballyPositioned { bounds[0] = it.boundsInRoot() }
@@ -799,8 +801,22 @@ private fun FoundItem(state: HomeState, item: Found, accent: Color, isFirst: Boo
             is Found.Sum -> item.result
             is Found.Shortcut -> item.action.label
         }
-        IconLabel(label, Modifier.fillMaxWidth().padding(top = 4.dp, start = 2.dp, end = 2.dp), labelStyle(size = 0.58f))
+        FoundLabel(label, Modifier.fillMaxWidth().padding(top = 4.dp, start = 2.dp, end = 2.dp))
     }
+}
+
+@Composable
+private fun FoundLabel(label: String, modifier: Modifier) {
+    var shown by remember { mutableStateOf(label) }
+    var isAway by remember { mutableStateOf(false) }
+    LaunchedEffect(label) {
+        if (label == shown) return@LaunchedEffect
+        isAway = true
+        delay(scrambleDuration(shown.length, LABEL_PACE))
+        shown = label
+        isAway = false
+    }
+    ScrambleText(shown, labelStyle(size = 0.58f), 0, modifier, alignment = Alignment.CenterHorizontally, isAway = isAway, isAwayFromEnd = true, pace = LABEL_PACE)
 }
 
 private enum class SearchFilter { All, Apps, Files }
@@ -1126,4 +1142,6 @@ private fun open(context: Context, file: FoundFile) {
 
 private const val FOUND_POP_DAMPING = 0.5f
 private const val FOUND_POP_STIFFNESS = 500f
-private const val FOUND_POP_TURN = -25f
+private const val FOUND_TURN_LEAST = 12.0
+private const val FOUND_TURN_MOST = 40.0
+private const val LABEL_PACE = 3f
