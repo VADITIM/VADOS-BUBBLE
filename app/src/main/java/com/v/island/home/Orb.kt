@@ -40,6 +40,12 @@ private const val LEAVE_TURN = 0.35f
 private const val BACK = 1.70158f
 private val DOT = 1.7.dp
 
+enum class OrbState(val label: String) {
+    Off(""),
+    Starting("Starting"),
+    Thinking("Thinking"),
+}
+
 private class Point(val x: Float, val y: Float, val z: Float, val seed: Float)
 
 private fun fibonacciSphere(): List<Point> {
@@ -74,7 +80,7 @@ private fun leaveReach(share: Float): Float = if (share < LEAVE_TURN) {
 }
 
 @Composable
-fun Orb(accent: Color, isThinking: Boolean, isShown: Boolean, modifier: Modifier) {
+fun Orb(accent: Color, orbState: OrbState, isShown: Boolean, modifier: Modifier) {
     val enter = remember { Animatable(0f) }
     val leave = remember { Animatable(0f) }
     LaunchedEffect(isShown) {
@@ -91,7 +97,7 @@ fun Orb(accent: Color, isThinking: Boolean, isShown: Boolean, modifier: Modifier
     val now by produceState(0L) {
         while (true) value = withFrameMillis { System.currentTimeMillis() - start }
     }
-    val thinking by animateFloatAsState(if (isThinking) 1f else 0f, tween(THINK_RAMP, easing = Curves.split), label = "orbThinking")
+    val thinking by animateFloatAsState(if (orbState == OrbState.Thinking) 1f else 0f, tween(THINK_RAMP, easing = Curves.split), label = "orbThinking")
     Canvas(modifier) {
         val seconds = now / 1000f
         val radius = size.minDimension / 2f / BODY * 0.92f

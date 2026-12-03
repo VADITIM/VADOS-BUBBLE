@@ -338,7 +338,11 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
             if (!assistant.isChatting) expand.snapTo(0f)
         }
     }
-    val isThinking = assistant.chat.lastOrNull()?.isStreaming == true
+    val orbState = when {
+        assistant.status is AssistantStatus.Loading -> OrbState.Starting
+        assistant.chat.lastOrNull()?.isStreaming == true -> OrbState.Thinking
+        else -> OrbState.Off
+    }
     val orbPresence by animateFloatAsState(if (isChatShown) 1f else 0f, tween(ORB_LEAVE), label = "orbPresence")
     val ime = WindowInsets.ime
     val bars = WindowInsets.navigationBars
@@ -681,7 +685,8 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                     layout(constraints.maxWidth, constraints.maxHeight) { placeable.place((constraints.maxWidth - side) / 2, (frame.orbCentre - side / 2f).roundToInt()) }
                 },
             ) {
-                Orb(accent, isThinking, isChatShown, Modifier.fillMaxSize())
+                Orb(accent, orbState, isChatShown, Modifier.fillMaxSize())
+                OrbLabel(orbState, Modifier.align(Alignment.BottomCenter))
             }
         }
     }
@@ -744,6 +749,20 @@ private fun Placeholder(isAsking: Boolean, isHidden: Boolean) {
         isAway = false
     }
     ScrambleText(shown, type(0.9f, Palette.textFaint, Faces.mono), 0, Modifier.fillMaxWidth().padding(end = PLACEHOLDER_SHIFT), alignment = Alignment.CenterHorizontally, isAway = isAway || isHidden, isAwayFromEnd = true)
+}
+
+@Composable
+private fun OrbLabel(orbState: OrbState, modifier: Modifier) {
+    var shown by remember { mutableStateOf(orbState.label) }
+    var isAway by remember { mutableStateOf(false) }
+    LaunchedEffect(orbState) {
+        if (orbState.label == shown) return@LaunchedEffect
+        isAway = true
+        delay(scrambleDuration(shown.length))
+        shown = orbState.label
+        isAway = false
+    }
+    ScrambleText(shown, type(0.6f, Palette.textMuted, Faces.mono), 0, modifier.fillMaxWidth(), alignment = Alignment.CenterHorizontally, isAway = isAway || shown.isEmpty(), isAwayFromEnd = true)
 }
 
 @Composable

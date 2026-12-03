@@ -167,7 +167,7 @@ streaming) it thinks: travelling swells push dots outwards by up to `PROTRUDE` (
 surface bubbles; it eases in and out over 700 ms. As AI mode starts it fades in over 560 ms with its dots popping
 (an overshooting back-out) from the middle of the disc outwards; as it ends it fades over `ORB_LEAVE_MILLISECONDS`
 (460 ms) while the sphere swells `LEAVE_SWELL` (22%) outwards for the first 35% and then falls in on its centre.
-It keeps one size, keyboard or not, and stands still at the top, `ORB_TOP` (16 dp) under
+Under it a label names the AI's state (`OrbState`, derived in `SearchPanel`) in the symbol typewriter: **Off** (no label; nothing asked or answering), **Starting** (the model is loading, `AssistantStatus.Loading`) and **Thinking** (the newest chat line is streaming). A change un-types the old label from its end before the new one types in, as the placeholder does. Executing Command, Checking and Browsing join the vocabulary once the assistant runs steps (roadmap Q6); today it only parses one `ACTION` line after the answer. It keeps one size, keyboard or not, and stands still at the top, `ORB_TOP` (16 dp) under
 the status bar and the Now pill (`chatFrame`). The search glyph switches by hand between search and
 the chat (AI mode, `isChatting`), which a `?` question turns on by itself; in AI mode it is a ring of accent dots
 and the placeholder holds on Ask. A pull or tap closing search lands on a slightly under-damped spring

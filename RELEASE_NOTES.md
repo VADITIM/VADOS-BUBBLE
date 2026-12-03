@@ -1,4 +1,3 @@
-# 0.10.8
+# 0.11.0
 
-- **Now pill after search:** leaving search no longer leaves the Now pill on home stuck and untappable.
-- **Send button in the AI chat (0.10.7):** once something is typed, a send button grows in at the right of the field and pushes the mic left; the Ask placeholder scrambles itself out from its end instead of vanishing.
+- **The AI's state under the orb:** a label under the dot matrix types in Starting while the model loads and Thinking while it answers, un-typing the old label from its end before the new one types in.
