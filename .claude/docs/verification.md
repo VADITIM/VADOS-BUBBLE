@@ -2,7 +2,7 @@
 
 Where each Phase Q item stands on the phone. The roadmap holds what each item is; this file holds only what was walked, what came back, and what is left. Updated in the same task as every check. An item is ticked in `roadmap.md` only once it is verified here.
 
-**Now:** Q·A (Dot Matrix), walking item by item. Installed build: **0.11.6** on `compose`.
+**Now:** Q·A (Dot Matrix), walking item by item. Phone has **0.11.6**; `compose` is at **0.11.7** (another session merged lock-screen, launch and search work on top).
 
 ## Q·A — Dot Matrix
 
