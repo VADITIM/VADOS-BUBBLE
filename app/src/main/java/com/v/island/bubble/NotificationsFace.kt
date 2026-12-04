@@ -425,12 +425,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     var isDragging by remember { mutableStateOf(false) }
     var held by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var trashSide by remember { androidx.compose.runtime.mutableIntStateOf(1) }
-    var fullHeight by remember { mutableStateOf(0f) }
     val isExpanded = bubble.expandedGroup == group.id
-    val ceiling = Island.screenHeight * ROW_CEILING_SHARE
-    /* A long lock card was capped and faded at its foot as in the menu, so its message read as cut off; on the cover a card stands at its whole height as an expanded one does. */
-    val isCapped = !isExpanded && !Island.isCovered
-    val isCut = isCapped && fullHeight > ceiling + 0.5f
     var isResizing by remember { mutableStateOf(false) }
     var seenExpanded by remember { mutableStateOf(isExpanded) }
     if (seenExpanded != isExpanded) {
@@ -643,16 +638,9 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 val radius = if (Island.isCovered) (1f - focused(heightFade(bubble, rowTop + size.height / 2f / density))) * LOCK_DEPTH_BLUR * density else 0f
                 renderEffect = if (radius > 0.5f) androidx.compose.ui.graphics.BlurEffect(radius, radius, androidx.compose.ui.graphics.TileMode.Decal) else null
             }
+            /* A long card was capped at a fifth of the screen and faded at its foot, so a single notification read as cut off; every card stands at its whole height. */
             .animateContentSize(if (isResizing) tween(ROW_RESIZE, easing = SMOOTH) else androidx.compose.animation.core.snap())
-            .heightIn(max = if (isCapped) ceiling.dp else androidx.compose.ui.unit.Dp.Infinity)
             .clip(RoundedCornerShape(ROW_CORNER))
-            .graphicsLayer { compositingStrategy = if (isCut) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
-            .drawWithContent {
-                drawContent()
-                if (!isCut) return@drawWithContent
-                val fade = ROW_FADE * density
-                drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Black.copy(alpha = cut().blend)), startY = size.height - fade, endY = size.height), topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - fade), blendMode = BlendMode.DstIn)
-            }
             .drawWithContent {
                 val cut = cut()
                 val outline = cutOutline(size, cut.width.dp.toPx(), cut.height.dp.toPx(), ROW_CORNER.toPx())
@@ -898,14 +886,12 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
         val icon = measurables.first().measure(androidx.compose.ui.unit.Constraints.fixed(iconSide, iconSide))
         val header = if (isClusterStart) measurables[1].measure(androidx.compose.ui.unit.Constraints.fixedWidth((width - beside).coerceAtLeast(0))) else null
         val bodyX = (beside * (1f - held)).roundToInt()
-        /* The body was measured inside the card's height cap, so it never read taller than the cap, the fade never switched on and a long message was sliced at the card's edge; it is measured uncapped and only laid out at the cap. */
         val body = measurables.last().measure(androidx.compose.ui.unit.Constraints.fixedWidth((width - bodyX).coerceAtLeast(0)))
         val headerHeight = header?.height ?: 0
         val headerY = ((iconSide - headerHeight) / 2f * held).roundToInt()
         val restBodyY = if (header != null) headerHeight + HEADER_GAP.dp.roundToPx() else 0
         val bodyY = (restBodyY + (iconSide + FOCUS_BODY_GAP.dp.roundToPx() - restBodyY) * held).roundToInt()
         val total = maxOf(iconSide, headerY + headerHeight, bodyY + body.height)
-        fullHeight = total / density + ROW_PADDING * 2f
         layout(width, minOf(total, constraints.maxHeight)) {
             icon.place(0, 0)
             header?.place(beside, headerY)
@@ -1003,8 +989,6 @@ private const val TRASH_DAMPING = 0.45f
 private const val TRASH_STIFFNESS = 520f
 private const val ROW_CEILING_SHARE = 0.2f
 private const val ROW_PADDING = 12.8f
-/* The cut card faded over its last 28 dp, which read as a hard edge under a long message; it fades over its last 64 dp. */
-private const val ROW_FADE = 64f
 const val ROW_RESIZE = 300
 private const val CLUSTER_GAP = 10f
 private const val MENU_FADE = 110
