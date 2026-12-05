@@ -133,16 +133,21 @@ Main when the cover goes (unlock, escape, a call over the keyguard).
 A tap on a card focuses it (`LockFocus`, 0.8.39): the keyguard never let a notification opened under it
 through. The card rises to stand `FOCUS_CARD_GAP` (16) under the clock's focused line (`lockFocusTop()`) on a spring
 (0.82, 240), while the clock's figures spread out of their stack into one line along the hours (minutes beside
-the hours `LINE_FORM_GAP` (14) apart, the seconds side by side after them, bottom-aligned) and grow until the line
+the hours with a colon fading in between, `LINE_FORM_GAP` (14) either side of it, the seconds side by side after
+them, centred on the hours' line, 0.11.9) and grow until the line
 spans the screen less `CLOCK_LEFT` on both sides, at most `LINE_GROW_LIMIT` (1.3) times; the date and weather stay.
 The card's icon grows from `ICON_SIZE` (40) to `FOCUS_ICON_SIZE` (56), the app's name centres on it, and the title
-and body move down to start `FOCUS_BODY_GAP` (10) under it across the card's whole width, so the card grows. The other
+and body move down to start `FOCUS_BODY_GAP` (10) under it across the card's whole width, so the card grows; the
+name grows to `FOCUS_NAME_SIZE` (1.15), the title to `FOCUS_TITLE_SIZE` (1.04) with `FOCUS_TITLE_GAP` (6) more
+under it, the body to `FOCUS_BODY_SIZE` (0.94), and the age is held at the card's top right (`headerShift`). The other
 cards fade to nothing and stop taking touches; the Now pill stays (0.11.7) and stops taking touches. The cover's
-wallpaper blurs in to `FOCUS_BLUR_DP` (15) with the focus (`LockCover.setFocus`). 180 ms in, `UnlockPill` pops in
-from nothing as a 60 dp circle (spring 0.45, 260), centred `PILL_RISE` (32) above the sensor so Samsung's
+wallpaper blurs to `FOCUS_BLUR_DP` (15) at once, on and off with the focus rather than with its spring, since
+re-creating the RenderEffect every frame lagged (`LockCover.setFocus`, 0.11.9). 180 ms in, `UnlockPill` pops in
+from nothing as a 60 dp circle (spring 0.45, 260), centred `PILL_RISE` (24) above the sensor so Samsung's
 fingerprint mark stays clear, with a pulsing ring at its middle and no icon. The notification is
-opened on `ACTION_USER_PRESENT`, so the exit homes only the focused card. A second tap on it revokes the
-focus; dismissing it does too. While focused, holding the pill (whose ring sits over the sensor's square,
+opened on `ACTION_USER_PRESENT`, so the exit homes only the focused card. While focused, any tap off the pill,
+or a pull down anywhere, card included, revokes the focus (`followUnlock` reads it first and consumes it, 0.11.9);
+no card takes a gesture, so the actions pull is off. Dismissing the card revokes it too. While focused, holding the pill (whose ring sits over the sensor's square,
 which the cover always takes) `HOLD_MILLIS` (200) fills the ring, stands the cover aside and dispatches a
 swipe up the keyguard (`swipeUnlock`), falling back to `UnlockActivity` if the gesture is refused. Without a
 focus the same hold on the square unlocks the same way, with no pill. A

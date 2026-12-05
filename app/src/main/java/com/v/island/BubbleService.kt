@@ -397,7 +397,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
             }
         }
         Island.scope.launch {
-            snapshotFlow { Island.lockFocus.progress }.collect { cover.setFocus(it) }
+            snapshotFlow { Island.lockFocus.isFocused }.collect { cover.setFocus(if (it) 1f else 0f) }
         }
         Island.scope.launch {
             snapshotFlow { Island.isScreenDark }.collect { isDark ->

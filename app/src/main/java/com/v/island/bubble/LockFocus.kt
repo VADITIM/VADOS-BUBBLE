@@ -70,6 +70,10 @@ class LockFocus {
         if (groups.none { it.id == id }) toggle(target!!)
     }
 
+    fun release() {
+        target?.let { toggle(it) }
+    }
+
     /* The open waits for the keyguard to go, so the cover's exit plays out from where the focus left it and is only reset with the next screen-off. */
     fun onUnlocked() {
         val key = target?.head?.key ?: return
@@ -98,6 +102,9 @@ class LockFocus {
         val half = SENSOR_SIDE_MM * PIXELS_PER_MM / Island.density / 2f
         return kotlin.math.abs(point.x - Island.screenWidth / 2f) <= half && kotlin.math.abs(point.y - sensorCentre()) <= half
     }
+
+    fun isOnPill(point: androidx.compose.ui.geometry.Offset): Boolean =
+        kotlin.math.abs(point.x - Island.screenWidth / 2f) <= PILL_SIDE / 2f && kotlin.math.abs(point.y - (sensorCentre() - PILL_RISE)) <= PILL_SIDE / 2f
 
     companion object {
         const val FOCUS_DAMPING = 0.82f
@@ -190,8 +197,8 @@ fun UnlockPill() {
 
 /* The unlock target was a wide pill that stretched out of a dot; it is a circle that pops in from nothing on a bouncing spring. */
 private const val PILL_SIDE = 60f
-/* The pill stood centred on the sensor and covered Samsung's own fingerprint mark; it stands a third of its old 96 dp height higher. */
-private const val PILL_RISE = 32f
+/* The pill stood centred on the sensor and covered Samsung's own fingerprint mark, and at 32 dp up it read as floating off it; it stands 24 dp up. */
+private const val PILL_RISE = 24f
 private const val PILL_DELAY = 180L
 private const val PILL_DAMPING = 0.45f
 private const val PILL_STIFFNESS = 260f

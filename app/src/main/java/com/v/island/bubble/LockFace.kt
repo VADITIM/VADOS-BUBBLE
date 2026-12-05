@@ -191,18 +191,21 @@ fun LockFace() {
                 DigitRow(minutes, timeStyle, timeCell, 2, clockTime, gone, Modifier.graphicsLayer { rowPulled(1, ROW_CLOSE) })
                 DigitRow(seconds.substring(0, 1), digitStyle, digitCell, 4, clockTime, gone, Modifier.graphicsLayer { rowPulled(0, -SECONDS_OPEN) })
                 DigitRow(seconds.substring(1, 2), digitStyle, digitCell, 5, clockTime, gone, Modifier.graphicsLayer { rowPulled(1, -SECONDS_OPEN) })
+                BasicText(":", style = timeStyle, modifier = Modifier.graphicsLayer { alpha = Island.lockFocus.progress.coerceIn(0f, 1f) })
             },
             modifier = Modifier.onSizeChanged { lockDigits = androidx.compose.ui.geometry.Size(it.width / Island.density, it.height / Island.density) }.graphicsLayer { clockPulled() },
         ) { measurables, constraints ->
             val loose = constraints.copy(minWidth = 0, minHeight = 0)
-            val (hour, minute, tens, ones) = measurables.map { it.measure(loose) }
+            val (hour, minute, tens, ones, colon) = measurables.map { it.measure(loose) }
             val tuck = (hour.height * MINUTES_TUCK).roundToInt()
             val secondsGap = SECONDS_GAP.dp.roundToPx()
             val lineGap = LINE_FORM_GAP.dp.roundToPx()
             val textWidth = maxOf(hour.width, minute.width)
             val height = hour.height + minute.height - tuck
             val secondsTop = (height - tens.height - ones.height) / 2
-            val lineSecondsX = hour.width + lineGap + minute.width + secondsGap
+            val minuteX = hour.width + lineGap + colon.width + lineGap
+            val lineSecondsX = minuteX + minute.width + secondsGap
+            val lineSecondsTop = (hour.height - tens.height) / 2
             lockHourHeight = hour.height / density
             lockLineGrow = ((Island.screenWidth - CLOCK_LEFT * 2f) * density / (lineSecondsX + tens.width + ones.width)).coerceIn(1f, LINE_GROW_LIMIT)
             layout(textWidth + secondsGap + maxOf(tens.width, ones.width), height) {
@@ -210,9 +213,10 @@ fun LockFace() {
                 val focus = Island.lockFocus.progress
                 fun toward(rest: Int, formed: Int) = (rest + (formed - rest) * focus).roundToInt()
                 hour.place(0, 0)
-                minute.place(toward(0, hour.width + lineGap), toward(hour.height - tuck, 0))
-                tens.place(toward(textWidth + secondsGap, lineSecondsX), toward(secondsTop, hour.height - tens.height))
-                ones.place(toward(textWidth + secondsGap, lineSecondsX + tens.width), toward(secondsTop + tens.height, hour.height - ones.height))
+                minute.place(toward(0, minuteX), toward(hour.height - tuck, 0))
+                colon.place(hour.width + lineGap, 0)
+                tens.place(toward(textWidth + secondsGap, lineSecondsX), toward(secondsTop, lineSecondsTop))
+                ones.place(toward(textWidth + secondsGap, lineSecondsX + tens.width), toward(secondsTop + tens.height, lineSecondsTop))
             }
         }
     }

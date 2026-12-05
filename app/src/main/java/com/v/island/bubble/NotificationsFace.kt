@@ -487,6 +487,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
         delay(order * END_BOUNCE_STAGGER)
         endBounce.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = END_BOUNCE_DAMPING, stiffness = END_BOUNCE_STIFFNESS), initialVelocity = bubble.endBounceSpeed)
     }
+    var headerShift by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var rowTop by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var baseTop by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     /* A card held up for the fingerprint stands under the clock, and the others step back out of its way. */
@@ -665,7 +666,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 /* The icon alone was too small a target to pull from; the whole strip down the card's left edge where it stands, and the same strip on the right, open the actions. */
                 awaitEachGesture {
                     val down = awaitFirstDown()
-                    if (Island.lockFocus.isBlocking(group.id)) return@awaitEachGesture
+                    if (Island.lockFocus.isFocused) return@awaitEachGesture
                     val cut = cut()
                     if (down.position.x / density < cut.width && down.position.y / density < cut.height) return@awaitEachGesture
                     /* A card folded around the clock or the Now pill opened its actions or unfolded its app from a pull meant to scroll it past them; while it is folded a pull only scrolls. */
@@ -807,6 +808,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 BasicText(entry.appName.ifEmpty { entry.app }.trim().take(1).uppercase(), style = type(0.9f, Palette.ground, appearance.headingFont))
             }
         }
+        val lift = if (Island.isCovered && Island.lockFocus.cardId == group.id) Island.lockFocus.progress.coerceIn(0f, 1f) else 0f
         val age = agoText(group.entries.maxOf { it.postedAt })
         val ageStyle = type(0.68f, Palette.textMuted, appearance.headingFont, appearance.headingScale)
             // The name shared the header with a count chip and a +N chip, so a long app name was cut wherever the chips began; the name holds 90% fading over its last 5% and the age stands right-aligned in the last 10%.
@@ -816,7 +818,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                     Box(Modifier.weight(NAME_SHARE)) {
                         RevealLabel(
                             entry.appName.ifEmpty { entry.app }.uppercase(),
-                            type(0.68f, entry.accent, appearance.headingFont, appearance.headingScale, spacing = 0.14f, weight = FontWeight.Bold),
+                            type(0.68f + (FOCUS_NAME_SIZE - 0.68f) * lift, entry.accent, appearance.headingFont, appearance.headingScale, spacing = 0.14f, weight = FontWeight.Bold),
                             entry.accent,
                             70,
                             reach = reach,
@@ -824,7 +826,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                         )
                     }
                     Box(Modifier.weight(1f - NAME_SHARE), contentAlignment = Alignment.CenterEnd) {
-                        if (age.isNotEmpty()) BasicText(age, Modifier.wrapContentWidth(Alignment.End, unbounded = true), style = ageStyle, maxLines = 1, softWrap = false)
+                        if (age.isNotEmpty()) BasicText(age, Modifier.wrapContentWidth(Alignment.End, unbounded = true).graphicsLayer { translationY = -headerShift }, style = ageStyle, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -832,7 +834,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (entry.title.isNotEmpty()) {
                     val interval = if (isUnfolding) 0f else typeInterval(entry.title.length) * MENU_TYPE_SHARE
-                    TypedText(entry.title, type(0.95f, Palette.textBright, FontFamily.SansSerif, appearance.headingScale, lineHeight = 1.3f), 0, Modifier.weight(1f), interval = interval, isHeld = !isContentIn)
+                    TypedText(entry.title, type(0.95f + (FOCUS_TITLE_SIZE - 0.95f) * lift, Palette.textBright, FontFamily.SansSerif, appearance.headingScale, lineHeight = 1.3f), 0, Modifier.weight(1f), interval = interval, isHeld = !isContentIn)
                 } else Spacer(Modifier.weight(1f))
                 if (!isClusterStart && age.isNotEmpty()) BasicText(age, Modifier.padding(top = 2.dp), style = ageStyle)
             }
@@ -842,11 +844,11 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
             if (lines.isNotEmpty()) {
                 val interval = if (isUnfolding) 0f else typeInterval(lines.sumOf { it.length }) * MENU_TYPE_SHARE
                 var typedBefore = 0
-                Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(3.2.dp)) {
+                Column(Modifier.padding(top = (4f + FOCUS_TITLE_GAP * lift).dp), verticalArrangement = Arrangement.spacedBy(3.2.dp)) {
                     lines.forEach { line ->
                         TypedText(
                             line,
-                            type(0.86f, Palette.textBody, FontFamily.SansSerif, appearance.contentScale, lineHeight = 1.45f),
+                            type(0.86f + (FOCUS_BODY_SIZE - 0.86f) * lift, Palette.textBody, FontFamily.SansSerif, appearance.contentScale, lineHeight = 1.45f),
                             (typedBefore * interval).toInt(),
                             interval = interval,
                             isHeld = !isContentIn,
@@ -889,6 +891,8 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
         val body = measurables.last().measure(androidx.compose.ui.unit.Constraints.fixedWidth((width - bodyX).coerceAtLeast(0)))
         val headerHeight = header?.height ?: 0
         val headerY = ((iconSide - headerHeight) / 2f * held).roundToInt()
+        /* The age rode down with the name as it centred on the grown icon, so it left the card's top right corner; it is held back up by as much. */
+        headerShift = headerY.toFloat()
         val restBodyY = if (header != null) headerHeight + HEADER_GAP.dp.roundToPx() else 0
         val bodyY = (restBodyY + (iconSide + FOCUS_BODY_GAP.dp.roundToPx() - restBodyY) * held).roundToInt()
         val total = maxOf(iconSide, headerY + headerHeight, bodyY + body.height)
@@ -963,6 +967,10 @@ private const val ICON_LEFT = 12f
 private const val ICON_SIZE = 40f
 private const val FOCUS_ICON_SIZE = 56f
 private const val FOCUS_BODY_GAP = 10f
+private const val FOCUS_NAME_SIZE = 1.15f
+private const val FOCUS_TITLE_SIZE = 1.04f
+private const val FOCUS_BODY_SIZE = 0.94f
+private const val FOCUS_TITLE_GAP = 6f
 private const val ICON_GRAB = 8f
 private const val ACTIONS_PULL = 26f
 private const val PULL_REST = 180L
