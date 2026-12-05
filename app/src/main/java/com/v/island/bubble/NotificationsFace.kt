@@ -636,7 +636,9 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
             .graphicsLayer {
                 translationX = offset() * density
                 /* On the lock cover the cards only faded toward the clock and the sensor, so the far ones read as flat ghosts; they also blur the further they are from the clear band. */
-                val radius = if (Island.isCovered) (1f - focused(heightFade(bubble, rowTop + size.height / 2f / density))) * LOCK_DEPTH_BLUR * density else 0f
+                /* The depth blur followed the focus too, so every card built a new blur effect each frame of the focus spring; the fading cards keep their resting blur and the held card none. */
+                val isHeld = Island.lockFocus.cardId == group.id && Island.lockFocus.progress > 0f
+                val radius = if (Island.isCovered && !isHeld) (1f - heightFade(bubble, rowTop + size.height / 2f / density)) * LOCK_DEPTH_BLUR * density else 0f
                 renderEffect = if (radius > 0.5f) androidx.compose.ui.graphics.BlurEffect(radius, radius, androidx.compose.ui.graphics.TileMode.Decal) else null
             }
             /* A long card was capped at a fifth of the screen and faded at its foot, so a single notification read as cut off; every card stands at its whole height. */
@@ -808,7 +810,8 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 BasicText(entry.appName.ifEmpty { entry.app }.trim().take(1).uppercase(), style = type(0.9f, Palette.ground, appearance.headingFont))
             }
         }
-        val lift = if (Island.isCovered && Island.lockFocus.cardId == group.id) Island.lockFocus.progress.coerceIn(0f, 1f) else 0f
+        /* The text sizes followed the focus spring, so the card re-laid its text out every frame of the rise and the tap lagged; they change once, with the focus. */
+        val lift = if (Island.isCovered && Island.lockFocus.isFocused && Island.lockFocus.cardId == group.id) 1f else 0f
         val age = agoText(group.entries.maxOf { it.postedAt })
         val ageStyle = type(0.68f, Palette.textMuted, appearance.headingFont, appearance.headingScale)
             // The name shared the header with a count chip and a +N chip, so a long app name was cut wherever the chips began; the name holds 90% fading over its last 5% and the age stands right-aligned in the last 10%.
@@ -965,7 +968,7 @@ private const val PULL_STIFFNESS = 500f
 private const val CLUSTER_UNFOLD = 300
 private const val ICON_LEFT = 12f
 private const val ICON_SIZE = 40f
-private const val FOCUS_ICON_SIZE = 56f
+private const val FOCUS_ICON_SIZE = 46f
 private const val FOCUS_BODY_GAP = 10f
 private const val FOCUS_NAME_SIZE = 1.15f
 private const val FOCUS_TITLE_SIZE = 1.04f

@@ -207,7 +207,8 @@ fun LockFace() {
             val lineSecondsX = minuteX + minute.width + secondsGap
             val lineSecondsTop = (hour.height - tens.height) / 2
             lockHourHeight = hour.height / density
-            lockLineGrow = ((Island.screenWidth - CLOCK_LEFT * 2f) * density / (lineSecondsX + tens.width + ones.width)).coerceIn(1f, LINE_GROW_LIMIT)
+            /* With the colon the line outgrew the screen and was never let below its own size, so it ran off the right edge; it shrinks to fit as well as grows. */
+            lockLineGrow = ((Island.screenWidth - CLOCK_LEFT * 2f) * density / (lineSecondsX + tens.width + ones.width)).coerceAtMost(LINE_GROW_LIMIT)
             layout(textWidth + secondsGap + maxOf(tens.width, ones.width), height) {
                 /* A focused card made the clock fade away; its figures spread out into one line along the hours instead. */
                 val focus = Island.lockFocus.progress

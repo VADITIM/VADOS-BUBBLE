@@ -135,11 +135,11 @@ through. The card rises to stand `FOCUS_CARD_GAP` (16) under the clock's focused
 (0.82, 240), while the clock's figures spread out of their stack into one line along the hours (minutes beside
 the hours with a colon fading in between, `LINE_FORM_GAP` (14) either side of it, the seconds side by side after
 them, centred on the hours' line, 0.11.9) and grow until the line
-spans the screen less `CLOCK_LEFT` on both sides, at most `LINE_GROW_LIMIT` (1.3) times; the date and weather stay.
-The card's icon grows from `ICON_SIZE` (40) to `FOCUS_ICON_SIZE` (56), the app's name centres on it, and the title
+spans the screen less `CLOCK_LEFT` on both sides, at most `LINE_GROW_LIMIT` (1.3) times and shrinking if the line is wider (0.11.10); the date and weather stay.
+The card's icon grows from `ICON_SIZE` (40) to `FOCUS_ICON_SIZE` (46), the app's name centres on it, and the title
 and body move down to start `FOCUS_BODY_GAP` (10) under it across the card's whole width, so the card grows; the
 name grows to `FOCUS_NAME_SIZE` (1.15), the title to `FOCUS_TITLE_SIZE` (1.04) with `FOCUS_TITLE_GAP` (6) more
-under it, the body to `FOCUS_BODY_SIZE` (0.94), and the age is held at the card's top right (`headerShift`). The other
+under it, the body to `FOCUS_BODY_SIZE` (0.94), and the age is held at the card's top right (`headerShift`); the sizes change once with the focus, not along its spring, and the held card drops its depth blur while the others keep their resting one, since re-laying text and rebuilding blurs every frame lagged the tap (0.11.10). The other
 cards fade to nothing and stop taking touches; the Now pill stays (0.11.7) and stops taking touches. The cover's
 wallpaper blurs to `FOCUS_BLUR_DP` (15) at once, on and off with the focus rather than with its spring, since
 re-creating the RenderEffect every frame lagged (`LockCover.setFocus`, 0.11.9). 180 ms in, `UnlockPill` pops in
