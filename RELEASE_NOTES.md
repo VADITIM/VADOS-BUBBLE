@@ -1,3 +1,3 @@
-# 0.11.10
+# 0.11.11
 
-- **Lock screen focus:** a smaller icon, the HH:MM line fits and centres on the screen, and the focus no longer lags: the card's text and the cards' blur stop rebuilding on every frame of the rise.
+- **Lock screen focus:** the wallpaper is no longer blurred; a faint black veil (5%) fades in and out with the focus instead, so the focus no longer lags on the blur.

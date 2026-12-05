@@ -141,8 +141,7 @@ and body move down to start `FOCUS_BODY_GAP` (10) under it across the card's who
 name grows to `FOCUS_NAME_SIZE` (1.15), the title to `FOCUS_TITLE_SIZE` (1.04) with `FOCUS_TITLE_GAP` (6) more
 under it, the body to `FOCUS_BODY_SIZE` (0.94), and the age is held at the card's top right (`headerShift`); the sizes change once with the focus, not along its spring, and the held card drops its depth blur while the others keep their resting one, since re-laying text and rebuilding blurs every frame lagged the tap (0.11.10). The other
 cards fade to nothing and stop taking touches; the Now pill stays (0.11.7) and stops taking touches. The cover's
-wallpaper blurs to `FOCUS_BLUR_DP` (15) at once, on and off with the focus rather than with its spring, since
-re-creating the RenderEffect every frame lagged (`LockCover.setFocus`, 0.11.9). 180 ms in, `UnlockPill` pops in
+wallpaper fades under a black veil at 5% (`FOCUS_DIM_ALPHA` 13 of 255) with the focus; the blur it replaced lagged the tap (`LockCover.setFocus`, 0.11.11). 180 ms in, `UnlockPill` pops in
 from nothing as a 60 dp circle (spring 0.45, 260), centred `PILL_RISE` (24) above the sensor so Samsung's
 fingerprint mark stays clear, with a pulsing ring at its middle and no icon. The notification is
 opened on `ACTION_USER_PRESENT`, so the exit homes only the focused card. While focused, any tap off the pill,

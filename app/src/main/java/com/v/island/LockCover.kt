@@ -155,9 +155,12 @@ class LockCover(
         view.postDelayed(releaseAwake, AWAKE_MILLIS)
     }
 
+    private val focusVeil = android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK).apply { alpha = 0 }
+
     fun setFocus(progress: Float) {
-        val radius = progress.coerceIn(0f, 1f) * FOCUS_BLUR_DP * context.resources.displayMetrics.density
-        image.setRenderEffect(if (radius > 0.5f) android.graphics.RenderEffect.createBlurEffect(radius, radius, android.graphics.Shader.TileMode.CLAMP) else null)
+        /* A full-screen blur of the wallpaper lagged the focus even switched on at once; a faint black veil fades with the focus instead. */
+        if (image.foreground == null) image.foreground = focusVeil
+        focusVeil.alpha = (progress.coerceIn(0f, 1f) * FOCUS_DIM_ALPHA).roundToInt()
     }
 
     fun readWallpaper() {
@@ -207,7 +210,7 @@ class LockCover(
         private const val FADE_IN_MILLIS = 560L
         private const val ZOOM_OUT_MILLIS = 860L
         private const val REVEAL_ZOOM = 1.16f
-        private const val FOCUS_BLUR_DP = 15f
+        private const val FOCUS_DIM_ALPHA = 13f
         /* Measured on the phone: /sys/class/fingerprint/fingerprint/position reads 30.87 mm from the bottom edge, centred, a 14.8 mm active square; the panel is 416 ppi. Mirrored in MainBubble.LOCK_FLOOR. */
         private const val SENSOR_FROM_BOTTOM_MM = 30.87f
         private const val SENSOR_SIDE_MM = 15f
