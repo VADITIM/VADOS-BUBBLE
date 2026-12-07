@@ -90,7 +90,8 @@ fun NowView(now: NowBubble) {
     fun homeShown(): Float = (1f - (now.homeShare - HOME_BODY_FADE) / (1f - HOME_BODY_FADE)).coerceIn(0f, 1f) * veil.value
     fun faceShown(): Float = (1f - now.homeShare / HOME_FACE_GONE).coerceIn(0f, 1f)
 
-    val isTouchable = (now.phase == NowPhase.Rest || now.phase == NowPhase.Arriving) && (Island.media != null || now.hasTabs) && !(isCovered && Island.lockFocus.isFocused) &&
+    /* The proxy stood at the rest box for the whole flight out of Main while followNow ignored every touch until Rest, so a home pull begun there never reached the launcher. */
+    val isTouchable = now.phase == NowPhase.Rest && (Island.media != null || now.hasTabs) && !(isCovered && Island.lockFocus.isFocused) &&
         now.homeShare == 0f && !(now.isOnHome && now.home?.isVeiled == true)
     SideEffect {
         if (isTouchable) Island.regions[Region.Now] = now.rest() else Island.regions.remove(Region.Now)
@@ -534,7 +535,7 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.followNo
                 isPlayPull -> skip.dropPull(scope)
                 axis == PlayerAxis.None && !isHeld && travel <= NowBubble.HOLD_BLOCK && !Island.wasCancelled -> {
                     Haptics.play(Haptic.Tap)
-                    now.toggle()
+                    if (!Island.hasMediaSession && Island.media != Media.NONE && !now.isTabFace) Island.actions.mediaControl("play") else now.toggle()
                 }
             }
             break

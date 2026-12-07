@@ -129,11 +129,17 @@ on or off home only moves it between stands:
   rather than setting in on home and leaving after `HOME_WAIT`.
 - **A pill already flying into Main when home shows** (the Dashboard or the lock screen closed onto home
   before home resumed) turns round (`turnHome`) and moves to home instead of melting and slinging out.
+- **A pill still flying out of Main onto home** (just after leaving an app) gives up nothing: its touch
+  proxy only stands once it has landed (`NowPhase.Rest`), so a pull begun over its rest reaches the
+  launcher at once, and the pull or a lift cuts the flight short (`NowBubble.interruptArrival`), easing
+  it home from its live pose as `turnHome` does.
 
 The launcher tells the overlay where things are through `HomeLink`, which `HomeState` implements: the
 pill's bottom (`nowBottom`, from the dock's centre), the drawer pull's press (`squash`), the search pull
-(`searchShare`), the search field's box (`field`), and `isVeiled` while a folder, menu, sheet, picker or
-lifted tile is up. The overlay stands above the launcher's window, so the pill fades and gives up its
+(`searchShare`), the search field's box (`field`), and `isVeiled` while a folder, sheet, picker or
+lifted drawer or folder app is up. The tile menu does not veil it: the menu only opens from a lift let go
+without moving, and the Remove face a placed lift showed turns back into the Now pill (`showRemove(false)`)
+instead of fading out. The overlay stands above the launcher's window, so the pill fades and gives up its
 touch proxy instead of covering them. With the bubble's service not running there is no pill on home.
 
 ## Folders

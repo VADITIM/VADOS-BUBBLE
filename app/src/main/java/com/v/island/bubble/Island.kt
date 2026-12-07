@@ -75,10 +75,18 @@ object Island {
         private set
     var isMediaOnMain by mutableStateOf(false)
         private set
+    var hasMediaSession by mutableStateOf(false)
+        private set
     private var quietJob: Job? = null
+
+    /* The kept song was lost with the process, so after a restart the Now pill had nothing to resume; the stored one stands in until a session speaks, and never moves Main into the Media mod. */
+    fun recallSong(song: Media) {
+        if (media == Media.NONE) media = song
+    }
 
     fun hearMedia(next: Media?) {
         val previous = media
+        hasMediaSession = next != null
         media = next ?: previous.copy(isPlaying = false, position = previous.position + if (previous.isPlaying) android.os.SystemClock.elapsedRealtime() - previous.receivedAt else 0L, receivedAt = android.os.SystemClock.elapsedRealtime())
         quietJob?.cancel()
         if (next?.isPlaying == true) {

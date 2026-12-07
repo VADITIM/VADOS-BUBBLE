@@ -353,6 +353,11 @@ class NowBubble {
         isHomeOpen = false
     }
 
+    /* A pull on home while the pill still flew out of Main waited out the whole flight, then the search field jumped from the flight's pose to the rest box; the flight is cut short and eased home from where it is. */
+    fun interruptArrival() {
+        if (phase == NowPhase.Arriving && isOnHome) turnHome()
+    }
+
     fun enterPanel() {
         isInPanel = true
         tab = NowTab.Media

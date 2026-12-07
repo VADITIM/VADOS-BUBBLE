@@ -9,8 +9,11 @@ import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.media.browse.MediaBrowser
 import android.os.SystemClock
+import android.service.media.MediaBrowserService
 import android.util.Base64
+import android.view.KeyEvent
 import java.io.ByteArrayOutputStream
 import kotlin.math.abs
 import org.json.JSONObject
@@ -45,6 +48,15 @@ object MediaControl {
     private var hasSounded = false
 
     private var onChanged: (JSONObject?) -> Unit = {}
+
+    private var appContext: Context? = null
+    private var lastPackage: String? = null
+    private var keptSong: String? = null
+
+    /* Telegram's voice and video messages hold a media session like any player, so a voice note took over Main, the satellites, the Now pill and the lock screen. */
+    private val IGNORED_PLAYERS = setOf("org.telegram.messenger", "org.telegram.messenger.web")
+
+    fun isIgnored(packageName: String): Boolean = packageName in IGNORED_PLAYERS
 
     
     private var artKey: String? = null
@@ -89,6 +101,8 @@ object MediaControl {
 
     fun start(context: Context, onChanged: (JSONObject?) -> Unit) {
         this.onChanged = onChanged
+        appContext = context.applicationContext
+        lastPackage = Preferences.lastSong(context)?.optString("package")?.takeIf { it.isNotEmpty() }
         val component = ComponentName(context, IslandNotificationListener::class.java)
         val sessions = context.getSystemService(MediaSessionManager::class.java) ?: return
         manager = sessions
@@ -133,7 +147,8 @@ object MediaControl {
 
 
 
-    private fun attach(next: List<MediaController>) {
+    private fun attach(sessions: List<MediaController>) {
+        val next = sessions.filterNot { isIgnored(it.packageName) }
         if (next.map { it.sessionToken } != controllers.map { it.sessionToken }) {
             controllers.forEach { it.unregisterCallback(controllerCallback) }
             controllers = next
@@ -215,7 +230,11 @@ object MediaControl {
     }
 
     fun command(action: String) {
-        val transport = controller?.transportControls ?: return
+        val transport = controller?.transportControls
+        if (transport == null) {
+            if (action == "play") lastPackage?.let(::resume)
+            return
+        }
         when (action) {
             "play" -> transport.play()
             "pause" -> transport.pause()
@@ -255,6 +274,30 @@ object MediaControl {
 
 
 
+
+    /* With no session left the Now pill still shows the last song, and play went to no controller; the stored player is woken with a media button, or through its browser service where it has no button receiver, which starts it even when it was closed. */
+    private fun resume(target: String) {
+        val context = appContext ?: return
+        val button = Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(target)
+        val receiver = context.packageManager.queryBroadcastReceivers(button, 0).firstOrNull()?.activityInfo
+        if (receiver != null) {
+            button.component = ComponentName(receiver.packageName, receiver.name)
+            listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP).forEach { action ->
+                context.sendBroadcast(Intent(button).putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(action, KeyEvent.KEYCODE_MEDIA_PLAY)))
+            }
+            return
+        }
+        val service = context.packageManager.queryIntentServices(Intent(MediaBrowserService.SERVICE_INTERFACE).setPackage(target), 0).firstOrNull()?.serviceInfo ?: return
+        var browser: MediaBrowser? = null
+        browser = MediaBrowser(context, ComponentName(service.packageName, service.name), object : MediaBrowser.ConnectionCallback() {
+            override fun onConnected() {
+                val connected = browser ?: return
+                MediaController(context, connected.sessionToken).transportControls.play()
+                connected.disconnect()
+            }
+        }, null)
+        browser.connect()
+    }
 
     fun setSpeed(rate: Float) {
         controller?.transportControls?.setPlaybackSpeed(rate)
@@ -296,6 +339,7 @@ object MediaControl {
             .put("artist", artist)
             .put("isPlaying", state?.state == PlaybackState.STATE_PLAYING)
             .put("duration", metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L)
+        keepSong(payload, art, state?.position ?: 0L)
         if (art != artSent) {
             artSent = art
             payload.put("artBase64", art ?: JSONObject.NULL)
@@ -332,6 +376,17 @@ object MediaControl {
 
 
 
+
+    private fun keepSong(payload: JSONObject, art: String?, position: Long) {
+        val context = appContext ?: return
+        if (!hasSounded || payload.optString("title").isEmpty()) return
+        lastPackage = payload.optString("package")
+        val song = JSONObject(payload.toString()).put("isPlaying", false).put("artBase64", art ?: JSONObject.NULL)
+        val fingerprint = song.toString()
+        if (fingerprint == keptSong) return
+        keptSong = fingerprint
+        Preferences.keepLastSong(context, song.put("position", position))
+    }
 
     private fun encodeArt(metadata: MediaMetadata?, key: String): String? {
         val bitmap = metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)

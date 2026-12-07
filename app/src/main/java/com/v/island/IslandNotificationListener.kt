@@ -335,7 +335,7 @@ class IslandNotificationListener : NotificationListenerService() {
         // A player is asked about before a transfer now that a transfer is recognised by its progress bar alone: a media notification carrying one — which is most of them — would otherwise be read as a file in flight and never reach the media session at all.
         if (isPlayer(statusBarNotification)) {
             MediaControl.refresh()
-            MediaControl.offer { standInFor(statusBarNotification) }
+            if (!MediaControl.isIgnored(statusBarNotification.packageName)) MediaControl.offer { standInFor(statusBarNotification) }
             return
         }
         if (NowWatch.isTransfer(statusBarNotification)) {
