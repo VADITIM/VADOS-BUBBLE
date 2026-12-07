@@ -249,7 +249,7 @@ fun NowView(now: NowBubble) {
         }
     }
     if (now.isCompact && !now.isTabFace && media != null) EdgeWave(now, media, { now.opacity * faceShown() * homeShown() }) { frame().rect }
-    if (now.hasTabs) TabDots(now, Modifier.graphicsLayer { alpha = faceShown() * homeShown() }.layout { measurable, constraints ->
+    if (now.isTabbed) TabDots(now, Modifier.graphicsLayer { alpha = faceShown() * homeShown() }.layout { measurable, constraints ->
         val placeable = measurable.measure(Constraints())
         layout(constraints.maxWidth, constraints.maxHeight) {
             val rect = frame().rect
@@ -258,6 +258,8 @@ fun NowView(now: NowBubble) {
     })
 }
 
+private const val WAVE_TALL = 28f
+private const val WAVE_SCRUB_TALL = 52f
 private const val TAB_DOTS_GAP = 7f
 
 private const val VEIL_FADE = 200
@@ -452,7 +454,7 @@ private fun Timeline(now: NowBubble, media: Media, skip: PlayerSwipe) {
     val position = if (now.isScrubbing) now.scrubPosition
     else media.position + if (media.isPlaying) android.os.SystemClock.elapsedRealtime() - media.receivedAt else 0L
     val ratio = if (media.duration > 0) (position.toFloat() / media.duration).coerceIn(0f, 1f) else 0f
-    val tall = animateFloatAsState(if (now.isScrubbing) 52f else 28f, tween(140), label = "waveTall")
+    val tall = animateFloatAsState(if (now.isScrubbing) WAVE_SCRUB_TALL else WAVE_TALL, tween(220, easing = Curves.grow), label = "waveTall")
     Column(
         Modifier.fillMaxWidth()
             .padding(start = 17.6.dp, end = 17.6.dp, bottom = 14.4.dp)
@@ -484,7 +486,13 @@ private fun Timeline(now: NowBubble, media: Media, skip: PlayerSwipe) {
             BasicText(clockReading(position), style = style)
             BasicText(clockReading(media.duration), style = style)
         }
-        Wave(media, WAVE_BARS, ratio = { ratio }, modifier = Modifier.fillMaxWidth().height(tall.value.dp))
+        /* The wave grew inside the timeline's column, so the times above it rose and the pill's clip ate the growth; the wave keeps its resting box and grows about its middle past it, as Main's scrub band does. */
+        Wave(media, WAVE_BARS, ratio = { ratio }, modifier = Modifier.fillMaxWidth().height(WAVE_TALL.dp).layout { measurable, constraints ->
+            val grown = (tall.value * density).roundToInt()
+            val placeable = measurable.measure(constraints.copy(minHeight = grown, maxHeight = grown))
+            val rest = (WAVE_TALL * density).roundToInt()
+            layout(placeable.width, rest) { placeable.place(0, (rest - grown) / 2) }
+        })
     }
 }
 
@@ -523,7 +531,7 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.followNo
         if (!change.pressed) {
             now.isPressing = false
             when {
-                axis == PlayerAxis.Across && now.hasTabs -> now.releaseTab(across)
+                axis == PlayerAxis.Across && now.isTabbed -> now.releaseTab(across)
                 axis == PlayerAxis.Across -> skip.release(scope)
                 isPlayPull && drop > PLAYER_PULL -> {
                     Haptics.play(Haptic.Tap)
@@ -546,7 +554,7 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.followNo
             isPlayPull = axis == PlayerAxis.Along && drop > 0f && now.hasTabs && !now.isTabFace
         }
         when {
-            axis == PlayerAxis.Across && now.hasTabs -> now.dragTab(across)
+            axis == PlayerAxis.Across && now.isTabbed -> now.dragTab(across)
             axis == PlayerAxis.Across -> skip.follow(scope, across)
             isPlayPull -> skip.pull(scope, drop)
         }

@@ -1,3 +1,7 @@
+# 0.12.5
+
+- **Now pill, media only:** the Alarm, Uptime and Moon tabs are gone for now, so a sideways swipe skips tracks again with the player's own animation. Scrubbing the timeline grows the wave about its middle while the times stay put. A hold that opens the app on home slings the pill into Main with the haptic.
+
 # 0.12.4
 
 - **Recents from home:** the Now pill leaves the moment the system swipe pauses home, instead of a second later, and home recedes as it goes: its pages shrink slightly and the wallpaper zooms out, springing back on return.

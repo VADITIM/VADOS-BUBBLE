@@ -140,7 +140,9 @@ class NowBubble {
 
     val isWanted: Boolean get() = isCovered || isInPanel || isOnHome
 
-    val tabs: List<NowTab> get() = NowTab.entries
+    val tabs: List<NowTab> get() = listOf(NowTab.Media)
+
+    val isTabbed: Boolean get() = hasTabs && tabs.size > 1
 
     val shownTab: NowTab get() = tab
 
@@ -738,6 +740,8 @@ class NowBubble {
         Haptics.play(Haptic.Expand)
         Island.media?.packageName?.takeIf { it.isNotEmpty() }?.let(Island.actions::openApp)
         if (isInPanel) Island.dashboard.close()
+        /* A hold on home opened the app and the pill waited for home to be paused before slinging into Main, a beat behind the haptic; the hold slings it itself. */
+        if (isOnHome) leaveHome()
     }
 
     companion object {
