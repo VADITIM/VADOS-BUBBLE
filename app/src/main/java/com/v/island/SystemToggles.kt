@@ -42,8 +42,7 @@ object SystemToggles {
             
             
             "settings get system blue_light_filter;" +
-            "settings get global $QUICK_SHARE_VISIBILITY;" +
-            "cmd media_session volume --stream 3 --get 2>&1 | grep -m1 'volume is'"
+            "settings get global $QUICK_SHARE_VISIBILITY"
 
     
 
@@ -57,13 +56,20 @@ object SystemToggles {
         if (id == 0) 0 else runCatching { resources.getInteger(id) }.getOrDefault(0)
     }
 
-    
-    private fun volumeOf(line: String): Int {
-        val index = line.substringAfter("volume is ", "").substringBefore(' ').toIntOrNull() ?: return -1
-        val top = line.substringAfter("..", "").substringBefore(']').toIntOrNull() ?: return -1
-        if (top <= 0) return -1
-        volumeTop = top
-        return index * 100 / top
+    /* The bar read and wrote the media stream's 15 public steps, and One UI's own slider moves on the 150 fine steps under them, so one step of the bar was ten of the phone's; both sides now use the fine scale, which only Samsung's AudioManager reaches. */
+    private val getFineVolume by lazy { AudioManager::class.java.getMethod("semGetFineVolume", Int::class.javaPrimitiveType) }
+    private val setFineVolume by lazy {
+        AudioManager::class.java.getMethod("semSetFineVolume", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
+    }
+
+    private fun fineVolumeTop(audio: AudioManager) = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC) * FINE_STEPS_PER_STEP
+
+    private fun readVolume(answer: JSONObject) {
+        val audio = host?.getSystemService(AudioManager::class.java) ?: return
+        runCatching {
+            val top = fineVolumeTop(audio)
+            if (top > 0) answer.put("volume", (getFineVolume.invoke(audio, AudioManager.STREAM_MUSIC) as Int) * 100f / top)
+        }
     }
 
     /* The call bar is read before the shell is, and outside its early return: a phone with Shizuku asleep still knows it is in a call, and the one control the call is about must not be the one that goes missing. */
@@ -84,6 +90,7 @@ object SystemToggles {
     fun read(): JSONObject {
         val answer = JSONObject()
         readCall(answer)
+        readVolume(answer)
         host?.let { answer.put("nfc", android.nfc.NfcAdapter.getDefaultAdapter(it)?.isEnabled == true) }
         
         
@@ -116,7 +123,6 @@ object SystemToggles {
         }
         answer.put("augenkomfort", line(11) == "1")
         answer.put("quickshare", line(12).toIntOrNull()?.let { it != 0 } ?: false)
-        volumeOf(line(13)).takeIf { it >= 0 }?.let { answer.put("volume", it) }
         
         
         
@@ -130,14 +136,14 @@ object SystemToggles {
 
 
 
-    fun setLevel(name: String, percent: Int, isFinal: Boolean): Boolean {
-        val share = percent.coerceIn(0, 100)
+    fun setLevel(name: String, percent: Float, isFinal: Boolean): Boolean {
+        val share = percent.coerceIn(0f, 100f)
         // A level used to be written with `settings put` and `cmd media_session`, and each of those forks a shell and then a whole app_process to run one Java command — a fifth of a second per frame, which is why a drag arrived as a series of late jumps however tightly the calls were queued. Both are one in-process call away, so the shell is now only the fallback for a phone that has not handed over WRITE_SETTINGS.
         val context = host ?: return false
         return when (name) {
             "brightness" -> {
                 if (brightnessMax <= 0) return false
-                val level = (share * brightnessMax / 100).coerceAtLeast(1)
+                val level = (share * brightnessMax / 100f).toInt().coerceAtLeast(1)
                 if (isFinal) isTemporaryBrightnessLive = false
                 // The mode is read once per drag rather than per frame: once the first temporary frame has landed the drag can only have flipped it to manual, never back.
                 if (!isFinal && (isTemporaryBrightnessLive || isManualBrightness(context)) &&
@@ -172,12 +178,12 @@ object SystemToggles {
                 val audio = context.getSystemService(AudioManager::class.java)
                 callVolumeTop = audio.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)
                 val top = callVolumeTop.takeIf { it > 0 } ?: return false
-                audio.setStreamVolume(AudioManager.STREAM_VOICE_CALL, share * top / 100, 0)
+                audio.setStreamVolume(AudioManager.STREAM_VOICE_CALL, (share * top / 100f).toInt(), 0)
             }.isSuccess
             "volume" -> runCatching {
                 val audio = context.getSystemService(AudioManager::class.java)
-                volumeTop = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                audio.setStreamVolume(AudioManager.STREAM_MUSIC, volumeIndex(share), 0)
+                val top = fineVolumeTop(audio).takeIf { it > 0 } ?: return false
+                setFineVolume.invoke(audio, AudioManager.STREAM_MUSIC, fineVolumeIndex(share, top), 0)
             }.isSuccess
             else -> false
         }
@@ -206,13 +212,10 @@ object SystemToggles {
     }
 
     /* The share was floored onto the stream's steps, and the knee gives the bottom of the bar such small shares that the lowest tenth of a visible fill already landed on step 0 and muted; any fill now rounds up to at least the quietest step. */
-    private fun volumeIndex(share: Int): Int {
-        val top = volumeTop.takeIf { it > 0 } ?: return 0
-        return (share * top + 99) / 100
-    }
+    private fun fineVolumeIndex(share: Float, top: Int) = kotlin.math.ceil(share * top / 100f).toInt()
 
-    
-    private var volumeTop = 0
+    /* dumpsys audio lists the media stream as 15 steps over 150 fine ones on every output of this phone. */
+    private const val FINE_STEPS_PER_STEP = 10
 
     private var callVolumeTop = 0
 

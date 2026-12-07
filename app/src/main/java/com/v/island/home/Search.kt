@@ -1149,7 +1149,7 @@ private fun perform(context: Context, state: HomeState, view: View, action: Assi
             return
         }
         is AssistantAction.Level -> {
-            runCatching { Island.actions.setLevel(action.name, action.percent, true) }
+            runCatching { Island.actions.setLevel(action.name, action.percent.toFloat(), true) }
             return
         }
         is AssistantAction.SettingsPage -> Intent(SETTINGS_PAGES[action.page] ?: Settings.ACTION_SETTINGS)

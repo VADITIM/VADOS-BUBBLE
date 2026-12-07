@@ -33,6 +33,7 @@ object MediaControl {
 
     private var manager: MediaSessionManager? = null
     private var listener: ComponentName? = null
+    private val sessionsChanged = MediaSessionManager.OnActiveSessionsChangedListener { attach(it.orEmpty()) }
 
     
     private var controllers: List<MediaController> = emptyList()
@@ -108,7 +109,7 @@ object MediaControl {
         manager = sessions
         listener = component
         runCatching {
-            sessions.addOnActiveSessionsChangedListener({ attach(it.orEmpty()) }, component)
+            sessions.addOnActiveSessionsChangedListener(sessionsChanged, component)
         }.onFailure { android.util.Log.w("IslandBubble", "media listener refused", it) }
         refresh()
     }
@@ -133,7 +134,9 @@ object MediaControl {
         refresh()
     }
 
+    // The sessions listener was never removed, so every restart of the service added one more and each session change was attached once per restart.
     fun stop() {
+        manager?.removeOnActiveSessionsChangedListener(sessionsChanged)
         controllers.forEach { it.unregisterCallback(controllerCallback) }
         controllers = emptyList()
         controller = null

@@ -1173,30 +1173,63 @@ share `MediaControl.select()`.
 
 ### Q·F — General (one session)
 
-- [ ] **Q40. Warm-up on start, and an investigation of what degrades over a long run.** Two
-      halves. **Warm-up:** at boot (`BOOT_COMPLETED`, before the user reaches home) and on service
-      start, compose every stage once off-screen, so shaders, fonts, `RenderEffect`s and the
-      `panel.html` WebView are compiled before the first real frame (`BubbleService`, `Stage.kt`,
-      `HomeActivity`). Consider a baseline profile. **Investigation, reported before any fix:**
-      the user sees animations degrade after long use without a reinstall. Look for what
-      accumulates: `Island.scope` launches never cancelled (`NowBubble` `flight`/`away`/
-      `meltJob`, `LockSwipe` jobs), `MediaControl` callbacks on dead controllers,
-      `Island.regions` and blur panes never removed, infinite frame loops kept composed
-      (`Orb`'s `produceState`, `rememberNow`), the WebView's history and caches, the
-      `HorizontalPager`'s `beyondViewportPageCount = 8`. Measure with `dumpsys gfxinfo` and a heap
-      dump after a day, against a fresh install. `BubbleService.kt`, `Island.kt`, `Stage.kt`,
-      `MainActivity.kt`, `HomeActivity.kt`, `AndroidManifest.xml`. Contracts: window, blur
-      (panes), state. Opus.
-- [ ] **Q41. The Dashboard volume slider steps by 1.** Reported: it moves by 10. **Cause,
-      probable:** the read and the write disagree on the scale. `SystemToggles.volumeOf` reads
-      `cmd media_session volume --stream 3 --get` and sets `volumeTop` from its range. The write
-      (`"volume"`) resets `volumeTop = audio.getStreamMaxVolume(STREAM_MUSIC)` and calls
-      `setStreamVolume`. If the shell reports Samsung's fine range (0–150) while `AudioManager`
-      sets 15 coarse steps, every set lands 10 fine steps apart. Log both ranges on the phone,
-      then write on the same scale the read uses. Touches V2's knee (`Dashboard.valueAt` /
-      `positionOf`, `volumeIndex`), still unticked, so walk both together. `SystemToggles.kt`,
-      `Dashboard.kt`. Contracts: mirrored constant (one volume scale for the read and the
-      write). Sonnet.
+- [ ] **Q40. Warm-up on start, and an investigation of what degrades over a long run.** Built on
+      the Q·F branch, unverified. **Measured 2026-12-07** on 0.11.11 with the process up 35 hours
+      (`dumpsys meminfo`/`gfxinfo`, a heap dump after a forced GC, `dumpsys package dexopt`):
+      - **No AOT code, ever.** The APK was `DEBUGGABLE` and its dex stood at `status=verify`. ART
+        compiles a debuggable app to `verify` whatever is asked (`cmd package compile -m speed -f`
+        answered Success and left `verify`) and saves no JIT profile for it, so every start ran
+        interpreted and JIT-compiled with debuggable restrictions, and background dexopt never
+        improved on it. This is the warm-up problem, and the likeliest long-run one too: JIT code
+        is dropped and rebuilt as the code cache fills, while AOT code stays.
+      - **Memory is not growing.** After GC: Java heap 22 MB; 252 bitmaps (170 launcher icons at
+        168 px, 19 MB; ~30 pictures inside `Payloads`' 24 MB LRU; the 10 MB wallpaper); 21 view
+        roots (stage, cover, proxies), 2 compositions, 0 WebViews, 0 dead `MediaController`s;
+        `Island.glass` empty, `rowBounds` empty. The phone itself was at 9.3 of 11 GB with 6.7 GB
+        of swap in use and 89 MB of ours swapped out, so a path untouched for a while can fault
+        back in on its first frame; that is the device, not a leak.
+      - **One unbounded cache:** `SamsungBlur.built` held 725 `SemBlurInfo`s, one per radius and
+        corner pair ever passed through. Now an access-ordered map kept at 128.
+      - **Small leftovers:** `MainBubble.rowTops`/`rowHeights` were never removed with their card
+        (24 stale); `MediaControl.stop` never removed the active-sessions listener, so each
+        service restart added one; `NowBubble.onCover` overwrote a running `away` timer without
+        cancelling it, so the old one could still sling the pill off home. All fixed.
+      - **No frame loop runs at rest:** 0 frames in 20 s on the keyguard. `Orb`'s loop lives only
+        while search is shown; `LockSwipe.chaseGone` is cancelled by `reset`; the Dashboard's
+        battery follow is cancelled on close. The pager's `beyondViewportPageCount = 8` keeps every
+        page composed (4,000 layout nodes in the heap) but does not grow.
+      - CPU: 63 min over 35 h (main thread 36, RenderThread 21), against SystemUI's 44 min over
+        4.5 days; frames: 3.9% janky over the last 9 h, p90 8 ms, p99 25 ms.
+      **Fix:** the debug build is `isDebuggable = false` (`app/build.gradle.kts`), so ART keeps
+      profiles and background dexopt compiles the hot code, and the install is followed by
+      `cmd package compile -m speed -f com.v.island` (`build-install.ps1`, `CLAUDE.md`), which
+      takes effect from the next process start. `run-as` goes with debuggable, so
+      `tools/dashboard-layout` reads the shifts from the layout dump, now written to the external
+      files folder (`BubbleService.dumpLayout`). **Not built:** an off-screen pass over every
+      stage at boot (compiled code and HWUI's on-disk shader cache already persist across starts,
+      and an alpha-0 layer is never drawn, so it would compile nothing) and a baseline profile (a
+      sideload only installs one through the `profileinstaller` dependency or a `.dm` file; the
+      forced `speed` compile covers more). The day-long comparison against a fresh install is
+      still to run once this is on the phone: `dumpsys gfxinfo com.v.island reset` after install,
+      then `gfxinfo` and `meminfo` a day later. `app/build.gradle.kts`, `SamsungBlur.kt`,
+      `MediaControl.kt`, `NotificationsFace.kt`, `NowBubble.kt`, `BubbleService.kt`,
+      `tools/dashboard-layout/server.js`, `build-install.ps1`. Contracts: blur (pane infos), the
+      layout tool's file path (mirrored in `server.js`). Opus.
+- [ ] **Q41. The Dashboard volume slider steps by 1.** Built on the Q·F branch, unverified. Reported:
+      it moves by 10. **Cause, measured on the phone (2026-12-07):** the guess that the read and
+      the write disagreed was wrong; both were on the media stream's 15 public steps (`cmd
+      media_session` says `[0..15]`, `getStreamMaxVolume` says 15). One UI's own slider moves on
+      150 fine steps under them (`dumpsys audio`: `speaker: 3`, `remote_submix: 15h`), so
+      one public step is ten of the phone's. **Fix:** `SystemToggles` reads and writes the fine
+      scale through Samsung's `AudioManager.semGetFineVolume(stream)` /
+      `semSetFineVolume(stream, index, flags)` by reflection (top = 15 × 10), and the level travels
+      as a `Float` percent end to end (`Island.Actions.setLevel`, `BubbleService` intents,
+      `DashboardView`'s drag with `LEVEL_STEP = 0.25`), since a whole percent is 1.5 fine steps
+      and would still skip every third. The volume read moved out of the Shizuku shell into the
+      process. V2's knee (`Dashboard.valueAt` / `positionOf`) is unchanged and still to walk
+      together with this. `SystemToggles.kt`, `Dashboard.kt`, `DashboardView.kt`, `Island.kt`,
+      `BubbleService.kt`, `Search.kt` (one `toFloat()`). Contracts: mirrored constant (one volume
+      scale, 150, for the read and the write). Sonnet.
 
 ## Content marking
 
