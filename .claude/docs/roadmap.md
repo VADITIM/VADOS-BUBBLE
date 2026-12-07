@@ -1240,7 +1240,7 @@ Our own system keyboard, so nothing relies on the Samsung keyboard or Gboard: an
 with Samsung's view blur (`SemBlurInfo`) behind the panel only, never the whole keyboard
 window. Design and traps in `architecture.md` § The keyboard. One item per session.
 
-- [ ] **K1. The service and the floating frame.** !! Built in 0.13.0, unverified. Round two (0.13.1): the keyboard window is the full screen height, so the panel stood at its top under the status bar; it is anchored to the bottom (`Gravity.BOTTOM`). Round three (0.13.3): that did nothing, because the blur `View` at MATCH_PARENT measured itself to the window's full height and stretched the panel (the touchable region was the whole screen); it measures to zero unless handed an exact size. Round three also left search aimed under the status bar: `HomeState` kept the tallest keyboard height it had seen, the full-screen one; `settleKeyboard` now takes the height once the inset has held `KEYBOARD_SETTLE` 400 ms (0.13.4). `KeyboardService`
+- [x] **K1. The service and the floating frame.** !! Built in 0.13.0, unverified. Round two (0.13.1): the keyboard window is the full screen height, so the panel stood at its top under the status bar; it is anchored to the bottom (`Gravity.BOTTOM`). Round three (0.13.3): that did nothing, because the blur `View` at MATCH_PARENT measured itself to the window's full height and stretched the panel (the touchable region was the whole screen); it measures to zero unless handed an exact size. Round three also left search aimed under the status bar: `HomeState` kept the tallest keyboard height it had seen, the full-screen one; `settleKeyboard` now takes the height once the inset has held `KEYBOARD_SETTLE` 400 ms (0.13.4). `KeyboardService`
       hosts a `ComposeView` panel inset `PANEL_MARGIN` from the sides and the navigation bar; a
       plain `View` the panel's size behind it carries the blur (`BLUR_RADIUS`, corner `CORNER`).
       `onComputeInsets` reports only the panel: the app resizes to its top and the margins pass
@@ -1250,7 +1250,7 @@ window. Design and traps in `architecture.md` § The keyboard. One item per sess
       Enabled and selected over adb (`ime enable`, `ime set`). `KeyboardService.kt`,
       `Keyboard.kt`, `Keys.kt`, `AndroidManifest.xml`, `res/xml/keyboard.xml`. Contracts: window
       (insets, touchable region), blur. Opus.
-- [ ] **K2. Swipe down for alternative keys.** Every key carries a second character drawn small
+- [ ] **K2. Swipe down for alternative keys.** Built in 0.13.5, unverified. Top row digits except ü on u and ö on o (7 and 9 stay on ?123); a ä, s ß, d @, f #, g &, h -, j (, k ), l _; y *, x +, c :, v ;, b /, n ", m '; comma ?, period !. Armed at `SWIPE_THRESHOLD` 22 below the press with a `Haptic.Toggle` tick, the gesture is read past the key's edge, and the pull springs back over 160 ms after release. Every key carries a second character drawn small
       in its corner; a press that travels down past a threshold types it instead (ü ö ä ß on u o
       a s, digits on the top row, punctuation on the rest). The second character slides down
       into the key's centre with the finger, the first fades. `Keys.kt`, `Keyboard.kt`.

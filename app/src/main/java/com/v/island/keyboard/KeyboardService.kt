@@ -109,7 +109,7 @@ class KeyboardService : InputMethodService() {
         val connection = currentInputConnection ?: return
         when (key) {
             is Key.Character -> {
-                connection.commitText(if (state.shift != ShiftState.Off) key.text.uppercase() else key.text, 1)
+                connection.commitText(cased(key.text, state.shift != ShiftState.Off), 1)
                 if (state.shift == ShiftState.Once) state.shift = ShiftState.Off
             }
             Key.Space -> connection.commitText(" ", 1)

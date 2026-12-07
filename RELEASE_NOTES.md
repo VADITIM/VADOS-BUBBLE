@@ -1,5 +1,9 @@
 # 0.13.5
 
+- **Swipe down for a second character:** every letter key shows a small second character in its corner: digits on the top row (ü on u, ö on o), ä ß and punctuation below, ? on the comma and ! on the period. Pull down on the key and it slides into the middle with a tick; let go there to type it.
+
+# 0.13.5
+
 - **Notifications turn into the pill on unlock:** under the unlock pull each card faded out while a separate dark pill grew inside it on another path; the card itself now becomes that pill, in its own outline, and only its text fades.
 
 # 0.13.4

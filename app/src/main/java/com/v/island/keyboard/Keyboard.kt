@@ -1,13 +1,17 @@
 package com.v.island.keyboard
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,6 +59,9 @@ const val KEY_GAP = 6
 const val PANEL_PADDING = 8
 const val REPEAT_DELAY = 400L
 const val REPEAT_INTERVAL = 50L
+const val SWIPE_THRESHOLD = 22
+const val PULL_DROP = 10
+const val ALTERNATE_SCALE = 0.5f
 
 private val panelTint = Color(0x8C121212)
 private val panelBorder = Color(0x26FFFFFF)
@@ -93,19 +100,22 @@ fun Keyboard(state: KeyboardState, onKey: (Key) -> Unit) {
 @Composable
 private fun KeyCap(key: Key, state: KeyboardState, onKey: (Key) -> Unit, modifier: Modifier) {
     var isPressed by remember { mutableStateOf(false) }
+    var pull by remember { mutableFloatStateOf(0f) }
     val press by animateFloatAsState(if (isPressed) 1f else 0f, tween(if (isPressed) 30 else 160), label = "press")
     val scope = rememberCoroutineScope()
     val send = rememberUpdatedState(onKey)
     val isQuiet = key !is Key.Character && key != Key.Space
     val rest = if (isQuiet) keyFillQuiet else keyFill
+    val alternate = (key as? Key.Character)?.alternate
     Box(
         modifier
             .fillMaxHeight()
             .clip(RoundedCornerShape(10.dp))
             .background(lerp(rest, keyFillPressed, press))
             .pointerInput(key) {
+                val threshold = SWIPE_THRESHOLD.dp.toPx()
                 awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
+                    val down = awaitFirstDown(requireUnconsumed = false)
                     isPressed = true
                     Haptics.play(Haptic.Release)
                     var repeat: Job? = null
@@ -119,19 +129,54 @@ private fun KeyCap(key: Key, state: KeyboardState, onKey: (Key) -> Unit, modifie
                             }
                         }
                     }
-                    val up = waitForUpOrCancellation()
+                    var isArmed = false
+                    var isLifted = false
+                    while (true) {
+                        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) {
+                            isLifted = true
+                            break
+                        }
+                        if (alternate == null) continue
+                        pull = ((change.position.y - down.position.y) / threshold).coerceIn(0f, 1f)
+                        if ((pull >= 1f) != isArmed) {
+                            isArmed = pull >= 1f
+                            Haptics.play(Haptic.Toggle)
+                        }
+                    }
                     isPressed = false
                     repeat?.cancel()
-                    if (up != null && key != Key.Backspace) send.value(key)
+                    if (isLifted && key != Key.Backspace) send.value(if (isArmed && alternate != null) Key.Character(alternate) else key)
+                    if (pull > 0f) scope.launch { animate(pull, 0f, animationSpec = tween(160)) { value, _ -> pull = value } }
                 }
             },
         contentAlignment = Alignment.Center,
     ) {
+        val isShifted = state.shift != ShiftState.Off
         when (key) {
-            is Key.Character -> BasicText(
-                if (state.shift != ShiftState.Off) key.text.uppercase() else key.text,
-                style = TextStyle(color = Palette.textBright, fontSize = 22.sp),
-            )
+            is Key.Character -> {
+                BasicText(
+                    cased(key.text, isShifted),
+                    Modifier.graphicsLayer {
+                        alpha = 1f - pull
+                        translationY = pull * PULL_DROP.dp.toPx()
+                    },
+                    style = TextStyle(color = Palette.textBright, fontSize = 22.sp),
+                )
+                if (alternate != null) BasicText(
+                    cased(alternate, isShifted),
+                    Modifier
+                        .align(BiasAlignment(1f - pull, -1f + pull))
+                        .padding(horizontal = (5f * (1f - pull)).dp, vertical = (3f * (1f - pull)).dp)
+                        .graphicsLayer {
+                            val scale = ALTERNATE_SCALE + (1f - ALTERNATE_SCALE) * pull
+                            scaleX = scale
+                            scaleY = scale
+                            transformOrigin = TransformOrigin(1f - pull * 0.5f, pull * 0.5f)
+                        },
+                    style = TextStyle(color = lerp(Palette.textMuted, Palette.textBright, pull), fontSize = 22.sp),
+                )
+            }
             is Key.Switch -> BasicText(key.label, style = TextStyle(color = Palette.textBody, fontSize = 14.sp, fontWeight = FontWeight.Medium))
             Key.Shift -> ShiftMark(state.shift)
             Key.Backspace -> BackspaceMark()
