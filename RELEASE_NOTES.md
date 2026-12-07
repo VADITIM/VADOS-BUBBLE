@@ -1,3 +1,7 @@
+# 0.15.5
+
+- **Smarter next words:** suggestions now know which words usually follow the last one or two you typed, learned from millions of German and English sentences (Tatoeba, Leipzig Corpora Collection). Suggestions appear at the start of a sentence too, and what you type teaches it the same way.
+
 # 0.15.4
 
 - **No more stuck pop-ups:** a key whose touch was taken over by a two-finger or close pull stayed pressed with its pop-up showing; it now lets go.

@@ -323,6 +323,8 @@ Its clipboard history listens with `addPrimaryClipChangedListener`, which only r
 
 **Nothing slow runs on the keyboard's main thread.** It is the app's main thread too, and every read from the app being typed in (`getTextBeforeCursor`, `getCursorCapsMode`) blocks until that app answers; those reads, the word search and learning run on one `keyboard-prediction` executor, a generation number drops any result overtaken by a newer key, and the auto shift is applied only if shift has not been changed since the read was asked for. Vibrations go out from their own thread.
 
+**Suggestions come from three sources.** The word lists (`dictionary/<language>.txt`), the word-sequence tables built from example sentences by `tools/word-sequences/build.py` (`dictionary/<language>.next.txt`, which word follows a word or a pair), and `learned.json`. All three are loaded on the prediction thread; the tables stay as sorted lines and are binary-searched, never parsed whole.
+
 **Pull to close moves the panel inside its window.** The close pull sets `panel.translationY` through the service and hides with `requestHideSelf`. Insets are only recomputed on layout, so the app does not resize while the panel follows the finger; the translation is reset when the window hides and when input starts.
 
 **Selecting it.** `adb shell ime enable com.v.island/.keyboard.KeyboardService` and `ime set` with the same name; `ime set com.samsung.android.honeyboard/.service.HoneyBoardService` gives the Samsung keyboard back. A reinstall keeps it selected.

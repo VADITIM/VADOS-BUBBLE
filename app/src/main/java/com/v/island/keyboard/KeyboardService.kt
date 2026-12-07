@@ -152,7 +152,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         val isGuessing = isSuggesting && isPredicting
         worker.execute {
             val capsMode = if (isAutoShifting) connection.getCursorCapsMode(inputType) else 0
-            val guess = if (isGuessing) readWords(connection)?.let { Prediction.guess(it.previous, it.typed, it.before) } else null
+            val guess = if (isGuessing) readWords(connection)?.let { Prediction.guess(it.typed, it.before) } else null
             main.post {
                 if (ticket != generation) return@post
                 if (isAutoShifting && state.shift == shiftBefore) {
@@ -254,15 +254,11 @@ class KeyboardService : InputMethodService(), KeyboardActions {
 
     override fun onClose() = requestHideSelf(0)
 
-    private class Words(val previous: String?, val typed: String, val before: String)
+    private class Words(val typed: String, val before: String)
 
     private fun readWords(connection: InputConnection, separator: String = ""): Words? {
         val before = connection.getTextBeforeCursor(WORDS_BEHIND, 0)?.toString()?.removeSuffix(separator) ?: return null
-        val typed = before.takeLastWhile(::isWordCharacter)
-        val rest = before.dropLast(typed.length)
-        val gap = rest.takeLastWhile { it == ' ' }
-        val previous = rest.dropLast(gap.length).takeLastWhile(::isWordCharacter).takeIf { gap.isNotEmpty() && it.isNotEmpty() }
-        return Words(previous, typed, before)
+        return Words(before.takeLastWhile(::isWordCharacter), before)
     }
 
     private fun isWordCharacter(character: Char) = character.isLetter() || character == '\''
@@ -271,7 +267,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         if (!isLearning) return
         worker.execute {
             val words = readWords(connection, separator) ?: return@execute
-            Prediction.learn(words.previous, words.typed)
+            Prediction.learn(words.before.dropLast(words.typed.length), words.typed)
         }
     }
 
@@ -285,7 +281,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         connection.deleteSurroundingText(words.typed.length, rest.length + trailingSpace)
         connection.commitText("$word ", 1)
         connection.endBatchEdit()
-        if (isLearning) worker.execute { Prediction.learn(words.previous, word) }
+        if (isLearning) worker.execute { Prediction.learn(words.before.dropLast(words.typed.length), word) }
         if (state.shift == ShiftState.Once) state.shift = ShiftState.Off
     }
 
