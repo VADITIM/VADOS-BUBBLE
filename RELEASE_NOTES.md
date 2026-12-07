@@ -1,3 +1,7 @@
+# 0.12.4
+
+- **Recents from home:** the Now pill leaves the moment the system swipe pauses home, instead of a second later, and home recedes as it goes: its pages shrink slightly and the wallpaper zooms out, springing back on return.
+
 # 0.12.3
 
 - **First pull to search after a launch:** the keyboard's height is kept across launches, so the Now pill no longer bounces towards the middle before settling on the first pull down.

@@ -121,6 +121,7 @@ private val GRID_SIDE = 10.dp
 private val BAR_ROOM = 28.dp
 private val WIDGET_INSET = 6.dp
 private val EDGE = 28.dp
+private const val RECEDE_SHRINK = 0.08f
 private const val EDGE_DWELL = 520L
 private const val DRAWER_TRAVEL = 0.42f
 private val SEARCH_TRAVEL = 260.dp
@@ -174,7 +175,7 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit, 
         snapshotFlow { max(state.drawer.value, state.search.value).coerceIn(0f, 1f) }.collect { onBlur(it) }
     }
     LaunchedEffect(Unit) {
-        snapshotFlow { state.search.value.coerceIn(0f, 1f) }.collect { onZoom(it) }
+        snapshotFlow { max(state.search.value, state.recede.value).coerceIn(0f, 1f) }.collect { onZoom(it) }
     }
     val ime = WindowInsets.ime
     val bars = WindowInsets.navigationBars
@@ -215,7 +216,14 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit, 
                 .graphicsLayer { alpha = max(SCRIM * state.drawer.value, SEARCH_SCRIM * state.search.value).coerceIn(0f, 1f) }
                 .background(Color.Black),
         )
-        HomeLayer(state, pager)
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = 1f - RECEDE_SHRINK * state.recede.value
+                    scaleY = scaleX
+                },
+        ) { HomeLayer(state, pager) }
         if (isDrawerShown) DrawerLayer(state, drawerPages, drawerPager)
         PageDots(state, pager, drawerPager, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = DOCK_HEIGHT + 20.dp))
         NowDock(state, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())

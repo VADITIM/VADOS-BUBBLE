@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -54,6 +55,11 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     /* The pulls stopped at the default visibility threshold, a hundredth of the travel, so the field's landing jumped its last few dp in one frame and read as a late bounce. */
     val drawer = Animatable(0f, visibilityThreshold = SETTLED)
     val search = Animatable(0f, visibilityThreshold = SETTLED)
+    val recede = Animatable(0f, visibilityThreshold = SETTLED)
+
+    fun recede(isAway: Boolean) {
+        scope.launch { recede.animateTo(if (isAway) 1f else 0f, if (isAway) tween(RECEDE_MILLISECONDS) else spring(DAMPING, STIFFNESS)) }
+    }
     lateinit var pager: PagerState
 
     var drag by mutableStateOf<Drag?>(null)
@@ -401,6 +407,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         const val FOLDER_NAME = "Folder"
         const val KEYBOARD_GUESS = 0.4f
         const val KEYBOARD_STORE = "keyboard"
+        const val RECEDE_MILLISECONDS = 260
         const val KEYBOARD_ROOM = "keyboardRoom"
         const val FIELD_GAP = 16f
         const val REMOVE_REACH = 24f

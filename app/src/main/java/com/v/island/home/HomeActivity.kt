@@ -62,6 +62,14 @@ class HomeActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         Island.now.showHome(true)
+        state?.recede(false)
+    }
+
+    /* The system's swipe to recents pauses home about 170 ms into the swipe, and the Now pill then waited out the half-second grace meant for the lock screen covering home, so it left a second late; a user leaving home (recents, an app) is told apart by this hint and sends the pill at once, and home recedes as One UI's own does. */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        Island.now.leaveHome()
+        state?.recede(true)
     }
 
     override fun onPause() {
