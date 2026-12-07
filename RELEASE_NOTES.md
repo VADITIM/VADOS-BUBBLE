@@ -1,3 +1,10 @@
+# 0.12.18
+
+- **Home's wallpaper at one scale:** the lock screen's stand-in for home's wallpaper now follows home's own unlock zoom and blur, so the two draw at the same scale and hand over without a jump; it no longer fades out, it is simply taken away.
+- **No lock wallpaper flash on fingerprint unlock:** the cover stays until home's unlock is actually playing, so the keyguard's wallpaper no longer shows through for a moment.
+- **Smoother unlock pull with notifications:** the cards drop their blur while the unlock is being pulled.
+- **No "Nothing waiting":** an empty notification list shows nothing.
+
 # 0.12.17
 
 - **Held unlock pull merges like the release:** while the unlock is held, the cards no longer stay scaled glass cards; each turns into the same liquid pill that pours into Main on release, narrowing and squashing by how far its spring has come, and the release carries on from exactly that shape.

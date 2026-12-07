@@ -66,7 +66,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     }
 
     /* Home appeared after an unlock exactly as it was left; it zooms down into place and its icons settle into the grid from the middle out, off one clock so every icon rides the same spring a little later than the one inside it. */
-    var isUnlocking by mutableStateOf(false)
+    override var isUnlocking by mutableStateOf(false)
         private set
     private val unlockClock = Animatable(0f)
     private var unlockJob: Job? = null
@@ -85,7 +85,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     private val unlockSettle: Float get() = if (isUnlocking) Tuning.springAt(unlockClock.value, Tuning.unlockDamping.value, Tuning.unlockStiffness.value) else 1f
     val unlockScale: Float get() = Tuning.unlockScale.value + (1f - Tuning.unlockScale.value) * unlockSettle
     val unlockAlpha: Float get() = if (isUnlocking) (unlockClock.value / Tuning.unlockFade.value.coerceAtLeast(1f)).coerceIn(0f, 1f) else 1f
-    val unlockLeft: Float get() = (1f - unlockSettle).coerceIn(0f, 1f)
+    override val unlockLeft: Float get() = (1f - unlockSettle).coerceIn(0f, 1f)
 
     fun unlockIcon(lag: Float): Float =
         if (isUnlocking) Tuning.springAt(unlockClock.value - lag * Tuning.iconStagger.value, Tuning.iconDamping.value, Tuning.unlockStiffness.value) else 1f

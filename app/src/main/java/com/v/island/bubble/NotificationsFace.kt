@@ -250,9 +250,6 @@ fun NotificationsFace(bubble: MainBubble, appearance: Appearance) {
         layout(constraints.maxWidth, placeable.height) { placeable.place((constraints.maxWidth - settled) / 2, 0) }
     }.padding(start = 6.4.dp, end = 6.4.dp, top = MainBubble.MENU_LIST_TOP.dp, bottom = 8.dp)) {
         if (bubble.groups.isEmpty()) {
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                BasicText("Nothing waiting", style = type(0.75f, Palette.textFaint, appearance.contentFont, appearance.contentScale))
-            }
             return@Column
         }
         /* The scroll viewport sliced the cards at the list's edges, and stretching it a screen past both covered Main, the bar and the clear button so they lost their taps; it reaches up to the bar and down to the system notices, the frost between being untouchable anyway. */
@@ -541,7 +538,8 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     val isGlassed = (isRevealed || !isDropped) && bubble.size == Size.Notifications
     SideEffect {
         Island.glass[group.id] = glass@{
-            if (!isGlassed) return@glass null
+            /* Every pane re-blurred the screen behind it each frame its card moved under the unlock pull, which made the pull lag; the cards drop their blur while pulled. */
+            if (!isGlassed || pull.rise > 0f) return@glass null
             val density = Island.density
             val out = unfolded()
             // A row being pulled in or out dropped its card's blur and fill for the whole pull, so a cluster pulled shut went transparent on the first frame; the blur follows the growing slice the row draws instead.
@@ -561,7 +559,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
         }
         /* A blur pane is a rounded rectangle, so a card cut around the clock lends its box to two: the part beside the clock and the full-width part under it. */
         Island.glass[group.id + CUT_PANE] = glass@{
-            if (!isGlassed || unfolded() < 1f) return@glass null
+            if (!isGlassed || unfolded() < 1f || pull.rise > 0f) return@glass null
             val density = Island.density
             val bounds = card[0] ?: return@glass null
             val cut = cut()
@@ -693,7 +691,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 /* On the lock cover the cards only faded toward the clock and the sensor, so the far ones read as flat ghosts; they also blur the further they are from the clear band. */
                 /* The depth blur followed the focus too, so every card built a new blur effect each frame of the focus spring; the fading cards keep their resting blur and the held card none. */
                 val isHeld = Island.lockFocus.cardId == group.id && Island.lockFocus.progress > 0f
-                val radius = if (Island.isCovered && !isHeld) (1f - heightFade(bubble, rowTop + size.height / 2f / density)) * LOCK_DEPTH_BLUR * density else 0f
+                val radius = if (Island.isCovered && !isHeld && pull.rise == 0f) (1f - heightFade(bubble, rowTop + size.height / 2f / density)) * LOCK_DEPTH_BLUR * density else 0f
                 renderEffect = if (radius > 0.5f) androidx.compose.ui.graphics.BlurEffect(radius, radius, androidx.compose.ui.graphics.TileMode.Decal) else null
             }
             /* A long card was capped at a fifth of the screen and faded at its foot, so a single notification read as cut off; every card stands at its whole height. */

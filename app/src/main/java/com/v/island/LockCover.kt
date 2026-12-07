@@ -151,11 +151,23 @@ class LockCover(
                 override fun onAnimationEnd(animation: android.animation.Animator) {
                     if (exit !== animation) return
                     exit = null
-                    view.visibility = View.GONE
-                    settleSlice()
+                    leaveWhenHomePlays(android.os.SystemClock.uptimeMillis() + HOME_WAIT_MILLIS)
                 }
             })
             start()
+        }
+    }
+
+    /* A fingerprint unlock took the cover away before home had come up, so the keyguard's own lock wallpaper showed through for a moment; the stand-in stays until home's unlock is playing. */
+    private fun leaveWhenHomePlays(deadline: Long) {
+        if (isShown) return
+        applySlice()
+        val isHomePlaying = Island.now.home?.isUnlocking == true
+        if (!isHomePlaying && android.os.SystemClock.uptimeMillis() < deadline) return view.postOnAnimation { leaveWhenHomePlays(deadline) }
+        view.postOnAnimation {
+            if (isShown || exit != null) return@postOnAnimation
+            view.visibility = View.GONE
+            settleSlice()
         }
     }
 
@@ -261,14 +273,14 @@ class LockCover(
         val isSliced = shown > 0f || exit != null
         val pulled = 1f - kotlin.math.exp(-shown / (height * BLUR_REACH).coerceAtLeast(1f))
         val crossed = pulled + (1f - pulled) * leave
-        if (isSliced && home.visibility != View.VISIBLE) {
-            home.scaleX = Tuning.unlockScale.value
-            home.scaleY = Tuning.unlockScale.value
-            home.visibility = View.VISIBLE
-        }
+        if (isSliced && home.visibility != View.VISIBLE) home.visibility = View.VISIBLE
         if (!isSliced) home.visibility = View.INVISIBLE
-        home.alpha = 1f - leave * leave
-        homeBlur = blurOn(home, Tuning.unlockBlur.value * (1f - crossed), homeBlur)
+        /* The stand-in stood at home's content scale and faded out, while home's real wallpaper starts at the system zoom and blur of its own unlock, so the two drew at different scales where one handed over to the other; the stand-in follows home's wallpaper exactly and is simply taken away. */
+        val left = Island.now.home?.takeIf { it.isUnlocking }?.unlockLeft ?: 1f
+        val scale = 1f + (WALLPAPER_MAX_SCALE - 1f) * Tuning.unlockZoom.value * left
+        home.scaleX = scale
+        home.scaleY = scale
+        homeBlur = blurOn(home, Tuning.unlockBlur.value * left / scale, homeBlur)
         lockBlur = blurOn(image, Tuning.lockBlur.value * crossed, lockBlur)
         sheetBottom = height - shown
         sheet.translationY = -(sheetBottom.coerceAtLeast(0f) + corner) * leave
@@ -366,6 +378,11 @@ class LockCover(
         private const val LONGEST_STEP = 0.032f
         private const val BLUR_REACH = 0.45f
         private const val BLUR_STEP = 0.5f
+        private const val HOME_WAIT_MILLIS = 600L
+        /* Mirrors WindowManager's WallpaperController: a zoom-out of 1 draws the wallpaper at this scale. */
+        private val WALLPAPER_MAX_SCALE = android.content.res.Resources.getSystem().let { system ->
+            runCatching { system.getFloat(system.getIdentifier("config_wallpaperMaxScale", "dimen", "android")) }.getOrDefault(1.1f)
+        }
         /* Measured on the phone: /sys/class/fingerprint/fingerprint/position reads 30.87 mm from the bottom edge, centred, a 14.8 mm active square; the panel is 416 ppi. Mirrored in MainBubble.LOCK_FLOOR. */
         private const val SENSOR_FROM_BOTTOM_MM = 30.87f
         private const val SENSOR_SIDE_MM = 15f

@@ -37,6 +37,8 @@ interface HomeLink {
     val searchShare: Float
     val isVeiled: Boolean
     val field: Rect
+    val isUnlocking: Boolean
+    val unlockLeft: Float
 }
 
 /* Mirrors js/lock.js: the media mod leaves Main for its own bubble on the keyguard and in the Dashboard, slung out of Main and thrown home again. */
