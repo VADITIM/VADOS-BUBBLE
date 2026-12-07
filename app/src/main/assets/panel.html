@@ -987,6 +987,12 @@
     { group: 'AI', key: 'aiServices', name: 'AI services (Gemma 4 E4B, in search only)', min: 0, max: 1,
       labels: ['Off', 'On'] },
 
+    // Mirrors KeyFeel in keyboard/Keyboard.kt, in the same order.
+    { group: 'Keyboard', key: 'keyboardVibration', name: 'Typing vibration', min: 0, max: 4,
+      labels: ['Off', 'Tick', 'Soft tick', 'Click', 'Double'] },
+    { group: 'Keyboard', key: 'keyboardVibrationStrength', name: 'Vibration strength', min: 10, max: 100, step: 10,
+      read: strength => strength + '%' },
+
     { group: 'Font Settings', key: 'fontClock', sizeKey: 'fontSizeClock', name: 'Clock', fontFamily: true },
     { group: 'Font Settings', key: 'fontMain', sizeKey: 'fontSizeMain', name: 'Main', fontFamily: true },
     { group: 'Font Settings', key: 'fontSatellite', sizeKey: 'fontSizeSatellite', name: 'Mod', fontFamily: true },

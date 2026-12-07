@@ -1,3 +1,8 @@
+# 0.13.6
+
+- **German keyboard layout:** 11 keys a row with ü after p and ö ä after l; swipe down for digits on the top row, ß on s and punctuation elsewhere.
+- **Typing vibration in Settings:** a Keyboard group chooses the vibration (Off, Tick, Soft tick, Click, Double) and its strength.
+
 # 0.13.5
 
 - **Swipe down for a second character:** every letter key shows a small second character in its corner: digits on the top row (ü on u, ö on o), ä ß and punctuation below, ? on the comma and ! on the period. Pull down on the key and it slides into the middle with a tick; let go there to type it.

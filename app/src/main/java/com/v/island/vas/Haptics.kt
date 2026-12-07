@@ -13,6 +13,10 @@ object Haptics {
         this.context = context.applicationContext
     }
 
+    fun play(effect: VibrationEffect) {
+        context?.getSystemService(VibratorManager::class.java)?.defaultVibrator?.vibrate(effect)
+    }
+
     fun play(haptic: Haptic) {
         val vibrator = context?.getSystemService(VibratorManager::class.java)?.defaultVibrator ?: return
         val effect = when (haptic) {

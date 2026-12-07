@@ -76,6 +76,10 @@ object Preferences {
 
     const val AI_SERVICES = "aiServices"
 
+    // Mirrors the Keyboard labels in panel.html and KeyFeel in keyboard/Keyboard.kt: an index into that list.
+    const val KEYBOARD_VIBRATION = "keyboardVibration"
+    const val KEYBOARD_VIBRATION_STRENGTH = "keyboardVibrationStrength"
+
     const val FONT_CLOCK = "fontClock"
     const val FONT_MAIN = "fontMain"
     const val FONT_SATELLITE = "fontSatellite"
@@ -172,6 +176,8 @@ object Preferences {
         DATE_FORMAT to 0,
         LOCK_CLOCK_TO_PILL to 1,
         AI_SERVICES to 0,
+        KEYBOARD_VIBRATION to 1,
+        KEYBOARD_VIBRATION_STRENGTH to 70,
 
         FONT_CLOCK to 0,
         FONT_MAIN to 0,

@@ -15,6 +15,7 @@ import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.v.island.OverlayOwner
+import com.v.island.Preferences
 import com.v.island.SamsungBlur
 import com.v.island.vas.Haptics
 import kotlin.math.roundToInt
@@ -87,6 +88,9 @@ class KeyboardService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        val preferences = Preferences.of(this)
+        state.feel = KeyFeel.entries[Preferences.get(preferences, Preferences.KEYBOARD_VIBRATION).coerceIn(0, KeyFeel.entries.lastIndex)]
+        state.feelStrength = Preferences.get(preferences, Preferences.KEYBOARD_VIBRATION_STRENGTH) / 100f
         val inputClass = info.inputType and InputType.TYPE_MASK_CLASS
         state.layer = if (inputClass == InputType.TYPE_CLASS_NUMBER || inputClass == InputType.TYPE_CLASS_PHONE) Layer.Symbols else Layer.Letters
         state.shift = ShiftState.Off
