@@ -113,6 +113,7 @@ import com.v.island.vas.Palette
 import com.v.island.vas.SquircleShape
 import com.v.island.vas.pressable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
@@ -199,6 +200,13 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit, 
         state.keyboardInset = { ime.getBottom(density) / density.density }
         state.barInset = { bars.getBottom(density) / density.density }
         onDispose { if (Island.now.home === state) Island.now.home = null }
+    }
+    LaunchedEffect(state) {
+        snapshotFlow { ime.getBottom(density) / density.density }.collectLatest { height ->
+            if (height <= 0f) return@collectLatest
+            delay(HomeState.KEYBOARD_SETTLE)
+            state.settleKeyboard(height)
+        }
     }
     BackHandler(enabled = !state.isAtRest) { state.close() }
     EdgePaging(state, pager)

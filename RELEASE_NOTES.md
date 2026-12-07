@@ -1,3 +1,7 @@
+# 0.13.4
+
+- **Search back above the keyboard:** search remembered the tallest keyboard it had ever seen, so the full-screen keyboard of 0.13.0–0.13.2 left the search pill under the status bar; the remembered height now follows the keyboard once it has stood still.
+
 # 0.13.3
 
 - **Keyboard at the bottom, really:** the panel's blur layer stretched it to the whole screen height, so the keys still stood at the top and the whole screen took the keyboard's touches; the panel is only as tall as its keys now and sits at the bottom.

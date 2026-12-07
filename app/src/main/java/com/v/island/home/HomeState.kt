@@ -146,6 +146,13 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         return Rect(FIELD_SIDE, top, Island.screenWidth - FIELD_SIDE, top + FIELD_HEIGHT)
     }
 
+    /* The kept height only ever grew, so a keyboard that once reported the whole screen left the field aimed under the status bar for good; a keyboard that has stood still sets it, lower or higher. */
+    fun settleKeyboard(height: Float) {
+        if (abs(height - keyboardRoom) <= 1f) return
+        keyboardRoom = height
+        keyboardStore.edit().putFloat(KEYBOARD_ROOM, height).apply()
+    }
+
     /* The field only forgot the keyboard when search read exactly 0, so a pull begun while the close still bounced aimed at the keyboard already gone, at the bottom, and the pill never rose; every pull towards search aims afresh. */
     fun aimField() {
         hasKeyboardArrived = false
@@ -457,6 +464,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         const val KEYBOARD_GUESS = 0.4f
         const val KEYBOARD_STORE = "keyboard"
         const val KEYBOARD_ROOM = "keyboardRoom"
+        const val KEYBOARD_SETTLE = 400L
         const val FIELD_GAP = 16f
         const val REMOVE_REACH = 24f
         const val SETTLED = 0.0005f
