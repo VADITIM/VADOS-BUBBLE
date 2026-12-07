@@ -499,6 +499,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     var headerShift by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var rowTop by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var baseTop by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var baseLeft by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     /* A card held up for the fingerprint stands under the clock, and the others step back out of its way. */
     fun focused(fade: Float): Float {
         val focus = Island.lockFocus
@@ -515,13 +516,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
         if (homesOnPull[0] == 0) homesOnPull[0] = if (Island.isCovered && group.id in bubble.homingRows(true)) 1 else 2
         return if (homesOnPull[0] == 1) (pull.share / LockSwipe.CARD_SWAP).coerceIn(0f, 1f) else 0f
     }
-    Blob(Island.liquid) {
-        val rest = bubble.rowRests[group.id]
-        val shown = swapped()
-        if (rest == null || shown <= 0f || bubble.size != Size.Notifications) {
-            bubble.pulledShapes.remove(group.id)
-            return@Blob null
-        }
+    fun pulledShape(rest: Rect): Rect {
         val share = pull.share
         val pill = bubble.target()
         val stretched = pull.stretch * LockSwipe.CARD_STRETCH
@@ -529,10 +524,19 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
         val tall = (rest.height + (pill.height - rest.height) * Curves.powerTwoIn.transform(share)) * (1f + stretched)
         val x = rest.center.x + (Island.screenWidth / 2f + pill.shift - rest.center.x) * share
         val y = rest.center.y - pull.rise
-        val shape = Rect(x - wide / 2f, y - tall / 2f, x + wide / 2f, y + tall / 2f)
+        return Rect(x - wide / 2f, y - tall / 2f, x + wide / 2f, y + tall / 2f)
+    }
+    Blob(Island.liquid) {
+        val rest = bubble.rowRests[group.id]
+        if (rest == null || swapped() <= 0f || bubble.size != Size.Notifications) {
+            bubble.pulledShapes.remove(group.id)
+            return@Blob null
+        }
+        val shape = pulledShape(rest)
         bubble.pulledShapes[group.id] = shape
         val density = Island.density
-        BlobShape(Rect(shape.left * density, shape.top * density, shape.right * density, shape.bottom * density), minOf(tall / 2f, 22f) * density, bubble.border(), shown)
+        /* The liquid grew in from a sliver as its opacity rose while the card faded over it, so the pull read as a second pill born inside the card; the liquid stands whole in the card's outline from the first pulled frame and the card hands it its body. */
+        BlobShape(Rect(shape.left * density, shape.top * density, shape.right * density, shape.bottom * density), minOf(shape.height / 2f, 22f) * density, bubble.border())
     }
     /* The cards sat on a fixed black at a fixed alpha with nothing blurred behind them, unlike every other pill; they take the settings' fill and lend their box to a blur pane like the liquid does. */
     val isGlassed = (isRevealed || !isDropped) && bubble.size == Size.Notifications
@@ -603,11 +607,22 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
             }
             .onGloballyPositioned {
                 baseTop = it.positionInRoot().y / Island.density
+                baseLeft = it.positionInRoot().x / Island.density
                 cardHeight = it.size.height / Island.density
             }
             .graphicsLayer {
-                cardPulled(pull)
-                alpha = 1f - swapped()
+                val swap = swapped()
+                val rest = bubble.rowRests[group.id]
+                /* The card shrank from its top edge while its liquid grew about its centre on another path, so the two parted as they crossed; the card is drawn along the liquid's own outline. */
+                if (swap > 0f && rest != null && rest.width > 0f && rest.height > 0f) {
+                    val shape = pulledShape(rest)
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
+                    scaleX = shape.width / rest.width
+                    scaleY = shape.height / rest.height
+                    translationX = (shape.left - baseLeft - (rest.left - baseLeft) * scaleX) * density
+                    translationY = (shape.top - baseTop - (rest.top - baseTop) * scaleY) * density
+                } else cardPulled(pull)
+                alpha = 1f - swap
             }
             .graphicsLayer {
                 val focus = Island.lockFocus
@@ -700,7 +715,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
             .drawWithContent {
                 val cut = cut()
                 val outline = cutOutline(size, cut.width.dp.toPx(), cut.height.dp.toPx(), ROW_CORNER.toPx())
-                if (isBacked) drawPath(outline, if (isPressing) cardFill().copy(alpha = minOf(1f, cardFill().alpha + ROW_PRESS_DARKEN)) else cardFill())
+                if (isBacked && swapped() <= 0f) drawPath(outline, if (isPressing) cardFill().copy(alpha = minOf(1f, cardFill().alpha + ROW_PRESS_DARKEN)) else cardFill())
                 /* The held card lifted from its fade to opaque evenly over its whole box; its fill floods out from the tap as a circle and stops at FOCUS_FILL. */
                 val flood = if (isBacked && Island.isCovered && Island.lockFocus.cardId == group.id) Island.lockFocus.progress.coerceIn(0f, 1f) else 0f
                 if (flood > 0f) {

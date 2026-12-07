@@ -1,3 +1,7 @@
+# 0.13.5
+
+- **Notifications turn into the pill on unlock:** under the unlock pull each card faded out while a separate dark pill grew inside it on another path; the card itself now becomes that pill, in its own outline, and only its text fades.
+
 # 0.13.4
 
 - **Search back above the keyboard:** search remembered the tallest keyboard it had ever seen, so the full-screen keyboard of 0.13.0–0.13.2 left the search pill under the status bar; the remembered height now follows the keyboard once it has stood still.
