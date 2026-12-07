@@ -1,3 +1,7 @@
+# 0.12.14
+
+- **Main stays a pill on Now → Main:** Main no longer shrinks to the punch-hole circle while the Now pill flies home; it stands as its own pill and catches the drop.
+
 # 0.12.13
 
 - **Fingerprint unlock animation:** lighting the screen resumed home for a moment before the keyguard was back, which used up the unlock, so a fingerprint unlock afterwards played nothing; the unlock now plays on the unlock broadcast itself, fingerprint or swipe.
