@@ -325,8 +325,11 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         val goal = if (isOpening) 1f else 0f
         /* Closing the drawer landed on the flat spring, so home's icons came back without the bounce the drawer's own icons got on opening; both ways land on the bouncy spring. */
         val motion = if (isOpening || animatable === drawer) spring(LAND_DAMPING, STIFFNESS) else closingSpring()
-        scope.launch { animatable.animateTo(goal, motion, velocity.coerceIn(-MAXIMUM_VELOCITY, MAXIMUM_VELOCITY)) }
-        if (animatable === search && isOpening) scope.launch { drawer.animateTo(0f, spring(DAMPING, STIFFNESS)) }
+        /* Search opened from the drawer shut the drawer alongside, so the drawer's icons slid down while they popped; the drawer shuts once search has landed. */
+        scope.launch {
+            animatable.animateTo(goal, motion, velocity.coerceIn(-MAXIMUM_VELOCITY, MAXIMUM_VELOCITY))
+            if (animatable === search && isOpening) drawer.animateTo(0f, spring(DAMPING, STIFFNESS))
+        }
     }
 
     fun release(animatable: Animatable<Float, AnimationVector1D>, rest: Float) {

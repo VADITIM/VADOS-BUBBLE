@@ -1060,20 +1060,20 @@ Q28, Q29 and Q31 share `HomeState.commit` / `follow` / `release` and the sweep p
 `gather()` and `retracting()`, also called by both. Q33 and Q35 are the drawer's chrome. Q34 and
 Q32 are inside `SearchPanel`.
 
-- [ ] **Q28. Pull-up sweep runs right to left.** `sweep(progress, height, delay)` staggers by
+- [ ] **Q28. Pull-up sweep runs right to left.!** `sweep(progress, height, delay)` staggers by
       the tile's height share (bottom first). The fade in and out is staggered by column instead,
       right to left, at roughly today's `SWEEP_SPREAD` / `SWEEP_LENGTH` pace. **Shared:** `leave`
       and `arrive` take `height` from both `HomePage` and `DrawerLayer`; pass a horizontal share
       from both. `HomeScreen.kt` (`sweep`, `leave`, `arrive`, `HomePage`, `DrawerLayer`).
       Contracts: motion. Sonnet.
-      **Built:** `sweep`/`leave`/`arrive` take `lag` = 1 − the tile's centre x over the page width, from `HomePage` and `DrawerLayer`.
-- [ ] **Q29. Pull-up from the drawer snap-bounces the home icons too.** **Cause:**
+      **Built:** `sweep`/`leave`/`arrive` take `lag` from `sweepLag`: row by row from the bottom, right to left within a row (round 2: was by column only). `SWEEP_SPREAD` 0.4, `SWEEP_LENGTH` 0.2.
+- [ ] **Q29. Pull-up from the drawer snap-bounces the home icons too.!** **Cause:**
       `HomeState.commit` opens with `spring(LAND_DAMPING 0.55)`, and the bounce comes from that
       overshoot through `arrive`. Closing the drawer takes the `else` branch,
       `spring(DAMPING 0.78)`, which barely overshoots, so home's icons land flat. The drawer close
       lands on a bouncy spring too, and `arrive` lets the overshoot read on the icons.
       `HomeState.kt` (`commit`), `HomeScreen.kt` (`arrive`). Contracts: motion. Sonnet.
-      **Built:** `commit` lands the drawer on `LAND_DAMPING` both ways; `HomePage` passes the drawer's raw value so `arrive` lifts home's icons by the undershoot × `DRAWER_RISE`; `isDown` ignores a drawer below 0.
+      **Built:** `commit` lands the drawer on `LAND_DAMPING` both ways; `HomePage` passes the drawer's raw value so `arrive` lifts home's icons by the undershoot × `DRAWER_RISE` × `LANDING_LIFT` (0.5, round 2: was full and too strong); `isDown` ignores a drawer below 0. Home and drawer now share one per-icon rise (`DRAWER_RISE` 136 dp, the drawer's travel raised a little); the drawer container no longer translates.
 - [ ] **Q31. ⚑ On pull-up from home the Now pill does not bounce; the snap vibration and the pop
       bounce stay.** The pill's bounce is `nowSquash`: `follow()` presses it with the pull's
       `reach`, `commit()` calls `bounceNow()` (`NOW_KICK`), and `release()` springs it back. Remove
@@ -1084,7 +1084,7 @@ Q32 are inside `SearchPanel`.
       Contracts: motion. Sonnet.
       **Built as a request:** `nowSquash`, `bounceNow`, `NOW_KICK`, `BOUNCE_DAMPING`, `HomeLink.squash`, `homeSquash` and NowView's `pressShare`/`pressed` are gone.
 - [ ] **Q30. Pull-down: icons dip individually, then rise 75% before the snap; the background
-      zooms out.** `gather()` draws each tile toward the page centre with `GATHER * rise`, a
+      zooms out.!** `gather()` draws each tile toward the page centre with `GATHER * rise`, a
       random `Turn` lean and a fade. New shape: each tile first drops a little, by its own random
       offset (from `Turn`), then travels up to 75% of the way before the threshold pop. Lean,
       spin and fade stay. The wallpaper/background zooms out slightly with the pull. The scrim
@@ -1092,19 +1092,19 @@ Q32 are inside `SearchPanel`.
       not on the wallpaper itself (an activity cannot scale the system wallpaper; check
       `WallpaperManager.setWallpaperZoomOut` on the phone). `HomeScreen.kt` (`gather`,
       `retracting`, `HomePage`, `DrawerLayer`), `HomeActivity.kt`. Contracts: motion. Opus.
-      **Built:** `Turn.dip` (6–18 dp) over the first `DIP_SHARE` 30%, then `GATHER_REACH` 75% of the way by the threshold, the rest with the pop. Wallpaper zoom by reflection on `setWallpaperZoomOut` (`HomeActivity.zoom`, `WALLPAPER_ZOOM` 0.5); unchecked whether the phone allows it.
-- [ ] **Q35. Page dots pop in left to right and out right to left, on every change.**
+      **Built:** `Turn.dip` (6–18 dp) over the first `DIP_SHARE` 30%, then `GATHER_REACH` 75% of the way by the threshold, the rest with the pop. Wallpaper zoom by reflection on `setWallpaperZoomOut` (`HomeActivity.zoom`, `WALLPAPER_ZOOM` 0.5); unchecked whether the phone allows it. Round 2: `commit` shuts the drawer only after search lands, so the drawer's icons scale out in place instead of sliding down.
+- [ ] **Q35. Page dots pop in left to right and out right to left, on every change.!**
       `PageDots(pageCount, position)` gives every dot its own `animateFloatAsState` presence
       spring at once. Added dots stagger left to right, removed dots right to left. This includes
       the home ↔ drawer swap, where the count changes as the pager changes (`PageDots(state, home,
       drawer, …)`). **Shared:** `FolderView` uses the same `PageDots`. `HomeScreen.kt`
       (`PageDots` both overloads, `FolderView`). Contracts: motion. Sonnet.
-      **Built:** each dot is an `Animatable` started `DOT_STAGGER` (45 ms) after its neighbour.
-- [ ] **Q33. The drawer's ⋮ dots animate in and out one by one, after the apps.** `MoreGlyph`
+      **Built:** each dot is an `Animatable` keyed by its offset from the page lit at the last side switch; it scale-pops (the slot opens, the dot only scales) outward from the lit dot, `DOT_STAGGER` (45 ms) apart. The drawer keeps its page when it shuts (A1).
+- [ ] **Q33. The drawer's ⋮ dots animate in and out one by one, after the apps.!** `MoreGlyph`
       draws three circles in one `Canvas` that fades with the drawer layer. Each dot pops in on
       its own stagger once the apps' `arrive` has finished, and out the reverse way on close.
       `HomeScreen.kt` (`MoreGlyph`, `DrawerLayer`). Contracts: motion. Sonnet.
-      **Built:** `MoreGlyph(isShown)`, shown once the drawer passes `MORE_FROM` (where `arrive` ends), each dot on its own `LAND_DAMPING` spring 45 ms apart.
+      **Built:** `MoreGlyph(isShown)`, shown once the drawer passes `MORE_FROM` (where `arrive` ends), each dot on its own `LAND_DAMPING` spring 45 ms apart. Round 2: the drawer container stopped translating, so the ⋮ no longer bounces with it; it fades with search.
 - [ ] **Q34. No swipe-up inside the search pill; a pull down on the AI or search pill closes the
       view.** The swipe up is the "more" handle in `SearchPanel`: a `detectVerticalDragGestures`
       that drives `more` over `MORE_TRAVEL` 360 dp, plus a tap toggling it. Remove it and the
@@ -1116,7 +1116,7 @@ Q32 are inside `SearchPanel`.
       `HomeScreen.kt` (`pullGestures`, `startPull`), `HomeState.kt` (`closeSearch`). Contracts:
       touch, motion. Opus.
       **Built:** the handle, `more` and its list are gone; its model download moved into the chat (`ModelStatus`). `startPull` closes search on a downward pull that starts inside `HomeState.pillBounds`.
-- [ ] **Q32. Long-press an app in search: Delete / Find menu, or drag it onto home.**
+- [ ] **Q32. Long-press an app in search: Delete / Find menu, or drag it onto home.!**
       `FoundItem` takes a tap only (`pressable { onOpen }`). A long-press lifts the app as the
       drawer does (`HomeState.lift` with `Payload.Fresh`). Released without moving, it opens the
       tile menu (`HomeState.drop` → `Menu`, `TileMenuView`) with Delete (uninstall,
@@ -1125,7 +1125,7 @@ Q32 are inside `SearchPanel`.
       placed like a drawer drag (`DragLayer`, `drop`). `Search.kt` (`FoundItem`),
       `HomeState.kt` (`lift`, `drop`), `HomeScreen.kt` (`TileMenuView`, `DrawerLayer`,
       `DragLayer`). Contracts: state (`HomeState.drag`, `menu`), touch, motion. Opus.
-      **Built:** `Payload.Found`, `Menu.isFromSearch`, `HomeState.find` and `markedKey`; `SearchPanel` stays composed while a found app is held.
+      **Built:** `Payload.Found`, `Menu.isFromSearch`, `HomeState.find` and `markedKey`; `SearchPanel` stays composed while a found app is held. Round 2: the square fades in after `MARK_DELAY`, the app wiggles, both clear after `MARK_HOLD`.
 
 ### Q·E — Now pill (one session)
 

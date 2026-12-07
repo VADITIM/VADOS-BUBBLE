@@ -48,7 +48,7 @@ app → VADOS Home); nothing in the app asks for the role.
 | Drawer | ⋮ at the top right | the launcher settings |
 | Now pill | everything | the Dashboard's and the lock screen's: tap expands it, sideways turns its tabs or skips, down is play/pause, hold opens the app. Expanded, the corner apps pop out; tap home or pull to close |
 | Search | pull up on empty space (closes at 44%), pull down on the field or the chat card, tap on empty space, back | the field shrinks back into the Now pill; the found row keeps its open width and folds away with it, as the chat does. A pull down counts only when it starts inside the field's box (`HomeState.pillBounds`); a scrolling chat keeps its own drag |
-| Search | hold a found app | lifts it (`Payload.Found`). Released without moving: a menu with Delete (uninstall) and Find, which closes search, then opens the drawer on the app's page with a soft square behind it (`markedKey`, cleared when the drawer shuts). Carried past `MENU_TRAVEL`: search closes and the app drops on home like one from the drawer; the search panel stays composed (invisible) until the drop so the lift survives |
+| Search | hold a found app | lifts it (`Payload.Found`). Released without moving: a menu with Delete (uninstall) and Find, which closes search, then opens the drawer on the app's page where, once the drawer has arrived (`MARK_DELAY`), a soft square fades in behind it and it wiggles (`Mark`, `WIGGLE_SWINGS` × ±`WIGGLE_ANGLE` 9°); both clear after `MARK_HOLD` (1.4 s) or when the drawer shuts (`markedKey`). Carried past `MENU_TRAVEL`: search closes and the app drops on home like one from the drawer; the search panel stays composed (invisible) until the drop so the lift survives |
 | Search | Enter | opens the leftmost found item; with nothing found, asks Gemma (AI services on) or searches the web. There is no list above the field any more (Q34): a model not on the phone shows its download at the top of the chat (`ModelStatus`) |
 | Search | typing | every slot of the found row whose item changed pops in at once, each icon from its own random turn (12–40°, either way); a slot that kept its item stays still. A changed name scrambles out from its end and types the new one in with symbols, at three times the usual scramble pace (`FoundLabel`, `LABEL_PACE`) |
 | Search | APPS / FILES left of the × | shows only apps or only files in the found row; tapping the lit one shows everything again |
@@ -79,21 +79,24 @@ drag is ignored. Every animation of `search` runs on home's scope, never the sea
 value it started at, since search resting a sliver open keeps the Now pill untouchable. `Pull` in
 HomeScreen.kt is which value a drag moves, from where, and towards what.
 
-- **Pulling up, the leaving side rises, shrinks and fades in a quick sweep by column, right to left**
-  (`leave`: `TILE_RISE`, `LEAVE_SHRINK` 25%; each element's fade starts `SWEEP_SPREAD` (25%) of the pull
-  later per screen width from the right edge (`lag`) and lasts `SWEEP_LENGTH` (30%)), while the grid
-  retracts (14% wide, 6% high); the arriving side rises in from `ARRIVE_RISE` (40 dp) below, growing from
-  85%, in the same sweep `ARRIVE_DELAY` (20%) later (`arrive`). Opening the drawer, home leaves and the
-  drawer arrives; swiping up on the drawer to close it (`drawerSide` −1) swaps the roles. Both ways land on
-  the bouncy `LAND_DAMPING` spring: the drawer's overshoot past 1 lifts the drawer layer, and closing it the
-  undershoot below 0 reaches `arrive` unclipped and lifts home's icons by the same `DRAWER_RISE` share.
+- **Pulling up, the leaving side rises, shrinks and fades in a quick sweep, row by row from the bottom and
+  right to left within a row** (`sweepLag`; `leave`: `DRAWER_RISE` + `TILE_RISE`, `LEAVE_SHRINK` 25%; each
+  element's fade starts up to `SWEEP_SPREAD` (40%) of the pull later by its place in that order and lasts
+  `SWEEP_LENGTH` (20%)), while the grid retracts (14% wide, 6% high); the arriving side rises in from
+  `DRAWER_RISE` (136 dp) below with the pull plus `ARRIVE_RISE` (40 dp) in the sweep, growing from 85%,
+  `ARRIVE_DELAY` (20%) later (`arrive`). Home and the drawer run the same per-icon motion; the drawer's
+  container no longer moves, so its ⋮ stays put. Opening the drawer, home leaves and the drawer arrives;
+  swiping up on the drawer to close it (`drawerSide` −1) swaps the roles. Both ways land on the bouncy
+  `LAND_DAMPING` spring, and the overshoot past 1 lifts the arriving icons by `LANDING_LIFT` (50%) of its
+  share of `DRAWER_RISE`.
 - **Pulling down, the icons and widgets gather towards the page's centre** (`gather`). Each first dips by
   its own 6–18 dp (`Turn.dip`) over the first `DIP_SHARE` (30%) of the way to the threshold, then travels
   `GATHER_REACH` (75%) of its way — `GATHER` (22%) of its distance from the centre — by the threshold and the
   rest with the pop, shrinking by up to `GATHER_SHRINK` (30%), fading by up to `GATHER_FADE` (30%) and
   leaning 4–10° its own way; from the threshold each swells, then spins on the same way by 30–80° while
   shrinking and fading to nothing, top first. The direction is drawn again for every pull (`pullCount`,
-  `Turn`). The drawer's icons do the same when it is pulled down into search. The wallpaper zooms out with
+  `Turn`). The drawer's icons do the same when it is pulled down into search; the drawer stays open until
+  search has landed (`commit`), so they scale out in place instead of sliding down with the closing drawer. The wallpaper zooms out with
   the pull (`HomeActivity.zoom`, `WALLPAPER_ZOOM` 0.5 of the system's zoom-out); an activity cannot scale the
   system wallpaper, so this goes through `WallpaperManager.setWallpaperZoomOut`, which is not in the public
   SDK and is reached by reflection — logcat says `wallpaper zoom unavailable` or `refused` if the phone
@@ -102,14 +105,14 @@ HomeScreen.kt is which value a drag moves, from where, and towards what.
 **App names run round their icons** (`RingLabel`), clockwise from nine o'clock in the system face, still, as
 the Dashboard's connection names circle their buttons; a name longer than `RING_ARC` (320°) fades out over
 its last `RING_FADE` (40°). Folder names and the search's found row keep a straight line, in the system face.
-- **Closing the drawer by pulling up** sends its grid up and away (`drawerSide`); any other close drops it.
 - **Pulling up, the Now pill stays still.** The pull used to press it and kick it at the threshold
   (`nowSquash`); that was taken out (Q31). The snap haptic and the icons' pop stay.
 - **One row of page dots serves home and the drawer** (`PageDots` in HomeScreen.kt), above the dock: it
-  counts the drawer's pages once the drawer is more than half open and home's otherwise, the lit dot
-  springing from one pager's page to the other's. When the count changes, added dots pop in left to right
-  and removed ones go right to left, `DOT_STAGGER` (45 ms) apart; folders use the same row. The drawer's
-  pager is held by `HomeScreen` and goes back to page 1 when the drawer shuts.
+  counts the drawer's pages once the drawer is more than half open and home's otherwise. Dots are keyed by
+  their place relative to the page lit when the row last switched side: on a switch the lit dot stays put
+  and the other side's dots scale-pop in (and the old side's out, outermost first) from the lit dot
+  outward, `DOT_STAGGER` (45 ms) apart; the slot opens with the pop, the dot itself only scales. Folders use
+  the same row. The drawer's pager is held by `HomeScreen` and keeps its page when the drawer shuts.
 - **The drawer's ⋮** (`MoreGlyph`) pops in dot by dot from the top once the apps have arrived (the drawer
   past `MORE_FROM`, where `arrive`'s sweep ends), and goes bottom first as the drawer starts to close.
 - **Pulling down, the Now pill becomes the search field.** See Search.

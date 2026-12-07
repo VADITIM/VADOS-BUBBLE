@@ -1,3 +1,7 @@
+# 0.12.7
+
+- **Launcher round 2:** the sweep runs row by row from the bottom right; a subtler shared landing lift; drawer icons scale out into search; page dots scale-pop from the lit dot and the drawer keeps its page; the drawer's menu dots stay still; the find highlight fades and wiggles.
+
 # 0.12.6
 
 - **Apps open out of the Now pill:** a hold on home grows the playing app out of the pill's box while the pill grows with it and fades, and the media goes back to Main without a flight. Coming home again, the pill takes the screen's box and retracts into its own shape.
