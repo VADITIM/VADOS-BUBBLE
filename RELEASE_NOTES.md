@@ -1,4 +1,8 @@
-# 0.15.8
+# 0.15.9
+
+- **Copy and paste icon centred:** the icon of the two-finger pull now lands in the middle of the keyboard instead of stopping below or above it.
+
+# 0.15.9
 
 - **Home waits for the lock screen:** after an unlock, home's enter animation used to start before the home wallpaper copy had gone, so the copy hid it; it now starts the moment the copy disappears, on a swipe and on the fingerprint alike.
 

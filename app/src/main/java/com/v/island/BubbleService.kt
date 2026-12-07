@@ -449,11 +449,13 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
                 if (intent.action == Intent.ACTION_SCREEN_ON) screenOnAt = android.os.SystemClock.elapsedRealtime()
                 if (intent.action == Intent.ACTION_USER_PRESENT) {
                     isUserPresent = true
+                    cover.isUserPresent = true
                     isEscaped = false
                     Island.lockFocus.onUnlocked()
                 }
                 if (intent.action == Intent.ACTION_SCREEN_OFF) {
                     isUserPresent = false
+                    cover.isUserPresent = false
                     isEscaped = false
                     cover.readWallpaper()
                     LOCK_RECHECKS.forEach { delay -> stage.postDelayed({ reportLock() }, delay) }

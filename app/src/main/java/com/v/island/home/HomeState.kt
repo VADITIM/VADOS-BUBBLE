@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -24,6 +25,7 @@ import com.v.island.vas.Haptics
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
@@ -71,27 +73,29 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     private val unlockClock = Animatable(0f)
     private var unlockJob: Job? = null
 
+    private var heldAt = 0L
+
+    /* The user-present broadcast that started home's unlock often came after the cover had already let go of it, so the unlock played under the stand-in or snapped back after it; the cover's exit starts it held, it plays the frame the stand-in goes, and the late broadcast is ignored. */
     fun unlock() {
-        unlockJob?.cancel()
-        isUnlocking = true
-        if (Island.now.isUnlockHeld) {
-            unlockJob = scope.launch(start = CoroutineStart.UNDISPATCHED) { unlockClock.snapTo(0f) }
-            return
-        }
-        val length = UNLOCK_LENGTH + Tuning.iconStagger.value
-        unlockJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            unlockClock.snapTo(0f)
-            unlockClock.animateTo(length, tween(length.toInt(), easing = LinearEasing))
-            isUnlocking = false
-        }
+        if (unlockJob?.isActive == true || android.os.SystemClock.uptimeMillis() - heldAt < HELD_UNLOCK_WINDOW) return
+        playUnlock()
     }
 
     override fun holdUnlock() {
-        if (isUnlocking) unlock()
+        heldAt = android.os.SystemClock.uptimeMillis()
+        playUnlock()
     }
 
-    override fun releaseUnlock() {
-        if (isUnlocking) unlock()
+    private fun playUnlock() {
+        unlockJob?.cancel()
+        isUnlocking = true
+        val length = UNLOCK_LENGTH + Tuning.iconStagger.value
+        unlockJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            unlockClock.snapTo(0f)
+            snapshotFlow { Island.now.isUnlockHeld }.first { !it }
+            unlockClock.animateTo(length, tween(length.toInt(), easing = LinearEasing))
+            isUnlocking = false
+        }
     }
 
     private val unlockSettle: Float get() = if (isUnlocking) Tuning.springAt(unlockClock.value, Tuning.unlockDamping.value, Tuning.unlockStiffness.value) else 1f
@@ -455,6 +459,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         val STIFFNESS get() = Tuning.homeStiffness.value
         const val CHAT_LEAVE_STIFFNESS = 160f
         const val UNLOCK_LENGTH = 1400f
+        const val HELD_UNLOCK_WINDOW = 2500L
         const val FLING = 2.4f
         const val OPEN_SHARE = 0.4375f
         const val MAXIMUM_VELOCITY = 12f

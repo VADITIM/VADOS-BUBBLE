@@ -160,12 +160,11 @@ class LockCover(
         }
     }
 
-    /* A fingerprint unlock took the cover away before home had come up, so the keyguard's own lock wallpaper showed through for a moment; the stand-in stays until home's unlock is playing. */
+    /* A fingerprint unlock took the cover away before home had come up, so the keyguard's own lock wallpaper showed through for a moment; the cover stays until the keyguard has gone (user present). */
     private fun leaveWhenHomePlays(deadline: Long) {
         if (isShown) return
         applySlice()
-        val isHomePlaying = Island.now.home?.isUnlocking == true
-        if (!isHomePlaying && android.os.SystemClock.uptimeMillis() < deadline) return view.postOnAnimation { leaveWhenHomePlays(deadline) }
+        if (!isUserPresent && android.os.SystemClock.uptimeMillis() < deadline) return view.postOnAnimation { leaveWhenHomePlays(deadline) }
         view.postOnAnimation {
             if (isShown || exit != null) return@postOnAnimation
             view.visibility = View.GONE
@@ -223,6 +222,7 @@ class LockCover(
 
     /* The pull's slice stood a fixed share of the travel behind the finger and froze on release; it is a spring chasing the travel plus a lead by the pull's speed, with no end to how far it goes. */
     var isUnlocking = false
+    var isUserPresent = false
     private var exit: android.animation.ValueAnimator? = null
     private var leave = 0f
     private var travel = 0f
@@ -307,7 +307,6 @@ class LockCover(
     private fun releaseHome() {
         if (!Island.now.isUnlockHeld) return
         Island.now.isUnlockHeld = false
-        Island.now.home?.releaseUnlock()
     }
 
     private fun settleSlice() {
