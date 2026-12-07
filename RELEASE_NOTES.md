@@ -1,3 +1,7 @@
+# 0.12.16
+
+- **No black flash after the unlock:** the lock wallpaper's slide-out ended on a black frame, since home's wallpaper faded out over the cover's black background; the black is cleared as the slide starts, so the real home shows through.
+
 # 0.12.15
 
 - **Unlock slice follows the pull:** the lock wallpaper's rounded bottom edge is a spring chasing the whole pull plus a lead by its speed, with no limit to how far it goes.

@@ -125,6 +125,7 @@ class LockCover(
             exit = null
             isUnlocking = false
             view.alpha = 1f
+            view.setBackgroundColor(Color.BLACK)
             settleSlice()
             view.visibility = View.VISIBLE
             if (isScreenOn) revealWallpaper() else coverWallpaper()
@@ -136,6 +137,8 @@ class LockCover(
             return
         }
         /* The released pull and the fingerprint faded the lock wallpaper in place; an unlock slides what is left of it out past the top on its rounded edge, crossing its blur over to home's. */
+        /* The home layer faded out over the window's black background, so the slide-out ended on a black frame before the cover went; the black goes as the slide starts, and the real home shows through instead. */
+        view.background = null
         val ease = Ease.entries[Tuning.lockEase.index]
         exit = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
             duration = Tuning.lockExit.whole.toLong()
