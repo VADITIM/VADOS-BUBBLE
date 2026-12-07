@@ -1,3 +1,8 @@
+# 0.15.7
+
+- **Close pull follows the finger:** pulling the top edge down to close the keyboard trailed the finger by half; it now moves with it.
+- **The keyboard gives under two fingers:** a two-finger pull up or down moves the whole keyboard a little with the fingers, as a bubble does under a swipe, and it springs back when let go.
+
 # 0.15.6
 
 - **Suggestions scale in:** each character of a new suggestion fades and grows in, one after another; letters a suggestion keeps from the one before stay still.

@@ -66,6 +66,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.v.island.Preferences
+import com.v.island.vas.Curves
+import com.v.island.vas.Durations
 import com.v.island.vas.Haptics
 import com.v.island.vas.Palette
 import kotlinx.coroutines.CoroutineScope
@@ -92,6 +94,8 @@ const val OUTLINE_WIDTH = 1.5f
 const val FUNCTION_SHARE = 0.45f
 const val TWO_FINGER_TRAVEL = 40
 const val TWO_FINGER_ARM = 16
+// Mirrors DRAG_RADIUS in MainBubble.kt, so the keyboard gives under two fingers as far as the bubbles give under one.
+const val TWO_FINGER_GIVE = 40
 const val OVERLAY_SHADE = 0.6f
 const val OVERLAY_TRAVEL = 36
 const val OVERLAY_ICON = 44
@@ -117,7 +121,7 @@ interface KeyboardActions {
     fun onPaste(clip: Clip)
     fun onTwoFingerSwipe(isDown: Boolean)
     fun onSuggestion(word: String)
-    fun onClosePull(pixels: Float)
+    fun onPanelShift(pixels: Float)
     fun onClose()
 }
 
@@ -139,6 +143,8 @@ class KeyboardState {
     var twoFingerPull by mutableFloatStateOf(0f)
     var isTwoFingerDone by mutableStateOf(false)
     var isClosing = false
+    var panelShift = 0f
+    var panelHome: Job? = null
     var feels: List<VibrationEffect?> = emptyList()
     var look by mutableStateOf(KeyLook { Preferences.defaults.getValue(it) })
     var alternates by mutableStateOf(emptyMap<String, String>())
@@ -347,9 +353,15 @@ private fun BoxScope.TwoFingerOverlay(state: KeyboardState) {
     }
 }
 
+private fun shiftPanel(state: KeyboardState, actions: KeyboardActions, pixels: Float) {
+    state.panelShift = pixels
+    actions.onPanelShift(pixels)
+}
+
 private suspend fun PointerInputScope.detectTwoFingerPull(state: KeyboardState, actions: KeyboardActions, scope: CoroutineScope) {
     val threshold = TWO_FINGER_TRAVEL.dp.toPx()
     val arm = TWO_FINGER_ARM.dp.toPx()
+    val give = TWO_FINGER_GIVE.dp.toPx()
     var settle: Job? = null
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -359,18 +371,22 @@ private suspend fun PointerInputScope.detectTwoFingerPull(state: KeyboardState, 
         do {
             val event = awaitPointerEvent(PointerEventPass.Initial)
             val pressed = event.changes.filter { it.pressed }
-            pressed.forEach { origins.getOrPut(it.id) { it.position.y } }
+            // The keyboard moves under the fingers, so positions read in its own coordinates fell behind by however far it had already moved; travel is measured with that shift added back.
+            pressed.forEach { origins.getOrPut(it.id) { it.position.y + state.panelShift } }
             if (pressed.size >= 2 && !state.isClosing) {
-                val travels = pressed.map { it.position.y - origins.getValue(it.id) }
+                val travels = pressed.map { it.position.y + state.panelShift - origins.getValue(it.id) }
                 val isTogether = travels.all { it >= arm } || travels.all { it <= -arm }
                 if (!state.isTwoFingers && isTogether) {
                     state.isTwoFingers = true
                     settle?.cancel()
+                    state.panelHome?.cancel()
                     state.isTwoFingerDone = false
                 }
                 if (state.isTwoFingers) {
                     val travel = travels.average().toFloat()
                     state.twoFingerPull = (travel / threshold).coerceIn(-1f, 1f)
+                    val past = (abs(travel) - arm).coerceAtLeast(0f)
+                    shiftPanel(state, actions, sign(travel) * give * past / (past + give))
                     if (!isDone && abs(travel) >= threshold) {
                         isDone = true
                         state.isTwoFingerDone = true
@@ -381,6 +397,9 @@ private suspend fun PointerInputScope.detectTwoFingerPull(state: KeyboardState, 
                 }
             }
         } while (event.changes.any { it.pressed })
+        if (state.isTwoFingers) state.panelHome = scope.launch {
+            animate(state.panelShift, 0f, animationSpec = tween(Durations.HOME, easing = Curves.bubble)) { value, _ -> shiftPanel(state, actions, value) }
+        }
         if (state.isTwoFingers) settle = scope.launch {
             if (isDone) delay(OVERLAY_HOLD)
             animate(state.twoFingerPull, 0f, animationSpec = tween(OVERLAY_FADE)) { value, _ -> state.twoFingerPull = value }
@@ -393,10 +412,11 @@ private suspend fun PointerInputScope.detectTwoFingerPull(state: KeyboardState, 
 private suspend fun PointerInputScope.detectClosePull(state: KeyboardState, actions: KeyboardActions, scope: CoroutineScope) {
     val distance = CLOSE_DISTANCE.dp.toPx()
     val edge = (PANEL_PADDING + TOOLBAR_HEIGHT).dp.toPx()
-    var settle: Job? = null
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         if (down.position.y > edge) return@awaitEachGesture
+        // The pull moves the keyboard under the finger, so a travel read in its own coordinates lost whatever it had already moved and the keyboard trailed the finger by half; the shift is added back.
+        val origin = down.position.y + state.panelShift
         var pull = 0f
         var isArmed = false
         var isLifted = false
@@ -408,14 +428,14 @@ private suspend fun PointerInputScope.detectClosePull(state: KeyboardState, acti
                 break
             }
             if (state.isTwoFingers || event.changes.count { it.pressed } > 1) break
-            val travel = change.position.y - down.position.y
+            val travel = change.position.y + state.panelShift - origin
             if (!state.isClosing) {
                 if (travel < viewConfiguration.touchSlop || abs(change.position.x - down.position.x) > travel) continue
                 state.isClosing = true
-                settle?.cancel()
+                state.panelHome?.cancel()
             }
             pull = travel.coerceAtLeast(0f)
-            actions.onClosePull(pull)
+            shiftPanel(state, actions, pull)
             if ((pull >= distance) != isArmed) {
                 isArmed = pull >= distance
                 state.playFeel(FeelFor.Swipe)
@@ -425,8 +445,8 @@ private suspend fun PointerInputScope.detectClosePull(state: KeyboardState, acti
         if (!state.isClosing) return@awaitEachGesture
         state.isClosing = false
         if (isLifted && isArmed) actions.onClose()
-        else settle = scope.launch {
-            animate(pull, 0f, animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMedium)) { value, _ -> actions.onClosePull(value) }
+        else state.panelHome = scope.launch {
+            animate(pull, 0f, animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMedium)) { value, _ -> shiftPanel(state, actions, value) }
         }
     }
 }

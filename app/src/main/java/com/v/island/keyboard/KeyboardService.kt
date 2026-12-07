@@ -111,6 +111,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         state.look = KeyLook { Preferences.get(preferences, it) }
         state.alternates = Preferences.keyboardAlternates(preferences)
         panel?.translationY = 0f
+        state.panelShift = 0f
         val inputClass = info.inputType and InputType.TYPE_MASK_CLASS
         state.layer = if (inputClass == InputType.TYPE_CLASS_NUMBER || inputClass == InputType.TYPE_CLASS_PHONE) Layer.Symbols else Layer.Letters
         state.shift = ShiftState.Off
@@ -130,6 +131,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
     override fun onWindowHidden() {
         super.onWindowHidden()
         panel?.translationY = 0f
+        state.panelShift = 0f
     }
 
     override fun onUpdateSelection(oldSelectionStart: Int, oldSelectionEnd: Int, newSelectionStart: Int, newSelectionEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
@@ -248,7 +250,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         connection.sendKeyEvent(KeyEvent(now, now, action, code, 0, meta, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE))
     }
 
-    override fun onClosePull(pixels: Float) {
+    override fun onPanelShift(pixels: Float) {
         panel?.translationY = pixels
     }
 
