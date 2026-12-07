@@ -136,7 +136,7 @@ class LockCover(
             view.animate().alpha(0f).setDuration(FADE_MILLIS).withEndAction { view.visibility = View.GONE }.start()
             return
         }
-        /* The released pull and the fingerprint faded the lock wallpaper in place; an unlock slides what is left of it out past the top on its rounded edge, crossing its blur over to home's. */
+        /* The released pull and the fingerprint faded the lock wallpaper in place; an unlock carries the slice's rounded edge on up past the top, crossing its blur over to home's. */
         /* The home layer faded out over the window's black background, so the slide-out ended on a black frame before the cover went; the black goes as the slide starts, and the real home shows through instead. */
         view.background = null
         Island.now.isUnlockHeld = true

@@ -1240,7 +1240,7 @@ Our own system keyboard, so nothing relies on the Samsung keyboard or Gboard: an
 with Samsung's view blur (`SemBlurInfo`) behind the panel only, never the whole keyboard
 window. Design and traps in `architecture.md` § The keyboard. One item per session.
 
-- [ ] **K1. The service and the floating frame.** Built in 0.13.0, unverified. `KeyboardService`
+- [ ] **K1. The service and the floating frame.** ! Built in 0.13.0, unverified. Round two (0.13.1): the keyboard window is the full screen height, so the panel stood at its top under the status bar; it is anchored to the bottom (`Gravity.BOTTOM`). `KeyboardService`
       hosts a `ComposeView` panel inset `PANEL_MARGIN` from the sides and the navigation bar; a
       plain `View` the panel's size behind it carries the blur (`BLUR_RADIUS`, corner `CORNER`).
       `onComputeInsets` reports only the panel: the app resizes to its top and the margins pass

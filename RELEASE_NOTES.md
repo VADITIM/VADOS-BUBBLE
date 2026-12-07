@@ -1,3 +1,7 @@
+# 0.13.1
+
+- **Keyboard at the bottom:** the keyboard stood at the top of the screen; it sits at the bottom now.
+
 # 0.13.0
 
 - **Own keyboard:** VAD/OS Keyboard is a system keyboard of its own: a floating panel with a border and a blur behind the panel only, QWERTZ letters and a symbols layer, shift, caps lock on a double tap, capitals at a sentence start and a repeating backspace. Swipe-down keys, clipboard and prediction follow.

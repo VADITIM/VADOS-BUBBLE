@@ -3,6 +3,7 @@ package com.v.island.keyboard
 import android.inputmethodservice.InputMethodService
 import android.os.SystemClock
 import android.text.InputType
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -53,6 +54,7 @@ class KeyboardService : InputMethodService() {
         }
         this.panel = panel
         val panelParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            gravity = Gravity.BOTTOM
             setMargins(margin, margin, margin, margin)
         }
         val root = FrameLayout(this).apply {
