@@ -101,6 +101,13 @@ object Preferences {
     const val KEYBOARD_ALTERNATE_COLOR = "keyboardAlternateColor"
     const val KEYBOARD_OUTLINE_COLOR = "keyboardOutlineColor"
     const val KEYBOARD_OUTLINE_ALPHA = "keyboardOutlineAlpha"
+    // Mirrors the Typing and Keys fields in panel.html: auto capitalisation on or off, and the function keys' widths in tenths of a letter key, read by KeyLook in keyboard/Keyboard.kt.
+    const val KEYBOARD_AUTO_CAPITALISE = "keyboardAutoCapitalise"
+    const val KEYBOARD_SHIFT_WIDTH = "keyboardShiftWidth"
+    const val KEYBOARD_BACKSPACE_WIDTH = "keyboardBackspaceWidth"
+    const val KEYBOARD_SPACE_WIDTH = "keyboardSpaceWidth"
+    const val KEYBOARD_SWITCH_WIDTH = "keyboardSwitchWidth"
+    const val KEYBOARD_ENTER_WIDTH = "keyboardEnterWidth"
 
     const val FONT_CLOCK = "fontClock"
     const val FONT_MAIN = "fontMain"
@@ -220,6 +227,12 @@ object Preferences {
         KEYBOARD_ALTERNATE_COLOR to 0x9A9A9A,
         KEYBOARD_OUTLINE_COLOR to 0xFFFFFF,
         KEYBOARD_OUTLINE_ALPHA to 50,
+        KEYBOARD_AUTO_CAPITALISE to 1,
+        KEYBOARD_SHIFT_WIDTH to 20,
+        KEYBOARD_BACKSPACE_WIDTH to 20,
+        KEYBOARD_SPACE_WIDTH to 60,
+        KEYBOARD_SWITCH_WIDTH to 15,
+        KEYBOARD_ENTER_WIDTH to 15,
 
         FONT_CLOCK to 0,
         FONT_MAIN to 0,

@@ -1,3 +1,12 @@
+# 0.15.8
+
+- **Home waits for the lock screen:** after an unlock, home's enter animation used to start before the home wallpaper copy had gone, so the copy hid it; it now starts the moment the copy disappears, on a swipe and on the fingerprint alike.
+
+# 0.15.8
+
+- **Auto capitalisation switch:** Settings → Keyboard → Typing turns the automatic capital at the start of a sentence on or off.
+- **Function key widths:** Settings → Keyboard → Keys sets the width of Shift, Backspace, Space, the symbols key and Enter, in letter keys.
+
 # 0.15.7
 
 - **Close pull follows the finger:** pulling the top edge down to close the keyboard trailed the finger by half; it now moves with it.

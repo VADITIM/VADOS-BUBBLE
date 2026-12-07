@@ -181,6 +181,20 @@ class KeyLook(read: (String) -> Int) {
     val character = colorOf(read(Preferences.KEYBOARD_CHARACTER_COLOR), 100)
     val alternate = colorOf(read(Preferences.KEYBOARD_ALTERNATE_COLOR), 100)
     val outline = colorOf(read(Preferences.KEYBOARD_OUTLINE_COLOR), read(Preferences.KEYBOARD_OUTLINE_ALPHA))
+    private val shiftWeight = read(Preferences.KEYBOARD_SHIFT_WIDTH) / 10f
+    private val backspaceWeight = read(Preferences.KEYBOARD_BACKSPACE_WIDTH) / 10f
+    private val spaceWeight = read(Preferences.KEYBOARD_SPACE_WIDTH) / 10f
+    private val switchWeight = read(Preferences.KEYBOARD_SWITCH_WIDTH) / 10f
+    private val enterWeight = read(Preferences.KEYBOARD_ENTER_WIDTH) / 10f
+
+    fun weightOf(key: Key) = when (key) {
+        Key.Shift -> shiftWeight
+        Key.Backspace -> backspaceWeight
+        Key.Space -> spaceWeight
+        Key.Enter -> enterWeight
+        is Key.Switch -> switchWeight
+        else -> key.weight
+    }
 }
 
 private fun colorOf(rgb: Int, alphaPercent: Int) = Color(rgb or 0xFF000000.toInt()).copy(alpha = alphaPercent / 100f)
@@ -208,7 +222,7 @@ fun Keyboard(state: KeyboardState, actions: KeyboardActions) {
                 Row(Modifier.fillMaxWidth().height(keyHeight.dp), horizontalArrangement = Arrangement.spacedBy(KEY_GAP.dp)) {
                     row.forEach { key ->
                         if (key is Key.Gap) Spacer(Modifier.weight(key.weight))
-                        else KeyCap(key, state, Modifier.weight(key.weight))
+                        else KeyCap(key, state, Modifier.weight(state.look.weightOf(key)))
                     }
                 }
             }
@@ -226,10 +240,10 @@ private fun BoxScope.KeyPopups(state: KeyboardState) {
         val width = maxWidth.value - PANEL_PADDING * 2
         rows.forEachIndexed { rowIndex, row ->
             val top = PANEL_PADDING + TOOLBAR_HEIGHT + KEY_GAP + rowIndex * (keyHeight + KEY_GAP)
-            val unit = (width - KEY_GAP * (row.size - 1)) / row.sumOf { it.weight.toDouble() }.toFloat()
+            val unit = (width - KEY_GAP * (row.size - 1)) / row.sumOf { state.look.weightOf(it).toDouble() }.toFloat()
             var left = PANEL_PADDING.toFloat()
             row.forEach { key ->
-                val keyWidth = key.weight * unit
+                val keyWidth = state.look.weightOf(key) * unit
                 if (key is Key.Character) KeyPopup(key, state, left, top, keyWidth, maxWidth.value)
                 left += keyWidth + KEY_GAP
             }
@@ -635,10 +649,10 @@ private class KeyTouches(private val state: KeyboardState, private val actions: 
     private inline fun forEachBox(rows: List<List<Key>>, width: Float, keyHeight: Float, visit: (key: Key, left: Float, top: Float, right: Float, bottom: Float) -> Unit) {
         rows.forEachIndexed { rowIndex, row ->
             val top = keysTop + rowIndex * (keyHeight + gap)
-            val unit = (width - gap * (row.size - 1)) / row.sumOf { it.weight.toDouble() }.toFloat()
+            val unit = (width - gap * (row.size - 1)) / row.sumOf { state.look.weightOf(it).toDouble() }.toFloat()
             var left = padding
             row.forEach { key ->
-                val keyWidth = key.weight * unit
+                val keyWidth = state.look.weightOf(key) * unit
                 if (key !is Key.Gap) visit(key, left, top, left + keyWidth, top + keyHeight)
                 left += keyWidth + gap
             }

@@ -1154,6 +1154,7 @@
   const STEP_REPEAT_FIRST = 110;
   const STEP_REPEAT_FASTEST = 40;
 
+  const keyWidth = tenths => (tenths / 10).toFixed(1) + (tenths === 10 ? ' key' : ' keys');
   const FIELDS = [
     { group: 'Colour', key: 'accentColor', name: 'Accent', colorWheel: true, onColor: paintAccent },
 
@@ -1201,6 +1202,9 @@
 
     { group: 'Keyboard', key: 'keyboardEnabled', name: 'VAD/OS Keyboard', min: 0, max: 1,
       labels: ['Off', 'On'] },
+    // Mirrors KEYBOARD_AUTO_CAPITALISE and the KEYBOARD_*_WIDTH keys in Preferences.kt: widths in tenths of a letter key.
+    { group: 'Keyboard', section: 'Typing', key: 'keyboardAutoCapitalise', name: 'Auto capitalisation', min: 0, max: 1,
+      labels: ['Off', 'On'] },
     // Mirrors the KEYBOARD_VIBRATION keys in Preferences.kt and FeelFor in keyboard/KeyFeel.kt: one vibration and strength per kind of touch.
     { group: 'Keyboard', section: 'Vibration', key: 'keyboardVibration', strengthKey: 'keyboardVibrationStrength', name: 'Keys', vibration: true },
     { group: 'Keyboard', section: 'Vibration', key: 'keyboardVibrationSpace', strengthKey: 'keyboardVibrationSpaceStrength', name: 'Space and cursor', vibration: true },
@@ -1211,6 +1215,11 @@
     { group: 'Keyboard', section: 'Keys', keyPreview: true },
     { group: 'Keyboard', section: 'Keys', key: 'keyboardKeyHeight', name: 'Key height', min: 34, max: 64,
       read: height => height + 'dp' },
+    { group: 'Keyboard', section: 'Keys', key: 'keyboardShiftWidth', name: 'Shift width', min: 10, max: 40, read: keyWidth },
+    { group: 'Keyboard', section: 'Keys', key: 'keyboardBackspaceWidth', name: 'Backspace width', min: 10, max: 40, read: keyWidth },
+    { group: 'Keyboard', section: 'Keys', key: 'keyboardSpaceWidth', name: 'Space width', min: 30, max: 90, read: keyWidth },
+    { group: 'Keyboard', section: 'Keys', key: 'keyboardSwitchWidth', name: 'Symbols key width', min: 10, max: 40, read: keyWidth },
+    { group: 'Keyboard', section: 'Keys', key: 'keyboardEnterWidth', name: 'Enter width', min: 10, max: 40, read: keyWidth },
     { group: 'Keyboard', section: 'Colours', key: 'keyboardKeyColor', alphaKey: 'keyboardKeyAlpha', name: 'Keys', colorWheel: true },
     { group: 'Keyboard', section: 'Colours', key: 'keyboardCharacterColor', name: 'Characters', colorWheel: true },
     { group: 'Keyboard', section: 'Colours', key: 'keyboardAlternateColor', name: 'Second characters', colorWheel: true },

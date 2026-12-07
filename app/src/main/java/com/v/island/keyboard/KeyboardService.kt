@@ -38,6 +38,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
     private var lastShiftAt = 0L
     private var isPredicting = false
     private var isLearning = false
+    private var isAutoCapitalising = true
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "keyboard-prediction") }
     private val main = Handler(Looper.getMainLooper())
     private var generation = 0
@@ -110,6 +111,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         state.feels = FeelFor.entries.map { KeyFeel.of(Preferences.get(preferences, it.feelKey)).effect(Preferences.get(preferences, it.strengthKey) / 100f) }
         state.look = KeyLook { Preferences.get(preferences, it) }
         state.alternates = Preferences.keyboardAlternates(preferences)
+        isAutoCapitalising = Preferences.get(preferences, Preferences.KEYBOARD_AUTO_CAPITALISE) == 1
         panel?.translationY = 0f
         state.panelShift = 0f
         val inputClass = info.inputType and InputType.TYPE_MASK_CLASS
@@ -149,7 +151,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         val connection = currentInputConnection ?: return
         val ticket = ++generation
         val shiftBefore = state.shift
-        val isAutoShifting = shiftBefore != ShiftState.Locked && state.layer == Layer.Letters
+        val isAutoShifting = isAutoCapitalising && shiftBefore != ShiftState.Locked && state.layer == Layer.Letters
         val inputType = currentInputEditorInfo.inputType
         val isGuessing = isSuggesting && isPredicting
         worker.execute {
