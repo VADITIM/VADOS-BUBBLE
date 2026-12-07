@@ -1,11 +1,12 @@
 package com.v.island.keyboard
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.BiasAlignment
-import androidx.compose.runtime.mutableFloatStateOf
+import android.os.VibrationEffect
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -14,6 +15,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,201 +27,204 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.v.island.vas.Haptic
+import com.v.island.Preferences
 import com.v.island.vas.Haptics
 import com.v.island.vas.Palette
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.sign
 
 const val CORNER = 24
-const val KEY_HEIGHT = 46
 const val KEY_GAP = 6
 const val PANEL_PADDING = 8
 const val REPEAT_DELAY = 400L
 const val REPEAT_INTERVAL = 50L
+const val WORD_REPEAT_INTERVAL = 180L
 const val SWIPE_THRESHOLD = 22
 const val PULL_DROP = 10
+// Mirrors the key preview in panel.html, drawn there at twice this size: the key's corner, the 22sp characters, ALTERNATE_SCALE, OUTLINE_WIDTH, pressTint, panelTint and the second character's 5 and 3 dp inset.
+const val KEY_CORNER = 10
 const val ALTERNATE_SCALE = 0.5f
+const val OUTLINE_WIDTH = 1.5f
+const val FUNCTION_SHARE = 0.45f
 const val TWO_FINGER_TRAVEL = 40
 const val TWO_FINGER_ARM = 16
+const val OVERLAY_SHADE = 0.6f
+const val OVERLAY_TRAVEL = 36
+const val OVERLAY_ICON = 44
+const val OVERLAY_HOLD = 260L
+const val OVERLAY_FADE = 220
+const val CURSOR_ARM = 14
+const val CURSOR_STEP = 10
+const val CLOSE_DISTANCE = 72
+const val KEY_GROW = 14
+const val KEY_REACH = 24
 
 private val panelTint = Color(0x8C121212)
 private val panelBorder = Color(0x26FFFFFF)
-private val keyFill = Color(0x17FFFFFF)
-private val keyFillQuiet = Color(0x0AFFFFFF)
-private val keyFillPressed = Color(0x40FFFFFF)
+private val pressTint = Color(0x29FFFFFF)
+
+interface KeyboardActions {
+    fun onKey(key: Key)
+    fun onDeleteWord()
+    fun onMoveCursor(steps: Int, isSelecting: Boolean)
+    fun onPaste(clip: Clip)
+    fun onTwoFingerSwipe(isDown: Boolean)
+    fun onSuggestion(word: String)
+    fun onClosePull(pixels: Float)
+    fun onClose()
+}
+
+class KeyPress {
+    var isPressed by mutableStateOf(false)
+    var pull by mutableFloatStateOf(0f)
+}
 
 class KeyboardState {
     var layer by mutableStateOf(Layer.Letters)
     var shift by mutableStateOf(ShiftState.Off)
+    var isShiftHeld by mutableStateOf(false)
+    var isShiftByHand = false
+    var isShiftUsed = false
     var isClipboardOpen by mutableStateOf(false)
     var suggestions by mutableStateOf(emptyList<String>())
+    var nextLetters: Map<Char, Float> = emptyMap()
     var isTwoFingers = false
-    var feel = KeyFeel.Tick
-    var feelStrength = 0.7f
+    var twoFingerPull by mutableFloatStateOf(0f)
+    var isTwoFingerDone by mutableStateOf(false)
+    var isClosing = false
+    var feels: List<VibrationEffect?> = emptyList()
+    var look by mutableStateOf(KeyLook { Preferences.defaults.getValue(it) })
+    private val presses = HashMap<Key, KeyPress>()
 
-    fun playFeel() {
-        feel.effect(feelStrength)?.let(Haptics::play)
+    val isShifted get() = shift != ShiftState.Off || isShiftHeld
+    val isShiftModifier get() = isShiftHeld || (shift == ShiftState.Once && isShiftByHand)
+
+    fun pressOf(key: Key) = presses.getOrPut(key) { KeyPress() }
+
+    fun playFeel(feelFor: FeelFor) {
+        feels.getOrNull(feelFor.ordinal)?.let(Haptics::play)
     }
 }
 
+class KeyLook(read: (String) -> Int) {
+    val keyHeight = read(Preferences.KEYBOARD_KEY_HEIGHT)
+    val characterX = read(Preferences.KEYBOARD_CHARACTER_X).toFloat()
+    val characterY = read(Preferences.KEYBOARD_CHARACTER_Y).toFloat()
+    val alternateX = read(Preferences.KEYBOARD_ALTERNATE_X).toFloat()
+    val alternateY = read(Preferences.KEYBOARD_ALTERNATE_Y).toFloat()
+    val keyFill = colorOf(read(Preferences.KEYBOARD_KEY_COLOR), read(Preferences.KEYBOARD_KEY_ALPHA))
+    val functionFill = keyFill.copy(alpha = keyFill.alpha * FUNCTION_SHARE)
+    val pressedFill = pressTint.compositeOver(keyFill)
+    val character = colorOf(read(Preferences.KEYBOARD_CHARACTER_COLOR), 100)
+    val alternate = colorOf(read(Preferences.KEYBOARD_ALTERNATE_COLOR), 100)
+    val outline = colorOf(read(Preferences.KEYBOARD_OUTLINE_COLOR), read(Preferences.KEYBOARD_OUTLINE_ALPHA))
+}
+
+private fun colorOf(rgb: Int, alphaPercent: Int) = Color(rgb or 0xFF000000.toInt()).copy(alpha = alphaPercent / 100f)
+
 @Composable
-fun Keyboard(state: KeyboardState, onKey: (Key) -> Unit, onPaste: (Clip) -> Unit, onTwoFingerSwipe: (isDown: Boolean) -> Unit, onSuggestion: (String) -> Unit) {
+fun Keyboard(state: KeyboardState, actions: KeyboardActions) {
     val shape = RoundedCornerShape(CORNER.dp)
-    Column(
+    val scope = rememberCoroutineScope()
+    Box(
         Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(panelTint)
             .border(1.dp, panelBorder, shape)
-            .pointerInput(Unit) {
-                val threshold = TWO_FINGER_TRAVEL.dp.toPx()
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    val arm = TWO_FINGER_ARM.dp.toPx()
-                    val origins = HashMap<PointerId, Float>()
-                    var isDone = false
-                    // Two fingers landing at once also happens in fast typing, so the gesture claimed both keys and their presses were lost; it now engages only once both fingers travel the same way past TWO_FINGER_ARM.
-                    do {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        val pressed = event.changes.filter { it.pressed }
-                        pressed.forEach { origins.getOrPut(it.id) { it.position.y } }
-                        if (pressed.size >= 2) {
-                            val travels = pressed.map { it.position.y - origins.getValue(it.id) }
-                            val isTogether = travels.all { it >= arm } || travels.all { it <= -arm }
-                            if (!state.isTwoFingers && isTogether) state.isTwoFingers = true
-                            if (state.isTwoFingers) {
-                                val travel = travels.average().toFloat()
-                                if (!isDone && abs(travel) >= threshold) {
-                                    isDone = true
-                                    Haptics.play(Haptic.Snap)
-                                    onTwoFingerSwipe(travel > 0)
-                                }
-                                event.changes.forEach { it.consume() }
-                            }
-                        }
-                    } while (event.changes.any { it.pressed })
-                    state.isTwoFingers = false
-                }
-            }
-            .padding(PANEL_PADDING.dp),
-        verticalArrangement = Arrangement.spacedBy(KEY_GAP.dp),
+            .pointerInput(Unit) { detectTwoFingerPull(state, actions, scope) }
+            .pointerInput(Unit) { detectClosePull(state, actions, scope) }
+            .pointerInput(Unit) { detectKeyTouches(state, actions, scope) },
     ) {
-        Toolbar(state, onSuggestion)
-        val rows = layouts.getValue(state.layer)
-        if (state.isClipboardOpen) {
-            ClipboardPanel(state, rows.size * KEY_HEIGHT + (rows.size - 1) * KEY_GAP, onPaste)
-            return@Column
-        }
-        rows.forEach { row ->
-            Row(Modifier.fillMaxWidth().height(KEY_HEIGHT.dp), horizontalArrangement = Arrangement.spacedBy(KEY_GAP.dp)) {
-                row.forEach { key ->
-                    if (key is Key.Gap) Spacer(Modifier.weight(key.weight))
-                    else KeyCap(key, state, onKey, Modifier.weight(key.weight))
+        Column(Modifier.fillMaxWidth().padding(PANEL_PADDING.dp), verticalArrangement = Arrangement.spacedBy(KEY_GAP.dp)) {
+            Toolbar(state, actions::onSuggestion)
+            val rows = layouts.getValue(state.layer)
+            val keyHeight = state.look.keyHeight
+            if (state.isClipboardOpen) ClipboardPanel(state, rows.size * keyHeight + (rows.size - 1) * KEY_GAP, actions::onPaste)
+            else rows.forEach { row ->
+                Row(Modifier.fillMaxWidth().height(keyHeight.dp), horizontalArrangement = Arrangement.spacedBy(KEY_GAP.dp)) {
+                    row.forEach { key ->
+                        if (key is Key.Gap) Spacer(Modifier.weight(key.weight))
+                        else KeyCap(key, state, Modifier.weight(key.weight))
+                    }
                 }
             }
         }
+        TwoFingerOverlay(state)
     }
 }
 
 @Composable
-private fun KeyCap(key: Key, state: KeyboardState, onKey: (Key) -> Unit, modifier: Modifier) {
-    var isPressed by remember { mutableStateOf(false) }
-    var pull by remember { mutableFloatStateOf(0f) }
+private fun KeyCap(key: Key, state: KeyboardState, modifier: Modifier) {
+    val look = state.look
+    val keyPress = state.pressOf(key)
+    val isPressed = keyPress.isPressed
     val press by animateFloatAsState(if (isPressed) 1f else 0f, tween(if (isPressed) 30 else 160), label = "press")
-    val scope = rememberCoroutineScope()
-    val send = rememberUpdatedState(onKey)
-    val isQuiet = key !is Key.Character && key != Key.Space
-    val rest = if (isQuiet) keyFillQuiet else keyFill
-    val alternate = (key as? Key.Character)?.alternate
+    val pull by animateFloatAsState(keyPress.pull, if (isPressed) snap() else tween(160), label = "pull")
+    val shape = RoundedCornerShape(KEY_CORNER.dp)
+    val rest = if (key is Key.Character || key == Key.Space) look.keyFill else look.functionFill
     Box(
         modifier
             .fillMaxHeight()
-            .clip(RoundedCornerShape(10.dp))
-            .background(lerp(rest, keyFillPressed, press))
-            .pointerInput(key) {
-                val threshold = SWIPE_THRESHOLD.dp.toPx()
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    isPressed = true
-                    state.playFeel()
-                    var repeat: Job? = null
-                    if (key == Key.Backspace) {
-                        send.value(key)
-                        repeat = scope.launch {
-                            delay(REPEAT_DELAY)
-                            while (true) {
-                                send.value(key)
-                                delay(REPEAT_INTERVAL)
-                            }
-                        }
-                    }
-                    var isArmed = false
-                    var isLifted = false
-                    var isCancelled = state.isTwoFingers
-                    while (true) {
-                        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                        if (state.isTwoFingers && !isCancelled) {
-                            isCancelled = true
-                            repeat?.cancel()
-                            isArmed = false
-                            pull = 0f
-                        }
-                        if (!change.pressed) {
-                            isLifted = true
-                            break
-                        }
-                        if (alternate == null || isCancelled) continue
-                        pull = ((change.position.y - down.position.y) / threshold).coerceIn(0f, 1f)
-                        if ((pull >= 1f) != isArmed) {
-                            isArmed = pull >= 1f
-                            if (state.feel != KeyFeel.Off) Haptics.play(Haptic.Toggle)
-                        }
-                    }
-                    isPressed = false
-                    repeat?.cancel()
-                    if (isLifted && !isCancelled && key != Key.Backspace) send.value(if (isArmed && alternate != null) Key.Character(alternate) else key)
-                    if (pull > 0f) scope.launch { animate(pull, 0f, animationSpec = tween(160)) { value, _ -> pull = value } }
-                }
-            },
+            .clip(shape)
+            .background(lerp(rest, look.pressedFill, press))
+            .border(OUTLINE_WIDTH.dp, look.outline.copy(alpha = look.outline.alpha * press), shape),
         contentAlignment = Alignment.Center,
     ) {
-        val isShifted = state.shift != ShiftState.Off
+        val isShifted = state.isShifted
         when (key) {
             is Key.Character -> {
                 BasicText(
                     cased(key.text, isShifted),
                     Modifier.graphicsLayer {
                         alpha = 1f - pull
-                        translationY = pull * PULL_DROP.dp.toPx()
+                        translationX = look.characterX.dp.toPx()
+                        translationY = (look.characterY + pull * PULL_DROP).dp.toPx()
                     },
-                    style = TextStyle(color = Palette.textBright, fontSize = 22.sp),
+                    style = TextStyle(color = look.character, fontSize = 22.sp),
                 )
+                val alternate = key.alternate
                 if (alternate != null) BasicText(
                     cased(alternate, isShifted),
                     Modifier
@@ -230,15 +235,321 @@ private fun KeyCap(key: Key, state: KeyboardState, onKey: (Key) -> Unit, modifie
                             scaleX = scale
                             scaleY = scale
                             transformOrigin = TransformOrigin(1f - pull * 0.5f, pull * 0.5f)
+                            translationX = (look.alternateX + (look.characterX - look.alternateX) * pull).dp.toPx()
+                            translationY = (look.alternateY + (look.characterY - look.alternateY) * pull).dp.toPx()
                         },
-                    style = TextStyle(color = lerp(Palette.textMuted, Palette.textBright, pull), fontSize = 22.sp),
+                    style = TextStyle(color = lerp(look.alternate, look.character, pull), fontSize = 22.sp),
                 )
             }
-            is Key.Switch -> BasicText(key.label, style = TextStyle(color = Palette.textBody, fontSize = 14.sp, fontWeight = FontWeight.Medium))
-            Key.Shift -> ShiftMark(state.shift)
-            Key.Backspace -> BackspaceMark()
-            Key.Enter -> EnterMark()
+            is Key.Switch -> BasicText(key.label, style = TextStyle(color = look.character, fontSize = 14.sp, fontWeight = FontWeight.Medium))
+            Key.Shift -> ShiftMark(state.shift, state.isShiftHeld, look.character)
+            Key.Backspace -> BackspaceMark(look.character)
+            Key.Enter -> EnterMark(look.character)
             Key.Space, is Key.Gap -> Unit
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.TwoFingerOverlay(state: KeyboardState) {
+    val pop = remember { Animatable(0f) }
+    LaunchedEffect(state.isTwoFingerDone) {
+        if (!state.isTwoFingerDone) return@LaunchedEffect
+        pop.animateTo(1f, tween(90))
+        pop.animateTo(0f, spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMediumLow))
+    }
+    val pull = state.twoFingerPull
+    if (pull == 0f) return
+    val reach = abs(pull)
+    Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = OVERLAY_SHADE * reach)), contentAlignment = Alignment.Center) {
+        Canvas(
+            Modifier
+                .size(OVERLAY_ICON.dp)
+                .graphicsLayer {
+                    alpha = reach
+                    translationY = pull * OVERLAY_TRAVEL.dp.toPx()
+                    val scale = 0.75f + 0.25f * reach + 0.18f * pop.value
+                    scaleX = scale
+                    scaleY = scale
+                },
+        ) {
+            if (pull > 0f) drawCopyMark() else drawPasteMark()
+        }
+    }
+}
+
+private suspend fun PointerInputScope.detectTwoFingerPull(state: KeyboardState, actions: KeyboardActions, scope: CoroutineScope) {
+    val threshold = TWO_FINGER_TRAVEL.dp.toPx()
+    val arm = TWO_FINGER_ARM.dp.toPx()
+    var settle: Job? = null
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        val origins = HashMap<PointerId, Float>()
+        var isDone = false
+        // Two fingers landing at once also happens in fast typing, so the gesture claimed both keys and their presses were lost; it now engages only once both fingers travel the same way past TWO_FINGER_ARM.
+        do {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val pressed = event.changes.filter { it.pressed }
+            pressed.forEach { origins.getOrPut(it.id) { it.position.y } }
+            if (pressed.size >= 2 && !state.isClosing) {
+                val travels = pressed.map { it.position.y - origins.getValue(it.id) }
+                val isTogether = travels.all { it >= arm } || travels.all { it <= -arm }
+                if (!state.isTwoFingers && isTogether) {
+                    state.isTwoFingers = true
+                    settle?.cancel()
+                    state.isTwoFingerDone = false
+                }
+                if (state.isTwoFingers) {
+                    val travel = travels.average().toFloat()
+                    state.twoFingerPull = (travel / threshold).coerceIn(-1f, 1f)
+                    if (!isDone && abs(travel) >= threshold) {
+                        isDone = true
+                        state.isTwoFingerDone = true
+                        state.playFeel(FeelFor.TwoFingers)
+                        actions.onTwoFingerSwipe(travel > 0)
+                    }
+                    event.changes.forEach { it.consume() }
+                }
+            }
+        } while (event.changes.any { it.pressed })
+        if (state.isTwoFingers) settle = scope.launch {
+            if (isDone) delay(OVERLAY_HOLD)
+            animate(state.twoFingerPull, 0f, animationSpec = tween(OVERLAY_FADE)) { value, _ -> state.twoFingerPull = value }
+            state.isTwoFingerDone = false
+        }
+        state.isTwoFingers = false
+    }
+}
+
+private suspend fun PointerInputScope.detectClosePull(state: KeyboardState, actions: KeyboardActions, scope: CoroutineScope) {
+    val distance = CLOSE_DISTANCE.dp.toPx()
+    val edge = (PANEL_PADDING + TOOLBAR_HEIGHT).dp.toPx()
+    var settle: Job? = null
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        if (down.position.y > edge) return@awaitEachGesture
+        var pull = 0f
+        var isArmed = false
+        var isLifted = false
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+            if (!change.pressed) {
+                isLifted = true
+                break
+            }
+            if (state.isTwoFingers || event.changes.count { it.pressed } > 1) break
+            val travel = change.position.y - down.position.y
+            if (!state.isClosing) {
+                if (travel < viewConfiguration.touchSlop || abs(change.position.x - down.position.x) > travel) continue
+                state.isClosing = true
+                settle?.cancel()
+            }
+            pull = travel.coerceAtLeast(0f)
+            actions.onClosePull(pull)
+            if ((pull >= distance) != isArmed) {
+                isArmed = pull >= distance
+                state.playFeel(FeelFor.Swipe)
+            }
+            event.changes.forEach { it.consume() }
+        }
+        if (!state.isClosing) return@awaitEachGesture
+        state.isClosing = false
+        if (isLifted && isArmed) actions.onClose()
+        else settle = scope.launch {
+            animate(pull, 0f, animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMedium)) { value, _ -> actions.onClosePull(value) }
+        }
+    }
+}
+
+private suspend fun PointerInputScope.detectKeyTouches(state: KeyboardState, actions: KeyboardActions, scope: CoroutineScope) {
+    val touches = KeyTouches(state, actions, scope, this)
+    awaitEachGesture {
+        try {
+            do {
+                val event = awaitPointerEvent()
+                touches.handle(event, size)
+            } while (event.changes.any { it.pressed })
+        } finally {
+            touches.cancelAll()
+        }
+    }
+}
+
+private class Touch(val key: Key, val origin: Offset) {
+    var pull = 0f
+    var isArmed = false
+    var isShiftedByHold = false
+    var isCursor = false
+    var isSelecting = false
+    var cursorFrom = 0f
+    var repeat: Job? = null
+}
+
+private class KeyTouches(private val state: KeyboardState, private val actions: KeyboardActions, private val scope: CoroutineScope, density: Density) {
+    private val touches = HashMap<PointerId, Touch>()
+    private val pixelsPerDp = density.density
+    private val swipe = SWIPE_THRESHOLD * pixelsPerDp
+    private val cursorArm = CURSOR_ARM * pixelsPerDp
+    private val cursorStep = CURSOR_STEP * pixelsPerDp
+    private val padding = PANEL_PADDING * pixelsPerDp
+    private val gap = KEY_GAP * pixelsPerDp
+    private val keysTop = (PANEL_PADDING + TOOLBAR_HEIGHT + KEY_GAP) * pixelsPerDp
+    private val grow = KEY_GROW * pixelsPerDp
+    private val reach = KEY_REACH * pixelsPerDp
+
+    fun handle(event: PointerEvent, size: IntSize) {
+        if (state.isTwoFingers || state.isClosing) {
+            cancelAll()
+            return
+        }
+        event.changes.forEach { change ->
+            val touch = touches[change.id]
+            when {
+                touch == null -> if (change.changedToDownIgnoreConsumed()) begin(change.id, change.position, size)
+                !change.pressed -> end(change.id, touch)
+                else -> move(touch, change.position)
+            }
+        }
+    }
+
+    fun cancelAll() {
+        touches.values.forEach {
+            it.repeat?.cancel()
+            release(it.key)
+        }
+        touches.clear()
+        state.isShiftHeld = false
+    }
+
+    private fun begin(id: PointerId, position: Offset, size: IntSize) {
+        if (state.isClipboardOpen) return
+        val key = keyAt(position, size) ?: return
+        val touch = Touch(key, position)
+        touches[id] = touch
+        state.pressOf(key).isPressed = true
+        state.playFeel(key.feelFor)
+        if (key == Key.Shift) {
+            state.isShiftHeld = true
+            state.isShiftUsed = false
+            return
+        }
+        if (state.isShiftHeld) {
+            state.isShiftUsed = true
+            touch.isShiftedByHold = true
+        }
+        if (key == Key.Backspace) startDeleting(touch)
+    }
+
+    private fun move(touch: Touch, position: Offset) {
+        val key = touch.key
+        if (key == Key.Space) {
+            moveCursor(touch, position.x)
+            return
+        }
+        if ((key as? Key.Character)?.alternate == null) return
+        val pull = ((position.y - touch.origin.y) / swipe).coerceIn(0f, 1f)
+        if (pull == touch.pull) return
+        touch.pull = pull
+        state.pressOf(key).pull = pull
+        if ((pull >= 1f) != touch.isArmed) {
+            touch.isArmed = pull >= 1f
+            state.playFeel(FeelFor.Swipe)
+        }
+    }
+
+    private fun moveCursor(touch: Touch, x: Float) {
+        val travel = x - touch.origin.x
+        if (!touch.isCursor) {
+            if (abs(travel) < cursorArm) return
+            touch.isCursor = true
+            touch.isSelecting = state.shift == ShiftState.Once && state.isShiftByHand
+            touch.cursorFrom = touch.origin.x + sign(travel) * (cursorArm - cursorStep)
+        }
+        val steps = ((x - touch.cursorFrom) / cursorStep).toInt()
+        if (steps == 0) return
+        touch.cursorFrom += steps * cursorStep
+        if (state.isShiftHeld) state.isShiftUsed = true
+        actions.onMoveCursor(steps, touch.isSelecting || state.isShiftHeld)
+        state.playFeel(FeelFor.Space)
+    }
+
+    private fun end(id: PointerId, touch: Touch) {
+        touches.remove(id)
+        touch.repeat?.cancel()
+        val key = touch.key
+        release(key)
+        when {
+            key == Key.Shift -> {
+                state.isShiftHeld = touches.values.any { it.key == Key.Shift }
+                if (!state.isShiftUsed) actions.onKey(key)
+            }
+            key == Key.Space -> if (!touch.isCursor) actions.onKey(key)
+            key is Key.Character -> {
+                val text = if (touch.isArmed) key.alternate ?: key.text else key.text
+                actions.onKey(Key.Character(if (touch.isShiftedByHold) cased(text, true) else text))
+            }
+            key != Key.Backspace -> actions.onKey(key)
+        }
+    }
+
+    private fun release(key: Key) {
+        if (touches.values.any { it.key == key }) return
+        val keyPress = state.pressOf(key)
+        keyPress.isPressed = false
+        keyPress.pull = 0f
+    }
+
+    private fun startDeleting(touch: Touch) {
+        val isWords = state.isShiftModifier
+        val delete = { if (isWords) actions.onDeleteWord() else actions.onKey(Key.Backspace) }
+        delete()
+        touch.repeat = scope.launch {
+            delay(REPEAT_DELAY)
+            while (true) {
+                delete()
+                state.playFeel(FeelFor.FunctionKeys)
+                delay(if (isWords) WORD_REPEAT_INTERVAL else REPEAT_INTERVAL)
+            }
+        }
+    }
+
+    private fun keyAt(position: Offset, size: IntSize): Key? {
+        if (position.y < keysTop - gap) return null
+        val rows = layouts.getValue(state.layer)
+        val keyHeight = state.look.keyHeight * pixelsPerDp
+        val width = size.width - padding * 2
+        val letters = if (state.layer == Layer.Letters) state.nextLetters else emptyMap()
+        var inside: Key? = null
+        forEachBox(rows, width, keyHeight) { key, left, top, right, bottom ->
+            if (position.x in left..right && position.y in top..bottom) inside = key
+        }
+        val touched = inside
+        if (touched != null && touched !is Key.Character) return touched
+        var best: Key? = null
+        var bestScore = reach
+        forEachBox(rows, width, keyHeight) { key, left, top, right, bottom ->
+            if (touched != null && key !is Key.Character) return@forEachBox
+            val distance = hypot(maxOf(left - position.x, 0f, position.x - right), maxOf(top - position.y, 0f, position.y - bottom))
+            val boost = if (key is Key.Character) (letters[key.text.first()] ?: 0f) * grow else 0f
+            if (distance - boost < bestScore) {
+                bestScore = distance - boost
+                best = key
+            }
+        }
+        return best
+    }
+
+    private inline fun forEachBox(rows: List<List<Key>>, width: Float, keyHeight: Float, visit: (key: Key, left: Float, top: Float, right: Float, bottom: Float) -> Unit) {
+        rows.forEachIndexed { rowIndex, row ->
+            val top = keysTop + rowIndex * (keyHeight + gap)
+            val unit = (width - gap * (row.size - 1)) / row.sumOf { it.weight.toDouble() }.toFloat()
+            var left = padding
+            row.forEach { key ->
+                val keyWidth = key.weight * unit
+                if (key !is Key.Gap) visit(key, left, top, left + keyWidth, top + keyHeight)
+                left += keyWidth + gap
+            }
         }
     }
 }
@@ -251,7 +562,7 @@ private fun lerp(from: Color, to: Color, fraction: Float) = Color(
 )
 
 @Composable
-private fun ShiftMark(shift: ShiftState) {
+private fun ShiftMark(shift: ShiftState, isHeld: Boolean, ink: Color) {
     Canvas(Modifier.size(20.dp)) {
         val width = size.width
         val height = size.height
@@ -265,15 +576,14 @@ private fun ShiftMark(shift: ShiftState) {
             lineTo(width * 0.08f, height * 0.52f)
             close()
         }
-        val ink = Palette.textBright
-        if (shift == ShiftState.Off) drawPath(arrow, ink, style = Stroke(1.6.dp.toPx(), join = StrokeJoin.Round))
+        if (shift == ShiftState.Off && !isHeld) drawPath(arrow, ink, style = Stroke(1.6.dp.toPx(), join = StrokeJoin.Round))
         else drawPath(arrow, ink, style = Fill)
         if (shift == ShiftState.Locked) drawLine(ink, Offset(width * 0.3f, height * 0.95f), Offset(width * 0.7f, height * 0.95f), 1.8.dp.toPx(), StrokeCap.Round)
     }
 }
 
 @Composable
-private fun BackspaceMark() {
+private fun BackspaceMark(ink: Color) {
     Canvas(Modifier.size(22.dp)) {
         val width = size.width
         val height = size.height
@@ -286,14 +596,14 @@ private fun BackspaceMark() {
             lineTo(width * 0.06f, height * 0.5f)
             close()
         }
-        drawPath(body, Palette.textBright, style = stroke)
-        drawLine(Palette.textBright, Offset(width * 0.52f, height * 0.38f), Offset(width * 0.76f, height * 0.62f), stroke.width, StrokeCap.Round)
-        drawLine(Palette.textBright, Offset(width * 0.76f, height * 0.38f), Offset(width * 0.52f, height * 0.62f), stroke.width, StrokeCap.Round)
+        drawPath(body, ink, style = stroke)
+        drawLine(ink, Offset(width * 0.52f, height * 0.38f), Offset(width * 0.76f, height * 0.62f), stroke.width, StrokeCap.Round)
+        drawLine(ink, Offset(width * 0.76f, height * 0.38f), Offset(width * 0.52f, height * 0.62f), stroke.width, StrokeCap.Round)
     }
 }
 
 @Composable
-private fun EnterMark() {
+private fun EnterMark(ink: Color) {
     Canvas(Modifier.size(22.dp)) {
         val width = size.width
         val height = size.height
@@ -306,6 +616,37 @@ private fun EnterMark() {
             lineTo(width * 0.14f, height * 0.62f)
             lineTo(width * 0.34f, height * 0.82f)
         }
-        drawPath(path, Palette.textBright, style = stroke)
+        drawPath(path, ink, style = stroke)
     }
+}
+
+private fun DrawScope.drawCopyMark() {
+    val width = size.width
+    val height = size.height
+    val stroke = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+    drawRoundRect(Palette.textBright, Offset(width * 0.36f, height * 0.12f), Size(width * 0.48f, height * 0.58f), CornerRadius(5.dp.toPx()), style = stroke)
+    val back = Path().apply {
+        moveTo(width * 0.36f, height * 0.3f)
+        lineTo(width * 0.16f, height * 0.3f)
+        lineTo(width * 0.16f, height * 0.88f)
+        lineTo(width * 0.64f, height * 0.88f)
+        lineTo(width * 0.64f, height * 0.7f)
+    }
+    drawPath(back, Palette.textBright, style = stroke)
+}
+
+private fun DrawScope.drawPasteMark() {
+    val width = size.width
+    val height = size.height
+    val stroke = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+    drawRoundRect(Palette.textBright, Offset(width * 0.2f, height * 0.16f), Size(width * 0.6f, height * 0.76f), CornerRadius(5.dp.toPx()), style = stroke)
+    drawRoundRect(Palette.textBright, Offset(width * 0.37f, height * 0.06f), Size(width * 0.26f, height * 0.17f), CornerRadius(3.dp.toPx()))
+    val arrow = Path().apply {
+        moveTo(width * 0.5f, height * 0.36f)
+        lineTo(width * 0.5f, height * 0.74f)
+        moveTo(width * 0.36f, height * 0.6f)
+        lineTo(width * 0.5f, height * 0.74f)
+        lineTo(width * 0.64f, height * 0.6f)
+    }
+    drawPath(arrow, Palette.textBright, style = stroke)
 }

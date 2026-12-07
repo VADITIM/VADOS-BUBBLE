@@ -4,6 +4,8 @@ import android.content.Context
 import org.json.JSONObject
 import java.io.File
 import kotlin.concurrent.thread
+import kotlin.math.hypot
+import kotlin.math.pow
 
 object Prediction {
     private const val LIMIT = 3
@@ -11,16 +13,30 @@ object Prediction {
     private const val LEARNED_BASE = 120
     private const val WORD_BONUS = 40
     private const val PAIR_BONUS = 80
+    private const val STAY_BONUS = 60
+    private const val CORRECTION_PENALTY = 45f
+    private const val ROW_PITCH = 1.45f
+    private const val NEIGHBOUR_REACH = 1.9f
+    private const val ONE_CORRECTION = 1.9f
+    private const val TWO_CORRECTIONS = 3.8f
+    private const val LONG_WORD = 5
+    private const val WEIGHT_OCTAVE = 16.0
+    private const val WEIGHT_CEILING = 600
     private val LANGUAGES = listOf("de", "en")
 
+    class Guess(val words: List<String>, val nextLetters: Map<Char, Float>)
     private class Entry(val key: String, val word: String, val frequency: Int)
     private class Learned(var spelling: String, var count: Int)
+    private class Neighbour(val character: Char, val distance: Float)
 
     @Volatile private var entries: Array<Entry> = emptyArray()
     private val learned = HashMap<String, Learned>()
     private val pairs = HashMap<String, HashMap<String, Int>>()
+    private val neighbours = neighboursOf(layouts.getValue(Layer.Letters))
     private var context: Context? = null
     private var isChanged = false
+    private var lastTyped = ""
+    private var lastWords = emptySet<String>()
 
     fun attach(context: Context) {
         if (this.context != null) return
@@ -30,29 +46,53 @@ object Prediction {
         thread(name = "dictionary") { entries = loadDictionary(application) }
     }
 
-    fun suggest(previous: String?, typed: String): List<String> {
-        if (typed.isEmpty()) {
-            val following = previous?.let { pairs[it.lowercase()] } ?: return emptyList()
-            return following.entries.sortedByDescending { it.value }.take(LIMIT).mapNotNull { learned[it.key]?.spelling }
-        }
-        val key = typed.lowercase()
+    fun guess(previous: String?, typed: String): Guess {
         val pairCounts = previous?.let { pairs[it.lowercase()] }
+        val key = typed.lowercase()
+        val stay = if (key.length == lastTyped.length + 1 && key.startsWith(lastTyped)) lastWords else emptySet()
+        lastTyped = key
+        val guess = if (key.isEmpty()) following(pairCounts) else matching(key, typed, pairCounts, stay)
+        lastWords = guess.words.map { it.lowercase() }.toSet()
+        return guess
+    }
+
+    private fun following(pairCounts: Map<String, Int>?): Guess {
+        val ranked = pairCounts?.entries?.sortedByDescending { it.value } ?: return Guess(emptyList(), emptyMap())
+        val letters = HashMap<Char, Double>()
+        ranked.forEach { (word, count) -> letters.merge(word.first(), count.toDouble(), Double::plus) }
+        return Guess(ranked.take(LIMIT).mapNotNull { learned[it.key]?.spelling }, normalised(letters))
+    }
+
+    private fun matching(key: String, typed: String, pairCounts: Map<String, Int>?, stay: Set<String>): Guess {
+        val budget = when {
+            key.length < 2 -> 0f
+            key.length < LONG_WORD -> ONE_CORRECTION
+            else -> TWO_CORRECTIONS
+        }
         val scores = HashMap<String, Int>()
         val matched = HashSet<String>()
+        val letters = HashMap<Char, Double>()
+        fun take(candidate: String, word: String, base: Int, cost: Float) {
+            val score = base + (learned[candidate]?.count ?: 0) * WORD_BONUS + (pairCounts?.get(candidate) ?: 0) * PAIR_BONUS +
+                (if (candidate in stay) STAY_BONUS else 0) - (cost * CORRECTION_PENALTY).toInt()
+            if (score > (scores[word] ?: Int.MIN_VALUE)) scores[word] = score
+            if (candidate.length > key.length) letters.merge(candidate[key.length], 2.0.pow(score.coerceAtMost(WEIGHT_CEILING) / WEIGHT_OCTAVE), Double::plus)
+        }
         val all = entries
-        var index = lowerBound(all, key)
-        while (index < all.size && all[index].key.startsWith(key)) {
-            val entry = all[index]
-            val score = entry.frequency + (learned[entry.key]?.count ?: 0) * WORD_BONUS + (pairCounts?.get(entry.key) ?: 0) * PAIR_BONUS
-            if (score > (scores[entry.word] ?: -1)) scores[entry.word] = score
-            matched.add(entry.key)
-            index++
+        search(all, key, 0, 0, all.size, 0f, budget) { low, high, cost ->
+            for (index in low until high) {
+                val entry = all[index]
+                take(entry.key, entry.word, entry.frequency, cost)
+                matched.add(entry.key)
+            }
         }
         for ((learnedKey, word) in learned) {
-            if (!learnedKey.startsWith(key) || learnedKey in matched) continue
-            scores[word.spelling] = LEARNED_BASE + word.count * WORD_BONUS + (pairCounts?.get(learnedKey) ?: 0) * PAIR_BONUS
+            if (learnedKey in matched) continue
+            val cost = correctionCost(learnedKey, key) ?: continue
+            if (cost <= budget) take(learnedKey, word.spelling, LEARNED_BASE, cost)
         }
-        return scores.entries.sortedByDescending { it.value }.take(LIMIT).map { cased(it.key, typed) }
+        val words = scores.entries.sortedByDescending { it.value }.map { cased(it.key, typed) }.distinct().take(LIMIT)
+        return Guess(words, normalised(letters))
     }
 
     fun learn(previous: String?, word: String) {
@@ -83,14 +123,67 @@ object Prediction {
         else -> word
     }
 
-    private fun lowerBound(all: Array<Entry>, key: String): Int {
-        var low = 0
-        var high = all.size
-        while (low < high) {
-            val middle = (low + high) ushr 1
-            if (all[middle].key < key) low = middle + 1 else high = middle
+    private fun normalised(letters: Map<Char, Double>): Map<Char, Float> {
+        val top = letters.filterKeys { it.isLetter() }.values.maxOrNull() ?: return emptyMap()
+        return letters.filterKeys { it.isLetter() }.mapValues { (it.value / top).toFloat() }
+    }
+
+    private fun search(all: Array<Entry>, key: String, position: Int, low: Int, high: Int, cost: Float, budget: Float, visit: (Int, Int, Float) -> Unit) {
+        if (low >= high) return
+        if (position == key.length) {
+            visit(low, high, cost)
+            return
         }
-        return low
+        val typed = key[position]
+        descend(all, key, position, low, high, typed, cost, budget, visit)
+        neighbours[typed]?.forEach {
+            if (cost + it.distance <= budget) descend(all, key, position, low, high, it.character, cost + it.distance, budget, visit)
+        }
+    }
+
+    private fun descend(all: Array<Entry>, key: String, position: Int, low: Int, high: Int, character: Char, cost: Float, budget: Float, visit: (Int, Int, Float) -> Unit) {
+        val from = firstFrom(all, position, character, low, high)
+        search(all, key, position + 1, from, firstFrom(all, position, character + 1, from, high), cost, budget, visit)
+    }
+
+    private fun firstFrom(all: Array<Entry>, position: Int, character: Char, low: Int, high: Int): Int {
+        var start = low
+        var end = high
+        while (start < end) {
+            val middle = (start + end) ushr 1
+            val key = all[middle].key
+            if (key.length <= position || key[position] < character) start = middle + 1 else end = middle
+        }
+        return start
+    }
+
+    private fun correctionCost(candidate: String, typed: String): Float? {
+        if (candidate.length < typed.length) return null
+        var cost = 0f
+        for (index in typed.indices) {
+            val wanted = typed[index]
+            val actual = candidate[index]
+            if (wanted != actual) cost += neighbours[wanted]?.firstOrNull { it.character == actual }?.distance ?: return null
+        }
+        return cost
+    }
+
+    private fun neighboursOf(rows: List<List<Key>>): Map<Char, List<Neighbour>> {
+        val centres = HashMap<Char, FloatArray>()
+        rows.forEachIndexed { rowIndex, row ->
+            var left = 0f
+            row.forEach { key ->
+                val letter = (key as? Key.Character)?.text?.singleOrNull()?.takeIf { it.isLetter() }
+                if (letter != null) centres[letter] = floatArrayOf(left + key.weight / 2, rowIndex * ROW_PITCH)
+                left += key.weight
+            }
+        }
+        return centres.mapValues { (letter, centre) ->
+            centres.mapNotNull { (other, point) ->
+                val distance = hypot(centre[0] - point[0], centre[1] - point[1])
+                if (other == letter || distance > NEIGHBOUR_REACH) null else Neighbour(other, distance)
+            }
+        }
     }
 
     private fun loadDictionary(context: Context): Array<Entry> {

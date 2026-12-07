@@ -344,18 +344,15 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun setPreference(key: String, value: Int) {
             val isTurningAiOn = key == Preferences.AI_SERVICES && value == 1 && Preferences.get(preferences, key) == 0
-            val isStrengthChange = key == Preferences.KEYBOARD_VIBRATION_STRENGTH && Preferences.get(preferences, key) != value
             val isKeyboardSwitch = key == Preferences.KEYBOARD_ENABLED && Preferences.get(preferences, key) != value
             Preferences.set(preferences, key, value)
-            if (isStrengthChange) previewKeyboardVibration()
             if (isKeyboardSwitch) KeyboardSwitch.set(this@MainActivity, value == 1)
             if (isTurningAiOn && !Gemma.isDownloaded(this@MainActivity) && !Gemma.isDownloading(this@MainActivity)) runOnUiThread { offerGemma() }
         }
 
         @JavascriptInterface
-        fun previewKeyboardVibration() {
-            val feel = KeyFeel.of(Preferences.get(preferences, Preferences.KEYBOARD_VIBRATION))
-            val effect = feel.effect(Preferences.get(preferences, Preferences.KEYBOARD_VIBRATION_STRENGTH) / 100f) ?: return
+        fun previewKeyFeel(feel: Int, strength: Int) {
+            val effect = KeyFeel.of(feel).effect(strength / 100f) ?: return
             getSystemService(VibratorManager::class.java).defaultVibrator.vibrate(effect)
         }
 
@@ -378,5 +375,9 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun triggerHaptic() = getSystemService(VibratorManager::class.java).defaultVibrator
             .vibrate(VibrationEffect.createOneShot(10, VibrationEffect.DEFAULT_AMPLITUDE))
+
+        @JavascriptInterface
+        fun tickHaptic() = getSystemService(VibratorManager::class.java).defaultVibrator
+            .vibrate(VibrationEffect.startComposition().addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.5f).compose())
     }
 }

@@ -79,7 +79,28 @@ object Preferences {
     // Mirrors the Keyboard labels in panel.html and KeyFeel in keyboard/KeyFeel.kt: an index into that list.
     const val KEYBOARD_VIBRATION = "keyboardVibration"
     const val KEYBOARD_VIBRATION_STRENGTH = "keyboardVibrationStrength"
+    // Mirrors the Vibration fields in panel.html: each kind of touch in keyboard/KeyFeel.kt's FeelFor keeps its own KeyFeel index and strength.
+    const val KEYBOARD_VIBRATION_SPACE = "keyboardVibrationSpace"
+    const val KEYBOARD_VIBRATION_SPACE_STRENGTH = "keyboardVibrationSpaceStrength"
+    const val KEYBOARD_VIBRATION_FUNCTION = "keyboardVibrationFunction"
+    const val KEYBOARD_VIBRATION_FUNCTION_STRENGTH = "keyboardVibrationFunctionStrength"
+    const val KEYBOARD_VIBRATION_SWIPE = "keyboardVibrationSwipe"
+    const val KEYBOARD_VIBRATION_SWIPE_STRENGTH = "keyboardVibrationSwipeStrength"
+    const val KEYBOARD_VIBRATION_TWO_FINGERS = "keyboardVibrationTwoFingers"
+    const val KEYBOARD_VIBRATION_TWO_FINGERS_STRENGTH = "keyboardVibrationTwoFingersStrength"
     const val KEYBOARD_ENABLED = "keyboardEnabled"
+    // Mirrors the Keys and Colours fields and POSITION_LIMITS in panel.html: dp, RGB and percentages read by KeyLook in keyboard/Keyboard.kt.
+    const val KEYBOARD_KEY_HEIGHT = "keyboardKeyHeight"
+    const val KEYBOARD_CHARACTER_X = "keyboardCharacterX"
+    const val KEYBOARD_CHARACTER_Y = "keyboardCharacterY"
+    const val KEYBOARD_ALTERNATE_X = "keyboardAlternateX"
+    const val KEYBOARD_ALTERNATE_Y = "keyboardAlternateY"
+    const val KEYBOARD_KEY_COLOR = "keyboardKeyColor"
+    const val KEYBOARD_KEY_ALPHA = "keyboardKeyAlpha"
+    const val KEYBOARD_CHARACTER_COLOR = "keyboardCharacterColor"
+    const val KEYBOARD_ALTERNATE_COLOR = "keyboardAlternateColor"
+    const val KEYBOARD_OUTLINE_COLOR = "keyboardOutlineColor"
+    const val KEYBOARD_OUTLINE_ALPHA = "keyboardOutlineAlpha"
 
     const val FONT_CLOCK = "fontClock"
     const val FONT_MAIN = "fontMain"
@@ -179,7 +200,26 @@ object Preferences {
         AI_SERVICES to 0,
         KEYBOARD_VIBRATION to 1,
         KEYBOARD_VIBRATION_STRENGTH to 70,
+        KEYBOARD_VIBRATION_SPACE to 1,
+        KEYBOARD_VIBRATION_SPACE_STRENGTH to 70,
+        KEYBOARD_VIBRATION_FUNCTION to 1,
+        KEYBOARD_VIBRATION_FUNCTION_STRENGTH to 70,
+        KEYBOARD_VIBRATION_SWIPE to 3,
+        KEYBOARD_VIBRATION_SWIPE_STRENGTH to 70,
+        KEYBOARD_VIBRATION_TWO_FINGERS to 4,
+        KEYBOARD_VIBRATION_TWO_FINGERS_STRENGTH to 100,
         KEYBOARD_ENABLED to 1,
+        KEYBOARD_KEY_HEIGHT to 46,
+        KEYBOARD_CHARACTER_X to 0,
+        KEYBOARD_CHARACTER_Y to 0,
+        KEYBOARD_ALTERNATE_X to 0,
+        KEYBOARD_ALTERNATE_Y to 0,
+        KEYBOARD_KEY_COLOR to 0xFFFFFF,
+        KEYBOARD_KEY_ALPHA to 9,
+        KEYBOARD_CHARACTER_COLOR to 0xF0F0F0,
+        KEYBOARD_ALTERNATE_COLOR to 0x9A9A9A,
+        KEYBOARD_OUTLINE_COLOR to 0xFFFFFF,
+        KEYBOARD_OUTLINE_ALPHA to 50,
 
         FONT_CLOCK to 0,
         FONT_MAIN to 0,

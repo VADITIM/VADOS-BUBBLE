@@ -69,7 +69,7 @@ fun Toolbar(state: KeyboardState, onSuggestion: (String) -> Unit) {
                         .clip(RoundedCornerShape(10.dp))
                         .pointerInput(word) {
                             detectTapGestures {
-                                state.playFeel()
+                                state.playFeel(FeelFor.Keys)
                                 onSuggestion(word)
                             }
                         },
@@ -91,7 +91,7 @@ fun Toolbar(state: KeyboardState, onSuggestion: (String) -> Unit) {
                     .clip(RoundedCornerShape(10.dp))
                     .pointerInput(Unit) {
                         detectTapGestures {
-                            state.playFeel()
+                            state.playFeel(FeelFor.FunctionKeys)
                             ClipboardHistory.clearUnpinned()
                         }
                     }
@@ -112,7 +112,7 @@ private fun ToolButton(state: KeyboardState, onTap: () -> Unit) {
             .background(if (state.isClipboardOpen) clipFill else Color.Transparent)
             .pointerInput(Unit) {
                 detectTapGestures {
-                    state.playFeel()
+                    state.playFeel(FeelFor.FunctionKeys)
                     onTap()
                 }
             },
@@ -143,7 +143,7 @@ fun ClipboardPanel(state: KeyboardState, height: Int, onPaste: (Clip) -> Unit) {
                     onTap = {
                         if (heldId != null) heldId = null
                         else {
-                            state.playFeel()
+                            state.playFeel(FeelFor.Keys)
                             onPaste(clip)
                         }
                     },

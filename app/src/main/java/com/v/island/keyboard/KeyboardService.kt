@@ -5,6 +5,7 @@ import android.inputmethodservice.InputMethodService
 import android.os.SystemClock
 import android.text.InputType
 import android.view.Gravity
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -23,9 +24,10 @@ import com.v.island.Preferences
 import com.v.island.SamsungBlur
 import com.v.island.vas.Haptic
 import com.v.island.vas.Haptics
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
-class KeyboardService : InputMethodService() {
+class KeyboardService : InputMethodService(), KeyboardActions {
 
     private val owner = OverlayOwner()
     private val state = KeyboardState()
@@ -61,7 +63,7 @@ class KeyboardService : InputMethodService() {
         val blur = object : View(this) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) = setMeasuredDimension(exactOrZero(widthMeasureSpec), exactOrZero(heightMeasureSpec))
         }
-        val keys = ComposeView(this).apply { setContent { Keyboard(state, ::onKey, ::onPaste, ::onTwoFingerSwipe, ::onSuggestion) } }
+        val keys = ComposeView(this).apply { setContent { Keyboard(state, this@KeyboardService) } }
         val panel = FrameLayout(this).apply {
             addView(blur, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             addView(keys, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -99,8 +101,9 @@ class KeyboardService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         val preferences = Preferences.of(this)
-        state.feel = KeyFeel.of(Preferences.get(preferences, Preferences.KEYBOARD_VIBRATION))
-        state.feelStrength = Preferences.get(preferences, Preferences.KEYBOARD_VIBRATION_STRENGTH) / 100f
+        state.feels = FeelFor.entries.map { KeyFeel.of(Preferences.get(preferences, it.feelKey)).effect(Preferences.get(preferences, it.strengthKey) / 100f) }
+        state.look = KeyLook { Preferences.get(preferences, it) }
+        panel?.translationY = 0f
         val inputClass = info.inputType and InputType.TYPE_MASK_CLASS
         state.layer = if (inputClass == InputType.TYPE_CLASS_NUMBER || inputClass == InputType.TYPE_CLASS_PHONE) Layer.Symbols else Layer.Letters
         state.shift = ShiftState.Off
@@ -118,10 +121,19 @@ class KeyboardService : InputMethodService() {
         Prediction.save()
     }
 
+    override fun onWindowHidden() {
+        super.onWindowHidden()
+        panel?.translationY = 0f
+    }
+
     override fun onUpdateSelection(oldSelectionStart: Int, oldSelectionEnd: Int, newSelectionStart: Int, newSelectionEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelectionStart, oldSelectionEnd, newSelectionStart, newSelectionEnd, candidatesStart, candidatesEnd)
         updateAutoShift()
-        if (newSelectionStart == newSelectionEnd) updateSuggestions() else state.suggestions = emptyList()
+        if (newSelectionStart == newSelectionEnd) updateSuggestions()
+        else {
+            state.suggestions = emptyList()
+            state.nextLetters = emptyMap()
+        }
     }
 
     private fun updateAutoShift() {
@@ -129,14 +141,15 @@ class KeyboardService : InputMethodService() {
         val connection = currentInputConnection ?: return
         val capsMode = connection.getCursorCapsMode(currentInputEditorInfo.inputType)
         state.shift = if (capsMode != 0) ShiftState.Once else ShiftState.Off
+        state.isShiftByHand = false
     }
 
-    private fun onKey(key: Key) {
+    override fun onKey(key: Key) {
         val connection = currentInputConnection ?: return
         when (key) {
             is Key.Character -> {
                 if (!key.text.all { it.isLetter() }) learnTypedWord()
-                connection.commitText(cased(key.text, state.shift != ShiftState.Off), 1)
+                connection.commitText(cased(key.text, state.isShifted), 1)
                 if (state.shift == ShiftState.Once) state.shift = ShiftState.Off
             }
             Key.Space -> {
@@ -155,6 +168,7 @@ class KeyboardService : InputMethodService() {
                     state.shift == ShiftState.Off -> ShiftState.Once
                     else -> ShiftState.Off
                 }
+                state.isShiftByHand = state.shift != ShiftState.Off
                 lastShiftAt = now
             }
             is Key.Switch -> {
@@ -165,6 +179,56 @@ class KeyboardService : InputMethodService() {
             is Key.Gap -> Unit
         }
     }
+
+    override fun onDeleteWord() {
+        val connection = currentInputConnection ?: return
+        if (!connection.getSelectedText(0).isNullOrEmpty()) {
+            sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+            return
+        }
+        val before = connection.getTextBeforeCursor(WORDS_BEHIND, 0)?.toString().orEmpty()
+        val spaces = before.takeLastWhile { it.isWhitespace() }
+        val rest = before.dropLast(spaces.length)
+        val isWordPart = { character: Char -> character.isLetterOrDigit() || character == '\'' }
+        val last = rest.lastOrNull()
+        val word = when {
+            last == null -> ""
+            isWordPart(last) -> rest.takeLastWhile(isWordPart)
+            else -> rest.takeLastWhile { !isWordPart(it) && !it.isWhitespace() }
+        }
+        val count = spaces.length + word.length
+        if (count == 0) sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) else connection.deleteSurroundingText(count, 0)
+    }
+
+    override fun onMoveCursor(steps: Int, isSelecting: Boolean) {
+        val connection = currentInputConnection ?: return
+        val isLeft = steps < 0
+        val code = if (isLeft) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+        repeat(abs(steps)) {
+            if (isSelecting) {
+                val shift = KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+                sendKey(connection, KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.ACTION_DOWN, shift)
+                sendKey(connection, code, KeyEvent.ACTION_DOWN, shift)
+                sendKey(connection, code, KeyEvent.ACTION_UP, shift)
+                sendKey(connection, KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.ACTION_UP, 0)
+                return@repeat
+            }
+            val neighbour = if (isLeft) connection.getTextBeforeCursor(1, 0) else connection.getTextAfterCursor(1, 0)
+            if (neighbour.isNullOrEmpty()) return
+            sendDownUpKeyEvents(code)
+        }
+    }
+
+    private fun sendKey(connection: InputConnection, code: Int, action: Int, meta: Int) {
+        val now = SystemClock.uptimeMillis()
+        connection.sendKeyEvent(KeyEvent(now, now, action, code, 0, meta, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE))
+    }
+
+    override fun onClosePull(pixels: Float) {
+        panel?.translationY = pixels
+    }
+
+    override fun onClose() = requestHideSelf(0)
 
     private class Words(val previous: String?, val typed: String)
 
@@ -181,7 +245,9 @@ class KeyboardService : InputMethodService() {
 
     private fun updateSuggestions() {
         val words = readWords().takeIf { isPredicting }
-        state.suggestions = if (words == null) emptyList() else Prediction.suggest(words.previous, words.typed)
+        val guess = words?.let { Prediction.guess(it.previous, it.typed) }
+        state.suggestions = guess?.words.orEmpty()
+        state.nextLetters = guess?.nextLetters.orEmpty()
     }
 
     private fun learnTypedWord() {
@@ -190,7 +256,7 @@ class KeyboardService : InputMethodService() {
         Prediction.learn(words.previous, words.typed)
     }
 
-    private fun onSuggestion(word: String) {
+    override fun onSuggestion(word: String) {
         val connection = currentInputConnection ?: return
         val words = readWords() ?: return
         connection.beginBatchEdit()
@@ -203,7 +269,7 @@ class KeyboardService : InputMethodService() {
 
     private fun exactOrZero(measureSpec: Int) = if (View.MeasureSpec.getMode(measureSpec) == View.MeasureSpec.EXACTLY) View.MeasureSpec.getSize(measureSpec) else 0
 
-    private fun onTwoFingerSwipe(isDown: Boolean) {
+    override fun onTwoFingerSwipe(isDown: Boolean) {
         val connection = currentInputConnection ?: return
         if (isDown) {
             connection.performContextMenuAction(android.R.id.selectAll)
@@ -211,7 +277,7 @@ class KeyboardService : InputMethodService() {
         } else connection.performContextMenuAction(android.R.id.paste)
     }
 
-    private fun onPaste(clip: Clip) {
+    override fun onPaste(clip: Clip) {
         val connection = currentInputConnection ?: return
         val text = clip.text
         if (text != null) {

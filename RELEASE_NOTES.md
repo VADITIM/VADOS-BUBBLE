@@ -1,3 +1,14 @@
+# 0.15.0
+
+- **A vibration for each kind of touch:** keys, space and the cursor, function keys, the swipe down and the two-finger gesture each have their own vibration and strength in Settings → Keyboard → Vibration. A held backspace vibrates for every character it deletes.
+- **Keys your way:** key height, where the character and the second character sit (drag them on a live preview), and the colours of the keys, characters, second characters and the tap outline.
+- **Editing gestures:** Shift + Backspace deletes whole words. Hold space and slide to move the cursor; hold shift as well, or tap it first, to select as you slide.
+- **Pull down to close:** drag the keyboard's top edge down and let go to close it.
+- **Copy and paste you can see:** the two-finger pull darkens the keyboard and shows a copy or paste icon moving with it.
+- **Typos forgiven:** a letter hit on a neighbouring key keeps the word suggested ("hek" still suggests "hello").
+- **The next key is easier to hit:** the letter you are most likely to type next gets a slightly larger touch area.
+- **Tidier Settings:** the Keyboard group has sections, vibrations and colours fold into rows that open when tapped, and every slider ticks as it moves, stretches at its ends, repeats while − or + is held and shows Reset only once changed.
+
 # 0.14.0
 
 - **Word suggestions:** three German and English suggestions above the keys, for the word being typed or, after a space, the word likely to come next; tap one to put it in with a space. The keyboard learns the words and word pairs you type (never in password fields or incognito fields) and ranks them higher.

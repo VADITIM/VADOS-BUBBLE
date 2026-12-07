@@ -2,6 +2,10 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
+## 0.15: Keyboard gestures and looks (0.15.0)
+
+- **Keyboard gestures and looks:** a vibration and strength for keys, space and cursor, function keys, the swipe down and the two-finger gesture, with a held backspace vibrating per deletion; key height, character positions dragged on a live preview, and key, character and tap outline colours; Shift + Backspace deletes words, a held space slides the cursor and with shift selects; pulling the top edge down closes the keyboard; the two-finger pull shades the keys under a copy or paste icon; neighbour-key typos keep their word suggested and the likely next letter's touch area grows; Settings in sections with folding rows and detent sliders (0.15.0).
+
 ## 0.14: Keyboard prediction (0.14.0)
 
 - **Word suggestions:** German and English suggestions in the keyboard's toolbar from bundled AOSP word lists plus the words and pairs you type, next-word suggestions after a space; two-finger copy and paste waits for both fingers to move so fast overlapping taps type (0.14.0).

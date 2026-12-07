@@ -395,11 +395,60 @@
     left: 0;
     background: var(--section-color);
   }
-  .slider.dragging .slider-track { scale: 1.03; }
-
-
+  .slider-track { transition: border-color 0.2s ease, translate 0.42s var(--ease-enter); }
+  .slider.dragging .slider-track {
+    border-color: color-mix(in srgb, var(--section-color) 65%, var(--border-control));
+    transition: border-color 0.2s ease;
+  }
   .slider:not(.dragging) .slider-fill {
     transition: width 0.18s ease-out;
+  }
+
+  .slider-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .slider-row > button {
+    min-width: 2.2rem;
+    padding: 0.34rem 0.5rem;
+    border-radius: 14px;
+    corner-shape: squircle;
+    font-size: 0.72rem;
+    letter-spacing: 0;
+  }
+  .field-head.has-reset { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .field-head .reset-mini {
+    margin: -0.25rem -0.3rem -0.25rem 0;
+    padding: 0.2rem 0.35rem;
+    font-size: 0.56rem;
+    letter-spacing: 0.1rem;
+  }
+  .reset-mini { transition: opacity 0.2s ease, color 0.2s ease; }
+  .reset-mini.at-default { opacity: 0; pointer-events: none; }
+  .field.nested {
+    padding: 0.5rem 0 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .field-section {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0.9rem 0.15rem 0.1rem;
+    font-size: 0.56rem;
+    letter-spacing: 0.22rem;
+    text-transform: uppercase;
+    color: var(--text-label);
+  }
+  .field-section::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    border-radius: 0;
+    background: var(--border);
   }
 
   .group-nav {
@@ -528,7 +577,7 @@
     border-color: var(--section-color);
     background: var(--raised);
   }
-  .font-head {
+  .expand-head {
     width: 100%;
     margin: 0;
     padding: 0.2rem 0;
@@ -537,31 +586,51 @@
     font-family: inherit;
     text-align: left;
     transition: none;
+    grid-template-columns: minmax(0, 1fr) auto auto;
   }
-  .font-head:active { transform: none; }
-  .font-head .value {
+  .expand-head:active { transform: none; }
+  /* The fade always covered the value's last 1.5rem, so a value that fitted lost its "%"; it now covers padding only an overflowing value reaches. */
+  .expand-head .value {
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;
     text-transform: none;
     letter-spacing: 0.04rem;
     font-size: 0.72rem;
+    padding-right: 1.5rem;
+    margin-right: -1.5rem;
     mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
   }
-  .font-row .field-head { margin-bottom: 0; }
-  .font-body {
+  .expand-head::after {
+    content: "";
+    width: 0.38rem;
+    height: 0.38rem;
+    margin: 0 0.25rem 0.2rem 0.2rem;
+    border-right: 1.5px solid var(--text-icon);
+    border-bottom: 1.5px solid var(--text-icon);
+    border-radius: 0 0 1px 0;
+    rotate: 45deg;
+    transition: rotate 0.32s var(--ease-enter), margin 0.32s var(--ease-enter), border-color 0.2s ease;
+  }
+  .expand-row.open .expand-head::after {
+    rotate: 225deg;
+    margin-bottom: -0.2rem;
+    border-color: var(--section-color);
+  }
+  .expand-row .field-head { margin-bottom: 0; }
+  .expand-body {
     display: grid;
     grid-template-rows: 0fr;
     transition: grid-template-rows 0.32s var(--ease-enter);
   }
-  .font-row.open .font-body { grid-template-rows: 1fr; }
-  .font-body > div {
+  .expand-row.open .expand-body { grid-template-rows: 1fr; }
+  .expand-body > div {
     min-height: 0;
     overflow: hidden;
     margin: 0 -1rem;
     padding: 0 1rem;
   }
-  .font-row.open .font-body > div { padding-top: 0.3rem; }
+  .expand-row.open .expand-body > div { padding-top: 0.3rem; }
 
   .color-body {
     display: grid;
@@ -594,22 +663,37 @@
     transform: translate(-50%, -50%);
     pointer-events: none;
   }
-  .color-row { display: flex; gap: 0.6rem; margin-bottom: 0.4rem; }
+  .color-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 6.2rem auto;
+    align-items: center;
+    gap: 0.55rem;
+  }
+  .color-name {
+    font-size: 0.6rem;
+    letter-spacing: 0.14rem;
+    text-transform: uppercase;
+    color: var(--section-color);
+    white-space: nowrap;
+    overflow: hidden;
+    mask-image: linear-gradient(to right, #000 calc(100% - 1rem), transparent);
+  }
+  .color-row .reset-mini { padding: 0.2rem 0.35rem; font-size: 0.56rem; letter-spacing: 0.1rem; }
   .color-swatch {
     flex: none;
     padding: 0;
     transition: transform 0.26s var(--ease-enter);
-    width: 2.5rem;
-    height: 2.5rem;
+    width: 2.2rem;
+    height: 2.2rem;
     border-radius: 12px;
     corner-shape: squircle;
     border: 1px solid var(--border-strong);
   }
   .color-hex {
-    flex: 1;
+    width: 100%;
     min-width: 0;
-    height: 2.5rem;
-    padding: 0 0.75rem;
+    height: 2.2rem;
+    padding: 0 0.6rem;
     background: var(--sunken-deep);
     border: 1px solid var(--border-control);
     border-radius: 14px;
@@ -656,6 +740,43 @@
     transition: none;
   }
   .field > div > .swipe-strip .swipe-chip { padding: 0.4rem 0.75rem; font-size: 0.78rem; }
+
+  .module[data-group="Keyboard"] { overflow: clip; }
+  .key-preview {
+    position: sticky;
+    top: calc(env(safe-area-inset-top) + 0.6rem);
+    z-index: 2;
+  }
+  .key-stage {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 0.4rem;
+    padding: 16px;
+    background: rgba(18, 18, 18, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 24px;
+    corner-shape: round;
+    touch-action: none;
+  }
+  .preview-key {
+    position: relative;
+    flex: none;
+    width: 58px;
+    height: var(--preview-height, 92px);
+    border-radius: 20px;
+    corner-shape: round;
+    overflow: hidden;
+    transition: height 0.2s ease-out;
+  }
+  .preview-main, .preview-second {
+    position: absolute;
+    font-family: system-ui, sans-serif;
+    line-height: 1;
+    pointer-events: none;
+  }
+  .preview-main { inset: 0; display: grid; place-items: center; font-size: 44px; }
+  .preview-second { top: 6px; right: 10px; font-size: 22px; }
 
   .tune-group {
     display: block;
@@ -940,10 +1061,32 @@
   }
 
   // A percentage of whatever size the stylesheet gives a face, mirrored by setFontSizes in js/bridge.js and the font-size calc() chain in pill.css.
-  const FONT_SIZE_RANGE = { min: 50, max: 200, step: 5 };
+  const FONT_SIZE_RANGE = { min: 50, max: 200, step: 5, keepReset: true };
+
+  // Mirrors KeyFeel in keyboard/KeyFeel.kt, in the same order: a vibration preference is an index into this list.
+  const KEY_FEELS = ['Off', 'Tick', 'Soft tick', 'Click', 'Double', 'Triple', 'Bubble', 'Rise', 'Fall', 'Spin', 'Thud'];
+
+  // Mirrors KeyCap in keyboard/Keyboard.kt at KEY_PREVIEW_SCALE times its size; the limits keep a dragged character on its key.
+  const KEY_PREVIEW_SCALE = 2;
+  const KEY_PREVIEW_OUTLINE = 1.5;
+  const KEY_PREVIEW_PRESS = 'rgba(255, 255, 255, 0.16)';
+  const KEY_PREVIEW_KEYS = [['q', '1'], ['w', '2'], ['e', '3']];
+  const POSITION_LIMITS = {
+    keyboardCharacterX: [-12, 12],
+    keyboardCharacterY: [-16, 16],
+    keyboardAlternateX: [-22, 4],
+    keyboardAlternateY: [-3, 30],
+  };
+
+  const SLIDER_DETENTS = 30;
+  const SLIDER_DETENT_SPLIT = 20;
+  const SLIDER_STRETCH = 8;
+  const STEP_REPEAT_DELAY = 380;
+  const STEP_REPEAT_FIRST = 110;
+  const STEP_REPEAT_FASTEST = 40;
 
   const FIELDS = [
-    { group: 'Colour', key: 'accentColor', colorWheel: true },
+    { group: 'Colour', key: 'accentColor', name: 'Accent', colorWheel: true, onColor: paintAccent },
 
     // Mirrors MAIN_* and SIDE_* in Preferences.kt: Main and the Clock and Status pills are placed by their own keys.
     { group: 'Main', key: 'verticalOffsetDp', name: 'Y-Position', min: 0, max: 200 },
@@ -989,11 +1132,19 @@
 
     { group: 'Keyboard', key: 'keyboardEnabled', name: 'VAD/OS Keyboard', min: 0, max: 1,
       labels: ['Off', 'On'] },
-    // Mirrors KeyFeel in keyboard/KeyFeel.kt, in the same order.
-    { group: 'Keyboard', key: 'keyboardVibration', name: 'Typing vibration', min: 0, max: 10, strip: true, preview: true,
-      labels: ['Off', 'Tick', 'Soft tick', 'Click', 'Double', 'Triple', 'Bubble', 'Rise', 'Fall', 'Spin', 'Thud'] },
-    { group: 'Keyboard', key: 'keyboardVibrationStrength', name: 'Vibration strength', min: 10, max: 100, step: 10,
-      read: strength => strength + '%' },
+    // Mirrors the KEYBOARD_VIBRATION keys in Preferences.kt and FeelFor in keyboard/KeyFeel.kt: one vibration and strength per kind of touch.
+    { group: 'Keyboard', section: 'Vibration', key: 'keyboardVibration', strengthKey: 'keyboardVibrationStrength', name: 'Keys', vibration: true },
+    { group: 'Keyboard', section: 'Vibration', key: 'keyboardVibrationSpace', strengthKey: 'keyboardVibrationSpaceStrength', name: 'Space and cursor', vibration: true },
+    { group: 'Keyboard', section: 'Vibration', key: 'keyboardVibrationFunction', strengthKey: 'keyboardVibrationFunctionStrength', name: 'Function keys', vibration: true },
+    { group: 'Keyboard', section: 'Vibration', key: 'keyboardVibrationSwipe', strengthKey: 'keyboardVibrationSwipeStrength', name: 'Swipe down', vibration: true },
+    { group: 'Keyboard', section: 'Vibration', key: 'keyboardVibrationTwoFingers', strengthKey: 'keyboardVibrationTwoFingersStrength', name: 'Two-finger copy and paste', vibration: true },
+    { group: 'Keyboard', section: 'Keys', keyPreview: true },
+    { group: 'Keyboard', section: 'Keys', key: 'keyboardKeyHeight', name: 'Key height', min: 34, max: 64,
+      read: height => height + 'dp' },
+    { group: 'Keyboard', section: 'Colours', key: 'keyboardKeyColor', alphaKey: 'keyboardKeyAlpha', name: 'Keys', colorWheel: true },
+    { group: 'Keyboard', section: 'Colours', key: 'keyboardCharacterColor', name: 'Characters', colorWheel: true },
+    { group: 'Keyboard', section: 'Colours', key: 'keyboardAlternateColor', name: 'Second characters', colorWheel: true },
+    { group: 'Keyboard', section: 'Colours', key: 'keyboardOutlineColor', alphaKey: 'keyboardOutlineAlpha', name: 'Tap outline', colorWheel: true },
 
     { group: 'Font Settings', key: 'fontClock', sizeKey: 'fontSizeClock', name: 'Clock', fontFamily: true },
     { group: 'Font Settings', key: 'fontMain', sizeKey: 'fontSizeMain', name: 'Main', fontFamily: true },
@@ -1079,19 +1230,26 @@
 
     let current = field.min;
     const factor = 10 ** (field.decimals || 0);
+    const step = field.step || 1 / factor;
+    const span = field.max - field.min;
+    const detent = span / step <= SLIDER_DETENTS ? step : span / SLIDER_DETENT_SPLIT;
+    const detentOf = value => Math.round((value - field.min) / detent);
     const clamp = to => Math.min(field.max, Math.max(field.min, Math.round(to * factor) / factor));
     const apply = written => {
       current = clamp(Number(written));
-      fill.style[field.isVertical ? "height" : "width"] = ((current - field.min) / (field.max - field.min) * 100) + "%";
+      fill.style[field.isVertical ? "height" : "width"] = ((current - field.min) / span * 100) + "%";
+      if (!field.keepReset) reset.classList.toggle("at-default", current === defaultValue);
       onChange(current);
     };
 
     apply(startValue);
 
     if (field.isVertical) slider.classList.add("vertical");
+    const length = () => field.isVertical ? track.clientHeight : track.clientWidth;
+    const stretch = pixels => { track.style.translate = field.isVertical ? `0 ${-pixels}px` : `${pixels}px 0`; };
     let from = null;
     slider.addEventListener("pointerdown", event => {
-      from = { x: field.isVertical ? -event.clientY : event.clientX, value: current, armed: false };
+      from = { x: field.isVertical ? -event.clientY : event.clientX, value: current, armed: false, detent: detentOf(current) };
     });
     slider.addEventListener("pointermove", event => {
       if (!from) return;
@@ -1103,7 +1261,16 @@
         slider.setPointerCapture(event.pointerId);
         Panel.triggerHaptic();
       }
-      apply(from.value + travelled / (field.isVertical ? track.clientHeight : track.clientWidth) * (field.max - field.min));
+      const wanted = from.value + travelled / length() * span;
+      const before = current;
+      apply(wanted);
+      const beyond = wanted < field.min ? wanted - field.min : wanted > field.max ? wanted - field.max : 0;
+      stretch(Math.sign(beyond) * Math.min(SLIDER_STRETCH, Math.abs(beyond) / span * length() * 0.2));
+      if (current === before) return;
+      const detentNow = detentOf(current);
+      if (current === defaultValue || current === field.min || current === field.max) Panel.triggerHaptic();
+      else if (detentNow !== from.detent) Panel.tickHaptic();
+      from.detent = detentNow;
     });
     const release = () => {
       if (from && from.armed) {
@@ -1111,16 +1278,85 @@
         field.onSettle?.();
       }
       from = null;
+      stretch(0);
       slider.classList.remove("dragging");
     };
     slider.addEventListener("pointerup", release);
     slider.addEventListener("pointercancel", release);
 
-    down.addEventListener("click", () => { apply(current - (field.step || 1 / factor)); Panel.triggerHaptic(); field.onSettle?.(); });
-    up.addEventListener("click", () => { apply(current + (field.step || 1 / factor)); Panel.triggerHaptic(); field.onSettle?.(); });
+    holdToStep(down, -1);
+    holdToStep(up, 1);
     reset.addEventListener("click", () => { apply(defaultValue); Panel.triggerHaptic(); field.onSettle?.(); });
 
+    function holdToStep(button, direction) {
+      let timer = null;
+      let hasRepeated = false;
+      const stop = () => clearTimeout(timer);
+      const repeat = (delay, next) => {
+        timer = setTimeout(() => {
+          hasRepeated = true;
+          apply(current + direction * step);
+          Panel.tickHaptic();
+          repeat(next, Math.max(STEP_REPEAT_FASTEST, next * 0.85));
+        }, delay);
+      };
+      button.addEventListener("pointerdown", () => {
+        hasRepeated = false;
+        stop();
+        repeat(STEP_REPEAT_DELAY, STEP_REPEAT_FIRST);
+      });
+      button.addEventListener("pointerup", stop);
+      button.addEventListener("pointercancel", stop);
+      button.addEventListener("pointerleave", stop);
+      button.addEventListener("click", () => {
+        if (!hasRepeated) {
+          apply(current + direction * step);
+          Panel.triggerHaptic();
+        }
+        hasRepeated = false;
+        field.onSettle?.();
+      });
+    }
+
     return { slider, buttons, apply };
+  }
+
+  function buildSliderField(field, startValue, defaultValue, onChange) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'field';
+    const head = document.createElement('div');
+    head.className = 'field-head has-reset';
+    const name = document.createElement('span');
+    name.textContent = field.name;
+    const value = document.createElement('span');
+    value.className = 'value';
+    const control = buildSlider(field, startValue, defaultValue, current => {
+      value.textContent = field.read ? field.read(current) : current;
+      onChange(current);
+    });
+    const [down, up] = control.buttons.querySelectorAll('.step-row button');
+    const row = document.createElement('div');
+    row.className = 'slider-row';
+    row.append(down, control.slider, up);
+    head.append(name, value, control.buttons.querySelector('.reset-mini'));
+    wrapper.append(head, row);
+    return { wrapper, apply: control.apply };
+  }
+
+  const preferenceValues = {};
+  const preferenceListeners = [];
+  function setPreference(key, value) {
+    preferenceValues[key] = value;
+    Panel.setPreference(key, value);
+    for (const listener of preferenceListeners) listener(key);
+  }
+
+  function toggleExpand(container, wrapper, onOpen) {
+    const isOpening = !wrapper.classList.contains('open');
+    for (const other of container.querySelectorAll('.expand-row.open, .color-field.open')) other.classList.remove('open');
+    wrapper.classList.toggle('open', isOpening);
+    if (isOpening) onOpen?.();
+    Panel.triggerHaptic();
   }
 
   // Mirrors Dashboard.CONNECTIONS and Preferences.CONNECTIONS_DEFAULT: every connection button the Dashboard has, in its default order.
@@ -1203,6 +1439,7 @@
 
   function buildFields(preferences, defaults, connections) {
     const modules = new Map();
+    const sections = new Map();
     for (const field of FIELDS) {
       const root = document.getElementById(field.screen === 'debug' ? 'debug-fields' : 'fields');
       let container = modules.get(field.group);
@@ -1219,12 +1456,27 @@
         root.appendChild(module);
         modules.set(field.group, container);
       }
+      if (field.section && sections.get(field.group) !== field.section) {
+        sections.set(field.group, field.section);
+        const heading = document.createElement('div');
+        heading.className = 'field-section';
+        heading.textContent = field.section;
+        container.appendChild(heading);
+      }
       if (field.connections) {
         buildConnections(container, field, connections);
         continue;
       }
       if (field.colorWheel) {
-        buildColorWheel(container, preferences, defaults);
+        buildColorWheel(container, field, preferences, defaults);
+        continue;
+      }
+      if (field.vibration) {
+        buildVibrationChoice(container, field, preferences, defaults);
+        continue;
+      }
+      if (field.keyPreview) {
+        buildKeyPreview(container, defaults);
         continue;
       }
       if (field.fontFamily) {
@@ -1240,24 +1492,8 @@
         continue;
       }
 
-      const wrapper = document.createElement('div');
-      wrapper.className = 'field';
-
-      const head = document.createElement('div');
-      head.className = 'field-head';
-      const name = document.createElement('span');
-      name.textContent = field.name;
-      const value = document.createElement('span');
-      value.className = 'value';
-      head.append(name, value);
-
-      const control = buildSlider(field, preferences[field.key], defaults[field.key], current => {
-        value.textContent = field.read ? field.read(current) : current;
-        Panel.setPreference(field.key, current);
-      });
-
-      wrapper.append(head, control.slider, control.buttons);
-      container.appendChild(wrapper);
+      const control = buildSliderField(field, preferences[field.key], defaults[field.key], current => setPreference(field.key, current));
+      container.appendChild(control.wrapper);
     }
   }
 
@@ -1308,7 +1544,7 @@
       buttons.forEach((button, index) =>
         button.setAttribute('aria-pressed', String(index === current)));
       if (field.cssVar) document.documentElement.style.setProperty(field.cssVar, FONT_STACKS[current]);
-      Panel.setPreference(field.key, current);
+      setPreference(field.key, current);
     };
 
     apply(preferences[field.key]);
@@ -1387,8 +1623,7 @@
     const name = document.createElement('span');
     name.textContent = field.name;
     head.append(name);
-    const control = buildSwipeStrip(field.labels, preferences[field.key], index => Panel.setPreference(field.key, index), null,
-      field.preview ? () => Panel.previewKeyboardVibration() : null);
+    const control = buildSwipeStrip(field.labels, preferences[field.key], index => setPreference(field.key, index));
     name.addEventListener('dblclick', () => control.jumpTo(defaults[field.key]));
     wrapper.append(head, control.strip);
     container.appendChild(wrapper);
@@ -1397,10 +1632,10 @@
   // Ten faces each open at once were several viewports of strips, so every face is a row that names its family, weight and size, and only the one tapped opens.
   function buildFontChoice(container, field, preferences, defaults) {
     const wrapper = document.createElement('div');
-    wrapper.className = 'field font-row';
+    wrapper.className = 'field expand-row';
 
     const head = document.createElement('button');
-    head.className = 'field-head font-head';
+    head.className = 'field-head expand-head';
     const name = document.createElement('span');
     name.textContent = field.name;
     const value = document.createElement('span');
@@ -1408,7 +1643,7 @@
     head.append(name, value);
 
     const body = document.createElement('div');
-    body.className = 'font-body';
+    body.className = 'expand-body';
     const inner = document.createElement('div');
     body.appendChild(inner);
 
@@ -1425,7 +1660,7 @@
     const commit = index => {
       faceIndex = index;
       paintValue();
-      Panel.setPreference(field.key, index);
+      setPreference(field.key, index);
     };
 
     let variantControl = null;
@@ -1459,7 +1694,7 @@
     const sizeControl = buildSlider(FONT_SIZE_RANGE, sizePercent, defaults[field.sizeKey], percent => {
       sizePercent = percent;
       paintValue();
-      Panel.setPreference(field.sizeKey, percent);
+      setPreference(field.sizeKey, percent);
     });
     sizeControl.buttons.querySelector('.reset-mini').addEventListener('click', () => {
       const defaultIndex = defaults[field.key];
@@ -1469,16 +1704,10 @@
       commit(defaultIndex);
     });
 
-    head.addEventListener('click', () => {
-      const isOpening = !wrapper.classList.contains('open');
-      for (const other of container.querySelectorAll('.font-row.open')) other.classList.remove('open');
-      wrapper.classList.toggle('open', isOpening);
-      if (isOpening) {
-        familyControl.centre();
-        variantControl?.centre();
-      }
-      Panel.triggerHaptic();
-    });
+    head.addEventListener('click', () => toggleExpand(container, wrapper, () => {
+      familyControl.centre();
+      variantControl?.centre();
+    }));
 
     paintValue();
     inner.append(familyControl.strip, variantHolder, sizeControl.slider, sizeControl.buttons);
@@ -1513,8 +1742,14 @@
     return '#' + rgb.map(channel => Math.round((channel + value - chroma) * 255).toString(16).padStart(2, '0')).join('').toUpperCase();
   }
 
+  function paintAccent(hex) {
+    const screen = document.querySelector('.screen[data-screen="dashboard"]');
+    screen.dataset.accent = hex;
+    if (screen.classList.contains('active')) document.documentElement.style.setProperty('--section-color', hex);
+  }
+
   // V/AS's colour panel as VADOS-NOTES and VADOS-SHELL draw it: a hue and saturation wheel, a brightness slider under it, and the swatch beside its hex.
-  function buildColorWheel(container, preferences, defaults) {
+  function buildColorWheel(container, field, preferences, defaults) {
     const wrapper = document.createElement('div');
     wrapper.className = 'field color-field';
 
@@ -1532,17 +1767,29 @@
     row.className = 'color-row';
     const swatch = document.createElement('button');
     swatch.className = 'color-swatch';
+    const name = document.createElement('span');
+    name.className = 'color-name';
+    name.textContent = field.name;
     const hexInput = document.createElement('input');
     hexInput.className = 'color-hex';
     hexInput.spellcheck = false;
     hexInput.maxLength = 7;
-    row.append(swatch, hexInput);
+    const reset = document.createElement('button');
+    reset.className = 'quiet reset-mini';
+    reset.textContent = 'Reset';
+    row.append(swatch, name, hexInput, reset);
 
-    const screen = document.querySelector('.screen[data-screen="dashboard"]');
-    const defaultHex = hexOf(defaults.accentColor);
-    let hsv = hsvFromHex(hexOf(preferences.accentColor));
+    const defaultHex = hexOf(defaults[field.key]);
+    const defaultAlpha = field.alphaKey ? defaults[field.alphaKey] : 100;
+    let hsv = hsvFromHex(hexOf(preferences[field.key]));
+    let alpha = field.alphaKey ? preferences[field.alphaKey] : 100;
     let isSyncing = true;
 
+    const paintSwatch = hex => {
+      const tint = hex + Math.round(alpha * 2.55).toString(16).padStart(2, '0');
+      swatch.style.background = `linear-gradient(${tint}, ${tint}), repeating-conic-gradient(#3A3A3A 0 25%, #1A1A1A 0 50%) 0 0 / 0.6rem 0.6rem`;
+      reset.classList.toggle('at-default', hex === defaultHex && alpha === defaultAlpha);
+    };
     const render = () => {
       const stops = [];
       for (let degrees = 0; degrees <= 360; degrees += 30) stops.push(hexFromHsv({ hue: degrees % 360, saturation: 1, value: hsv.value }));
@@ -1554,31 +1801,40 @@
       marker.style.top = (50 + Math.sin(radians) * hsv.saturation * 50) + '%';
       const hex = hexFromHsv(hsv);
       marker.style.background = hex;
-      swatch.style.background = hex;
+      paintSwatch(hex);
       if (document.activeElement !== hexInput) hexInput.value = hex;
       return hex;
     };
     const commit = () => {
       const hex = render();
-      screen.dataset.accent = hex;
-      if (screen.classList.contains('active')) document.documentElement.style.setProperty('--section-color', hex);
-      Panel.setPreference('accentColor', parseInt(hex.slice(1), 16));
+      field.onColor?.(hex);
+      setPreference(field.key, parseInt(hex.slice(1), 16));
     };
 
-    const valueControl = buildSlider({ min: 0, max: 100 }, Math.round(hsv.value * 100), Math.round(hsvFromHex(defaultHex).value * 100), percent => {
-      if (isSyncing) return;
-      hsv = { ...hsv, value: percent / 100 };
-      commit();
-    });
-    const syncValue = () => {
+    const brightness = buildSliderField({ name: 'Brightness', min: 0, max: 100, read: percent => percent + '%' },
+      Math.round(hsv.value * 100), Math.round(hsvFromHex(defaultHex).value * 100), percent => {
+        if (isSyncing) return;
+        hsv = { ...hsv, value: percent / 100 };
+        commit();
+      });
+    const syncBrightness = () => {
       isSyncing = true;
-      valueControl.apply(Math.round(hsv.value * 100));
+      brightness.apply(Math.round(hsv.value * 100));
       isSyncing = false;
     };
-    valueControl.buttons.querySelector('.reset-mini').addEventListener('click', () => {
+    const opacity = field.alphaKey ? buildSliderField({ name: 'Opacity', min: 0, max: 100, read: percent => percent + '%' },
+      alpha, defaultAlpha, percent => {
+        alpha = percent;
+        paintSwatch(hexFromHsv(hsv));
+        if (!isSyncing) setPreference(field.alphaKey, percent);
+      }) : null;
+
+    reset.addEventListener('click', () => {
       hsv = hsvFromHex(defaultHex);
-      syncValue();
+      syncBrightness();
+      opacity?.apply(defaultAlpha);
       commit();
+      Panel.triggerHaptic();
     });
 
     let isDragging = false;
@@ -1589,7 +1845,7 @@
       hsv = { ...hsv, hue: (Math.atan2(y, x) * 180 / Math.PI + 360) % 360, saturation: Math.min(1, Math.hypot(x, y) / (box.width / 2)) };
       if (hsv.value < 0.05) {
         hsv.value = 1;
-        syncValue();
+        syncBrightness();
       }
       commit();
     };
@@ -1612,26 +1868,166 @@
       if (!candidate.startsWith('#')) candidate = '#' + candidate;
       if (!/^#[0-9A-F]{6}$/.test(candidate)) return;
       hsv = hsvFromHex(candidate);
-      syncValue();
+      syncBrightness();
       commit();
     });
     hexInput.addEventListener('blur', render);
 
     isSyncing = false;
-    screen.dataset.accent = render();
+    const startHex = render();
+    field.onColor?.(startHex);
 
-    valueControl.buttons.querySelector('.step-row').remove();
     const body = document.createElement('div');
     body.className = 'color-body';
     const inner = document.createElement('div');
-    inner.appendChild(wheel);
+    brightness.wrapper.classList.add('nested');
+    inner.append(wheel, brightness.wrapper);
+    if (opacity) {
+      opacity.wrapper.classList.add('nested');
+      inner.appendChild(opacity.wrapper);
+    }
     body.appendChild(inner);
-    swatch.addEventListener('click', () => {
-      wrapper.classList.toggle('open');
+    const toggle = () => toggleExpand(container, wrapper);
+    swatch.addEventListener('click', toggle);
+    name.addEventListener('click', toggle);
+
+    wrapper.append(row, body);
+    container.appendChild(wrapper);
+  }
+
+  function buildVibrationChoice(container, field, preferences, defaults) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'field expand-row';
+    const head = document.createElement('button');
+    head.className = 'field-head expand-head';
+    const name = document.createElement('span');
+    name.textContent = field.name;
+    const value = document.createElement('span');
+    value.className = 'value';
+    head.append(name, value);
+
+    let feel = preferences[field.key];
+    let strength = preferences[field.strengthKey];
+    const paintValue = () => { value.textContent = feel === 0 ? 'Off' : `${KEY_FEELS[feel]} · ${strength}%`; };
+
+    const feelControl = buildSwipeStrip(KEY_FEELS, feel, index => {
+      feel = index;
+      paintValue();
+      setPreference(field.key, index);
+    }, null, index => Panel.previewKeyFeel(index, strength));
+    const strengthControl = buildSliderField({ name: 'Strength', min: 10, max: 100, step: 10, read: percent => percent + '%',
+      onSettle: () => Panel.previewKeyFeel(feel, strength) },
+      strength, defaults[field.strengthKey], percent => {
+        strength = percent;
+        paintValue();
+        setPreference(field.strengthKey, percent);
+      });
+    strengthControl.wrapper.classList.add('nested');
+
+    const body = document.createElement('div');
+    body.className = 'expand-body';
+    const inner = document.createElement('div');
+    inner.append(feelControl.strip, strengthControl.wrapper);
+    body.appendChild(inner);
+    head.addEventListener('click', () => toggleExpand(container, wrapper, feelControl.centre));
+
+    paintValue();
+    wrapper.append(head, body);
+    container.appendChild(wrapper);
+  }
+
+  function buildKeyPreview(container, defaults) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'field key-preview';
+    const head = document.createElement('div');
+    head.className = 'field-head has-reset';
+    const name = document.createElement('span');
+    name.textContent = 'Character positions';
+    const hint = document.createElement('span');
+    hint.className = 'value';
+    hint.textContent = 'drag a character';
+    const reset = document.createElement('button');
+    reset.className = 'quiet reset-mini';
+    reset.textContent = 'Reset';
+    head.append(name, hint, reset);
+
+    const stage = document.createElement('div');
+    stage.className = 'key-stage';
+    const keys = KEY_PREVIEW_KEYS.map(([main, second], index) => {
+      const key = document.createElement('div');
+      key.className = 'preview-key';
+      const mainLabel = document.createElement('span');
+      mainLabel.className = 'preview-main';
+      mainLabel.textContent = main;
+      const secondLabel = document.createElement('span');
+      secondLabel.className = 'preview-second';
+      secondLabel.textContent = second;
+      key.append(mainLabel, secondLabel);
+      stage.appendChild(key);
+      return { key, mainLabel, secondLabel, isPressed: index === 1 };
+    });
+
+    const rgba = (rgb, alphaPercent) => `rgba(${rgb >> 16 & 255}, ${rgb >> 8 & 255}, ${rgb & 255}, ${alphaPercent / 100})`;
+    const offsetKeys = Object.keys(POSITION_LIMITS);
+    const paint = () => {
+      const values = preferenceValues;
+      const fill = rgba(values.keyboardKeyColor, values.keyboardKeyAlpha);
+      const outline = rgba(values.keyboardOutlineColor, values.keyboardOutlineAlpha);
+      stage.style.setProperty('--preview-height', values.keyboardKeyHeight * KEY_PREVIEW_SCALE + 'px');
+      for (const { key, mainLabel, secondLabel, isPressed } of keys) {
+        key.style.background = isPressed ? `linear-gradient(${KEY_PREVIEW_PRESS}, ${KEY_PREVIEW_PRESS}), ${fill}` : fill;
+        key.style.boxShadow = isPressed ? `inset 0 0 0 ${KEY_PREVIEW_OUTLINE * KEY_PREVIEW_SCALE}px ${outline}` : 'none';
+        mainLabel.style.color = hexOf(values.keyboardCharacterColor);
+        mainLabel.style.translate = `${values.keyboardCharacterX * KEY_PREVIEW_SCALE}px ${values.keyboardCharacterY * KEY_PREVIEW_SCALE}px`;
+        secondLabel.style.color = hexOf(values.keyboardAlternateColor);
+        secondLabel.style.translate = `${values.keyboardAlternateX * KEY_PREVIEW_SCALE}px ${values.keyboardAlternateY * KEY_PREVIEW_SCALE}px`;
+      }
+      reset.classList.toggle('at-default', offsetKeys.every(key => values[key] === defaults[key]));
+    };
+
+    let drag = null;
+    stage.addEventListener('pointerdown', event => {
+      let nearest = null;
+      for (const { mainLabel, secondLabel } of keys) {
+        for (const [label, kind] of [[mainLabel, 'Character'], [secondLabel, 'Alternate']]) {
+          const box = label.getBoundingClientRect();
+          const distance = Math.hypot(event.clientX - (box.left + box.width / 2), event.clientY - (box.top + box.height / 2));
+          if (!nearest || distance < nearest.distance) nearest = { kind, distance };
+        }
+      }
+      const xKey = `keyboard${nearest.kind}X`;
+      const yKey = `keyboard${nearest.kind}Y`;
+      drag = { xKey, yKey, x: event.clientX, y: event.clientY, startX: preferenceValues[xKey], startY: preferenceValues[yKey] };
+      stage.setPointerCapture(event.pointerId);
+      Panel.triggerHaptic();
+    });
+    stage.addEventListener('pointermove', event => {
+      if (!drag) return;
+      const move = (key, start, travelled) => {
+        const [low, high] = POSITION_LIMITS[key];
+        const next = Math.min(high, Math.max(low, Math.round(start + travelled / KEY_PREVIEW_SCALE)));
+        if (next === preferenceValues[key]) return;
+        setPreference(key, next);
+        if (next === defaults[key] || next === low || next === high) Panel.triggerHaptic();
+      };
+      move(drag.xKey, drag.startX, event.clientX - drag.x);
+      move(drag.yKey, drag.startY, event.clientY - drag.y);
+    });
+    const release = () => {
+      if (drag) Panel.triggerHaptic();
+      drag = null;
+    };
+    stage.addEventListener('pointerup', release);
+    stage.addEventListener('pointercancel', release);
+
+    reset.addEventListener('click', () => {
+      for (const key of offsetKeys) setPreference(key, defaults[key]);
       Panel.triggerHaptic();
     });
 
-    wrapper.append(row, body, valueControl.slider, valueControl.buttons);
+    preferenceListeners.push(key => { if (key.startsWith('keyboard')) paint(); });
+    paint();
+    wrapper.append(head, stage);
     container.appendChild(wrapper);
   }
 
@@ -2504,6 +2900,7 @@
   }
 
   const initialState = JSON.parse(Panel.readState());
+  Object.assign(preferenceValues, initialState.preferences);
   buildFields(initialState.preferences, initialState.defaults, initialState.connections);
   buildGroupNav();
   applyGroupFilter();

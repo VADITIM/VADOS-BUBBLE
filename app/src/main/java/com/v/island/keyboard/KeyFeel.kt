@@ -2,8 +2,9 @@ package com.v.island.keyboard
 
 import android.os.VibrationEffect
 import android.os.VibrationEffect.Composition
+import com.v.island.Preferences
 
-// Mirrors the Typing vibration labels in panel.html, in the same order: the preference is an index into this list.
+// Mirrors KEY_FEELS in panel.html, in the same order: the preference is an index into this list.
 enum class KeyFeel(private val steps: List<Step>) {
     Off(emptyList()),
     Tick(listOf(Step(Composition.PRIMITIVE_TICK))),
@@ -30,3 +31,18 @@ enum class KeyFeel(private val steps: List<Step>) {
         fun of(index: Int) = entries[index.coerceIn(0, entries.lastIndex)]
     }
 }
+
+enum class FeelFor(val feelKey: String, val strengthKey: String) {
+    Keys(Preferences.KEYBOARD_VIBRATION, Preferences.KEYBOARD_VIBRATION_STRENGTH),
+    Space(Preferences.KEYBOARD_VIBRATION_SPACE, Preferences.KEYBOARD_VIBRATION_SPACE_STRENGTH),
+    FunctionKeys(Preferences.KEYBOARD_VIBRATION_FUNCTION, Preferences.KEYBOARD_VIBRATION_FUNCTION_STRENGTH),
+    Swipe(Preferences.KEYBOARD_VIBRATION_SWIPE, Preferences.KEYBOARD_VIBRATION_SWIPE_STRENGTH),
+    TwoFingers(Preferences.KEYBOARD_VIBRATION_TWO_FINGERS, Preferences.KEYBOARD_VIBRATION_TWO_FINGERS_STRENGTH),
+}
+
+val Key.feelFor
+    get() = when (this) {
+        is Key.Character -> FeelFor.Keys
+        Key.Space -> FeelFor.Space
+        else -> FeelFor.FunctionKeys
+    }
