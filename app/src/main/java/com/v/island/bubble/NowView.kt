@@ -66,7 +66,6 @@ import kotlin.math.roundToInt
 @Composable
 fun NowView(now: NowBubble) {
     val isCovered = Island.isCovered
-    LaunchedEffect(isCovered) { now.onCover(isCovered) }
     val isWanted = now.isWanted
     /* A pill that landed in Main while it was still wanted (unlocking onto home, a quick return to home) stayed in Main, because nothing settled it again once it was idle. */
     LaunchedEffect(isWanted, now.phase == NowPhase.Idle) { now.settle() }
@@ -228,12 +227,9 @@ fun NowView(now: NowBubble) {
         SkipArrow(skip, Modifier.align(if (skip.arrowSide > 0) Alignment.CenterStart else Alignment.CenterEnd))
         val markRoom = (now.restHeight - MARK_MARGIN).dp
         PlayPauseMark(skip, Modifier.align(Alignment.Center).sizeIn(maxWidth = markRoom, maxHeight = markRoom))
-        /* The cover's pop-in showed the art at full strength on the still unopened circle, and the unlock pull folded the pill around its middle so the art was clipped away at its left edge; the ball's art waits for the face, and the pull carries it centred on the fold until the flight home takes it. */
-        fun artShown(): Float {
-            val ball = (now.ballShare - ART_GONE) / (1f - ART_GONE)
-            return maxOf(ball, pullArtShare(), if (now.isArtHeld) 1f else 0f).coerceIn(0f, 1f) * now.tabShown.coerceIn(0f, 1f)
-        }
-        if ((now.ballShare > ART_GONE || swipe.nowFold > 0f || now.isArtHeld) && media?.art != null && !now.isTabFace) {
+        /* The face's art tile faded out while a second artwork faded in as the ball, so the pull, the pop-in and the snap-back crossfaded two icons; one artwork travels from the face's slot to the ball's centre and rounds into it, and the tile stands aside while it does. */
+        val isTravelling by remember(now) { androidx.compose.runtime.derivedStateOf { artTravel(now) > 0f } }
+        if (isTravelling && media?.art != null && !now.isTabFace) {
             Image(
                 media.art, null,
                 Modifier.layout { measurable, constraints ->
@@ -242,15 +238,20 @@ fun NowView(now: NowBubble) {
                     val placeable = measurable.measure(Constraints.fixed(side, side))
                     layout(constraints.maxWidth, constraints.maxHeight) {
                         val frame = frame()
+                        val travel = artTravel(now)
+                        val slot = frame.anchor + (artSlot(now) - now.anchor) * frame.scale
+                        val centre = slot + (frame.art - slot) * travel
                         placeable.placeWithLayer(
-                            ((frame.art.x - NowBubble.BALL / 2f) * density).roundToInt() - (frame.rect.left * density).roundToInt(),
-                            ((frame.art.y - NowBubble.BALL / 2f) * density).roundToInt() - (frame.rect.top * density).roundToInt(),
+                            ((centre.x - NowBubble.BALL / 2f) * density).roundToInt() - (frame.rect.left * density).roundToInt(),
+                            ((centre.y - NowBubble.BALL / 2f) * density).roundToInt() - (frame.rect.top * density).roundToInt(),
                         ) {
-                            alpha = artShown()
-                            scaleX = frame.scale
-                            scaleY = frame.scale
+                            val tile = artTile(now)
+                            val shown = tile + (NowBubble.BALL - tile) * travel
+                            val corner = ART_CORNER + (shown / 2f - ART_CORNER) * travel
+                            scaleX = frame.scale * shown / NowBubble.BALL
+                            scaleY = scaleX
                             clip = true
-                            shape = CircleShape
+                            shape = RoundedCornerShape((corner * NowBubble.BALL / shown).dp)
                         }
                     }
                 },
@@ -283,13 +284,26 @@ private const val HOME_PULL = 22f
 
 private class NowFrame(val rect: Rect, val corner: Float, val anchor: Offset, val scale: Float, val art: Offset)
 
-private const val PULL_ART_FROM = 0.1f
-
-private const val PULL_ART_TO = 0.45f
-
-private fun pullArtShare(): Float = ((Island.lockSwipe.nowFold / LockSwipe.NOW_FOLD - PULL_ART_FROM) / (PULL_ART_TO - PULL_ART_FROM)).coerceIn(0f, 1f)
+private fun pullArtShare(): Float = (Island.lockSwipe.nowFold / LockSwipe.NOW_FOLD).coerceIn(0f, 1f)
 
 private const val ART_GONE = 0.6f
+
+private fun artTravel(now: NowBubble): Float {
+    val ball = ((now.ballShare - ART_GONE) / (1f - ART_GONE)).coerceIn(0f, 1f)
+    return maxOf(ball, pullArtShare(), now.artTravel, if (now.isArtHeld) 1f else 0f)
+}
+
+/* Mirrors the Art tiles in CompactNow and RestNow: their side, their corner and their centre in the face. */
+private const val COMPACT_ART_SIDE = 26f
+
+private const val OPEN_ART_SIDE = 44f
+
+private const val ART_CORNER = 8f
+
+private fun artTile(now: NowBubble): Float = if (now.isCompact) COMPACT_ART_SIDE else OPEN_ART_SIDE
+
+private fun artSlot(now: NowBubble): Offset =
+    if (now.isCompact) Offset(NowBubble.COMPACT_ART_CENTRE, NowBubble.COMPACT_HEIGHT / 2f) else Offset(NowBubble.ART_CENTRE, NowBubble.ART_CENTRE)
 
 private const val TAB_FACE_SCALE = 0.82f
 
@@ -321,11 +335,11 @@ private fun Modifier.sprig(shown: () -> Float): Modifier = graphicsLayer {
 private fun Modifier.sunk(skip: PlayerSwipe): Modifier = graphicsLayer { translationY = skip.sink.value * density }
 
 @Composable
-private fun Art(media: Media, skip: PlayerSwipe, modifier: Modifier, corner: Float) {
+private fun Art(now: NowBubble, media: Media, skip: PlayerSwipe, modifier: Modifier, corner: Float) {
     Box(
         modifier.graphicsLayer {
             translationX = skip.artShift() * density
-            alpha = 1f - pullArtShare()
+            alpha = if (media.art != null && artTravel(now) > 0f) 0f else 1f - pullArtShare()
         }.clip(RoundedCornerShape(corner.dp)).background(Palette.sunken),
     ) {
         (skip.heldArt ?: media.art)?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
@@ -356,7 +370,7 @@ private fun CompactNow(now: NowBubble, media: Media, skip: PlayerSwipe) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Art(media, skip, Modifier.size(26.dp), 8f)
+        Art(now, media, skip, Modifier.size(COMPACT_ART_SIDE.dp), ART_CORNER)
         Box(Modifier.weight(1f).sprig { now.metaShown * Island.lockSwipe.nowFace }) {
             if (now.areLabelsShown) key(now.labelsGeneration, media.title) {
                 ScrambleText(media.title, type(0.74f, Palette.textBright, Faces.mono), 0, Modifier.fillMaxWidth())
@@ -401,7 +415,7 @@ private fun RestNow(now: NowBubble, media: Media, skip: PlayerSwipe) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Art(media, skip, Modifier.size(44.dp).sunk(skip), 8f)
+            Art(now, media, skip, Modifier.size(OPEN_ART_SIDE.dp).sunk(skip), ART_CORNER)
             Box(Modifier.weight(1f).sunk(skip).sprig { now.metaShown * Island.lockSwipe.nowFace }) { Labels(now, media, 0.88f, 0.66f, 3.2f) }
             if (now.hasTabs) {
                 Row(Modifier.sprig { now.metaShown * Island.lockSwipe.nowFace }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {

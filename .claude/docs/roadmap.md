@@ -984,13 +984,13 @@ The unlock swipe is `LockSwipe` (`bubble/LockSwipe.kt`). Q23, Q22 and Q21 all li
 Q24 and Q25 share `LockFocus.toggle` (`bubble/LockFocus.kt`) and `NotificationRow.focused()`
 (`bubble/NotificationsFace.kt`).
 
-- [ ] **Q23. A held swipe without movement does not move the Now pill up.** **Cause:**
+- [ ] **Q23. A held swipe without movement does not move the Now pill up.** Built on `claude/q-c-lock-screen-69cd6a`: the tension relaxes only over time the finger moves. Unverified. **Cause:**
       `LockSwipe.follow()` starts `tensionJob`, which eases `tension` from 1 to `TENSION_HELD`
       0.55 after `HOLD_EASE_AFTER` 600 ms. `nowDraw` multiplies the pull by `tension`, so a still
       finger lets the drawn-back pill creep up. Relax the tension only while the finger moves, or
       drop the easing for the pill and keep it for the cards. `LockSwipe.kt` (`follow`, `nowDraw`).
       Contracts: motion. Sonnet.
-- [ ] **Q22. The clock keeps rising with the swipe, never stopping at a set distance.**
+- [ ] **Q22. The clock keeps rising with the swipe, never stopping at a set distance.** Built on `claude/q-c-lock-screen-69cd6a`: `faceRise` follows at `FOLLOW` the whole pull. Unverified.
       **Cause:** `faceRise()` follows at `FOLLOW` 0.55 up to `FACE_REACH` 190 dp, then at
       `PAST_FOLLOW` 0.12, so it nearly stops. `chaseGone()` holds `gone` to `PULL_EFFECT` 0.1
       while the finger is down, so the clock's `leaveWave` barely starts. The clock characters
@@ -999,7 +999,7 @@ Q24 and Q25 share `LockFocus.toggle` (`bubble/LockFocus.kt`) and `NotificationRo
       so change it for all three, not the clock alone. `LockSwipe.kt` (`faceRise`, `chaseGone`),
       `LockFace.kt`. Contracts: motion. Sonnet.
 - [ ] **Q21. On the unlock swipe the Now pill's media icon is one element moving left to
-      centre.** **Cause:** there are two artworks. As the pull folds the pill (`nowFold`), the face's
+      centre.** Built on `claude/q-c-lock-screen-69cd6a`: one travelling artwork (`artTravel`), the face tile stands aside. Unverified. **Cause:** there are two artworks. As the pull folds the pill (`nowFold`), the face's
       own `Art` tile fades out with the readings (`nowFace`). A second, separate `Image(media.art)`
       ball, placed at `frame().art` and clipped to a circle, fades in through `artShown()` /
       `pullArtShare()` (`PULL_ART_FROM` 0.1 to `PULL_ART_TO` 0.45). The icon is crossfaded, not
@@ -1009,7 +1009,7 @@ Q24 and Q25 share `LockFocus.toggle` (`bubble/LockFocus.kt`) and `NotificationRo
       `showTakenFace`), so the home landing must show the same element. `LockSwipe.kt`,
       `NowView.kt` (media face under `ballShare`), `NowBubble.kt` (`snapBack`). Contracts: motion,
       liquid. Opus.
-- [ ] **Q27. On lock-screen entry the Now pill scales in first and is never already there.**
+- [ ] **Q27. On lock-screen entry the Now pill scales in first and is never already there.** Built on `claude/q-c-lock-screen-69cd6a` without the phone log: `applyCover` tells the pill synchronously, a standing pill re-pops, clock and cards wait `NOW_LEAD`, the ball art scales with the pop. Unverified.
       The intended path already exists. Screen-off hides the stage (`BubbleService`, the
       `isHidden` branch), which calls `Island.now.vanish()`. Showing the stage calls
       `Island.now.settle()` → `arrive()` → `popIn()`, which starts at `poseScale` `POP_FLOOR`
@@ -1022,7 +1022,7 @@ Q24 and Q25 share `LockFocus.toggle` (`bubble/LockFocus.kt`) and `NotificationRo
       **Shared:** `popIn` / `unrollIn` also run the Dashboard-on-lock path (`enterPanel`).
       `NowBubble.kt` (`onCover`, `vanish`, `popIn`), `NowView.kt`, `LockCover.kt`. Contracts:
       state, motion. Opus.
-- [ ] **Q24. A tapped notification floods to 15% transparency from the tap point and holds it.**
+- [ ] **Q24. A tapped notification floods to 15% transparency from the tap point and holds it.** Built on `claude/q-c-lock-screen-69cd6a`. Unverified.
       `LockFocus.toggle` springs `progress` (`FOCUS_DAMPING` / `FOCUS_STIFFNESS`), and
       `NotificationRow.focused(fade)` lifts the focused card from its fade to fully opaque along
       that spring, evenly over the whole card. The new fill grows as a circle from the tap
@@ -1031,7 +1031,7 @@ Q24 and Q25 share `LockFocus.toggle` (`bubble/LockFocus.kt`) and `NotificationRo
       today. `LockFocus.kt` (`toggle`), `NotificationsFace.kt` (`NotificationRow`, `focused`,
       `cardFill`). Contracts: state, motion. Opus.
 - [ ] **Q25. With a card focused at the bottom, a background tap returns it to the list, and the
-      other pills' blur scales with them.** Today only a second tap on the card revokes
+      other pills' blur scales with them.** Built on `claude/q-c-lock-screen-69cd6a`: the background tap already revoked (0.11.9); the stepping-back cards now shrink 15 % and their panes with them. Unverified. Today only a second tap on the card revokes
       (`LockFocus.toggle`). A tap on the cover's background revokes too. **Cause of the blur:**
       when the card moves down, the other cards only fade (`alpha *= 1 - focus.progress` in
       `NotificationRow`'s `graphicsLayer`), and the Now pill fades through `lockFade`. Each
@@ -1043,7 +1043,7 @@ Q24 and Q25 share `LockFocus.toggle` (`bubble/LockFocus.kt`) and `NotificationRo
       (`clipGlass`, `glassShown`, `focused`), `Stage.kt` (background tap on the cover).
       Contracts: blur, window (touch on the cover), motion. Opus.
 - [ ] **Q26. ⚑ AOD-only notifications are blocked on the lock screen; new ones append from the
-      bottom.** **⚑ No AOD marker exists in code.** `IslandNotificationListener` admits by
+      bottom.** Built on `claude/q-c-lock-screen-69cd6a` as the likeliest reading: Samsung's AOD package refused at the source, `traceVerdict` logs visibility and Samsung extras to find the rest, a cover arrival rises in at the bottom. Unverified. **⚑ No AOD marker exists in code.** `IslandNotificationListener` admits by
       `belongsInList` / `isSystemEntry`, and nothing reads a Samsung AOD flag or package. The
       only "always-on" path is our own dark alert (`Island.showDarkAlert`,
       `BubbleService.kt:731`). First log which notifications the user means (package, channel,

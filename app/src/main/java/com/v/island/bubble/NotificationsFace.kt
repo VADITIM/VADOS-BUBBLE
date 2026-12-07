@@ -15,6 +15,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -371,11 +372,19 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     /* On the lock screen the cards behind the fades dropped out of Main like the clear ones, popping into places nobody could see; there a card drops only if it stands in the clear band once laid out, the rest are simply there. */
     var isDropped by remember { mutableStateOf(!isUnfolding && !isArriving && (Island.isCovered || index in 0 until DROP_LIMIT)) }
     var isPlaced by remember { mutableStateOf(!Island.isCovered) }
-    val slide = remember { Animatable(if (isArriving) -1f else 0f) }
+    val slide = remember { Animatable(if (isArriving && !Island.isCovered) -1f else 0f) }
+    val rise = remember { Animatable(if (Island.isCovered && !isUnfolding) 0f else 1f) }
     /* A notice arriving while the menu was open dropped out of Main as if the menu had just opened; it slides in from the left edge and snaps into its place. */
     LaunchedEffect(bubble.arrivalRound) {
         if (bubble.arrival != group.id) return@LaunchedEffect
         bubble.arrival = null
+        /* On the cover an arrival slid in from the side wherever its app's cards stood, so it read as inserted into the list; it rises in at the bottom over the Now pill as the wake's cards do and pushes the rest up. */
+        if (Island.isCovered) {
+            slide.snapTo(0f)
+            rise.snapTo(0f)
+            rise.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = LOCK_POP_DAMPING, stiffness = LOCK_POP_STIFFNESS))
+            return@LaunchedEffect
+        }
         slide.snapTo(-1f)
         slide.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = ARRIVE_DAMPING, stiffness = ARRIVE_STIFFNESS))
     }
@@ -384,7 +393,6 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     val collapse = remember { Animatable(0f) }
     val drop = remember { Animatable(0f) }
     val reveal = remember { Animatable(0f) }
-    val rise = remember { Animatable(if (Island.isCovered && !isUnfolding && !isArriving) 0f else 1f) }
     val leave = remember { Animatable(0f) }
     val isMenuOpen = bubble.size == Size.Notifications
     LaunchedEffect(isMenuOpen) { if (!isMenuOpen) leave.animateTo(1f, tween(ROW_LEAVE, easing = Curves.leave)) }
@@ -510,13 +518,13 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 val slice = Rect((box.left + inset) * density, box.top * density, (box.right - inset) * density, box.bottom * density)
                 if (slice.height <= 0f || slice.width <= 0f) return@glass null
                 val clipped = clipGlass(bubble, slice, group.id) ?: return@glass null
-                return@glass BlobShape(clipped, minOf(ROW_CORNER.value * density, clipped.height / 2f), Color.Transparent, rise.value.coerceIn(0f, 1f) * (1f - leave.value) * (STACK_SHARE + (1f - STACK_SHARE) * out) * focused(glassShown(clipped.height / density)))
+                return@glass BlobShape(clipped, minOf(ROW_CORNER.value * density * steppedBack(group.id), clipped.height / 2f), Color.Transparent, rise.value.coerceIn(0f, 1f) * (1f - leave.value) * (STACK_SHARE + (1f - STACK_SHARE) * out) * focused(glassShown(clipped.height / density)))
             }
             val bounds = card[0] ?: return@glass null
             val cut = cut()
             val beside = if (cut.height > 0f) Rect(bounds.left + cut.width * density, bounds.top, bounds.right, minOf(bounds.bottom, bounds.top + (cut.height + ROW_CORNER.value) * density)) else bounds
             val clipped = clipGlass(bubble, beside, group.id) ?: return@glass null
-            BlobShape(clipped, minOf(ROW_CORNER.value * density, clipped.height / 2f), Color.Transparent, rise.value.coerceIn(0f, 1f) * (1f - leave.value) * (1f - collapse.value) * focused(glassShown(clipped.height / density)))
+            BlobShape(clipped, minOf(ROW_CORNER.value * density * steppedBack(group.id), clipped.height / 2f), Color.Transparent, rise.value.coerceIn(0f, 1f) * (1f - leave.value) * (1f - collapse.value) * focused(glassShown(clipped.height / density)))
         }
         /* A blur pane is a rounded rectangle, so a card cut around the clock lends its box to two: the part beside the clock and the full-width part under it. */
         Island.glass[group.id + CUT_PANE] = glass@{
@@ -526,7 +534,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
             val cut = cut()
             if (cut.height <= 0f || bounds.top + cut.height * density >= bounds.bottom) return@glass null
             val clipped = clipGlass(bubble, Rect(bounds.left, bounds.top + cut.height * density, bounds.right, bounds.bottom), group.id) ?: return@glass null
-            BlobShape(clipped, minOf(ROW_CORNER.value * density, clipped.height / 2f), Color.Transparent, rise.value.coerceIn(0f, 1f) * (1f - leave.value) * (1f - collapse.value) * focused(glassShown(clipped.height / density)))
+            BlobShape(clipped, minOf(ROW_CORNER.value * density * steppedBack(group.id), clipped.height / 2f), Color.Transparent, rise.value.coerceIn(0f, 1f) * (1f - leave.value) * (1f - collapse.value) * focused(glassShown(clipped.height / density)))
         }
     }
     androidx.compose.runtime.DisposableEffect(group.id) {
@@ -570,7 +578,11 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 scaleY = scaleX
                 alpha = rise.value.coerceIn(0f, 1f)
                 if (focus.cardId == group.id) translationY += (lockFocusTop() - baseTop) * focus.progress * density
-                else alpha *= (1f - focus.progress).coerceIn(0f, 1f)
+                else {
+                    alpha *= (1f - focus.progress).coerceIn(0f, 1f)
+                    scaleX *= steppedBack(group.id)
+                    scaleY = scaleX
+                }
             }
             /* The row clipped on both axes to hide what a fold or a collapse had taken off its height, so a card swiped out was sliced at the list's side; it clips only top and bottom. */
             .graphicsLayer {
@@ -648,6 +660,18 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 val cut = cut()
                 val outline = cutOutline(size, cut.width.dp.toPx(), cut.height.dp.toPx(), ROW_CORNER.toPx())
                 if (isBacked) drawPath(outline, if (isPressing) cardFill().copy(alpha = minOf(1f, cardFill().alpha + ROW_PRESS_DARKEN)) else cardFill())
+                /* The held card lifted from its fade to opaque evenly over its whole box; its fill floods out from the tap as a circle and stops at FOCUS_FILL. */
+                val flood = if (isBacked && Island.isCovered && Island.lockFocus.cardId == group.id) Island.lockFocus.progress.coerceIn(0f, 1f) else 0f
+                if (flood > 0f) {
+                    val fill = cardFill()
+                    val share = ((LockFocus.FOCUS_FILL - fill.alpha) / (1f - fill.alpha)).coerceIn(0f, 1f)
+                    val centre = Island.lockFocus.origin * density
+                    val reach = maxOf(
+                        kotlin.math.hypot(centre.x, centre.y), kotlin.math.hypot(size.width - centre.x, centre.y),
+                        kotlin.math.hypot(centre.x, size.height - centre.y), kotlin.math.hypot(size.width - centre.x, size.height - centre.y),
+                    )
+                    clipPath(outline) { drawCircle(fill.copy(alpha = share), reach * flood, centre) }
+                }
                 /* The cards' text stood through the whole unlock pull, so they reached Main as full cards rather than as the pills merging into it; past the snap the content fades and the silhouettes carry on. */
                 val content = Island.lockSwipe.fade
                 val canvas = drawContext.canvas
@@ -694,7 +718,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                         else withTimeoutOrNull(maxOf(1L, holdAt - android.os.SystemClock.uptimeMillis())) { awaitPointerEvent() }
                         if (event == null) {
                             isPressing = false
-                            bubble.openGroup(group)
+                            bubble.openGroup(group, Offset(startX, startY))
                             do {
                                 val rest = awaitPointerEvent()
                                 rest.changes.forEach { it.consume() }
@@ -779,7 +803,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                             /* A short swipe under the slop still counted as a tap, so it opened the card with a tick; a finger that moved past TAP_SLOP is not a tap. */
                             } else if (gesture == RowGesture.Undecided && !isTaken && kotlin.math.hypot(across, vertical) <= TAP_SLOP) {
                                 // A tap expanded the row and only a hold opened it, and a tap on an open row shut it again; a tap opens a single row and unfolds a folded group, which a second tap never folds.
-                                if (isFoldedHead) unfoldCluster(bubble, entry.owner, clusterIds) else bubble.openGroup(group)
+                                if (isFoldedHead) unfoldCluster(bubble, entry.owner, clusterIds) else bubble.openGroup(group, Offset(startX, startY))
                             }
                             break
                         }
@@ -1069,6 +1093,12 @@ private fun clipGlass(bubble: MainBubble, rect: Rect, id: String): Rect? {
     val floor = if (Island.isCovered && !isHeld) bubble.lockFoot() else bubble.clearTop() - bubble.systemOffset() + listFoot()
     val clipped = Rect(rect.left, maxOf(rect.top, ceiling * density), rect.right, minOf(rect.bottom, floor * density))
     return if (clipped.height <= 0f || clipped.width <= 0f) null else clipped
+}
+
+/* A card stepping back for a held one only faded, and its blur pane kept the card's full box until the fade was nearly done; it shrinks as it leaves, and its pane, read off its drawn box, shrinks with it. */
+private fun steppedBack(id: String): Float {
+    val focus = Island.lockFocus
+    return if (focus.cardId == null || focus.cardId == id) 1f else 1f - LockFocus.FOCUS_SHRINK * focus.progress.coerceIn(0f, 1f)
 }
 
 private fun glassShown(height: Float): Float = if (Island.isCovered) (height / (ROW_CORNER.value * 2f)).coerceIn(0f, 1f) else 1f

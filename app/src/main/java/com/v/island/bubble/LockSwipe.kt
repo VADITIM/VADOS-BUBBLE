@@ -36,7 +36,8 @@ class LockSwipe {
     private var isNowTaken by mutableStateOf(false)
     private var takenFace by mutableFloatStateOf(1f)
     private var tension by mutableFloatStateOf(1f)
-    private var tensionJob: Job? = null
+    private var heldMilliseconds = 0L
+    private var lastMoveAt = 0L
     private var thrown: Offset? = null
     private var job: Job? = null
     private var bounceJob: Job? = null
@@ -70,11 +71,8 @@ class LockSwipe {
     /* The clock, date and weather finished their lift and shrink at the threshold and stood still through the gap before their leave, so the pull read as cut short; their effect runs over the whole reach to the leave. */
     val faceDrive: Float get() = (travel / FACE_REACH).coerceIn(0f, 1f) + gone * PAST_DRIVE
 
-    fun faceRise(share: Float): Float {
-        val reach = travel.coerceAtLeast(0f)
-        val end = FACE_REACH
-        return (if (reach <= end) reach * FOLLOW else end * FOLLOW + (reach - end) * PAST_FOLLOW) * share + bounce * BOUNCE_RISE
-    }
+    /* The clock, date and weather slowed to PAST_FOLLOW past FACE_REACH, so they stopped a set distance up while the finger went on; they follow the whole pull. */
+    fun faceRise(share: Float): Float = travel.coerceAtLeast(0f) * FOLLOW * share + bounce * BOUNCE_RISE
 
     val drive: Float get() = progress + beyond * PAST_DRIVE
 
@@ -104,11 +102,14 @@ class LockSwipe {
 
     fun follow(rise: Float, sideways: Float) {
         job?.cancel()
+        val now = android.os.SystemClock.uptimeMillis()
+        if (travel > 0f && rise.coerceAtLeast(0f) != travel) heldMilliseconds += (now - lastMoveAt).coerceAtMost(MOVE_GAP_COUNTED)
+        lastMoveAt = now
         travel = rise.coerceAtLeast(0f)
         across = sideways
         chaseGone()
-        /* A sling held drawn kept its full pull however long it was held; after HOLD_EASE_AFTER the pull relaxes to TENSION_HELD. */
-        if (tensionJob == null) tensionJob = Island.scope.launch { animate(1f, TENSION_HELD, animationSpec = tween(TENSION_MILLISECONDS, HOLD_EASE_AFTER, Curves.grow)) { value, _ -> tension = value } }
+        /* The pull relaxed on a timer, so a finger held still let the drawn-back pill creep up; it relaxes only over the time the finger is moving. */
+        tension = 1f - (1f - TENSION_HELD) * Curves.grow.transform(((heldMilliseconds - HOLD_EASE_AFTER) / TENSION_MILLISECONDS.toFloat()).coerceIn(0f, 1f))
         val armed = travel >= THRESHOLD
         if (armed == isArmed) return
         isArmed = armed
@@ -129,8 +130,8 @@ class LockSwipe {
             return
         }
         isArmed = false
-        tensionJob?.cancel()
-        tensionJob = null
+        heldMilliseconds = 0L
+        tension = 1f
         job = Island.scope.launch { animate(from, 0f, animationSpec = spring(BACK_DAMPING, BACK_STIFFNESS)) { value, _ -> travel = value } }
     }
 
@@ -159,8 +160,7 @@ class LockSwipe {
         isArmed = false
         isNowTaken = false
         takenFace = 1f
-        tensionJob?.cancel()
-        tensionJob = null
+        heldMilliseconds = 0L
         tension = 1f
         thrown = null
     }
@@ -181,6 +181,7 @@ class LockSwipe {
         const val LEAVE_RETURN = 4f
         const val FOLLOW = 0.55f
         const val PAST_FOLLOW = 0.12f
+        const val MOVE_GAP_COUNTED = 50L
         const val PAST_SPAN = 120f
         const val PAST_DRIVE = 0.6f
         const val SHRINK = 0.06f
