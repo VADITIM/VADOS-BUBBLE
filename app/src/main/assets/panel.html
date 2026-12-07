@@ -2024,7 +2024,7 @@
     const defaultsByKey = Object.fromEntries(keyRows.flat());
     const chosen = { ...changed };
     const alternateOf = text => text in chosen ? chosen[text] : defaultsByKey[text];
-    let selected = keyRows[1][0][0];
+    let selected = keyRows[0][0][0];
 
     const board = document.createElement('div');
     board.className = 'alternate-board';

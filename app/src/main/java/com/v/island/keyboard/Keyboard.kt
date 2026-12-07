@@ -551,6 +551,7 @@ private class KeyTouches(private val state: KeyboardState, private val actions: 
             }
             key == Key.Space -> if (!touch.isCursor) actions.onKey(key)
             key is Key.Character -> {
+                if (touch.isArmed) state.playFeel(FeelFor.Swipe)
                 val text = if (touch.isArmed) state.alternateOf(key) ?: key.text else key.text
                 actions.onKey(Key.Character(if (touch.isShiftedByHold) cased(text, true) else text))
             }

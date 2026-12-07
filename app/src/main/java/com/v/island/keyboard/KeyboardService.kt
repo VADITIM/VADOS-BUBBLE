@@ -260,8 +260,11 @@ class KeyboardService : InputMethodService(), KeyboardActions {
     override fun onSuggestion(word: String) {
         val connection = currentInputConnection ?: return
         val words = readWords() ?: return
+        val after = connection.getTextAfterCursor(WORDS_BEHIND, 0)?.toString().orEmpty()
+        val rest = after.takeWhile(::isWordCharacter)
+        val trailingSpace = if (after.getOrNull(rest.length) == ' ') 1 else 0
         connection.beginBatchEdit()
-        connection.deleteSurroundingText(words.typed.length, 0)
+        connection.deleteSurroundingText(words.typed.length, rest.length + trailingSpace)
         connection.commitText("$word ", 1)
         connection.endBatchEdit()
         if (isLearning) Prediction.learn(words.previous, word)

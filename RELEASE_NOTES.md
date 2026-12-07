@@ -1,3 +1,9 @@
+# 0.15.3
+
+- **No number row:** the digits are the swipe down on q–p again; @ is on s and + on h.
+- **Swipe down vibrates on typing:** a second character typed by swiping down vibrates when it is typed, as well as when the swipe reaches it.
+- **Suggestions replace the whole word:** tapping a suggestion with the cursor inside a word replaces all of it, not just the part before the cursor.
+
 # 0.15.2
 
 - **Choose your second characters:** Settings → Keyboard → Keys → Second characters: tap a key, then pick from 140-odd characters or None. A dot marks Samsung's; Reset all goes back to them.
