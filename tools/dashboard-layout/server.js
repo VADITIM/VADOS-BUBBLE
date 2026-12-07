@@ -8,9 +8,9 @@ const ADB = process.env.ADB || "C:\\Users\\vn\\dependencies\\android-sdk\\platfo
 // Mirrors PREFERENCE_BROADCAST and PANEL_BROADCAST in BubbleService.kt.
 const PREFERENCE_BROADCAST = "com.v.island.SET_PREFERENCE";
 const PANEL_BROADCAST = "com.v.island.TOGGLE_STATUS_PANEL";
-// Mirrors LAYOUT_BROADCAST and LAYOUT_FILE in BubbleService.kt.
+// Mirrors LAYOUT_BROADCAST and LAYOUT_FILE in BubbleService.kt, which writes the file to its external files folder.
 const LAYOUT_BROADCAST = "com.v.island.DUMP_LAYOUT";
-const LAYOUT_FILE = "layout.json";
+const LAYOUT_FILE = "/sdcard/Android/data/com.v.island/files/layout.json";
 const LAYOUT_WAIT = 250;
 const PREFERENCES = path.join(__dirname, "..", "..", "app", "src", "main", "java", "com", "v", "island", "Preferences.kt");
 
@@ -42,10 +42,7 @@ async function flush() {
 }
 
 async function readPhoneShifts() {
-    const xml = await adb(["shell", "run-as", "com.v.island", "cat", "shared_prefs/island.xml"]);
-    const shifts = {};
-    for (const match of xml.matchAll(/<int name="((?:shift|size)\w+)" value="(-?\d+)"/g)) shifts[match[1]] = Number(match[2]);
-    return shifts;
+    return (await readLayout()).shifts;
 }
 
 function readDefaults() {
@@ -79,7 +76,7 @@ async function saveDefaults() {
 async function readLayout() {
     await adb(["shell", "am", "broadcast", "-a", LAYOUT_BROADCAST]);
     await new Promise((resolve) => setTimeout(resolve, LAYOUT_WAIT));
-    return JSON.parse(await adb(["shell", "run-as", "com.v.island", "cat", `files/${LAYOUT_FILE}`]));
+    return JSON.parse(await adb(["shell", "cat", LAYOUT_FILE]));
 }
 
 function body(request) {

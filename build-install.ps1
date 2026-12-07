@@ -7,5 +7,7 @@ if ($LASTEXITCODE -ne 0) { Write-Host "`nBUILD FAILED" -ForegroundColor Red; pau
 & $adb install -r "$PSScriptRoot\app\build\outputs\apk\debug\app-debug.apk"
 if ($LASTEXITCODE -ne 0) { Write-Host "`nINSTALL FAILED" -ForegroundColor Red; pause; exit $LASTEXITCODE }
 
+& $adb shell cmd package compile -m speed -f com.v.island
+
 Write-Host "`nBUILD + INSTALL SUCCEEDED" -ForegroundColor Green
 pause

@@ -99,7 +99,9 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
                 .put("isNowExpanded", Island.now.isInPanel && Island.now.isExpanded)
                 .put("isCall", Island.dashboard.toggles.isCall)
                 .put("groups", groups)
-            java.io.File(service.filesDir, LAYOUT_FILE).writeText(layout.toString())
+                .put("shifts", JSONObject(service.preferences.all.filterKeys { it.startsWith("shift") || it.startsWith("size") }))
+            // The tool read these through run-as, which only a debuggable build allows, and a debuggable build is never compiled ahead of time; they are written where adb reads without it.
+            java.io.File(service.getExternalFilesDir(null), LAYOUT_FILE).writeText(layout.toString())
         }
 
         fun toggleStatusPanel() = Island.post {

@@ -240,6 +240,8 @@ class NowBubble {
             isHomeBehindCover = false
             isOnHome = true
             if (!isInPanel) isLockOpen = false
+            // A timer already running was overwritten here without being cancelled, so it still fired leaveHome later and slung the pill off a home the user was back on.
+            away?.cancel()
             away = Island.scope.launch(AndroidUiDispatcher.Main) {
                 delay(HOME_WAIT)
                 leaveHome()

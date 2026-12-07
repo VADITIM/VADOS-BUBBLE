@@ -391,6 +391,8 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     androidx.compose.runtime.DisposableEffect(group.id) {
         onDispose {
             bubble.rowBounds.remove(group.id)
+            bubble.rowTops.remove(group.id)
+            bubble.rowHeights.remove(group.id)
             unfoldedHeights.remove(group.id)
         }
     }

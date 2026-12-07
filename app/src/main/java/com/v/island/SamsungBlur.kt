@@ -72,7 +72,11 @@ object SamsungBlur {
 
 
     /* A pane is re-applied on every frame it changes size, so a growing bubble built one SemBlurInfo per pane per frame — five reflective invocations and a builder allocation each, fourteen panes deep, at the display's full rate. That is the UI thread doing reflection instead of drawing, and it is what a growth stuttered on. The info is immutable once built and depends on nothing but the radius and the corner, so it is built once per pair and the frame costs one invoke. */
-    private val built = HashMap<Long, Any>()
+    /* Every radius and corner a pane ever passed through stayed built, and a heap dump after 35 hours held 725 of them; the most recent pairs are kept and the rest rebuilt on demand. */
+    private val built = object : LinkedHashMap<Long, Any>(BUILT_KEPT, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, Any>) = size > BUILT_KEPT
+    }
+    private const val BUILT_KEPT = 128
 
     fun apply(view: View, radius: Int, cornerRadius: Float): Boolean {
         val api = api() ?: return false

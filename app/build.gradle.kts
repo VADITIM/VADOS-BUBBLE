@@ -28,7 +28,11 @@ android {
     }
 
     buildTypes {
-        debug { isMinifyEnabled = false }
+        // ART compiles a debuggable app to verify only, whatever filter is asked for, so the overlay ran interpreted and JIT-compiled from every start and never kept a profile for background dexopt.
+        debug {
+            isMinifyEnabled = false
+            isDebuggable = false
+        }
     }
 
     compileOptions {
