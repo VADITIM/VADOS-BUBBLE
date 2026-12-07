@@ -79,7 +79,7 @@ object Tuning {
 
     val lockExit = Knob("lockExit", "Lock exit", "How long the lock wallpaper takes to slide out past the top once unlocked, by fingerprint or by a released pull, in ms.", 60f, 1200f, 420f, 0)
     val lockEase = EaseKnob("lockEase", "Lock interpolator", "The curve the lock wallpaper slides out on.", Ease.Emphasized)
-    val lockBlur = Knob("lockBlur", "Lock blur", "How blurred the lock wallpaper gets as it is pulled and slid away, in px.", 0f, 60f, 24f, 0)
+    val lockBlur = Knob("lockBlur", "Lock blur", "How blurred the lock wallpaper gets as it is pulled and slid away, in px.", 0f, 60f, 10f, 0)
     val unlockScale = Knob("unlockScale", "Home scale", "The size home starts at before it settles to 1.", 1f, 1.4f, 1.1f, 2)
     val unlockDamping = Knob("unlockDamping", "Home damping", "The higher the value, the less home overshoots as it settles.", 0.3f, 1f, 0.82f, 2)
     val unlockStiffness = Knob("unlockStiffness", "Home stiffness", "The higher the value, the faster home settles.", 50f, 1000f, 240f, 0)
@@ -87,7 +87,7 @@ object Tuning {
     val iconRise = Knob("iconRise", "Icon rise", "How far below its cell each icon starts, in dp.", 0f, 80f, 24f, 0)
     val iconStagger = Knob("iconStagger", "Icon stagger", "How much later the outermost icons land than the middle ones, in ms.", 0f, 400f, 120f, 0)
     val iconDamping = Knob("iconDamping", "Icon damping", "The higher the value, the crisper the icons lock into the grid.", 0.3f, 1f, 0.72f, 2)
-    val unlockBlur = Knob("unlockBlur", "Wallpaper blur", "How blurred the wallpaper starts, in px.", 0f, 60f, 24f, 0)
+    val unlockBlur = Knob("unlockBlur", "Wallpaper blur", "How blurred home's wallpaper shows under the unlock pull; it clears as the lock wallpaper slides off, in px.", 0f, 60f, 10f, 0)
     val unlockZoom = Knob("unlockZoom", "Wallpaper zoom", "How far zoomed the wallpaper starts.", 0f, 1f, 0.6f, 2)
 
     val sections = listOf(

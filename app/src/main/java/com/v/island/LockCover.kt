@@ -139,6 +139,8 @@ class LockCover(
         /* The released pull and the fingerprint faded the lock wallpaper in place; an unlock slides what is left of it out past the top on its rounded edge, crossing its blur over to home's. */
         /* The home layer faded out over the window's black background, so the slide-out ended on a black frame before the cover went; the black goes as the slide starts, and the real home shows through instead. */
         view.background = null
+        Island.now.isUnlockHeld = true
+        Island.now.home?.holdUnlock()
         val ease = Ease.entries[Tuning.lockEase.index]
         exit = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
             duration = Tuning.lockExit.whole.toLong()
@@ -274,18 +276,22 @@ class LockCover(
         val isSliced = shown > 0f || exit != null
         val pulled = 1f - kotlin.math.exp(-shown / (height * BLUR_REACH).coerceAtLeast(1f))
         val crossed = pulled + (1f - pulled) * leave
-        /* The blurred stand-in stayed over home until the slide had ended, hiding home's own unlock under it; it goes the moment home's unlock plays, and the lock wallpaper slides off over the real home. */
-        if (!isShown && Island.now.home?.isUnlocking == true) isHomeUp = true
         sheetBottom = height - shown
-        /* The stand-in waited on home's unlock, which on some unlocks came a second or two after the lock wallpaper had already slid off, and it covered home's unlock the whole time; it goes the frame the lock wallpaper's edge passes the top. */
-        if (exit != null && sheetBottom - (sheetBottom.coerceAtLeast(0f) + corner) * leave <= 0f) isHomeUp = true
+        val edgeLeave = sheetBottom.coerceAtLeast(0f) / (sheetBottom.coerceAtLeast(0f) + corner)
+        /* The stand-in waited on home's unlock, which on some unlocks came a second or two after the lock wallpaper had already slid off, and it covered home's unlock the whole time; it goes the frame the lock wallpaper's edge passes the top, and only then does home's unlock play. */
+        if (exit != null && leave >= edgeLeave && !isHomeUp) {
+            isHomeUp = true
+            releaseHome()
+        }
         home.visibility = if (isSliced && !isHomeUp) View.VISIBLE else View.INVISIBLE
         /* The stand-in stood at home's content scale and faded out, while home's real wallpaper starts at the system zoom and blur of its own unlock, so the two drew at different scales where one handed over to the other; the stand-in follows home's wallpaper exactly and is simply taken away. */
         val left = Island.now.home?.takeIf { it.isUnlocking }?.unlockLeft ?: 1f
         val scale = 1f + (WALLPAPER_MAX_SCALE - 1f) * Tuning.unlockZoom.value * left
         home.scaleX = scale
         home.scaleY = scale
-        homeBlur = blurOn(home, Tuning.unlockBlur.value * left / scale, homeBlur)
+        /* The stand-in went from blurred to home's sharp wallpaper in one frame as it left; its blur clears over the slide and is gone as the lock wallpaper passes the top. */
+        val clearing = if (exit != null) (leave / edgeLeave.coerceAtLeast(0.01f)).coerceIn(0f, 1f) else 0f
+        homeBlur = blurOn(home, Tuning.unlockBlur.value * (1f - clearing) / scale, homeBlur)
         lockBlur = blurOn(image, Tuning.lockBlur.value * crossed, lockBlur)
         sheet.translationY = -(sheetBottom.coerceAtLeast(0f) + corner) * leave
         sheet.clipToOutline = isSliced
@@ -300,7 +306,14 @@ class LockCover(
         return stepped
     }
 
+    private fun releaseHome() {
+        if (!Island.now.isUnlockHeld) return
+        Island.now.isUnlockHeld = false
+        Island.now.home?.releaseUnlock()
+    }
+
     private fun settleSlice() {
+        releaseHome()
         isHomeUp = false
         leave = 0f
         rise = 0f

@@ -74,12 +74,24 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     fun unlock() {
         unlockJob?.cancel()
         isUnlocking = true
+        if (Island.now.isUnlockHeld) {
+            unlockJob = scope.launch(start = CoroutineStart.UNDISPATCHED) { unlockClock.snapTo(0f) }
+            return
+        }
         val length = UNLOCK_LENGTH + Tuning.iconStagger.value
         unlockJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             unlockClock.snapTo(0f)
             unlockClock.animateTo(length, tween(length.toInt(), easing = LinearEasing))
             isUnlocking = false
         }
+    }
+
+    override fun holdUnlock() {
+        if (isUnlocking) unlock()
+    }
+
+    override fun releaseUnlock() {
+        if (isUnlocking) unlock()
     }
 
     private val unlockSettle: Float get() = if (isUnlocking) Tuning.springAt(unlockClock.value, Tuning.unlockDamping.value, Tuning.unlockStiffness.value) else 1f

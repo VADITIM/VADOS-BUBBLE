@@ -39,6 +39,8 @@ interface HomeLink {
     val field: Rect
     val isUnlocking: Boolean
     val unlockLeft: Float
+    fun holdUnlock()
+    fun releaseUnlock()
 }
 
 /* Mirrors js/lock.js: the media mod leaves Main for its own bubble on the keyguard and in the Dashboard, slung out of Main and thrown home again. */
@@ -61,6 +63,8 @@ class NowBubble {
     var isHomeOpen by mutableStateOf(false)
         private set
     var home by mutableStateOf<HomeLink?>(null)
+    /* Home's unlock played under the lock cover's slide-out, where only the stand-in could be seen, and was half over once the cover had gone; the cover holds it at its start until the lock wallpaper has passed the top. */
+    var isUnlockHeld = false
     var homeBottom by mutableFloatStateOf(0f)
 
     /* The Now pill stood lower on home than on the lock screen and in the Dashboard; the lock pill stands at home's bottom and the Dashboard drops by the difference, weather excepted. */

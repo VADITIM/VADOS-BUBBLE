@@ -186,7 +186,7 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit, 
         if (state.catalog.isLoaded) state.onCatalogLoaded()
     }
     LaunchedEffect(Unit) {
-        snapshotFlow { max(max(state.drawer.value, state.search.value).coerceIn(0f, 1f) * DRAWER_BLUR, Tuning.unlockBlur.value * state.unlockLeft) }.collect { onBlur(it) }
+        snapshotFlow { max(state.drawer.value, state.search.value).coerceIn(0f, 1f) * DRAWER_BLUR }.collect { onBlur(it) }
     }
     LaunchedEffect(Unit) {
         snapshotFlow { max(max(state.search.value, state.recede.value).coerceIn(0f, 1f) * Tuning.wallpaperZoom.value, Tuning.unlockZoom.value * state.unlockLeft) }.collect { onZoom(it) }
