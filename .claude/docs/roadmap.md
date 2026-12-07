@@ -830,7 +830,7 @@ Q1 and Q2 share its state input. Q2–Q4 share the per-dot draw loop.
       `THINK_RAMP`. **"Ring", settled 2026-12-03:** a band of dots around the matrix that turns
       on its own axis in 3D, apart from the sphere's turn, and travels "forward" along itself. `Orb.kt`. Contracts: motion.
       After Q1. Opus.
-- [ ] **Q3!. Matrix above the chat, following its height, each dot bouncing into place.** Built 0.11.2; 0.11.5 narrows the spring spread so a move no longer runs two ways, makes the chat's top edge a floor the dots are repelled from and bounce off, and holds the orb in place while the chat closes. Unverified. Today
+- [ ] **Q3!!. Matrix above the chat, following its height, each dot bouncing into place.** Built 0.11.2; 0.11.5 narrows the spring spread so a move no longer runs two ways, makes the chat's top edge a floor the dots are repelled from and bounce off, and holds the orb in place while the chat closes; after 0.12.0 its highest stand moves 16 dp up (`ORB_TOP` 0 dp) and the chat's full height grows with it. Unverified. Today
       the orb is fixed at the top: `chatFrame()` puts `orbCentre` at `statusBars + ORB_TOP`, and
       the chat stops `ORB_GAP` below it. Instead the orb stands above the chat's top edge, at the
       gap it has when the chat is fully expanded, and moves with the live window from `chatCut()`
@@ -839,7 +839,7 @@ Q1 and Q2 share its state input. Q2–Q4 share the per-dot draw loop.
       `point.seed`. **Shared:** `chatFrame` / `chatCut` also drive the card height, the drag
       `travel` and Q18's empty height, so build Q18 against the new frame. `Search.kt`
       (`chatFrame`, `chatCut`, the orb `Box` layout), `Orb.kt`. Contracts: motion. Opus.
-- [ ] **Q4. ⚑ Leave: each dot pushed out, then pulled into the centre, outermost ring first.** Built 0.11.3 (ring = the enter's `middle`); lengthened from 720 to 1100 ms, so each dot's own leave runs ~500 ms. Unverified.
+- [ ] **Q4!. ⚑ Leave: each dot pushed out, then pulled into the centre, outermost ring first.** Built 0.11.3 (ring = the enter's `middle`); lengthened from 720 to 1100 ms, so each dot's own leave runs ~500 ms; after 0.12.0 reopening mid-leave plays the leave backwards from where it stands instead of restarting, and the leave never lags the close, so it no longer vanishes mid-leave. Unverified.
       Today the whole surface swells by `LEAVE_SWELL` and falls in together (`leaveReach`). The
       new leave applies `leaveReach` per dot, with a start delay by ring, from the outermost
       inwards. It mirrors the enter, which already staggers by `middle` with `ENTER_SPREAD`.
@@ -896,7 +896,7 @@ Animatable and `chatCut()`. Q20, Q8 and Q17 share `ask()` / `submit()` and the `
       `expand.animateTo(1f, spring(DAMPING, STIFFNESS))`. **Shared:** `expand`, the Animatable
       that the header drag and Q19 also drive. `Search.kt` (`ChatBody`, header `pointerInput`).
       Contracts: touch, motion. Sonnet.
-- [ ] **Q19. Pressing + shrinks the chat back to small.** Built on the Q·B branch, unverified. `startOver(isShrinking)`: only `+` shrinks; the model switch does not (the default the item names). `+` calls
+- [ ] **Q19!. Pressing + shrinks the chat back to small.** Built 0.12.0; pressing `+` repeatedly crashed (the chat's height spring overshot below zero and the window was measured negative), fixed by clamping the measured height. Unverified. `startOver(isShrinking)`: only `+` shrinks; the model switch does not (the default the item names). `+` calls
       `startOver { assistant.newChat() }`, which fades the lines and leaves `expand` where it was.
       Animate `expand` to 0 as part of the new chat. **Shared:** `startOver` also runs the model
       switch (`⇄`). Decide with the user whether the switch shrinks too; by default only `+` does.
@@ -912,7 +912,7 @@ Animatable and `chatCut()`. Q20, Q8 and Q17 share `ask()` / `submit()` and the `
       `bottom` follows `ime`), so check that the card does not jump. **Shared:** `ask()`, reached
       from `submit()`, Enter and `SendGlyph`. `Search.kt`. Contracts: motion (the dock falling
       with the keyboard). Sonnet.
-- [ ] **Q8. Animate the send.** Built on the Q·B branch, unverified. The send glyph kicks up `SEND_KICK_REACH` (5 dp, with a 12% swell) over `SEND_KICK` (360 ms) as it leaves; the new query bubble starts at the field's text position (`Answer.origin`) and springs into its place (`SEND_FLIGHT_DAMPING` 0.62, stiffness 260), its tint filling in as it lands. The chat window clips, so the bubble rises out of the chat's bottom edge rather than over the field. Today the query clears and a bubble appears in `ChatLines`. The
+- [ ] **Q8!. Animate the send.** Built 0.12.0: the send glyph kicks up `SEND_KICK_REACH` (5 dp, with a 12% swell) over `SEND_KICK` (360 ms) as it leaves. The query's flight from the field never showed on the phone (the field is outside the chat's clipped window); it now pops into place instead, rising `POP_RISE` (24 dp) from 60% size on a bouncy spring, and the reply pops in the same way. Unverified. Today the query clears and a bubble appears in `ChatLines`. The
       send plays as one gesture: the typed text leaves the field into the new query bubble, the
       send glyph kicks, and the bubble lands in the list. **Shared:** `ask()` and the
       `AnimatedVisibility` around `SendGlyph`. Build it after Q20, since the keyboard leaving is

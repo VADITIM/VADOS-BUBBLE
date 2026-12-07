@@ -105,6 +105,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -113,7 +114,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -161,7 +161,7 @@ private val DOCK_GAP = HomeState.FIELD_GAP.dp
 private val ORB_SIZE = 150.dp
 private val ANSWER_HEIGHT = 320.dp
 private val CHAT_HEADER = 28.dp
-private val ORB_TOP = 16.dp
+private val ORB_TOP = 0.dp
 private const val MESSAGE_SHARE = 0.9f
 private val MESSAGE_CORNER = 18.dp
 private val MESSAGE_TAIL = 5.dp
@@ -173,8 +173,10 @@ private const val WAVE_STEP = 10L
 private const val WAVE_LAG = 400L
 private const val SEND_KICK = 360
 private val SEND_KICK_REACH = 5.dp
-private const val SEND_FLIGHT_DAMPING = 0.62f
-private const val SEND_FLIGHT_STIFFNESS = 260f
+private const val POP_DAMPING = 0.55f
+private const val POP_STIFFNESS = 380f
+private const val POP_FROM = 0.6f
+private val POP_RISE = 24.dp
 private const val QUERY_TINT = 0.14f
 private const val NOTE_ALPHA = 0.7f
 private val ORB_GAP = 6.dp
@@ -194,7 +196,7 @@ class Answer(val query: String) {
     var error by mutableStateOf<String?>(null)
     var checking by mutableStateOf<String?>(null)
     val checks = mutableStateListOf<String>()
-    var origin: Offset? = null
+    var isArriving = true
 
     fun absorb(raw: String) {
         val trimmed = raw.trimStart()
@@ -244,7 +246,6 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
     val focusManager = LocalFocusManager.current
     val accent = remember { Appearance.read(Preferences.of(context)).accent }
     var query by remember { mutableStateOf("") }
-    val fieldOrigin = remember { arrayOf(Offset.Zero) }
     val sendKick = remember { Animatable(0f) }
     var job by remember { mutableStateOf<Job?>(null) }
     val expand = remember { Animatable(0f) }
@@ -276,7 +277,6 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
         if (text.isBlank()) return
         job?.cancel()
         val next = Answer(text.trim())
-        next.origin = fieldOrigin[0]
         assistant.startChat(next)
         query = ""
         keyboard?.hide()
@@ -537,7 +537,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                     BasicTextField(
                         value = query,
                         onValueChange = { query = it },
-                        modifier = Modifier.weight(1f).padding(start = 12.dp).focusRequester(focus).onGloballyPositioned { fieldOrigin[0] = it.positionInRoot() },
+                        modifier = Modifier.weight(1f).padding(start = 12.dp).focusRequester(focus),
                         singleLine = true,
                         textStyle = type(0.9f, Palette.textBright, Faces.mono),
                         cursorBrush = SolidColor(accent),
@@ -649,7 +649,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                     layout(constraints.maxWidth, constraints.maxHeight) { placeable.place((constraints.maxWidth - side) / 2, heldOrbTop[0].roundToInt()) }
                 },
             ) {
-                Orb(accent, orbState, isChatShown, { panelTop.floatValue - heldOrbTop[0] }, Modifier.fillMaxSize())
+                Orb(accent, orbState, isChatShown, { chatLeave(state.search.value) }, { panelTop.floatValue - heldOrbTop[0] }, Modifier.fillMaxSize())
                 OrbLabel(orbState, isChatShown, Modifier.align(Alignment.TopCenter).layout { measurable, constraints ->
                     val placeable = measurable.measure(constraints)
                     layout(placeable.width, placeable.height) { placeable.place(0, -placeable.height) }
@@ -953,7 +953,8 @@ private fun ChatBody(assistant: Assistant, accent: Color, expand: Animatable<Flo
     ) { measurables, constraints ->
         val lines = measurables[0].measure(Constraints(minWidth = constraints.maxWidth, maxWidth = constraints.maxWidth))
         if (lines.height != measured) measured = lines.height
-        val shown = if (content.value < 0f) lines.height else content.value.roundToInt()
+        /* Emptying the chat sprang its height past zero, so the window was measured negative and the layout threw; the spring may overshoot, the height it measures may not. */
+        val shown = if (content.value < 0f) lines.height else content.value.roundToInt().coerceAtLeast(0)
         val cut = chatCut(chatFrame(constraints.maxHeight, ime, bars, top), shown, expand.value)
         travel[0] = cut.travel
         reach[0] = (lines.height - cut.window).coerceAtLeast(0)
@@ -979,10 +980,12 @@ private fun ChatLines(assistant: Assistant, accent: Color, onEnlarge: () -> Unit
                 }
                 answer.action?.let { action -> ActionPill(action, accent, Modifier.padding(top = MESSAGE_GAP)) { onAction(action) } }
                 if (answer.text.isNotEmpty() || answer.checks.isNotEmpty() || answer.checking != null) {
+                    val arrival = rememberArrival(answer.isStreaming)
                     Column(
                         Modifier
                             .padding(top = MESSAGE_GAP)
                             .messageWidth()
+                            .arriving(arrival, 0f)
                             .clip(SquircleShape(MESSAGE_CORNER, bottomStart = MESSAGE_TAIL))
                             .background(Palette.sunken)
                             .message(answer, onEnlarge) { copy(answer.text) }
@@ -1002,36 +1005,38 @@ private fun ChatLines(assistant: Assistant, accent: Color, onEnlarge: () -> Unit
     }
 }
 
-/* The query appeared in the list in the frame it was sent, unconnected to the field it was typed in; it flies from where the text stood in the field and lands in its place with a spring, its tint filling in as it arrives. */
+/* The query flew in from the field, but the field stood below the chat's clipped window and the keyboard moved it as it fell, so the message only ever appeared in place; it pops up into its place from the chat's foot, as the reply does. */
 @Composable
 private fun QueryBubble(answer: Answer, accent: Color, modifier: Modifier) {
-    val origin = remember(answer) { answer.origin }
-    val flight = remember(answer) { Animatable(if (origin == null) 1f else 0f) }
-    val place = remember(answer) { arrayOf<Offset?>(null) }
-    LaunchedEffect(answer) {
-        answer.origin = null
-        flight.animateTo(1f, spring(SEND_FLIGHT_DAMPING, SEND_FLIGHT_STIFFNESS))
-    }
+    val arrival = rememberArrival(answer.isArriving)
+    LaunchedEffect(answer) { answer.isArriving = false }
     val shape = SquircleShape(MESSAGE_CORNER, bottomEnd = MESSAGE_TAIL)
     BasicText(
         answer.query,
         modifier
             .messageWidth()
-            .onGloballyPositioned { place[0] = it.positionInRoot() }
-            .graphicsLayer {
-                val from = origin ?: return@graphicsLayer
-                val landed = place[0] ?: return@graphicsLayer
-                val left = 1f - flight.value
-                translationX = (from.x - MESSAGE_PADDING_X.toPx() - landed.x) * left
-                translationY = (from.y - MESSAGE_PADDING_Y.toPx() - landed.y) * left
-            }
-            .drawBehind {
-                val tint = accent.copy(alpha = QUERY_TINT * flight.value.coerceIn(0f, 1f))
-                drawOutline(shape.createOutline(size, layoutDirection, this), tint)
-            }
+            .arriving(arrival, 1f)
+            .drawBehind { drawOutline(shape.createOutline(size, layoutDirection, this), accent.copy(alpha = QUERY_TINT)) }
             .padding(horizontal = MESSAGE_PADDING_X, vertical = MESSAGE_PADDING_Y),
         style = type(0.85f, accent, Faces.mono),
     )
+}
+
+@Composable
+private fun rememberArrival(isArriving: Boolean): Animatable<Float, *> {
+    val arrival = remember { Animatable(if (isArriving) 0f else 1f) }
+    LaunchedEffect(Unit) { arrival.animateTo(1f, spring(POP_DAMPING, POP_STIFFNESS)) }
+    return arrival
+}
+
+private fun Modifier.arriving(arrival: Animatable<Float, *>, pivotX: Float): Modifier = graphicsLayer {
+    val share = arrival.value
+    val scale = POP_FROM + (1f - POP_FROM) * share
+    scaleX = scale
+    scaleY = scale
+    translationY = (1f - share) * POP_RISE.toPx()
+    alpha = share.coerceIn(0f, 1f)
+    transformOrigin = TransformOrigin(pivotX, 1f)
 }
 
 /* Long-pressing a message copied nothing; it copies with a haptic, and a short tap enlarges the chat like the rest of its body. Neither consumes a drag, so the chat still scrolls from a message. */
