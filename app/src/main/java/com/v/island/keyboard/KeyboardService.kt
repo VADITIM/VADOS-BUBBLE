@@ -2,6 +2,8 @@ package com.v.island.keyboard
 
 import android.content.ClipDescription
 import android.inputmethodservice.InputMethodService
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.text.InputType
 import android.view.Gravity
@@ -24,6 +26,7 @@ import com.v.island.Preferences
 import com.v.island.SamsungBlur
 import com.v.island.vas.Haptic
 import com.v.island.vas.Haptics
+import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -35,12 +38,15 @@ class KeyboardService : InputMethodService(), KeyboardActions {
     private var lastShiftAt = 0L
     private var isPredicting = false
     private var isLearning = false
+    private val worker = Executors.newSingleThreadExecutor { Thread(it, "keyboard-prediction") }
+    private val main = Handler(Looper.getMainLooper())
+    private var generation = 0
 
     override fun onCreate() {
         super.onCreate()
         Haptics.attach(this)
         ClipboardHistory.attach(this)
-        Prediction.attach(this)
+        worker.execute { Prediction.attach(this) }
         owner.start()
         window.window?.decorView?.apply {
             setViewTreeLifecycleOwner(owner)
@@ -113,13 +119,12 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         val isSecret = variation == InputType.TYPE_TEXT_VARIATION_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
         isPredicting = inputClass == InputType.TYPE_CLASS_TEXT && !isSecret && (info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) == 0
         isLearning = isPredicting && (info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0
-        updateAutoShift()
-        updateSuggestions()
+        refresh(isSuggesting = true)
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
-        Prediction.save()
+        worker.execute { Prediction.save() }
     }
 
     override fun onWindowHidden() {
@@ -129,37 +134,55 @@ class KeyboardService : InputMethodService(), KeyboardActions {
 
     override fun onUpdateSelection(oldSelectionStart: Int, oldSelectionEnd: Int, newSelectionStart: Int, newSelectionEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelectionStart, oldSelectionEnd, newSelectionStart, newSelectionEnd, candidatesStart, candidatesEnd)
-        updateAutoShift()
-        if (newSelectionStart == newSelectionEnd) updateSuggestions()
-        else {
+        val isSuggesting = newSelectionStart == newSelectionEnd
+        if (!isSuggesting) {
             state.suggestions = emptyList()
             state.nextLetters = emptyMap()
         }
+        refresh(isSuggesting)
     }
 
-    private fun updateAutoShift() {
-        if (state.shift == ShiftState.Locked || state.layer != Layer.Letters) return
+    // The caps mode, the text before the cursor and the word search ran on the main thread after every key, each read a blocking call into the app being typed in, so a slow app or a long search held the next touch; they now run on the prediction thread and only the newest result is shown.
+    private fun refresh(isSuggesting: Boolean) {
         val connection = currentInputConnection ?: return
-        val capsMode = connection.getCursorCapsMode(currentInputEditorInfo.inputType)
-        state.shift = if (capsMode != 0) ShiftState.Once else ShiftState.Off
-        state.isShiftByHand = false
+        val ticket = ++generation
+        val shiftBefore = state.shift
+        val isAutoShifting = shiftBefore != ShiftState.Locked && state.layer == Layer.Letters
+        val inputType = currentInputEditorInfo.inputType
+        val isGuessing = isSuggesting && isPredicting
+        worker.execute {
+            val capsMode = if (isAutoShifting) connection.getCursorCapsMode(inputType) else 0
+            val guess = if (isGuessing) readWords(connection)?.let { Prediction.guess(it.previous, it.typed, it.before) } else null
+            main.post {
+                if (ticket != generation) return@post
+                if (isAutoShifting && state.shift == shiftBefore) {
+                    state.shift = if (capsMode != 0) ShiftState.Once else ShiftState.Off
+                    state.isShiftByHand = false
+                }
+                if (isGuessing) {
+                    state.suggestions = guess?.words.orEmpty()
+                    state.nextLetters = guess?.nextLetters.orEmpty()
+                }
+            }
+        }
     }
 
     override fun onKey(key: Key) {
         val connection = currentInputConnection ?: return
         when (key) {
             is Key.Character -> {
-                if (!key.text.all { it.isLetter() }) learnTypedWord()
-                connection.commitText(cased(key.text, state.isShifted), 1)
+                val text = cased(key.text, state.isShifted)
+                if (!key.text.all { it.isLetter() }) learnTypedWord(connection, text)
+                connection.commitText(text, 1)
                 if (state.shift == ShiftState.Once) state.shift = ShiftState.Off
             }
             Key.Space -> {
-                learnTypedWord()
+                learnTypedWord(connection, " ")
                 connection.commitText(" ", 1)
             }
             Key.Backspace -> sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
             Key.Enter -> {
-                learnTypedWord()
+                learnTypedWord(connection, "\n")
                 sendKeyChar('\n')
             }
             Key.Shift -> {
@@ -175,7 +198,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
             is Key.Switch -> {
                 state.layer = key.layer
                 state.shift = ShiftState.Off
-                updateAutoShift()
+                refresh(isSuggesting = false)
             }
             is Key.Gap -> Unit
         }
@@ -231,35 +254,30 @@ class KeyboardService : InputMethodService(), KeyboardActions {
 
     override fun onClose() = requestHideSelf(0)
 
-    private class Words(val previous: String?, val typed: String)
+    private class Words(val previous: String?, val typed: String, val before: String)
 
-    private fun readWords(): Words? {
-        val before = currentInputConnection?.getTextBeforeCursor(WORDS_BEHIND, 0)?.toString() ?: return null
+    private fun readWords(connection: InputConnection, separator: String = ""): Words? {
+        val before = connection.getTextBeforeCursor(WORDS_BEHIND, 0)?.toString()?.removeSuffix(separator) ?: return null
         val typed = before.takeLastWhile(::isWordCharacter)
         val rest = before.dropLast(typed.length)
         val gap = rest.takeLastWhile { it == ' ' }
         val previous = rest.dropLast(gap.length).takeLastWhile(::isWordCharacter).takeIf { gap.isNotEmpty() && it.isNotEmpty() }
-        return Words(previous, typed)
+        return Words(previous, typed, before)
     }
 
     private fun isWordCharacter(character: Char) = character.isLetter() || character == '\''
 
-    private fun updateSuggestions() {
-        val words = readWords().takeIf { isPredicting }
-        val guess = words?.let { Prediction.guess(it.previous, it.typed) }
-        state.suggestions = guess?.words.orEmpty()
-        state.nextLetters = guess?.nextLetters.orEmpty()
-    }
-
-    private fun learnTypedWord() {
+    private fun learnTypedWord(connection: InputConnection, separator: String) {
         if (!isLearning) return
-        val words = readWords() ?: return
-        Prediction.learn(words.previous, words.typed)
+        worker.execute {
+            val words = readWords(connection, separator) ?: return@execute
+            Prediction.learn(words.previous, words.typed)
+        }
     }
 
     override fun onSuggestion(word: String) {
         val connection = currentInputConnection ?: return
-        val words = readWords() ?: return
+        val words = readWords(connection) ?: return
         val after = connection.getTextAfterCursor(WORDS_BEHIND, 0)?.toString().orEmpty()
         val rest = after.takeWhile(::isWordCharacter)
         val trailingSpace = if (after.getOrNull(rest.length) == ' ') 1 else 0
@@ -267,7 +285,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         connection.deleteSurroundingText(words.typed.length, rest.length + trailingSpace)
         connection.commitText("$word ", 1)
         connection.endBatchEdit()
-        if (isLearning) Prediction.learn(words.previous, word)
+        if (isLearning) worker.execute { Prediction.learn(words.previous, word) }
         if (state.shift == ShiftState.Once) state.shift = ShiftState.Off
     }
 
@@ -305,6 +323,6 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         const val PANEL_MARGIN = 6
         const val BLUR_RADIUS = 30
         const val SHIFT_LOCK_WINDOW = 300L
-        const val WORDS_BEHIND = 64
+        const val WORDS_BEHIND = 160
     }
 }

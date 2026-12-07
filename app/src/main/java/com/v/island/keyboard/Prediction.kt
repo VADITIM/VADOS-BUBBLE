@@ -22,11 +22,16 @@ object Prediction {
     private const val LONG_WORD = 5
     private const val WEIGHT_OCTAVE = 16.0
     private const val WEIGHT_CEILING = 600
+    private const val LANGUAGE_WEIGHT = 36
+    private const val LANGUAGE_DECIDED = 0.3f
+    private const val CONTEXT_WORDS = 12
+    private const val FREQUENCY_FLOOR = 70
     private val LANGUAGES = listOf("de", "en")
+    private val wordBreak = Regex("[^\\p{L}']+")
 
     class Guess(val words: List<String>, val nextLetters: Map<Char, Float>)
-    private class Entry(val key: String, val word: String, val frequency: Int)
-    private class Learned(var spelling: String, var count: Int)
+    private class Entry(val key: String, val word: String, val frequency: Int, val language: Int)
+    private class Learned(var spelling: String, var count: Int, var language: Int)
     private class Neighbour(val character: Char, val distance: Float)
 
     @Volatile private var entries: Array<Entry> = emptyArray()
@@ -37,16 +42,18 @@ object Prediction {
     private var isChanged = false
     private var lastTyped = ""
     private var lastWords = emptySet<String>()
+    private var share = 0f
 
     fun attach(context: Context) {
         if (this.context != null) return
         val application = context.applicationContext
         this.context = application
         loadLearned(application)
-        thread(name = "dictionary") { entries = loadDictionary(application) }
+        entries = loadDictionary(application)
     }
 
-    fun guess(previous: String?, typed: String): Guess {
+    fun guess(previous: String?, typed: String, before: String): Guess {
+        share = languageShare(before.dropLast(typed.length))
         val pairCounts = previous?.let { pairs[it.lowercase()] }
         val key = typed.lowercase()
         val stay = if (key.length == lastTyped.length + 1 && key.startsWith(lastTyped)) lastWords else emptySet()
@@ -72,8 +79,8 @@ object Prediction {
         val scores = HashMap<String, Int>()
         val matched = HashSet<String>()
         val letters = HashMap<Char, Double>()
-        fun take(candidate: String, word: String, base: Int, cost: Float) {
-            val score = base + (learned[candidate]?.count ?: 0) * WORD_BONUS + (pairCounts?.get(candidate) ?: 0) * PAIR_BONUS +
+        fun take(candidate: String, word: String, base: Int, cost: Float, language: Int) {
+            val score = base + languageBonus(language) + (learned[candidate]?.count ?: 0) * WORD_BONUS + (pairCounts?.get(candidate) ?: 0) * PAIR_BONUS +
                 (if (candidate in stay) STAY_BONUS else 0) - (cost * CORRECTION_PENALTY).toInt()
             if (score > (scores[word] ?: Int.MIN_VALUE)) scores[word] = score
             if (candidate.length > key.length) letters.merge(candidate[key.length], 2.0.pow(score.coerceAtMost(WEIGHT_CEILING) / WEIGHT_OCTAVE), Double::plus)
@@ -82,14 +89,14 @@ object Prediction {
         search(all, key, 0, 0, all.size, 0f, budget) { low, high, cost ->
             for (index in low until high) {
                 val entry = all[index]
-                take(entry.key, entry.word, entry.frequency, cost)
+                take(entry.key, entry.word, entry.frequency, cost, entry.language)
                 matched.add(entry.key)
             }
         }
         for ((learnedKey, word) in learned) {
             if (learnedKey in matched) continue
             val cost = correctionCost(learnedKey, key) ?: continue
-            if (cost <= budget) take(learnedKey, word.spelling, LEARNED_BASE, cost)
+            if (cost <= budget) take(learnedKey, word.spelling, LEARNED_BASE, cost, word.language)
         }
         val words = scores.entries.sortedByDescending { it.value }.map { cased(it.key, typed) }.distinct().take(LIMIT)
         return Guess(words, normalised(letters))
@@ -98,8 +105,9 @@ object Prediction {
     fun learn(previous: String?, word: String) {
         if (word.length < 2) return
         val key = word.lowercase()
-        val entry = learned.getOrPut(key) { Learned(word, 0) }
+        val entry = learned.getOrPut(key) { Learned(word, 0, -1) }
         entry.count++
+        if (share >= LANGUAGE_DECIDED) entry.language = 0 else if (share <= -LANGUAGE_DECIDED) entry.language = 1
         if (previous != null || word.first().isLowerCase()) entry.spelling = word
         if (previous != null) pairs.getOrPut(previous.lowercase()) { HashMap() }.merge(key, 1, Int::plus)
         isChanged = true
@@ -110,11 +118,49 @@ object Prediction {
         if (!isChanged) return
         isChanged = false
         val words = JSONObject()
-        learned.forEach { (key, word) -> words.put(key, JSONObject().put("spelling", word.spelling).put("count", word.count)) }
+        learned.forEach { (key, word) -> words.put(key, JSONObject().put("spelling", word.spelling).put("count", word.count).put("language", word.language)) }
         val following = JSONObject()
         pairs.forEach { (previous, counts) -> following.put(previous, JSONObject(counts as Map<*, *>)) }
         val text = JSONObject().put("words", words).put("pairs", following).toString()
         thread(name = "learned") { File(context.filesDir, LEARNED_FILE).writeText(text) }
+    }
+
+    private fun languageBonus(language: Int) = when (language) {
+        0 -> (share * LANGUAGE_WEIGHT).toInt()
+        1 -> (-share * LANGUAGE_WEIGHT).toInt()
+        else -> 0
+    }
+
+    private fun languageShare(text: String): Float {
+        val all = entries
+        var votes = 0f
+        var count = 0
+        for (word in text.split(wordBreak).filter { it.length > 1 }.takeLast(CONTEXT_WORDS)) {
+            val key = word.lowercase()
+            val evidence = FloatArray(LANGUAGES.size)
+            var index = lowerBound(all, key)
+            while (index < all.size && all[index].key == key) {
+                val entry = all[index]
+                evidence[entry.language] += 2.0.pow((entry.frequency - FREQUENCY_FLOOR) / WEIGHT_OCTAVE).toFloat()
+                index++
+            }
+            learned[key]?.language?.takeIf { it >= 0 }?.let { evidence[it] += 1f }
+            val total = evidence[0] + evidence[1]
+            if (total == 0f) continue
+            votes += (evidence[0] - evidence[1]) / total
+            count++
+        }
+        return votes / (count + 1)
+    }
+
+    private fun lowerBound(all: Array<Entry>, key: String): Int {
+        var start = 0
+        var end = all.size
+        while (start < end) {
+            val middle = (start + end) ushr 1
+            if (all[middle].key < key) start = middle + 1 else end = middle
+        }
+        return start
     }
 
     private fun cased(word: String, typed: String) = when {
@@ -188,11 +234,11 @@ object Prediction {
 
     private fun loadDictionary(context: Context): Array<Entry> {
         val loaded = ArrayList<Entry>()
-        LANGUAGES.forEach { language ->
-            context.assets.open("dictionary/$language.txt").bufferedReader().useLines { lines ->
+        LANGUAGES.forEachIndexed { language, name ->
+            context.assets.open("dictionary/$name.txt").bufferedReader().useLines { lines ->
                 lines.forEach { line ->
                     val tab = line.indexOf('\t')
-                    if (tab > 0) loaded.add(Entry(line.substring(0, tab).lowercase(), line.substring(0, tab), line.substring(tab + 1).trim().toInt()))
+                    if (tab > 0) loaded.add(Entry(line.substring(0, tab).lowercase(), line.substring(0, tab), line.substring(tab + 1).trim().toInt(), language))
                 }
             }
         }
@@ -207,7 +253,7 @@ object Prediction {
         val words = json.optJSONObject("words") ?: return
         words.keys().forEach { key ->
             val word = words.getJSONObject(key)
-            learned[key] = Learned(word.getString("spelling"), word.getInt("count"))
+            learned[key] = Learned(word.getString("spelling"), word.getInt("count"), word.optInt("language", -1))
         }
         val following = json.optJSONObject("pairs") ?: return
         following.keys().forEach { previous ->

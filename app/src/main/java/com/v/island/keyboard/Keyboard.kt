@@ -72,6 +72,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.sign
@@ -142,6 +143,7 @@ class KeyboardState {
     var look by mutableStateOf(KeyLook { Preferences.defaults.getValue(it) })
     var alternates by mutableStateOf(emptyMap<String, String>())
     private val presses = HashMap<Key, KeyPress>()
+    private val vibrations = Executors.newSingleThreadExecutor { Thread(it, "keyboard-vibration") }
 
     val isShifted get() = shift != ShiftState.Off || isShiftHeld
     val isShiftModifier get() = isShiftHeld || (shift == ShiftState.Once && isShiftByHand)
@@ -154,8 +156,10 @@ class KeyboardState {
         else -> key.alternate
     }
 
+    // A vibration is a blocking call into the system, so it delayed the frame of every press; it is now made from its own thread.
     fun playFeel(feelFor: FeelFor) {
-        feels.getOrNull(feelFor.ordinal)?.let(Haptics::play)
+        val effect = feels.getOrNull(feelFor.ordinal) ?: return
+        vibrations.execute { Haptics.play(effect) }
     }
 }
 
@@ -478,12 +482,14 @@ private class KeyTouches(private val state: KeyboardState, private val actions: 
         }
     }
 
+    // Every key was released while the touches were still listed, so release() saw each key as still held and a cancelled gesture left keys pressed and their pop-ups showing; the list is now emptied first.
     fun cancelAll() {
-        touches.values.forEach {
+        val cancelled = touches.values.toList()
+        touches.clear()
+        cancelled.forEach {
             it.repeat?.cancel()
             release(it.key)
         }
-        touches.clear()
         state.isShiftHeld = false
     }
 

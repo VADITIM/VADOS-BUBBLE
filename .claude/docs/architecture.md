@@ -321,6 +321,8 @@ Its clipboard history listens with `addPrimaryClipChangedListener`, which only r
 
 **Second characters are the layout's unless Settings changed them.** `Keys.kt` holds Samsung's defaults and sends them to the panel as `keyboardKeys`; only the changed ones are stored, as a JSON string under `KEYBOARD_ALTERNATES`, and `KeyboardState.alternateOf` is what the keys draw, swipe and type from.
 
+**Nothing slow runs on the keyboard's main thread.** It is the app's main thread too, and every read from the app being typed in (`getTextBeforeCursor`, `getCursorCapsMode`) blocks until that app answers; those reads, the word search and learning run on one `keyboard-prediction` executor, a generation number drops any result overtaken by a newer key, and the auto shift is applied only if shift has not been changed since the read was asked for. Vibrations go out from their own thread.
+
 **Pull to close moves the panel inside its window.** The close pull sets `panel.translationY` through the service and hides with `requestHideSelf`. Insets are only recomputed on layout, so the app does not resize while the panel follows the finger; the translation is reset when the window hides and when input starts.
 
 **Selecting it.** `adb shell ime enable com.v.island/.keyboard.KeyboardService` and `ime set` with the same name; `ime set com.samsung.android.honeyboard/.service.HoneyBoardService` gives the Samsung keyboard back. A reinstall keeps it selected.

@@ -1,3 +1,9 @@
+# 0.15.4
+
+- **No more stuck pop-ups:** a key whose touch was taken over by a two-finger or close pull stayed pressed with its pop-up showing; it now lets go.
+- **Snappier typing:** reading the text, auto shift, word search, learning and vibration no longer run on the thread that draws the keys.
+- **Knows which language you write:** the last words before the cursor decide whether German or English suggestions come first, and learned words remember their language.
+
 # 0.15.3
 
 - **No number row:** the digits are the swipe down on q–p again; @ is on s and + on h.
