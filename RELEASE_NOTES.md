@@ -1,3 +1,10 @@
-# 0.11.11
+# 0.12.0
 
-- **Lock screen focus:** the wallpaper is no longer blurred; a faint black veil (5%) fades in and out with the focus instead, so the focus no longer lags on the blur.
+The 2026-12-03 braindump (roadmap Phase Q), all six batches at once:
+
+- **Dot Matrix:** the orb leaves over 1.1 s, dot by dot from the outermost ring, and its state label un-types as it goes.
+- **AI chat:** replies fade in as a wave with no caret; messages in shaped containers at most 90% wide; long-press copies; an empty chat is only the input; both ends fade; a tap enlarges, + shrinks; the switch glyph centred; the send flies and drops the keyboard; a 10% blur behind the AI pill, search and drawer; checks run to their end with a Checking ring around the orb; inference on all cores with a speed log.
+- **Lock screen:** a still hold keeps the Now pill put; the clock keeps rising with the pull; the media art travels as one piece; the Now pill pops in first; a tapped card floods from the tap; a background tap returns a focused card; AOD-only notices stay off the cover.
+- **Launcher:** the pull-up sweep runs right to left; the drawer close no longer bounces home; the Now pill stays still on pull-up; pull-down dips the icons and zooms the wallpaper; page and menu dots pop in and out in turn; a pull down on the AI or search pill closes it; hold a found app to delete, find or place it.
+- **Now pill:** a still lift turns the Remove face back; home pulls answer at once after leaving an app; Telegram media never reaches a pill; the last song persists and resumes.
+- **General:** the debug build compiles ahead of time (no longer debuggable) and long-run leaks are stopped; the Dashboard volume slider steps by 1.
