@@ -1066,12 +1066,14 @@ Q32 are inside `SearchPanel`.
       and `arrive` take `height` from both `HomePage` and `DrawerLayer`; pass a horizontal share
       from both. `HomeScreen.kt` (`sweep`, `leave`, `arrive`, `HomePage`, `DrawerLayer`).
       Contracts: motion. Sonnet.
+      **Built:** `sweep`/`leave`/`arrive` take `lag` = 1 − the tile's centre x over the page width, from `HomePage` and `DrawerLayer`.
 - [ ] **Q29. Pull-up from the drawer snap-bounces the home icons too.** **Cause:**
       `HomeState.commit` opens with `spring(LAND_DAMPING 0.55)`, and the bounce comes from that
       overshoot through `arrive`. Closing the drawer takes the `else` branch,
       `spring(DAMPING 0.78)`, which barely overshoots, so home's icons land flat. The drawer close
       lands on a bouncy spring too, and `arrive` lets the overshoot read on the icons.
       `HomeState.kt` (`commit`), `HomeScreen.kt` (`arrive`). Contracts: motion. Sonnet.
+      **Built:** `commit` lands the drawer on `LAND_DAMPING` both ways; `HomePage` passes the drawer's raw value so `arrive` lifts home's icons by the undershoot × `DRAWER_RISE`; `isDown` ignores a drawer below 0.
 - [ ] **Q31. ⚑ On pull-up from home the Now pill does not bounce; the snap vibration and the pop
       bounce stay.** The pill's bounce is `nowSquash`: `follow()` presses it with the pull's
       `reach`, `commit()` calls `bounceNow()` (`NOW_KICK`), and `release()` springs it back. Remove
@@ -1080,6 +1082,7 @@ Q32 are inside `SearchPanel`.
       bounce is missing. H6 describes the press and kick as built. `HomeState.kt` (`follow`,
       `commit`, `release`, `bounceNow`), `NowDock.kt`, `NowView.kt` (reads `squash`).
       Contracts: motion. Sonnet.
+      **Built as a request:** `nowSquash`, `bounceNow`, `NOW_KICK`, `BOUNCE_DAMPING`, `HomeLink.squash`, `homeSquash` and NowView's `pressShare`/`pressed` are gone.
 - [ ] **Q30. Pull-down: icons dip individually, then rise 75% before the snap; the background
       zooms out.** `gather()` draws each tile toward the page centre with `GATHER * rise`, a
       random `Turn` lean and a fade. New shape: each tile first drops a little, by its own random
@@ -1089,16 +1092,19 @@ Q32 are inside `SearchPanel`.
       not on the wallpaper itself (an activity cannot scale the system wallpaper; check
       `WallpaperManager.setWallpaperZoomOut` on the phone). `HomeScreen.kt` (`gather`,
       `retracting`, `HomePage`, `DrawerLayer`), `HomeActivity.kt`. Contracts: motion. Opus.
+      **Built:** `Turn.dip` (6–18 dp) over the first `DIP_SHARE` 30%, then `GATHER_REACH` 75% of the way by the threshold, the rest with the pop. Wallpaper zoom by reflection on `setWallpaperZoomOut` (`HomeActivity.zoom`, `WALLPAPER_ZOOM` 0.5); unchecked whether the phone allows it.
 - [ ] **Q35. Page dots pop in left to right and out right to left, on every change.**
       `PageDots(pageCount, position)` gives every dot its own `animateFloatAsState` presence
       spring at once. Added dots stagger left to right, removed dots right to left. This includes
       the home ↔ drawer swap, where the count changes as the pager changes (`PageDots(state, home,
       drawer, …)`). **Shared:** `FolderView` uses the same `PageDots`. `HomeScreen.kt`
       (`PageDots` both overloads, `FolderView`). Contracts: motion. Sonnet.
+      **Built:** each dot is an `Animatable` started `DOT_STAGGER` (45 ms) after its neighbour.
 - [ ] **Q33. The drawer's ⋮ dots animate in and out one by one, after the apps.** `MoreGlyph`
       draws three circles in one `Canvas` that fades with the drawer layer. Each dot pops in on
       its own stagger once the apps' `arrive` has finished, and out the reverse way on close.
       `HomeScreen.kt` (`MoreGlyph`, `DrawerLayer`). Contracts: motion. Sonnet.
+      **Built:** `MoreGlyph(isShown)`, shown once the drawer passes `MORE_FROM` (where `arrive` ends), each dot on its own `LAND_DAMPING` spring 45 ms apart.
 - [ ] **Q34. No swipe-up inside the search pill; a pull down on the AI or search pill closes the
       view.** The swipe up is the "more" handle in `SearchPanel`: a `detectVerticalDragGestures`
       that drives `more` over `MORE_TRAVEL` 360 dp, plus a tap toggling it. Remove it and the
@@ -1109,6 +1115,7 @@ Q32 are inside `SearchPanel`.
       the drawer and home pulls. `Search.kt` (`more`, `showMore`, the field `Column`),
       `HomeScreen.kt` (`pullGestures`, `startPull`), `HomeState.kt` (`closeSearch`). Contracts:
       touch, motion. Opus.
+      **Built:** the handle, `more` and its list are gone; its model download moved into the chat (`ModelStatus`). `startPull` closes search on a downward pull that starts inside `HomeState.pillBounds`.
 - [ ] **Q32. Long-press an app in search: Delete / Find menu, or drag it onto home.**
       `FoundItem` takes a tap only (`pressable { onOpen }`). A long-press lifts the app as the
       drawer does (`HomeState.lift` with `Payload.Fresh`). Released without moving, it opens the
@@ -1118,6 +1125,7 @@ Q32 are inside `SearchPanel`.
       placed like a drawer drag (`DragLayer`, `drop`). `Search.kt` (`FoundItem`),
       `HomeState.kt` (`lift`, `drop`), `HomeScreen.kt` (`TileMenuView`, `DrawerLayer`,
       `DragLayer`). Contracts: state (`HomeState.drag`, `menu`), touch, motion. Opus.
+      **Built:** `Payload.Found`, `Menu.isFromSearch`, `HomeState.find` and `markedKey`; `SearchPanel` stays composed while a found app is held.
 
 ### Q·E — Now pill (one session)
 

@@ -7,7 +7,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -141,6 +140,10 @@ private const val ARRIVE_DELAY = 0.2f
 private const val ARRIVE_SHRINK = 0.15f
 private val ARRIVE_RISE = 40.dp
 private const val GATHER = 0.22f
+private const val GATHER_REACH = 0.75f
+private const val DIP_SHARE = 0.3f
+private const val DIP_LEAST = 6f
+private const val DIP_MOST = 18f
 private const val GATHER_SHRINK = 0.3f
 private const val GATHER_FADE = 0.3f
 private const val LEAN_LEAST = 4f
@@ -153,11 +156,14 @@ private const val RING_ARC = 320f
 private const val RING_FADE = 40f
 private val FOLDER_CELL = 92.dp
 private val DOTS_HEIGHT = 18.dp
+private const val DOT_STAGGER = 45L
+private const val MORE_FROM = ARRIVE_DELAY + SWEEP_SPREAD + SWEEP_LENGTH
+private const val MARK_ALPHA = 0.22f
 
 fun Modifier.glass(shape: Shape, fill: Color = Palette.panel): Modifier = clip(shape).background(fill).border(1.dp, Palette.border, shape)
 
 @Composable
-fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit) {
+fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit, onZoom: (Float) -> Unit) {
     val pager = rememberPagerState { state.pageCount }
     remember(pager) { state.pager = pager }
 
@@ -166,6 +172,9 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit) 
     }
     LaunchedEffect(Unit) {
         snapshotFlow { max(state.drawer.value, state.search.value).coerceIn(0f, 1f) }.collect { onBlur(it) }
+    }
+    LaunchedEffect(Unit) {
+        snapshotFlow { state.search.value.coerceIn(0f, 1f) }.collect { onZoom(it) }
     }
     val ime = WindowInsets.ime
     val bars = WindowInsets.navigationBars
@@ -183,7 +192,15 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit) 
     val drawerGrid = state.settings.drawer
     val drawerPages = remember(state.catalog.apps, drawerGrid) { state.catalog.apps.chunked(drawerGrid.cells).ifEmpty { listOf(emptyList()) } }
     val drawerPager = rememberPagerState { drawerPages.size }
-    LaunchedEffect(isDrawerShown) { if (!isDrawerShown) drawerPager.scrollToPage(0) }
+    LaunchedEffect(isDrawerShown) {
+        if (isDrawerShown) return@LaunchedEffect
+        state.markedKey = null
+        drawerPager.scrollToPage(0)
+    }
+    LaunchedEffect(state.markedKey) {
+        val index = state.catalog.apps.indexOfFirst { it.key == state.markedKey }
+        if (index >= 0) drawerPager.scrollToPage(index / drawerGrid.cells)
+    }
     val isSearchShown by remember { derivedStateOf { state.search.value > 0f } }
     val shownFolder = state.openFolder ?: (state.drag?.payload as? Payload.Foldered)?.let { held -> state.tiles.firstOrNull { it.id == held.folderId } as? FolderTile }
 
@@ -202,7 +219,7 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit) 
         if (isDrawerShown) DrawerLayer(state, drawerPages, drawerPager)
         PageDots(state, pager, drawerPager, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = DOCK_HEIGHT + 20.dp))
         NowDock(state, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
-        if (isSearchShown) SearchPanel(state, assistant)
+        if (isSearchShown || state.drag?.payload is Payload.Found) SearchPanel(state, assistant)
         shownFolder?.let { FolderView(state, it) }
         RemoveZone(state)
         EditBar(state)
@@ -220,13 +237,18 @@ private class Pull(val target: Animatable<Float, AnimationVector1D>, val start: 
 private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.pullGestures(state: HomeState) {
     val tracker = VelocityTracker()
     var pull: Pull? = null
+    var start = Offset.Zero
     fun searchTravel() = max(SEARCH_TRAVEL.toPx(), (Island.now.rest().top - state.field.top) * density)
     fun openSearch(): Pull {
         state.aimField()
         return Pull(state.search, state.search.value, 1f, 1f, searchTravel())
     }
     fun startPull(amount: Float): Pull? = when {
-        state.search.value > 0.5f -> if (amount < 0f) Pull(state.search, state.search.value, 0f, 1f, searchTravel()) else null
+        state.search.value > 0.5f -> when {
+            amount < 0f -> Pull(state.search, state.search.value, 0f, 1f, searchTravel())
+            state.pillBounds.contains(start) -> Pull(state.search, state.search.value, 0f, -1f, searchTravel())
+            else -> null
+        }
         state.drawer.value > 0.5f -> if (amount < 0f) {
             state.drawerSide = -1f
             Pull(state.drawer, state.drawer.value, 0f, 1f, size.height * DRAWER_TRAVEL)
@@ -238,7 +260,8 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.pullGest
         else -> openSearch()
     }
     detectVerticalDragGestures(
-        onDragStart = {
+        onDragStart = { offset ->
+            start = offset
             tracker.resetTracking()
             pull = null
             state.menu = null
@@ -261,7 +284,7 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.pullGest
                 current.isCommitted = true
                 state.commit(current.target, current.goal > 0.5f)
             } else {
-                state.follow(current.target, next, reach)
+                state.follow(current.target, next)
             }
         },
         /* A pull begun while search or the drawer still sprang shut was let go back to the value it started at, mid-spring, so search could rest at a sliver above 0 and the Now pill, untouchable until search is shut, ignored taps until a full open and close; a let-go pull returns to the rest it left. */
@@ -314,19 +337,26 @@ private fun popShare(progress: Float, order: Int, count: Int): Float {
     return ((progress - start) / (1f - POP_SPREAD)).coerceIn(0f, 1f)
 }
 
-private class Turn(val lean: Float, val spin: Float) {
+private class Turn(val lean: Float, val spin: Float, val dip: Float) {
     companion object {
         fun random(): Turn {
             val side = if (kotlin.random.Random.nextBoolean()) -1f else 1f
-            return Turn(side * (LEAN_LEAST + kotlin.random.Random.nextFloat() * (LEAN_MOST - LEAN_LEAST)), side * (SPIN_LEAST + kotlin.random.Random.nextFloat() * (SPIN_MOST - SPIN_LEAST)))
+            return Turn(
+                side * (LEAN_LEAST + kotlin.random.Random.nextFloat() * (LEAN_MOST - LEAN_LEAST)),
+                side * (SPIN_LEAST + kotlin.random.Random.nextFloat() * (SPIN_MOST - SPIN_LEAST)),
+                DIP_LEAST + kotlin.random.Random.nextFloat() * (DIP_MOST - DIP_LEAST),
+            )
         }
     }
 }
 
-/* Pulling down, an element is drawn part of the way to the page's centre, shrinking, fading and leaning its own way; from the threshold it swells and spins out of sight the same way. */
+/* Pulling down, an element is drawn part of the way to the page's centre, shrinking, fading and leaning its own way; from the threshold it swells and spins out of sight the same way. The pull moved every element in one rigid motion; each first dips by its own depth, then travels GATHER_REACH of its way before the threshold and the rest with the pop. */
 private fun GraphicsLayerScope.gather(towardCentre: Offset, rise: Float, pop: Float, turn: Turn) {
-    translationX = towardCentre.x * GATHER * rise
-    translationY = towardCentre.y * GATHER * rise
+    val dipping = (rise / DIP_SHARE).coerceIn(0f, 1f)
+    val travel = ((rise - DIP_SHARE) / (1f - DIP_SHARE)).coerceIn(0f, 1f)
+    val way = GATHER_REACH * travel + (1f - GATHER_REACH) * pop
+    translationX = towardCentre.x * GATHER * way
+    translationY = towardCentre.y * GATHER * way + turn.dip.dp.toPx() * dipping * (1f - travel)
     val scale = (1f - GATHER_SHRINK * rise) * ((1f - pop) + POP_SWELL * 2f * sin(PI.toFloat() * pop))
     scaleX = scale
     scaleY = scale
@@ -334,20 +364,21 @@ private fun GraphicsLayerScope.gather(towardCentre: Offset, rise: Float, pop: Fl
     alpha = (1f - GATHER_FADE * rise) * (1f - pop)
 }
 
-/* Swiping between home and the drawer popped the leaving icons out one by one; the leaving side rises, shrinks and fades in a quick sweep from the bottom up while the arriving side rises in from the bottom the same way. */
-private fun sweep(progress: Float, height: Float, delay: Float): Float =
-    ((progress - delay - height * SWEEP_SPREAD) / SWEEP_LENGTH).coerceIn(0f, 1f)
+/* Swiping between home and the drawer popped the leaving icons out one by one; the leaving side rises, shrinks and fades in a quick sweep while the arriving side rises in the same way. The sweep ran from the bottom up; it runs by column, right to left, `lag` being how far from the right edge a tile stands. */
+private fun sweep(progress: Float, lag: Float, delay: Float): Float =
+    ((progress - delay - lag * SWEEP_SPREAD) / SWEEP_LENGTH).coerceIn(0f, 1f)
 
-private fun GraphicsLayerScope.leave(progress: Float, height: Float) {
+private fun GraphicsLayerScope.leave(progress: Float, lag: Float) {
     translationY = -progress * TILE_RISE.toPx()
     scaleX = 1f - LEAVE_SHRINK * progress
     scaleY = 1f - LEAVE_SHRINK * progress
-    alpha = 1f - sweep(progress, height, 0f)
+    alpha = 1f - sweep(progress, lag, 0f)
 }
 
-private fun GraphicsLayerScope.arrive(progress: Float, height: Float) {
-    val shown = sweep(progress, height, ARRIVE_DELAY)
-    translationY = (1f - shown) * ARRIVE_RISE.toPx()
+/* Home's icons came back flat from the drawer because the overshoot was clipped before it reached them; progress past 1 lifts them as the drawer's own landing lifts its icons. */
+private fun GraphicsLayerScope.arrive(progress: Float, lag: Float) {
+    val shown = sweep(progress, lag, ARRIVE_DELAY)
+    translationY = (1f - shown) * ARRIVE_RISE.toPx() - (progress - 1f).coerceAtLeast(0f) * DRAWER_RISE.toPx()
     scaleX = 1f - ARRIVE_SHRINK * (1f - shown)
     scaleY = 1f - ARRIVE_SHRINK * (1f - shown)
     alpha = shown
@@ -443,18 +474,19 @@ private fun HomePage(state: HomeState, page: Int) {
                     .offset(x, y)
                     .size(cellWidth * tile.cell.width, cellHeight * tile.cell.height)
                     .graphicsLayer {
-                        val isDown = state.search.value >= state.drawer.value
+                        val isDown = state.search.value > max(state.drawer.value, 0f)
                         val progress = max(state.drawer.value, state.search.value).coerceIn(0f, 1f)
-                        val centreY = (cellHeight * (tile.cell.row + tile.cell.height / 2f)).toPx()
+                        val centreX = (cellWidth * (tile.cell.column + tile.cell.width / 2f)).toPx()
+                        val lag = 1f - centreX / pageWidth
                         if (isDown) {
                             val rise = (progress / HomeState.OPEN_SHARE).coerceIn(0f, 1f)
                             val pop = popShare(((progress - HomeState.OPEN_SHARE) / (1f - HomeState.OPEN_SHARE)).coerceIn(0f, 1f), order, pageTiles.size)
-                            val centreX = (cellWidth * (tile.cell.column + tile.cell.width / 2f)).toPx()
+                            val centreY = (cellHeight * (tile.cell.row + tile.cell.height / 2f)).toPx()
                             gather(Offset(pageWidth / 2f - centreX, pageHeight / 2f - centreY), rise, pop, turn)
                         } else if (state.drawerSide > 0f) {
-                            leave(progress, 1f - centreY / pageHeight)
+                            leave(progress, lag)
                         } else {
-                            arrive(1f - progress, 1f - centreY / pageHeight)
+                            arrive(1f - state.drawer.value, lag)
                         }
                     }
                 when (tile) {
@@ -486,16 +518,28 @@ private fun PageDots(state: HomeState, home: PagerState, drawer: PagerState, mod
     PageDots(pager.pageCount, { pager.position() + hop.value }, modifier.graphicsLayer { alpha = 1f - state.search.value.coerceIn(0f, 1f) })
 }
 
+/* Every added or removed dot sprang at once; added dots pop in left to right and removed ones out right to left, each DOT_STAGGER after its neighbour. */
 @Composable
 private fun PageDots(pageCount: Int, position: () -> Float, modifier: Modifier = Modifier) {
     val count = if (pageCount < 2) 0 else pageCount
+    val settled = remember { intArrayOf(count) }
+    val from = remember(count) { settled[0].also { settled[0] = count } }
     var drawn by remember { mutableStateOf(count) }
     if (count > drawn) drawn = count
     Row(modifier.fillMaxWidth().height(DOTS_HEIGHT), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         repeat(drawn) { index ->
-            val spring by animateFloatAsState(if (index < count) 1f else 0f, spring(HomeState.DAMPING, HomeState.STIFFNESS), label = "dotPresence") { if (it == 0f && index >= count) drawn = count }
+            val dot = remember { Animatable(if (index < from) 1f else 0f) }
+            LaunchedEffect(count) {
+                val isWanted = index < count
+                val goal = if (isWanted) 1f else 0f
+                if (dot.value != goal) {
+                    delay(DOT_STAGGER * (if (isWanted) index - from else from - 1 - index).coerceAtLeast(0))
+                    dot.animateTo(goal, spring(HomeState.DAMPING, HomeState.STIFFNESS))
+                }
+                if (!isWanted && index == count) drawn = count
+            }
             // The presence spring dips below 0 as a dot leaves, and a negative padding crashed the launcher on closing the drawer, so the share is held to 0..1.
-            val presence = spring.coerceIn(0f, 1f)
+            val presence = dot.value.coerceIn(0f, 1f)
             val nearness = (1f - abs(position() - index)).coerceIn(0f, 1f)
             Box(
                 Modifier
@@ -511,7 +555,7 @@ private fun PageDots(pageCount: Int, position: () -> Float, modifier: Modifier =
 }
 
 @Composable
-fun AppIcon(state: HomeState, app: App, payload: Payload, modifier: Modifier, hasLabel: Boolean, isLiftable: Boolean = true, onLaunched: () -> Unit = {}) {
+fun AppIcon(state: HomeState, app: App, payload: Payload, modifier: Modifier, hasLabel: Boolean, onLaunched: () -> Unit = {}) {
     val view = LocalView.current
     val bounds = remember { arrayOf(Rect.Zero) }
     val isLifted = state.drag?.payload == payload
@@ -519,17 +563,11 @@ fun AppIcon(state: HomeState, app: App, payload: Payload, modifier: Modifier, ha
         modifier
             .graphicsLayer { alpha = if (isLifted) 0f else 1f }
             .onGloballyPositioned { bounds[0] = it.boundsInRoot() }
-            .then(
-                if (isLiftable) {
-                    Modifier.liftable(
-                        key = payload,
-                        onLift = { local -> state.lift(payload, app.icon, bounds[0].size, local, bounds[0].topLeft + local) },
-                        onMove = state::move,
-                        onDrop = state::drop,
-                    )
-                } else {
-                    Modifier
-                },
+            .liftable(
+                key = payload,
+                onLift = { local -> state.lift(payload, app.icon, bounds[0].size, local, bounds[0].topLeft + local) },
+                onMove = state::move,
+                onDrop = state::drop,
             )
             .pressable {
                 launch(state, app, view, bounds[0])
@@ -638,9 +676,10 @@ private fun DrawerLayer(state: HomeState, pages: List<List<App>>, pager: PagerSt
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
+        val isMoreShown by remember { derivedStateOf { state.drawer.value >= MORE_FROM } }
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().height(BAR_ROOM + 20.dp).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.Bottom) {
-                MoreGlyph(Modifier.size(40.dp).clip(CircleShape).pressable(pressedScale = 0.85f) { state.isShowingSettings = true })
+                MoreGlyph(isMoreShown, Modifier.size(40.dp).clip(CircleShape).pressable(pressedScale = 0.85f) { state.isShowingSettings = true })
             }
             HorizontalPager(
                 state = pager,
@@ -663,29 +702,29 @@ private fun DrawerLayer(state: HomeState, pages: List<List<App>>, pager: PagerSt
                     pages[page].forEachIndexed { index, app ->
                         key(app.key) {
                             val turn = remember(state.pullCount) { Turn.random() }
-                            AppIcon(
-                                state,
-                                app,
-                                Payload.Fresh(app),
+                            Box(
                                 Modifier
                                     .offset(cellWidth * (index % grid.columns), cellHeight * (index / grid.columns))
                                     .size(cellWidth, cellHeight)
                                     .graphicsLayer {
                                         val down = state.search.value.coerceIn(0f, 1f)
+                                        val centreX = (cellWidth * (index % grid.columns + 0.5f)).toPx()
                                         if (down > 0f) {
                                             val rise = (down / HomeState.OPEN_SHARE).coerceIn(0f, 1f)
                                             val pop = popShare(((down - HomeState.OPEN_SHARE) / (1f - HomeState.OPEN_SHARE)).coerceIn(0f, 1f), index, count)
-                                            val centreX = (cellWidth * (index % grid.columns + 0.5f)).toPx()
                                             val centreY = (cellHeight * (index / grid.columns + 0.5f)).toPx()
                                             gather(Offset(pageWidth / 2f - centreX, pageHeight / 2f - centreY), rise, pop, turn)
                                         } else {
-                                            val height = 1f - (cellHeight * (index / grid.columns + 0.5f)).toPx() / pageHeight
+                                            val lag = 1f - centreX / pageWidth
                                             val drawer = state.drawer.value.coerceIn(0f, 1f)
-                                            if (state.drawerSide > 0f) arrive(drawer, height) else leave(1f - drawer, height)
+                                            if (state.drawerSide > 0f) arrive(drawer, lag) else leave(1f - drawer, lag)
                                         }
                                     },
-                                hasLabel = true,
-                            )
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (app.key == state.markedKey) Box(Modifier.size(ICON + 12.dp).clip(SquircleShape(24.dp)).background(Color.White.copy(alpha = MARK_ALPHA)))
+                                AppIcon(state, app, Payload.Fresh(app), Modifier.fillMaxSize(), hasLabel = true)
+                            }
                         }
                     }
                 }
@@ -695,12 +734,25 @@ private fun DrawerLayer(state: HomeState, pages: List<List<App>>, pager: PagerSt
     }
 }
 
+/* The three dots faded with the drawer as one; once the apps have arrived they pop in one by one from the top, and leave bottom first before the apps go. */
 @Composable
-private fun MoreGlyph(modifier: Modifier) {
+private fun MoreGlyph(isShown: Boolean, modifier: Modifier) {
+    val dots = remember { List(3) { Animatable(0f) } }
+    LaunchedEffect(isShown) {
+        dots.forEachIndexed { index, dot ->
+            launch {
+                delay(DOT_STAGGER * if (isShown) index else dots.size - 1 - index)
+                dot.animateTo(if (isShown) 1f else 0f, spring(HomeState.LAND_DAMPING, HomeState.STIFFNESS))
+            }
+        }
+    }
     Canvas(modifier) {
         val radius = 1.8.dp.toPx()
         val gap = 6.dp.toPx()
-        repeat(3) { index -> drawCircle(Palette.textBright, radius, Offset(size.width / 2f, size.height / 2f + (index - 1) * gap)) }
+        dots.forEachIndexed { index, dot ->
+            val share = dot.value
+            if (share > 0f) drawCircle(Palette.textBright, radius * share, Offset(size.width / 2f, size.height / 2f + (index - 1) * gap))
+        }
     }
 }
 
@@ -941,7 +993,10 @@ private fun TileMenuView(state: HomeState, menu: Menu) {
     val options = buildList<Pair<String, () -> Unit>> {
         val app = menu.app
         val tile = menu.tile
-        if (app != null) {
+        if (app != null && menu.isFromSearch) {
+            add("Delete" to { state.catalog.uninstall(app) })
+            add("Find" to { state.find(app) })
+        } else if (app != null) {
             add("App info" to { state.catalog.showDetails(app) })
             val folderId = menu.folderId
             if (folderId != null) add("Take out of folder" to { state.removeFromFolder(folderId, app) })
