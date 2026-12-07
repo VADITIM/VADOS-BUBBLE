@@ -1,3 +1,7 @@
+# 0.12.20
+
+- **Home's unlock no longer hidden:** the lock screen's blurred copy of home's wallpaper stayed over home until the lock wallpaper had slid away, hiding home's own unlock; it goes the moment home's unlock plays, on a released pull and on a fingerprint alike, and the lock wallpaper slides off over the real home.
+
 # 0.12.19
 
 - **Animations tab tidied:** a preview stops just below the status bar instead of sliding under it; each section's numbers are a three-wide grid of tiles, each with its name, value, Reset, − and + and a vertical slider down its side; the interpolator's curves sit in one box below.

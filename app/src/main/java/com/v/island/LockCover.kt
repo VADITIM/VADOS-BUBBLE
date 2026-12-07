@@ -231,6 +231,7 @@ class LockCover(
     private var frameAt = 0L
     private var isStepping = false
     private var homeBlur = -1f
+    private var isHomeUp = false
     private var lockBlur = -1f
 
     fun setPull(pulled: Float) {
@@ -273,8 +274,9 @@ class LockCover(
         val isSliced = shown > 0f || exit != null
         val pulled = 1f - kotlin.math.exp(-shown / (height * BLUR_REACH).coerceAtLeast(1f))
         val crossed = pulled + (1f - pulled) * leave
-        if (isSliced && home.visibility != View.VISIBLE) home.visibility = View.VISIBLE
-        if (!isSliced) home.visibility = View.INVISIBLE
+        /* The blurred stand-in stayed over home until the slide had ended, hiding home's own unlock under it; it goes the moment home's unlock plays, and the lock wallpaper slides off over the real home. */
+        if (!isShown && Island.now.home?.isUnlocking == true) isHomeUp = true
+        home.visibility = if (isSliced && !isHomeUp) View.VISIBLE else View.INVISIBLE
         /* The stand-in stood at home's content scale and faded out, while home's real wallpaper starts at the system zoom and blur of its own unlock, so the two drew at different scales where one handed over to the other; the stand-in follows home's wallpaper exactly and is simply taken away. */
         val left = Island.now.home?.takeIf { it.isUnlocking }?.unlockLeft ?: 1f
         val scale = 1f + (WALLPAPER_MAX_SCALE - 1f) * Tuning.unlockZoom.value * left
@@ -297,6 +299,7 @@ class LockCover(
     }
 
     private fun settleSlice() {
+        isHomeUp = false
         leave = 0f
         rise = 0f
         riseVelocity = 0f
