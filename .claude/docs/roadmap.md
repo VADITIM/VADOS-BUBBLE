@@ -1133,7 +1133,7 @@ Q36 and Q37 share the home stand in `bubble/NowBubble.kt` / `bubble/NowView.kt`.
 share `MediaControl.select()`.
 
 - [ ] **Q36. A lifted app released without moving: the Remove pill turns back into the Now
-      pill.** **Cause:** `HomeState.drop()` opens the tile menu when `travelled < MENU_TRAVEL`,
+      pill.** Built (Q·E session): `isVeiled` no longer counts `menu`. Unverified. **Cause:** `HomeState.drop()` opens the tile menu when `travelled < MENU_TRAVEL`,
       and `HomeState.isVeiled` counts `menu != null`, so `NowView`'s `veil` fades the pill to 0
       while `RemoveZone` turns `showRemove(false)`. The pill vanishes instead of swapping back.
       Keep the pill unveiled for the menu a lift opens and let `swapFace` play back to the
@@ -1141,7 +1141,8 @@ share `MediaControl.select()`.
       `NowBubble.kt` (`showRemove`, `swapFace`), `NowView.kt` (`veil`). Contracts: state, motion.
       Sonnet.
 - [ ] **Q37. After leaving an app, home pulls answer at once, interrupting the Now pill's
-      flight.** **Cause, probable:** `NowView`'s `isTouchable` holds `Region.Now` at `now.rest()`
+      flight.** Built (Q·E session): the Now proxy stands only at `Rest`; a pull or lift calls
+      `NowBubble.interruptArrival()`, which hands the flight to `turnHome()`. Unverified. **Cause, probable:** `NowView`'s `isTouchable` holds `Region.Now` at `now.rest()`
       while `phase == NowPhase.Arriving`. The Now proxy covers the pill's rest on the canvas
       overlay for the whole flight, and a pull starting there never reaches
       `HomeScreen.pullGestures`. Confirm on the phone (which window takes the down), then let the
@@ -1149,14 +1150,17 @@ share `MediaControl.select()`.
       pose, as `turnHome()` already does for a pill turning round. `NowView.kt` (`isTouchable`),
       `NowBubble.kt` (`arrive`, `launchFlight`, `turnHome`), `HomeScreen.kt` (`pullGestures`).
       Contracts: window (`Region.Now` proxy), motion. Opus.
-- [ ] **Q39. Telegram media never reaches any pill.** Telegram voice and video sessions reach
+- [ ] **Q39. Telegram media never reaches any pill.** Built (Q·E session): filtered in `attach()`
+      and the listener's stand-in offer (`MediaControl.isIgnored`). Unverified. Telegram voice and video sessions reach
       `MediaControl` like any player. Drop `org.telegram.messenger` (and `.web`) sessions in
       `select()` / `attach()`, so Main, the satellites, the Now pill and the lock screen all
       follow. `Panels.kt:532` keeps a `SpeedToggle` for `media.app == "telegram"`, which becomes
       dead for Telegram: remove that half of the test. `MediaControl.kt`, `Panels.kt`.
       Contracts: state (Media mod eligibility). Sonnet.
 - [ ] **Q38. The last music output persists in the Now pill and resumes even with the app
-      closed.** When no session is offered, the Now pill shows the last song (title, artist, art,
+      closed.** Built (Q·E session): `Island.media` already kept the last song in memory; it is now
+      stored (`Preferences.lastSong`), recalled at start (`Island.recallSong`), and a tap or play with
+      no session resumes the stored package (`MediaControl.resume`). Unverified. When no session is offered, the Now pill shows the last song (title, artist, art,
       app) kept in `Preferences`. A tap resumes it: a media-button intent to the stored package
       (`ACTION_MEDIA_BUTTON` / `MediaBrowser` connect), which starts a closed player. **This
       reverses a ticked fix on purpose** ("The bubble expanded into the media mod with nothing

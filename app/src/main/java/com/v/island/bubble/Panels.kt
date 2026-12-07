@@ -529,7 +529,7 @@ fun PlayerFace(bubble: MainBubble, appearance: Appearance) {
         ) {
             val style = type(0.7f, Palette.textMuted, appearance.mainFont, appearance.mainScale, spacing = 0.08f).copy(shadow = characterBackdrop())
             BasicText(clockReading(position), style = style)
-            if (media.app == "telegram" || media.app == "whatsapp") SpeedToggle(style)
+            if (media.app == "whatsapp") SpeedToggle(style)
             BasicText(clockReading(media.duration), style = style)
         }
     }

@@ -75,7 +75,8 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
 
     override var nowBottom by mutableFloatStateOf(0f)
     override val searchShare get() = search.value
-    override val isVeiled get() = isShowingSettings || isPickingWidget || openFolderId != null || menu != null || drag != null && drag?.payload !is Payload.Placed
+    /* A lift let go without moving opens the tile menu, and counting it veiled faded the Remove face out instead of letting it turn back into the Now pill. */
+    override val isVeiled get() = isShowingSettings || isPickingWidget || openFolderId != null || drag != null && drag?.payload !is Payload.Placed
     var isChatOpen = false
     var keyboardInset: () -> Float = { 0f }
     var barInset: () -> Float = { 0f }
@@ -138,6 +139,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         Haptics.play(Haptic.Expand)
         menu = null
         Island.now.closeHome()
+        Island.now.interruptArrival()
         drag = Drag(payload, icon, size, grab, pointer)
         if (payload is Payload.Fresh) scope.launch { drawer.animateTo(0f, spring(DAMPING, STIFFNESS)) }
         if (payload is Payload.Foldered) openFolderId = null

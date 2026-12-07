@@ -131,6 +131,9 @@ object Preferences {
 
     private const val STORE = "island"
 
+    private const val SONG_STORE = "lastSong"
+    private const val SONG = "song"
+
     
 
 
@@ -243,6 +246,13 @@ object Preferences {
 
     fun of(context: Context): SharedPreferences =
         context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
+
+    fun lastSong(context: Context): JSONObject? =
+        context.getSharedPreferences(SONG_STORE, Context.MODE_PRIVATE).getString(SONG, null)?.let { runCatching { JSONObject(it) }.getOrNull() }
+
+    fun keepLastSong(context: Context, song: JSONObject) {
+        context.getSharedPreferences(SONG_STORE, Context.MODE_PRIVATE).edit().putString(SONG, song.toString()).apply()
+    }
 
     fun get(preferences: SharedPreferences, key: String): Int =
         preferences.getInt(key, defaults.getValue(key))

@@ -425,6 +425,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         ShizukuShell.watch(this)
         SystemToggles.attach(this)
         getSystemService(android.media.AudioManager::class.java)?.addOnModeChangedListener(mainExecutor) { requestToggles() }
+        Payloads.media(Preferences.lastSong(this))?.let { song -> Island.post { Island.recallSong(song) } }
         MediaControl.start(this) { media -> deliverMedia(media) }
         BatteryWatch.start(
             this,

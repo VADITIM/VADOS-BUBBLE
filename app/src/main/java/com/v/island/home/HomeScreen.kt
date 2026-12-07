@@ -275,6 +275,7 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.pullGest
                 state.isPulling = true
                 state.pullCount++
                 Island.now.closeHome()
+                Island.now.interruptArrival()
             } ?: return@detectVerticalDragGestures
             change.consume()
             if (current.isCommitted) return@detectVerticalDragGestures
