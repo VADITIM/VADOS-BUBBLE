@@ -295,6 +295,13 @@ object Preferences {
     fun connections(preferences: SharedPreferences): String =
         preferences.getString(CONNECTIONS, null) ?: CONNECTIONS_DEFAULT
 
+    const val KEYBOARD_ALTERNATES = "keyboardAlternates"
+
+    fun keyboardAlternates(preferences: SharedPreferences): Map<String, String> {
+        val json = runCatching { JSONObject(preferences.getString(KEYBOARD_ALTERNATES, null) ?: "{}") }.getOrElse { JSONObject() }
+        return json.keys().asSequence().associateWith { json.getString(it) }
+    }
+
     fun of(context: Context): SharedPreferences =
         context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
 

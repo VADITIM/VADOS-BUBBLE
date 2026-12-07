@@ -1,3 +1,8 @@
+# 0.15.2
+
+- **Choose your second characters:** Settings → Keyboard → Keys → Second characters: tap a key, then pick from 140-odd characters or None. A dot marks Samsung's; Reset all goes back to them.
+- **Key pop-up:** a pressed key shows a bigger copy of itself above it, with the second character once you have swiped down.
+
 # 0.15.1
 
 - **Samsung's alternate keys:** a number row above the letters, and the second characters on the letters are the ones Samsung's German keyboard puts there; the symbols page gets a row of % ^ ~ < > [ ] { } |.

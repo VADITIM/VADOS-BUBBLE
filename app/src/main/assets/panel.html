@@ -778,6 +778,74 @@
   .preview-main { inset: 0; display: grid; place-items: center; font-size: 44px; }
   .preview-second { top: 6px; right: 10px; font-size: 22px; }
 
+  .alternate-board {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 8px;
+    background: rgba(18, 18, 18, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 18px;
+    corner-shape: round;
+  }
+  .alternate-row { display: flex; justify-content: center; gap: 4px; }
+  .alternate-key {
+    position: relative;
+    flex: 1 1 0;
+    max-width: 2.1rem;
+    height: 2.5rem;
+    padding: 0;
+    font: 1rem system-ui, sans-serif;
+    text-transform: none;
+    color: var(--text-primary);
+    background: rgba(255, 255, 255, 0.09);
+    border: 1px solid transparent;
+    border-radius: 9px;
+    corner-shape: round;
+    transition: border-color 0.2s ease, background 0.2s ease;
+  }
+  .alternate-key span {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    font-size: 0.6rem;
+    color: var(--text-icon);
+  }
+  .alternate-key.is-changed span { color: var(--section-color); }
+  .alternate-key.is-selected { border-color: var(--section-color); background: rgba(255, 255, 255, 0.18); }
+  .alternate-choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(2.3rem, 1fr));
+    gap: 5px;
+    margin-top: 0.7rem;
+  }
+  .alternate-choice {
+    position: relative;
+    height: 2.3rem;
+    padding: 0;
+    font: 1rem system-ui, sans-serif;
+    text-transform: none;
+    color: var(--text-body);
+    background: var(--sunken-deep);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    corner-shape: squircle;
+    transition: border-color 0.2s ease, color 0.2s ease;
+  }
+  .alternate-choice.is-none { grid-column: span 2; font-size: 0.6rem; letter-spacing: 0.12em; text-transform: uppercase; }
+  .alternate-choice.is-chosen { color: var(--text-bright); border-color: var(--section-color); }
+  .alternate-choice.is-default::after {
+    content: "";
+    position: absolute;
+    bottom: 3px;
+    left: 50%;
+    width: 3px;
+    height: 3px;
+    margin-left: -1.5px;
+    border-radius: 50%;
+    background: var(--text-icon);
+  }
+
   .tune-group {
     display: block;
     margin: 0.5rem 0 1rem;
@@ -1070,7 +1138,8 @@
   const KEY_PREVIEW_SCALE = 2;
   const KEY_PREVIEW_OUTLINE = 1.5;
   const KEY_PREVIEW_PRESS = 'rgba(255, 255, 255, 0.16)';
-  const KEY_PREVIEW_KEYS = [['q', '1'], ['w', '2'], ['e', '3']];
+  const KEY_PREVIEW_KEYS = [['q', '@'], ['w', '+'], ['r', '=']];
+  const ALTERNATE_CHOICES = [...'1234567890!?.,:;\'"-_()[]{}<>/\\|@#$%^&*+=~`€£¥¢₩₹₿°§¶µ©®™±×÷≠≈≤≥∞√π‰¹²³½¼¾«»„“”‚‘’…•·–—¿¡ßæøåœçñéèêëáàâíìîóòôúùûÿ←→↑↓♥★✓'];
   const POSITION_LIMITS = {
     keyboardCharacterX: [-12, 12],
     keyboardCharacterY: [-16, 16],
@@ -1138,6 +1207,7 @@
     { group: 'Keyboard', section: 'Vibration', key: 'keyboardVibrationFunction', strengthKey: 'keyboardVibrationFunctionStrength', name: 'Function keys', vibration: true },
     { group: 'Keyboard', section: 'Vibration', key: 'keyboardVibrationSwipe', strengthKey: 'keyboardVibrationSwipeStrength', name: 'Swipe down', vibration: true },
     { group: 'Keyboard', section: 'Vibration', key: 'keyboardVibrationTwoFingers', strengthKey: 'keyboardVibrationTwoFingersStrength', name: 'Two-finger copy and paste', vibration: true },
+    { group: 'Keyboard', section: 'Keys', name: 'Second characters', alternates: true },
     { group: 'Keyboard', section: 'Keys', keyPreview: true },
     { group: 'Keyboard', section: 'Keys', key: 'keyboardKeyHeight', name: 'Key height', min: 34, max: 64,
       read: height => height + 'dp' },
@@ -1437,7 +1507,7 @@
     }
   }
 
-  function buildFields(preferences, defaults, connections) {
+  function buildFields(preferences, defaults, connections, keyboardKeys, keyboardAlternates) {
     const modules = new Map();
     const sections = new Map();
     for (const field of FIELDS) {
@@ -1473,6 +1543,10 @@
       }
       if (field.vibration) {
         buildVibrationChoice(container, field, preferences, defaults);
+        continue;
+      }
+      if (field.alternates) {
+        buildAlternates(container, field, keyboardKeys, keyboardAlternates);
         continue;
       }
       if (field.keyPreview) {
@@ -1932,6 +2006,105 @@
     head.addEventListener('click', () => toggleExpand(container, wrapper, feelControl.centre));
 
     paintValue();
+    wrapper.append(head, body);
+    container.appendChild(wrapper);
+  }
+
+  function buildAlternates(container, field, keyRows, changed) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'field expand-row';
+    const head = document.createElement('button');
+    head.className = 'field-head expand-head';
+    const name = document.createElement('span');
+    name.textContent = field.name;
+    const value = document.createElement('span');
+    value.className = 'value';
+    head.append(name, value);
+
+    const defaultsByKey = Object.fromEntries(keyRows.flat());
+    const chosen = { ...changed };
+    const alternateOf = text => text in chosen ? chosen[text] : defaultsByKey[text];
+    let selected = keyRows[1][0][0];
+
+    const board = document.createElement('div');
+    board.className = 'alternate-board';
+    const keyButtons = new Map();
+    for (const row of keyRows) {
+      const line = document.createElement('div');
+      line.className = 'alternate-row';
+      for (const [text] of row) {
+        const button = document.createElement('button');
+        button.className = 'alternate-key';
+        button.append(text, document.createElement('span'));
+        button.addEventListener('click', () => {
+          selected = text;
+          paint();
+          Panel.triggerHaptic();
+        });
+        line.appendChild(button);
+        keyButtons.set(text, button);
+      }
+      board.appendChild(line);
+    }
+
+    const choices = document.createElement('div');
+    choices.className = 'alternate-choices';
+    const choiceButtons = ['', ...ALTERNATE_CHOICES].map(character => {
+      const button = document.createElement('button');
+      button.className = 'alternate-choice';
+      button.classList.toggle('is-none', character === '');
+      button.textContent = character === '' ? 'None' : character;
+      button.addEventListener('click', () => {
+        if (character === defaultsByKey[selected]) delete chosen[selected];
+        else chosen[selected] = character;
+        Panel.setKeyboardAlternates(JSON.stringify(chosen));
+        paint();
+        Panel.triggerHaptic();
+      });
+      choices.appendChild(button);
+      return [character, button];
+    });
+
+    const reset = document.createElement('button');
+    reset.className = 'quiet reset-mini';
+    reset.textContent = 'Reset all';
+    reset.addEventListener('click', () => {
+      for (const text of Object.keys(chosen)) delete chosen[text];
+      Panel.setKeyboardAlternates('{}');
+      paint();
+      Panel.triggerHaptic();
+    });
+    const footer = document.createElement('div');
+    footer.className = 'field-head has-reset';
+    footer.style.marginTop = '0.6rem';
+    const hint = document.createElement('span');
+    hint.className = 'value';
+    hint.textContent = 'dot marks Samsung\'s';
+    footer.append(hint, reset);
+
+    const paint = () => {
+      for (const [text, button] of keyButtons) {
+        button.lastChild.textContent = alternateOf(text);
+        button.classList.toggle('is-selected', text === selected);
+        button.classList.toggle('is-changed', text in chosen);
+      }
+      for (const [character, button] of choiceButtons) {
+        button.classList.toggle('is-chosen', character === alternateOf(selected));
+        button.classList.toggle('is-default', character === defaultsByKey[selected]);
+      }
+      const count = Object.keys(chosen).length;
+      value.textContent = count === 0 ? 'Samsung' : `${count} changed`;
+      reset.classList.toggle('at-default', count === 0);
+    };
+
+    const body = document.createElement('div');
+    body.className = 'expand-body';
+    const inner = document.createElement('div');
+    inner.append(board, choices, footer);
+    body.appendChild(inner);
+    head.addEventListener('click', () => toggleExpand(container, wrapper));
+
+    paint();
     wrapper.append(head, body);
     container.appendChild(wrapper);
   }
@@ -2901,7 +3074,7 @@
 
   const initialState = JSON.parse(Panel.readState());
   Object.assign(preferenceValues, initialState.preferences);
-  buildFields(initialState.preferences, initialState.defaults, initialState.connections);
+  buildFields(initialState.preferences, initialState.defaults, initialState.connections, initialState.keyboardKeys, initialState.keyboardAlternates);
   buildGroupNav();
   applyGroupFilter();
   buildStates();

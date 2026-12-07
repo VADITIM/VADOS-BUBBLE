@@ -16,7 +16,10 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import com.v.island.bubble.Island
 import com.v.island.bubble.NowBubble
+import com.v.island.keyboard.Key
 import com.v.island.keyboard.KeyFeel
+import com.v.island.keyboard.Layer
+import com.v.island.keyboard.layouts
 import com.v.island.keyboard.KeyboardSwitch
 import com.v.island.home.Gemma
 import com.v.island.home.HomeState
@@ -97,6 +100,8 @@ class MainActivity : Activity() {
         .put("preferences", Preferences.asJson(preferences))
         .put("defaults", JSONObject(Preferences.defaults as Map<*, *>))
         .put("connections", Preferences.connections(preferences))
+        .put("keyboardKeys", JSONArray(layouts.getValue(Layer.Letters).map { row -> JSONArray(row.filterIsInstance<Key.Character>().map { JSONArray(listOf(it.text, it.alternate ?: "")) }) }))
+        .put("keyboardAlternates", JSONObject(Preferences.keyboardAlternates(preferences) as Map<*, *>))
 
     
 
@@ -370,6 +375,9 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun setConnections(order: String) = preferences.edit().putString(Preferences.CONNECTIONS, order).apply()
+
+        @JavascriptInterface
+        fun setKeyboardAlternates(json: String) = preferences.edit().putString(Preferences.KEYBOARD_ALTERNATES, json).apply()
 
         
         @JavascriptInterface

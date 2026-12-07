@@ -16,12 +16,14 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -99,10 +101,13 @@ const val CURSOR_STEP = 10
 const val CLOSE_DISTANCE = 72
 const val KEY_GROW = 14
 const val KEY_REACH = 24
+const val POPUP_RISE = 48
+const val POPUP_WIDEN = 6
 
 private val panelTint = Color(0x8C121212)
 private val panelBorder = Color(0x26FFFFFF)
 private val pressTint = Color(0x29FFFFFF)
+private val popupBase = Color(0xFF1E1E1E)
 
 interface KeyboardActions {
     fun onKey(key: Key)
@@ -135,12 +140,19 @@ class KeyboardState {
     var isClosing = false
     var feels: List<VibrationEffect?> = emptyList()
     var look by mutableStateOf(KeyLook { Preferences.defaults.getValue(it) })
+    var alternates by mutableStateOf(emptyMap<String, String>())
     private val presses = HashMap<Key, KeyPress>()
 
     val isShifted get() = shift != ShiftState.Off || isShiftHeld
     val isShiftModifier get() = isShiftHeld || (shift == ShiftState.Once && isShiftByHand)
 
     fun pressOf(key: Key) = presses.getOrPut(key) { KeyPress() }
+
+    fun alternateOf(key: Key.Character): String? = when {
+        layer != Layer.Letters -> key.alternate
+        key.text in alternates -> alternates.getValue(key.text).ifEmpty { null }
+        else -> key.alternate
+    }
 
     fun playFeel(feelFor: FeelFor) {
         feels.getOrNull(feelFor.ordinal)?.let(Haptics::play)
@@ -191,7 +203,60 @@ fun Keyboard(state: KeyboardState, actions: KeyboardActions) {
                 }
             }
         }
+        if (!state.isClipboardOpen) KeyPopups(state)
         TwoFingerOverlay(state)
+    }
+}
+
+@Composable
+private fun BoxScope.KeyPopups(state: KeyboardState) {
+    BoxWithConstraints(Modifier.matchParentSize()) {
+        val rows = layouts.getValue(state.layer)
+        val keyHeight = state.look.keyHeight.toFloat()
+        val width = maxWidth.value - PANEL_PADDING * 2
+        rows.forEachIndexed { rowIndex, row ->
+            val top = PANEL_PADDING + TOOLBAR_HEIGHT + KEY_GAP + rowIndex * (keyHeight + KEY_GAP)
+            val unit = (width - KEY_GAP * (row.size - 1)) / row.sumOf { it.weight.toDouble() }.toFloat()
+            var left = PANEL_PADDING.toFloat()
+            row.forEach { key ->
+                val keyWidth = key.weight * unit
+                if (key is Key.Character) KeyPopup(key, state, left, top, keyWidth, maxWidth.value)
+                left += keyWidth + KEY_GAP
+            }
+        }
+    }
+}
+
+@Composable
+private fun KeyPopup(key: Key.Character, state: KeyboardState, keyLeft: Float, keyTop: Float, keyWidth: Float, panelWidth: Float) {
+    val keyPress = state.pressOf(key)
+    val isPressed = keyPress.isPressed
+    val shown by animateFloatAsState(if (isPressed) 1f else 0f, tween(if (isPressed) 40 else 120), label = "popup")
+    if (shown == 0f) return
+    val look = state.look
+    val popupWidth = keyWidth + POPUP_WIDEN * 2
+    val left = (keyLeft - POPUP_WIDEN).coerceIn(0f, panelWidth - popupWidth)
+    val top = (keyTop - POPUP_RISE).coerceAtLeast(0f)
+    val shape = RoundedCornerShape(KEY_CORNER.dp)
+    val alternate = state.alternateOf(key)
+    val text = if (keyPress.pull >= 1f && alternate != null) alternate else key.text
+    Box(
+        Modifier
+            .offset(left.dp, top.dp)
+            .size(popupWidth.dp, (keyTop + look.keyHeight - top).dp)
+            .graphicsLayer {
+                alpha = shown
+                val scale = 0.9f + 0.1f * shown
+                scaleX = scale
+                scaleY = scale
+                transformOrigin = TransformOrigin(0.5f, 1f)
+            }
+            .clip(shape)
+            .background(look.pressedFill.compositeOver(popupBase))
+            .border(OUTLINE_WIDTH.dp, look.outline, shape),
+        contentAlignment = BiasAlignment(0f, -0.45f),
+    ) {
+        BasicText(cased(text, state.isShifted), style = TextStyle(color = look.character, fontSize = 32.sp))
     }
 }
 
@@ -224,7 +289,7 @@ private fun KeyCap(key: Key, state: KeyboardState, modifier: Modifier) {
                     },
                     style = TextStyle(color = look.character, fontSize = 22.sp),
                 )
-                val alternate = key.alternate
+                val alternate = state.alternateOf(key)
                 if (alternate != null) BasicText(
                     cased(alternate, isShifted),
                     Modifier
@@ -447,7 +512,7 @@ private class KeyTouches(private val state: KeyboardState, private val actions: 
             moveCursor(touch, position.x)
             return
         }
-        if ((key as? Key.Character)?.alternate == null) return
+        if (key !is Key.Character || state.alternateOf(key) == null) return
         val pull = ((position.y - touch.origin.y) / swipe).coerceIn(0f, 1f)
         if (pull == touch.pull) return
         touch.pull = pull
@@ -486,7 +551,7 @@ private class KeyTouches(private val state: KeyboardState, private val actions: 
             }
             key == Key.Space -> if (!touch.isCursor) actions.onKey(key)
             key is Key.Character -> {
-                val text = if (touch.isArmed) key.alternate ?: key.text else key.text
+                val text = if (touch.isArmed) state.alternateOf(key) ?: key.text else key.text
                 actions.onKey(Key.Character(if (touch.isShiftedByHold) cased(text, true) else text))
             }
             key != Key.Backspace -> actions.onKey(key)

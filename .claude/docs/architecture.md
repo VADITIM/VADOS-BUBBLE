@@ -319,6 +319,8 @@ Its clipboard history listens with `addPrimaryClipChangedListener`, which only r
 
 **Look and feel are read when input starts.** `KeyLook` (key height, both characters' offsets, the key, character, second character and outline colours) and `KeyboardState.feels` (one effect per `FeelFor`) come from `Preferences` on every `onStartInputView`, so a change in Settings shows the next time the keyboard opens. Settings draws three keys at twice their size mirroring `KeyCap` (`KEY_PREVIEW_*` in `panel.html`, the comment above `KEY_CORNER` in `Keyboard.kt`).
 
+**Second characters are the layout's unless Settings changed them.** `Keys.kt` holds Samsung's defaults and sends them to the panel as `keyboardKeys`; only the changed ones are stored, as a JSON string under `KEYBOARD_ALTERNATES`, and `KeyboardState.alternateOf` is what the keys draw, swipe and type from.
+
 **Pull to close moves the panel inside its window.** The close pull sets `panel.translationY` through the service and hides with `requestHideSelf`. Insets are only recomputed on layout, so the app does not resize while the panel follows the finger; the translation is reset when the window hides and when input starts.
 
 **Selecting it.** `adb shell ime enable com.v.island/.keyboard.KeyboardService` and `ime set` with the same name; `ime set com.samsung.android.honeyboard/.service.HoneyBoardService` gives the Samsung keyboard back. A reinstall keeps it selected.

@@ -103,6 +103,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         val preferences = Preferences.of(this)
         state.feels = FeelFor.entries.map { KeyFeel.of(Preferences.get(preferences, it.feelKey)).effect(Preferences.get(preferences, it.strengthKey) / 100f) }
         state.look = KeyLook { Preferences.get(preferences, it) }
+        state.alternates = Preferences.keyboardAlternates(preferences)
         panel?.translationY = 0f
         val inputClass = info.inputType and InputType.TYPE_MASK_CLASS
         state.layer = if (inputClass == InputType.TYPE_CLASS_NUMBER || inputClass == InputType.TYPE_CLASS_PHONE) Layer.Symbols else Layer.Letters
