@@ -71,6 +71,8 @@ class NowBubble {
         private set
     var isArtHeld by mutableStateOf(false)
         private set
+    var artTravel by mutableFloatStateOf(0f)
+        private set
     var metaShown by mutableFloatStateOf(1f)
         private set
     var timelineShown by mutableFloatStateOf(1f)
@@ -258,6 +260,11 @@ class NowBubble {
         }
         if (!covered && !isInPanel) isLockOpen = false
         Island.bubble.onModsChanged()
+        /* A pill already standing when the cover came (on home under a dark alert, or slung out before the cover was reported) was simply there on the lock screen; it pops in again where it stands. */
+        if (covered && !isInPanel && (phase == NowPhase.Rest || phase == NowPhase.Arriving) && !Island.isStageHidden) {
+            popIn()
+            return
+        }
         settle()
     }
 
@@ -306,17 +313,20 @@ class NowBubble {
         place(from())
         poseScale = wound.scale
         ballShare = wound.fold
+        artTravel = 1f
         launchFlight {
             try {
                 animate(1f, 0f, animationSpec = spring(SNAP_BACK_DAMPING, SNAP_BACK_STIFFNESS)) { value, _ ->
                     place(from() * value)
                     poseScale = 1f + (wound.scale - 1f) * value
                     ballShare = (wound.fold * value).coerceAtLeast(0f)
+                    artTravel = value.coerceIn(0f, 1f)
                     Island.lockSwipe.showTakenFace((1f - (1f - wound.face) * value).coerceIn(0f, 1f))
                 }
             } finally {
                 isSnappingBack = false
                 isFoldCentred = false
+                artTravel = 0f
                 Island.lockSwipe.showTakenFace(1f)
             }
         }
@@ -533,15 +543,23 @@ class NowBubble {
     /* The lock screen's pill was slung out of Main on every wake as if it had just left it; on the cover it pops up where it stands as a circle, unrolls to its width, and its face snaps in near the end. */
     private fun popIn() {
         launchFlight {
-            unrollIn(
-                { poseScale = it.coerceAtLeast(POP_FLOOR) },
-                { ballShare = 1f - it },
-                {
-                    tabShown = it
-                    metaShown = it
-                    timelineShown = it
-                },
-            )
+            try {
+                artTravel = 1f
+                unrollIn(
+                    { poseScale = it.coerceAtLeast(POP_FLOOR) },
+                    {
+                        ballShare = 1f - it
+                        artTravel = 1f - it
+                    },
+                    {
+                        tabShown = it
+                        metaShown = it
+                        timelineShown = it
+                    },
+                )
+            } finally {
+                artTravel = 0f
+            }
             isFoldCentred = false
             labelsGeneration += 1
             areLabelsShown = true
@@ -551,6 +569,7 @@ class NowBubble {
         place(Offset.Zero)
         isFoldCentred = true
         isArtHeld = false
+        artTravel = 1f
         ballShare = 1f
         poseScale = POP_FLOOR
         tabShown = 0f
@@ -672,6 +691,7 @@ class NowBubble {
         poseScale = 1f
         ballShare = 0f
         isArtHeld = false
+        artTravel = 0f
         opacity = 1f
         metaShown = 1f
         timelineShown = 1f

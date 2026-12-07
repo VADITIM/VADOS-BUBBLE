@@ -139,8 +139,8 @@ spans the screen less `CLOCK_LEFT` on both sides, at most `LINE_GROW_LIMIT` (1.3
 The card's icon grows from `ICON_SIZE` (40) to `FOCUS_ICON_SIZE` (46), the app's name centres on it, and the title
 and body move down to start `FOCUS_BODY_GAP` (10) under it across the card's whole width, so the card grows; the
 name grows to `FOCUS_NAME_SIZE` (1.15), the title to `FOCUS_TITLE_SIZE` (1.04) with `FOCUS_TITLE_GAP` (6) more
-under it, the body to `FOCUS_BODY_SIZE` (0.94), and the age is held at the card's top right (`headerShift`); the sizes change once with the focus, not along its spring, and the held card drops its depth blur while the others keep their resting one, since re-laying text and rebuilding blurs every frame lagged the tap (0.11.10). The other
-cards fade to nothing and stop taking touches; the Now pill stays (0.11.7) and stops taking touches. The cover's
+under it, the body to `FOCUS_BODY_SIZE` (0.94), and the age is held at the card's top right (`headerShift`); the sizes change once with the focus, not along its spring, and the held card drops its depth blur while the others keep their resting one, since re-laying text and rebuilding blurs every frame lagged the tap (0.11.10). The held card's fill floods out from the tap point (`LockFocus.origin`, passed from the tap or the long-press through `openGroup` to `toggle`) as a circle clipped to the card, growing with the focus spring to the card's far corner and stopping at `FOCUS_FILL` (85 %) opacity, which it holds while focused; revoking draws it back into the tap point. The other
+cards fade to nothing, shrink by `FOCUS_SHRINK` (15 %) about their centre (`steppedBack`), and stop taking touches; their blur panes are read off their drawn boxes, so a pane shrinks with its card instead of standing at full size until the fade ends; the Now pill stays (0.11.7) and stops taking touches. The cover's
 wallpaper fades under a black veil at 5% (`FOCUS_DIM_ALPHA` 13 of 255) with the focus; the blur it replaced lagged the tap (`LockCover.setFocus`, 0.11.11). 180 ms in, `UnlockPill` pops in
 from nothing as a 60 dp circle (spring 0.45, 260), centred `PILL_RISE` (24) above the sensor so Samsung's
 fingerprint mark stays clear, with a pulsing ring at its middle and no icon. The notification is
@@ -159,7 +159,7 @@ The clock's six figures roll up into place the way a tick rolls one (`tick`: a f
 blur, squashed), each on `Curves.settle` over 560 ms, 70 ms apart from the first hour to the last second
 (`clockWave`); the date and weather line starts 90 ms later and rises 10 dp and fades in character by
 character, 16 ms apart, 380 ms each (`lineWave`, the weather glyph counted as one character); leaving plays
-both waves backwards in 240 ms, and 140 ms in the menu opens. Its cards do not drop out of Main on the cover:
+both waves backwards in 240 ms, and 140 ms in the menu opens. A notice arriving while the cover is up rises in at its place at the bottom on the same spring instead of sliding in from the side. Samsung's Always On Display package (`alwaysOnPackages` in `IslandNotificationListener`) is refused at the source, so neither the cover nor the Notification Center lists it; `traceVerdict` logs each post's `visibility`, lock-screen override and Samsung extras to find any other AOD-only notice. Its cards do not drop out of Main on the cover:
 each visible card rises 44 dp, fades in and pops from 0.92 scale on a slightly overshooting spring (0.62, 320),
 staggered by its height on the screen (`LOCK_RISE`, `LOCK_POP_SCALE`, `LOCK_POP_DAMPING`, `LOCK_POP_STIFFNESS`); the ones behind the fades are simply there. A carry in the clock
 (08:59 to 09:00) rolls right to left, each figure 50 ms after the one to its right (`CARRY_STAGGER`).
@@ -172,7 +172,7 @@ list) is read by the stage ahead of every element. `travel` is the finger's rise
 `progress` runs to `THRESHOLD` (100 dp), `beyond` over the next `PAST_SPAN` (120), and `drive` is
 `progress + beyond x PAST_DRIVE` (0.6).
 - **Clock:** shrinks toward its top-left corner by `drive x CLOCK_SHRINK` (0.22), rises with the date at 0.6 of
-  `lift` (travel x 0.55 to the threshold, x 0.12 past it); the minutes close on the hours by
+  `faceRise` (travel x 0.55 the whole pull: it no longer slows to 0.12 past `FACE_REACH`, so the clock, date and weather keep rising with the finger); the minutes close on the hours by
   `drive x ROW_CLOSE` (8 dp) while the lower second moves away from the upper by `drive x SECONDS_OPEN`
   (10 dp). From the snap its figures rise to the very top of the screen (`leaveUp`: each travels its own
   resting top plus its height), left to right from the first hour to the last second (`clockLeave`, `CLOCK_LEAVE_STAGGER` 50 ms apart),
@@ -186,8 +186,8 @@ list) is read by the stage ahead of every element. `travel` is the finger's rise
 - **Now pill:** drawn back like a sling (`nowDraw`): down by 0.4 of travel (0.06 past the threshold),
   across with the finger's sideways drift by 0.3, squeezed to `Sling.DRAW_SQUEEZE` (`NowView.frame` folds it about its centre whenever the pull's fold exceeds the flight's `ballShare`; 0.8.50 compared the fold against a share that already held it, so it still folded toward the left glyph). Its readings
   (`metaShown`, `timelineShown`) fade out over the first 60 % of the threshold (`nowFace`) and it folds
-  around its centre to `NOW_FOLD` (0.85) of the drop (the flight home then keeps the centred fold, `isFoldCentred`) by the threshold (`nowFold`). A pull held past
-  `HOLD_EASE_AFTER` (600 ms) relaxes its draw to `TENSION_HELD` (0.55) over 400 ms. It never fades.
+  around its centre to `NOW_FOLD` (0.85) of the drop (the flight home then keeps the centred fold, `isFoldCentred`) by the threshold (`nowFold`). Once the finger has been moving for
+  `HOLD_EASE_AFTER` (600 ms) the draw relaxes to `TENSION_HELD` (0.55) over the next 400 ms of movement; only time between moves counts (each gap capped at `MOVE_GAP_COUNTED`, 50 ms), so a finger held still leaves the pill where it is. Its artwork is one element: it travels from the face's tile (26 dp, corner 8) to the fold's centre and rounds into the 44 dp ball with the fold (`artTravel` in `NowView`), the face's own tile standing aside while it does; the pop-in, the flight home and the snap-back onto home (`NowBubble.artTravel`) carry the same artwork. It never fades.
   Let go under the threshold, `travel` springs back to rest under-damped (0.38, 520), so the pill shoots
   past its rest and settles as if slung. Let go past it and the finger's throw (`Sling.throwOf` over
   the trail) is kept; when the cover goes `NowBubble.leave` takes the drawn-back pill as it stands
@@ -215,7 +215,7 @@ out over 260 ms so the launcher shows through, and the clock, date and weather p
 **Screen off while locked:** nothing animates. Hiding the stage closes the menu with no homing (`MainBubble.vanish()`), lands the Now pill at home (`NowBubble.vanish()`) and bumps `Island.stageRound`, which rebuilds the whole stage at rest, because any animation running when the display went off froze and played out on the next wake. Showing the stage again calls `NowBubble.settle()`, so every wake is a fresh enter, and the cards rise in from below.
 
 **Wake entrance** (`Wake.kt`): hiding the stage for the screen going off sets `Island.isWaking` before the rebuild; showing it again clears the flag after `WAKE_SPAN` (and at once for a dark arrival), so only what was composed for the wake enters this way. Every step waits for `isStageHidden` to drop, since the rebuild runs while the screen is still off.
-- **Now pill** (`NowBubble.popIn`): on the cover `arrive()` no longer slings it out of Main. It pops up where it stands as a circle (`poseScale` 0 → 1 on `Curves.enter`, 300 ms, folded at its middle), unrolls to its width (`ballShare` 1 → 0 on `Curves.grow`, 380 ms), and at 80 % of the width its face springs in with an overshoot (`tabShown`, `metaShown`, `timelineShown`; damping 0.45, stiffness 520). The sequence is `unrollIn`.
+- **Now pill** (`NowBubble.popIn`): on the cover `arrive()` no longer slings it out of Main. It pops up where it stands as a circle (`poseScale` 0 → 1 on `Curves.enter`, 300 ms, folded at its middle) with its artwork as the ball, scaling with it, and the artwork travels to its tile as it unrolls to its width (`ballShare` 1 → 0 on `Curves.grow`, 380 ms), and at 80 % of the width its face springs in with an overshoot (`tabShown`, `metaShown`, `timelineShown`; damping 0.45, stiffness 520). The sequence is `unrollIn`. It comes first: the clock and the cards wait `NOW_LEAD` (150 ms, `LockFace`) for it when there is media. The pill is told of the cover by `applyCover` itself (`NowBubble.onCover`), not a frame later through the composition, which does not run while the screen is off, so a wake never settles it before it knows it is covered; a pill already standing when the cover comes pops in again.
 - **Dashboard on the cover:** opening or closing it only moves the standing pill between the two homes; it is slung or popped only if it was not showing.
 - **Main:** the same `unrollIn`. Its body and clip pop from the centre as a circle `height` wide, the drawn width runs from `height` to the frame's width, and the face springs in from 60 % scale.
 - **Clock:** each character of the time and the two stacked seconds appears in turn, typewriter-style, 55 ms apart from 120 ms (`typedOnWake`).

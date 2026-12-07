@@ -1064,10 +1064,10 @@ class MainBubble {
         }
     }
 
-    fun openGroup(group: NoticeGroup) {
+    fun openGroup(group: NoticeGroup, at: androidx.compose.ui.geometry.Offset? = null) {
         /* On the lock screen a tapped notification asked the keyguard for the unlock under the cover and nothing opened; it is held up for the fingerprint instead and opened once the keyguard has gone. */
         if (Island.isCovered) {
-            Island.lockFocus.toggle(group)
+            Island.lockFocus.toggle(group, at)
             return
         }
         hasHeld = true

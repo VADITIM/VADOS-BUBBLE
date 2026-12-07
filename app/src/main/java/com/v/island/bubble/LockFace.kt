@@ -103,6 +103,7 @@ fun LockFace() {
         }
         Island.lockSwipe.reset()
         if (Island.dashboard.weather == null) Island.actions.requestWeather()
+        if (Island.media != null) delay(NOW_LEAD)
         launch { clock.animateTo(1f, tween(CLOCK_SPAN.toInt(), easing = LinearEasing)) }
         delay(LINE_DELAY)
         line.animateTo(1f, tween(LINE_SPAN.toInt(), easing = LinearEasing))
@@ -110,7 +111,7 @@ fun LockFace() {
 
     LaunchedEffect(isShown, Island.unread) {
         if (!isShown || Island.unread <= 0) return@LaunchedEffect
-        delay(MENU_DELAY)
+        delay(MENU_DELAY + if (Island.media != null) NOW_LEAD else 0L)
         repeat(MENU_ATTEMPTS) {
             if (bubble.size == Size.Notifications) {
                 hasMenu = true
@@ -370,6 +371,8 @@ private const val CHAR_RISE = 10f
 private const val LINE_DELAY = 90L
 /* The notifications drop out of Main once the clock has begun to rise, so the two read as one entry rather than one stamp. */
 private const val MENU_DELAY = 140L
+/* The clock and the cards came in with the Now pill's pop, so the pill read as already there behind them; they wait for it to have popped half way (NowBubble.popIn over UNROLL_POP). */
+private const val NOW_LEAD = 150L
 /* Opening is refused while the last close is still flying home, so a wake straight after a screen-off asks again until it is let through. */
 private const val MENU_RETRY = 200L
 private const val MENU_ATTEMPTS = 10

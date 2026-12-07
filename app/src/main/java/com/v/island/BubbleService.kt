@@ -735,6 +735,8 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         val isShown = Island.isLocked && !isEscaped && !Island.isScreenDark && !isOccluded()
         cover.show(isShown)
         Island.isCovered = isShown
+        /* The Now pill heard of the cover a frame later through the stage's composition, which does not run while the screen is off, so a wake showed the stage and settled the pill before it knew it was covered; it is told with the cover. */
+        Island.now.onCover(isShown)
     }
 
     private fun wakeScreen() {

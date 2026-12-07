@@ -56,6 +56,11 @@ class IslandNotificationListener : NotificationListenerService() {
             "com.android.settings"
         )
 
+        /* Samsung's Always On Display posts notices of its own that only the dark screen is meant to show, and the lock screen and the Notification Center listed them. */
+        private val alwaysOnPackages = setOf(
+            "com.samsung.android.app.aodservice",
+        )
+
         private var instance: IslandNotificationListener? = null
 
         
@@ -280,6 +285,8 @@ class IslandNotificationListener : NotificationListenerService() {
             "IslandBubble",
             "posted ${statusBarNotification.packageName} key=${statusBarNotification.key} " +
                 "flags=${notification.flags} category=${notification.category} channel=${notification.channelId} " +
+                "visibility=${notification.visibility} lockscreen=${if (isRanked) ranking.lockscreenVisibilityOverride else null} " +
+                "extras=${notification.extras.keySet().filter { it.startsWith("samsung") || it.startsWith("sem") || it.contains("aod", ignoreCase = true) }} " +
                 "belongs=${belongsInList(statusBarNotification)} worth=${isWorthShowing(statusBarNotification)} " +
                 "ranked=$isRanked importance=${if (isRanked) ranking.importance else -1} " +
                 "filter=${if (isRanked) ranking.matchesInterruptionFilter() else null} " +
@@ -532,7 +539,7 @@ class IslandNotificationListener : NotificationListenerService() {
     private fun belongsInList(statusBarNotification: StatusBarNotification): Boolean {
         if (statusBarNotification.packageName == packageName && statusBarNotification.notification.channelId != DebugNotifications.CHANNEL) return false
         if (statusBarNotification.packageName in systemPackages) return false
-        
+        if (statusBarNotification.packageName in alwaysOnPackages) return false
         
         if (isPlayer(statusBarNotification)) return false
         
@@ -547,6 +554,7 @@ class IslandNotificationListener : NotificationListenerService() {
 
     private fun isSystemEntry(statusBarNotification: StatusBarNotification): Boolean {
         if (statusBarNotification.packageName == packageName) return false
+        if (statusBarNotification.packageName in alwaysOnPackages) return false
         if (isPlayer(statusBarNotification) || CallWatch.isCall(statusBarNotification)) return false
         val notification = statusBarNotification.notification
         // A system group's summary was admitted beside the children it summarises, which belongsInList already refused, so every system group was listed twice.

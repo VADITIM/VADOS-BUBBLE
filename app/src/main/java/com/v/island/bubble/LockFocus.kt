@@ -45,17 +45,22 @@ class LockFocus {
         private set
     var progress by mutableFloatStateOf(0f)
         private set
+    var origin by mutableStateOf(androidx.compose.ui.geometry.Offset.Zero)
+        private set
     private var job: Job? = null
 
     val isFocused: Boolean get() = target != null
 
     fun isBlocking(id: String): Boolean = target != null && target?.id != id
 
-    fun toggle(group: NoticeGroup) {
+    fun toggle(group: NoticeGroup, at: androidx.compose.ui.geometry.Offset? = null) {
         if (isBlocking(group.id)) return
         val isRevoking = target != null
         target = if (isRevoking) null else group
-        if (!isRevoking) cardId = group.id
+        if (!isRevoking) {
+            cardId = group.id
+            if (at != null) origin = at
+        }
         Haptics.play(if (isRevoking) Haptic.Release else Haptic.Expand)
         val from = progress
         job?.cancel()
@@ -109,6 +114,8 @@ class LockFocus {
     companion object {
         const val FOCUS_DAMPING = 0.82f
         const val FOCUS_STIFFNESS = 240f
+        const val FOCUS_FILL = 0.85f
+        const val FOCUS_SHRINK = 0.15f
         const val SENSOR_FROM_BOTTOM_MM = 30.87f
         const val PIXELS_PER_MM = 416f / 25.4f
         const val SENSOR_SIDE_MM = 15f
