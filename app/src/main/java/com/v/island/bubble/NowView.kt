@@ -141,21 +141,12 @@ fun NowView(now: NowBubble) {
         return NowFrame(box, now.homeMorphCorner(share), base.anchor + moved, base.scale, base.art + moved)
     }
 
-    /* The drawer pull pressed the pill towards its leading glyph while the face was placed apart from the box, so the face crept about inside the pill; the press squeezes body and face as one layer around the pill's centre. */
-    fun pressShare(): Float = 1f - HOME_SHRINK * now.homeSquash
-
-    fun pressed(rect: Rect): Rect {
-        val share = pressShare()
-        val centre = rect.center - Offset(0f, HOME_PULL * now.homeSquash)
-        return Rect(centre.x - rect.width / 2f * share, centre.y - rect.height / 2f * share, centre.x + rect.width / 2f * share, centre.y + rect.height / 2f * share)
-    }
-
     /* The liquid fades a blob by shrinking it from its outline, so the pill leaving search seemed to blur open from its centre; while it is the search field it draws a plain body that fades as a whole. */
     Blob(Island.liquid) {
         val frame = frame()
-        val rect = pressed(frame.rect)
+        val rect = frame.rect
         val density = Island.density
-        BlobShape(Rect(rect.left * density, rect.top * density, rect.right * density, rect.bottom * density), frame.corner * pressShare() * density, Palette.border, if (now.homeShare > 0f) 0f else now.opacity * homeShown())
+        BlobShape(Rect(rect.left * density, rect.top * density, rect.right * density, rect.bottom * density), frame.corner * density, Palette.border, if (now.homeShare > 0f) 0f else now.opacity * homeShown())
     }
 
     Box(
@@ -163,15 +154,12 @@ fun NowView(now: NowBubble) {
             .offset {
                 val rect = frame().rect
                 /* The lock cards cut their notch at the pill's resting box, so an expanding or lifted pill ran over them; they follow the box it is drawn in. */
-                now.frameRect = pressed(rect)
+                now.frameRect = rect
                 IntOffset((rect.left * Island.density).roundToInt(), (rect.top * Island.density).roundToInt())
             }
             .layoutAt { frame().rect }
             .graphicsLayer {
                 alpha = now.opacity * homeShown()
-                scaleX = pressShare()
-                scaleY = pressShare()
-                translationY = -HOME_PULL * now.homeSquash * density
                 clip = true
                 shape = RoundedCornerShape(frame().corner.dp)
             }
@@ -258,11 +246,11 @@ fun NowView(now: NowBubble) {
             )
         }
     }
-    if (now.isCompact && !now.isTabFace && media != null) EdgeWave(now, media, { now.opacity * faceShown() * homeShown() }) { pressed(frame().rect) }
+    if (now.isCompact && !now.isTabFace && media != null) EdgeWave(now, media, { now.opacity * faceShown() * homeShown() }) { frame().rect }
     if (now.hasTabs) TabDots(now, Modifier.graphicsLayer { alpha = faceShown() * homeShown() }.layout { measurable, constraints ->
         val placeable = measurable.measure(Constraints())
         layout(constraints.maxWidth, constraints.maxHeight) {
-            val rect = pressed(frame().rect)
+            val rect = frame().rect
             placeable.place((rect.center.x * Island.density).roundToInt() - placeable.width / 2, ((rect.bottom + TAB_DOTS_GAP) * Island.density).roundToInt())
         }
     })
@@ -276,10 +264,6 @@ private const val VEIL_FADE = 200
 private const val HOME_FACE_GONE = 0.4f
 
 private const val HOME_BODY_FADE = 0.7f
-
-private const val HOME_SHRINK = 0.16f
-
-private const val HOME_PULL = 22f
 
 private class NowFrame(val rect: Rect, val corner: Float, val anchor: Offset, val scale: Float, val art: Offset)
 

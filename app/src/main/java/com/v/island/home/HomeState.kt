@@ -19,7 +19,6 @@ import com.v.island.bubble.Island
 import com.v.island.vas.Haptic
 import com.v.island.vas.Haptics
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
@@ -30,6 +29,7 @@ sealed interface Payload {
     data class Placed(val tile: Tile) : Payload
     data class Fresh(val app: App) : Payload
     data class Foldered(val folderId: Long, val app: App) : Payload
+    data class Found(val app: App) : Payload
 }
 
 class Drag(val payload: Payload, val icon: ImageBitmap?, val size: Size, val grab: Offset, pointer: Offset) {
@@ -41,7 +41,7 @@ class Drag(val payload: Payload, val icon: ImageBitmap?, val size: Size, val gra
     val isSingleApp get() = payload !is Payload.Placed || payload.tile is AppTile
 }
 
-class Menu(val app: App?, val tile: Tile?, val anchor: Rect, val folderId: Long? = null)
+class Menu(val app: App?, val tile: Tile?, val anchor: Rect, val folderId: Long? = null, val isFromSearch: Boolean = false)
 
 class HomeState(private val context: Context, val catalog: AppCatalog, val widgets: HomeWidgets, private val scope: CoroutineScope) : HomeLink {
     val settings = LauncherSettings(context)
@@ -54,7 +54,6 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     /* The pulls stopped at the default visibility threshold, a hundredth of the travel, so the field's landing jumped its last few dp in one frame and read as a late bounce. */
     val drawer = Animatable(0f, visibilityThreshold = SETTLED)
     val search = Animatable(0f, visibilityThreshold = SETTLED)
-    val nowSquash = Animatable(0f)
     lateinit var pager: PagerState
 
     var drag by mutableStateOf<Drag?>(null)
@@ -67,15 +66,14 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     var pullCount by mutableStateOf(0)
     var openFolderId by mutableStateOf<Long?>(null)
     val openFolder get() = openFolderId?.let { id -> tiles.firstOrNull { it.id == id } as? FolderTile }
-
-    private var bounce: Job? = null
+    var markedKey by mutableStateOf<String?>(null)
+    var pillBounds = Rect.Zero
 
     var gridBounds = Rect.Zero
     var dockBounds = Rect.Zero
     var drawerSide by mutableFloatStateOf(1f)
 
     override var nowBottom by mutableFloatStateOf(0f)
-    override val squash get() = nowSquash.value
     override val searchShare get() = search.value
     override val isVeiled get() = isShowingSettings || isPickingWidget || openFolderId != null || menu != null || drag != null && drag?.payload !is Payload.Placed
     var isChatOpen = false
@@ -149,6 +147,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         val current = drag ?: return
         current.pointer += delta
         current.travelled += delta.getDistance()
+        if (current.payload is Payload.Found && current.travelled >= MENU_TRAVEL && search.targetValue != 0f) closeSearch()
     }
 
     fun target(current: Drag): Cell? {
@@ -194,6 +193,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
                 is Payload.Placed -> Menu((payload.tile as? AppTile)?.let { catalog.find(it.key) }, payload.tile, anchor)
                 is Payload.Fresh -> Menu(payload.app, null, anchor)
                 is Payload.Foldered -> Menu(payload.app, null, anchor, payload.folderId)
+                is Payload.Found -> Menu(payload.app, null, anchor, isFromSearch = true)
             }
             return
         }
@@ -205,6 +205,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
             is Payload.Placed -> (payload.tile as? AppTile)?.key
             is Payload.Fresh -> payload.app.key
             is Payload.Foldered -> payload.app.key
+            is Payload.Found -> payload.app.key
         }
         val folder = folderTarget(current)
         val base = if (payload is Payload.Foldered) takenOut(tiles, payload.folderId, payload.app.key) else tiles
@@ -220,7 +221,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         val target = target(current)
         when (payload) {
             is Payload.Placed -> place(payload.tile, target)
-            is Payload.Fresh, is Payload.Foldered -> {
+            is Payload.Fresh, is Payload.Foldered, is Payload.Found -> {
                 val cell = target?.let { base.isFreeOrNearest(it, null) } ?: base.firstFreeAnywhere(1, 1, grid, pager.currentPage)
                 commit(base + AppTile(newId(), cell, key!!))
             }
@@ -300,9 +301,8 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         commit(tiles)
     }
 
-    fun follow(animatable: Animatable<Float, AnimationVector1D>, value: Float, reach: Float) {
+    fun follow(animatable: Animatable<Float, AnimationVector1D>, value: Float) {
         scope.launch { animatable.snapTo(value) }
-        if (animatable === drawer && bounce?.isActive != true) scope.launch { nowSquash.snapTo(reach) }
     }
 
     /* A pull had to be let go of before the view changed, so the threshold was only a line to release past; crossing it now changes the view at once and the rest of the drag is ignored. */
@@ -310,27 +310,24 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         isPulling = false
         Haptics.play(Haptic.Snap)
         val goal = if (isOpening) 1f else 0f
-        val motion = when {
-            isOpening -> spring(LAND_DAMPING, STIFFNESS)
-            animatable === search -> closingSpring()
-            else -> spring(DAMPING, STIFFNESS)
-        }
+        /* Closing the drawer landed on the flat spring, so home's icons came back without the bounce the drawer's own icons got on opening; both ways land on the bouncy spring. */
+        val motion = if (isOpening || animatable === drawer) spring(LAND_DAMPING, STIFFNESS) else closingSpring()
         scope.launch { animatable.animateTo(goal, motion, velocity.coerceIn(-MAXIMUM_VELOCITY, MAXIMUM_VELOCITY)) }
         if (animatable === search && isOpening) scope.launch { drawer.animateTo(0f, spring(DAMPING, STIFFNESS)) }
-        if (animatable === drawer) bounceNow()
     }
 
     fun release(animatable: Animatable<Float, AnimationVector1D>, rest: Float) {
         isPulling = false
         scope.launch { animatable.animateTo(rest, spring(DAMPING, STIFFNESS)) }
-        if (animatable === drawer) scope.launch { nowSquash.animateTo(0f, spring(BOUNCE_DAMPING, STIFFNESS)) }
     }
 
-    private fun bounceNow() {
-        bounce?.cancel()
-        bounce = scope.launch {
-            nowSquash.snapTo(nowSquash.value + NOW_KICK)
-            nowSquash.animateTo(0f, spring(BOUNCE_DAMPING, STIFFNESS))
+    fun find(app: App) {
+        menu = null
+        markedKey = app.key
+        drawerSide = 1f
+        scope.launch {
+            search.animateTo(0f, closingSpring())
+            drawer.animateTo(1f, spring(LAND_DAMPING, STIFFNESS))
         }
     }
 
@@ -385,7 +382,6 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
 
     companion object {
         const val DAMPING = 0.78f
-        const val BOUNCE_DAMPING = 0.42f
         const val LAND_DAMPING = 0.55f
         const val SNAP_DAMPING = 0.6f
         const val STIFFNESS = 420f
@@ -395,7 +391,6 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         const val MAXIMUM_VELOCITY = 12f
         const val MENU_TRAVEL = 36f
         const val FOLDER_REACH = 0.3f
-        const val NOW_KICK = -0.5f
         const val FOLDER_NAME = "Folder"
         const val KEYBOARD_GUESS = 0.4f
         const val FIELD_GAP = 16f

@@ -34,7 +34,6 @@ data class NowStand(val isInPanel: Boolean, val isOnLock: Boolean, val isOpen: B
 
 interface HomeLink {
     val nowBottom: Float
-    val squash: Float
     val searchShare: Float
     val isVeiled: Boolean
     val field: Rect
@@ -171,8 +170,6 @@ class NowBubble {
     fun homeMorphCorner(share: Float): Float = restRadius + (FIELD_RADIUS - restRadius) * share.coerceIn(0f, 1f)
 
     val homeShare: Float get() = if (isHomeStand) home?.searchShare ?: 0f else 0f
-
-    val homeSquash: Float get() = if (isHomeStand) home?.squash ?: 0f else 0f
 
     fun lockTop(): Float = lockBottom(isLockOpen) - if (isLockOpen) HEIGHT else COMPACT_HEIGHT
 

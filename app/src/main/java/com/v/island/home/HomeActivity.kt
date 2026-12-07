@@ -2,9 +2,12 @@ package com.v.island.home
 
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
+import android.app.WallpaperManager
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.os.IBinder
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.addCallback
@@ -47,7 +50,7 @@ class HomeActivity : ComponentActivity() {
                     state = it
                 }
             }
-            HomeScreen(home, assistant, ::blur)
+            HomeScreen(home, assistant, ::blur, ::zoom)
         }
     }
 
@@ -88,6 +91,20 @@ class HomeActivity : ComponentActivity() {
 
     private fun blur(progress: Float) {
         if (windowManager.isCrossWindowBlurEnabled) window.setBackgroundBlurRadius((progress * BLUR_RADIUS).roundToInt())
+    }
+
+    /* An activity cannot scale the system wallpaper itself; the zoom-out the system launcher drives is the only handle on it, and it is not in the public SDK. */
+    private val zoomOut by lazy {
+        runCatching { WallpaperManager::class.java.getMethod("setWallpaperZoomOut", IBinder::class.java, Float::class.javaPrimitiveType) }
+            .onFailure { Log.w("IslandBubble", "wallpaper zoom unavailable: $it") }
+            .getOrNull()
+    }
+
+    private fun zoom(progress: Float) {
+        val token = window.decorView.windowToken ?: return
+        val method = zoomOut ?: return
+        runCatching { method.invoke(WallpaperManager.getInstance(this), token, progress * WALLPAPER_ZOOM) }
+            .onFailure { Log.w("IslandBubble", "wallpaper zoom refused: $it") }
     }
 
     private fun addWidget(provider: AppWidgetProviderInfo) {
@@ -135,5 +152,6 @@ class HomeActivity : ComponentActivity() {
     private companion object {
         const val REQUEST_CONFIGURE = 0x57D
         const val BLUR_RADIUS = 90f
+        const val WALLPAPER_ZOOM = 0.5f
     }
 }

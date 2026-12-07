@@ -59,7 +59,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.State
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -70,7 +69,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
@@ -147,12 +145,9 @@ private const val FILE_LIMIT = 6
 private const val APP_LIMIT = 8
 private const val FOUND_LIMIT = 5
 private const val PLACEHOLDER_TURN = 2_200L
-private val HANDLE_HEIGHT = 30.dp
-private const val CHROME_FROM = 0.85f
 private const val FIELD_FROM = 0.5f
 private const val CONTENT_FROM = 0.45f
 private const val FIELD_TO = 0.9f
-private const val MORE_SHARE = 0.35f
 private val DOCK_GAP = HomeState.FIELD_GAP.dp
 private val ORB_SIZE = 150.dp
 private val ANSWER_HEIGHT = 320.dp
@@ -168,7 +163,6 @@ private val CHAT_FADE = 18.dp
 private const val ORB_LEAVE = ORB_LEAVE_MILLISECONDS
 private const val CHAT_SHARE = 0.35f
 private const val CHAT_GONE = 0.3f
-private val MORE_TRAVEL = 360.dp
 private val PLACEHOLDER_SHIFT = 2.dp
 private const val ASK = "Ask"
 private val PLACEHOLDERS = listOf("Search", "Launch", "Ask")
@@ -227,12 +221,10 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
     val accent = remember { Appearance.read(Preferences.of(context)).accent }
     var query by remember { mutableStateOf("") }
     var job by remember { mutableStateOf<Job?>(null) }
-    val more = remember { Animatable(0f) }
     val expand = remember { Animatable(0f) }
     val chatFade = remember { Animatable(1f) }
     val travel = remember { floatArrayOf(1f) }
     val isOpen by remember { derivedStateOf { state.search.value > 0.9f } }
-    val isMoreShown by remember { derivedStateOf { more.value > 0.02f } }
     val listen = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
         result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { query = it }
@@ -241,10 +233,6 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
     fun close() {
         keyboard?.hide()
         state.closeSearch()
-    }
-
-    fun showMore(isShown: Boolean) {
-        scope.launch { more.animateTo(if (isShown) 1f else 0f, spring(HomeState.DAMPING, HomeState.STIFFNESS)) }
     }
 
     /* A new chat or a model switch cleared the lines at once, so the card dropped to its bare height in one frame; the lines fade out first, the card then shrinks on its own spring, and the empty chat fades in. */
@@ -263,7 +251,6 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
         val next = Answer(text.trim())
         assistant.startChat(next)
         query = ""
-        showMore(false)
         if (assistant.status !is AssistantStatus.Ready && assistant.status !is AssistantStatus.Asleep && assistant.status !is AssistantStatus.Loading) {
             next.isStreaming = false
             next.error = "${assistant.model.title} is not ready yet."
@@ -392,7 +379,6 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
         }
     }
 
-    fun chrome(): Float = ((state.search.value - CHROME_FROM) / (1f - CHROME_FROM)).coerceIn(0f, 1f)
     fun fieldShown(): Float = ((state.search.value - FIELD_FROM) / (FIELD_TO - FIELD_FROM)).coerceIn(0f, 1f)
     val fill = remember { Appearance.read(Preferences.of(context)).pillFill }
     Box(
@@ -400,110 +386,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
             .fillMaxSize()
             .pointerInput(Unit) { detectTapGestures { close() } },
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .layout { measurable, constraints ->
-                    val tall = panelTop.floatValue.roundToInt().coerceAtLeast(0)
-                    val placeable = measurable.measure(constraints.copy(minHeight = tall, maxHeight = tall))
-                    layout(placeable.width, tall) { placeable.place(0, 0) }
-                }
-                .graphicsLayer { alpha = chrome() }
-                .statusBarsPadding(),
-        ) {
-            if (isMoreShown) {
-                LazyColumn(
-                    Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            alpha = more.value.coerceIn(0f, 1f)
-                            translationY = (1f - more.value) * 60.dp.toPx()
-                        },
-                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 40.dp, bottom = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom),
-                ) {
-                    if (query.isBlank() && apps.isNotEmpty()) {
-                        item(key = "suggested") {
-                            Column(Modifier.fillMaxWidth().glass(SquircleShape(22.dp)).padding(vertical = 10.dp)) {
-                                SectionLabel("Suggested")
-                                apps.chunked(4).forEach { row ->
-                                    Row(Modifier.fillMaxWidth()) {
-                                        row.forEach { app ->
-                                            AppIcon(state, app, Payload.Fresh(app), Modifier.weight(1f).height(92.dp), hasLabel = true, isLiftable = false) {
-                                                scope.launch { state.search.snapTo(0f) }
-                                            }
-                                        }
-                                        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    calculation?.let { result ->
-                        item(key = "calculation") {
-                            Column(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .glass(SquircleShape(22.dp))
-                                    .pressable(pressedScale = 0.98f) { clipboard.setText(AnnotatedString(result)) }
-                                    .padding(18.dp),
-                            ) {
-                                BasicText("= $result", style = type(1.9f, Palette.textBright, Faces.turnaround, lineHeight = 1.1f))
-                                BasicText("Tap to copy", Modifier.padding(top = 4.dp), style = type(0.62f, Palette.textMuted, Faces.mono))
-                            }
-                        }
-                    }
-                    if (files.isNotEmpty()) {
-                        item(key = "files") {
-                            Column(Modifier.fillMaxWidth().glass(SquircleShape(22.dp)).padding(vertical = 8.dp)) {
-                                SectionLabel("Files")
-                                files.forEach { file ->
-                                    Column(
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .pressable(pressedScale = 0.98f) {
-                                                open(context, file)
-                                                close()
-                                            }
-                                            .padding(horizontal = 18.dp, vertical = 8.dp),
-                                    ) {
-                                        IconLabel(file.name, Modifier.fillMaxWidth(), leftStyle(0.8f, Palette.textBright), isCentred = false)
-                                        IconLabel(file.folder, Modifier.fillMaxWidth(), leftStyle(0.62f, Palette.textMuted), isCentred = false)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if (query.isNotBlank()) {
-                        item(key = "web") {
-                            ActionPill(AssistantAction.Web(query.trim()), Palette.textMuted) { perform(context, state, view, AssistantAction.Web(query.trim())); close() }
-                        }
-                    }
-                    if (query.isNotBlank() && !isChatting && assistant.status != AssistantStatus.Off) {
-                        item(key = "answer") { AnswerCard(assistant, accent, onAsk = { ask(query) }) }
-                    }
-                }
-            }
-        }
-        Column(Modifier.morphing(state, panelTop)) {
-            if (!isChatShown) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(HANDLE_HEIGHT)
-                        .pointerInput(Unit) {
-                            detectVerticalDragGestures(
-                                onVerticalDrag = { change, amount ->
-                                    change.consume()
-                                    scope.launch { more.snapTo((more.value - amount / MORE_TRAVEL.toPx()).coerceIn(0f, 1f)) }
-                                },
-                                onDragEnd = { showMore(more.value > MORE_SHARE) },
-                                onDragCancel = { showMore(more.value > MORE_SHARE) },
-                            )
-                        }
-                        .pointerInput(Unit) { detectTapGestures { showMore(more.value < 0.5f) } },
-                )
-            }
+        Column(Modifier.morphing(state, panelTop).onGloballyPositioned { state.pillBounds = it.boundsInRoot() }) {
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -579,6 +462,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                             )
                             }
                         }
+                        ModelStatus(assistant, accent)
                         ChatBody(assistant, accent, expand, chatFade, travel, ime, bars, top) { perform(context, state, view, it); close() }
                     }
                 }
@@ -806,6 +690,7 @@ private fun FoundItem(state: HomeState, item: Found, accent: Color, isFirst: Boo
         entrance.snapTo(0f)
         entrance.animateTo(1f, spring(FOUND_POP_DAMPING, FOUND_POP_STIFFNESS))
     }
+    val isLifted = item is Found.Application && (state.drag?.payload as? Payload.Found)?.app?.key == item.key
     Column(
         modifier
             .graphicsLayer {
@@ -813,9 +698,21 @@ private fun FoundItem(state: HomeState, item: Found, accent: Color, isFirst: Boo
                 scaleX = 0.4f + 0.6f * share
                 scaleY = 0.4f + 0.6f * share
                 rotationZ = turn * (1f - share)
-                alpha = share.coerceIn(0f, 1f)
+                alpha = if (isLifted) 0f else share.coerceIn(0f, 1f)
             }
             .onGloballyPositioned { bounds[0] = it.boundsInRoot() }
+            .then(
+                if (item is Found.Application) {
+                    Modifier.liftable(
+                        key = item.key,
+                        onLift = { local -> state.lift(Payload.Found(item.app), item.app.icon, bounds[0].size, local, bounds[0].topLeft + local) },
+                        onMove = state::move,
+                        onDrop = state::drop,
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .pressable(pressedScale = 0.9f) { onOpen(bounds[0]) }
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -922,15 +819,14 @@ private fun MicGlyph(color: Color, modifier: Modifier) {
     }
 }
 
+/* The model's download stood in the list the field's swipe-up revealed, and that list is gone; a model that is not on the phone shows its download in the chat instead. */
 @Composable
-private fun AnswerCard(assistant: Assistant, accent: Color, onAsk: () -> Unit) {
-    Column(Modifier.fillMaxWidth().glass(SquircleShape(22.dp)).padding(18.dp)) {
+private fun ModelStatus(assistant: Assistant, accent: Color) {
+    val status = assistant.status
+    if (status !is AssistantStatus.Missing && status !is AssistantStatus.Downloading && status !is AssistantStatus.Failed) return
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp)) {
         BasicText("VADOS · ${assistant.model.title}", style = type(0.62f, accent, Faces.mono))
-        val status = assistant.status
         when (status) {
-            is AssistantStatus.Ready, is AssistantStatus.Asleep -> {
-                BasicText("Ask", Modifier.padding(top = 10.dp).pressable(onClick = onAsk), style = type(0.85f, Palette.textBright, Faces.mono))
-            }
             is AssistantStatus.Missing -> {
                 BasicText("${assistant.model.title} is not on the phone yet: ${assistant.model.size}, over Wi-Fi.", Modifier.padding(top = 10.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
                 BasicText(
@@ -947,13 +843,10 @@ private fun AnswerCard(assistant: Assistant, accent: Color, onAsk: () -> Unit) {
                 val share = if (status.total > 0) " · ${status.bytes * 100 / status.total}%" else ""
                 BasicText("Downloading ${assistant.model.title}… ${status.bytes / 1_048_576} MB$share", Modifier.padding(top = 10.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
             }
-            is AssistantStatus.Loading -> {
-                BasicText("Loading ${assistant.model.title}…", Modifier.padding(top = 10.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
-            }
             is AssistantStatus.Failed -> {
                 BasicText(status.reason, Modifier.padding(top = 10.dp), style = type(0.75f, Palette.danger, Faces.mono))
             }
-            is AssistantStatus.Off -> Unit
+            else -> Unit
         }
     }
 }
@@ -1054,11 +947,6 @@ private fun ActionPill(action: AssistantAction, accent: Color, modifier: Modifie
         Box(Modifier.padding(end = 12.dp).size(8.dp).clip(CircleShape).background(accent))
         IconLabel(action.label, Modifier.weight(1f), leftStyle(0.8f, Palette.textBright), isCentred = false)
     }
-}
-
-@Composable
-private fun SectionLabel(text: String) {
-    BasicText(text, Modifier.padding(start = 18.dp, top = 4.dp, bottom = 6.dp), style = type(0.62f, Palette.textMuted, Faces.mono))
 }
 
 @Composable
