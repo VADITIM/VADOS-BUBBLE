@@ -3,7 +3,6 @@ package com.v.island.home
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.app.WallpaperManager
-import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -43,7 +42,7 @@ class HomeActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Haptics.attach(this)
         com.v.island.Tuning.attach(this)
-        registerReceiver(lockWatch, IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_USER_PRESENT) }, RECEIVER_NOT_EXPORTED)
+        registerReceiver(lockWatch, IntentFilter(Intent.ACTION_USER_PRESENT), RECEIVER_NOT_EXPORTED)
         onBackPressedDispatcher.addCallback(this) { }
         catalog = AppCatalog(applicationContext).also { it.start() }
         widgets = HomeWidgets(this)
@@ -72,26 +71,20 @@ class HomeActivity : ComponentActivity() {
         playUnlock()
     }
 
-    /* Home resumes about 30 ms before the keyguard reports itself gone, so an unlock whose user-present broadcast came first was dropped by the keyguard check and never played; the broadcast itself counts as the keyguard having gone. */
-    private var isUnlockArmed = false
-    private var isUserPresent = false
+    /* Lighting the screen resumes home for a moment before the keyguard is back up, which played and disarmed the unlock, so a fingerprint unlock afterwards found nothing armed; only the user-present broadcast, which every unlock sends and nothing else does, plays it now. */
+    private var isUnlockPending = false
 
     private val lockWatch = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == Intent.ACTION_SCREEN_OFF) {
-                isUnlockArmed = true
-                isUserPresent = false
-                return
-            }
-            isUserPresent = true
-            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return playUnlock()
-            window.decorView.postDelayed({ isUnlockArmed = false }, UNLOCK_WINDOW)
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return state?.unlock() ?: Unit
+            isUnlockPending = true
+            window.decorView.postDelayed({ isUnlockPending = false }, UNLOCK_WINDOW)
         }
     }
 
     private fun playUnlock() {
-        if (!isUnlockArmed || !isUserPresent && getSystemService(KeyguardManager::class.java).isKeyguardLocked) return
-        isUnlockArmed = false
+        if (!isUnlockPending) return
+        isUnlockPending = false
         state?.unlock()
     }
 

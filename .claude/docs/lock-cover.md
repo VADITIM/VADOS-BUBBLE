@@ -57,6 +57,7 @@ the OS lock screen as it is, for the times the sensor fails.
 - Centre-cropped to the 1080x2340 screen the way SystemUI crops it, then dimmed by the keyguard's own
   scrim. That scrim's strength is a measurement, not a guess: screenshot Samsung's lock screen with no
   clock, screenshot the cover, match them, name the result `KEYGUARD_SCRIM`.
+- **The unlock pull clips it from the bottom** (`LockCover.setPull`, fed `LockSwipe.travel`): the wallpaper sits in a `sheet` clipped to an outline whose bottom rises `CLIP_FOLLOW` (0.6) of the pull, with `CORNER_DP` (28) bottom corners, over a second `ImageView` of the home wallpaper (`FLAG_SYSTEM`), blurred by `Tuning.unlockBlur` and zoomed by `Tuning.unlockScale` as home starts its unlock. The home layer is only shown while pulled, so the wake reveal still comes from black.
 - Re-read on `ACTION_WALLPAPER_CHANGED` and on every screen-on, since Samsung's dynamic lock screen
   changes the wallpaper per wake.
 - A video or motion lock wallpaper cannot be matched; the cover shows its still frame.

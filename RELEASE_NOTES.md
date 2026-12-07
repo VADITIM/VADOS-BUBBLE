@@ -1,3 +1,8 @@
+# 0.12.13
+
+- **Fingerprint unlock animation:** lighting the screen resumed home for a moment before the keyguard was back, which used up the unlock, so a fingerprint unlock afterwards played nothing; the unlock now plays on the unlock broadcast itself, fingerprint or swipe.
+- **Lock wallpaper clips up:** while the unlock is pulled, the lock wallpaper's bottom edge rises with the finger on slightly rounded corners, revealing home's wallpaper behind it, blurred and zoomed as home starts its unlock.
+
 # 0.12.12
 
 - **Procedural unlock pull:** the lock screen's cards no longer rise and shrink as one block by a fixed amount. Each card is its own spring drawn toward Main by the pull: it keeps closing in and shrinking for as long as the finger moves, the far cards trail the near ones, a fast pull stretches them, and the snap's kick bounces each one on its own.
