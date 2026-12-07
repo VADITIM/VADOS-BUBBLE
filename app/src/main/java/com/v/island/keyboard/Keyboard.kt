@@ -356,7 +356,8 @@ private fun BoxScope.TwoFingerOverlay(state: KeyboardState) {
                 .size(OVERLAY_ICON.dp)
                 .graphicsLayer {
                     alpha = reach
-                    translationY = pull * OVERLAY_TRAVEL.dp.toPx()
+                    // The icon travelled OVERLAY_TRAVEL the pull's way and stayed there, so a finished pull left it that far off the keyboard's centre; it now starts that far behind and arrives at the centre.
+                    translationY = (pull - sign(pull)) * OVERLAY_TRAVEL.dp.toPx()
                     val scale = 0.75f + 0.25f * reach + 0.18f * pop.value
                     scaleX = scale
                     scaleY = scale
