@@ -99,7 +99,7 @@ class NowBubble {
     var isScrubbing by mutableStateOf(false)
     var scrubPosition by mutableStateOf(0L)
 
-    var tab by mutableStateOf(NowTab.Alarm)
+    var tab by mutableStateOf(NowTab.Media)
         private set
     var tabShift by mutableFloatStateOf(0f)
         private set

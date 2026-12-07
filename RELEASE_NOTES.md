@@ -1,3 +1,7 @@
+# 0.12.8
+
+- **Now pill:** shows Media instead of the next alarm, and picks up a new song or a play/pause at once instead of 1–6 s late.
+
 # 0.12.7
 
 - **Launcher round 2:** the sweep runs row by row from the bottom right; a subtler shared landing lift; drawer icons scale out into search; page dots scale-pop from the lit dot and the drawer keeps its page; the drawer's menu dots stay still; the find highlight fades and wiggles.

@@ -191,8 +191,9 @@ object MediaControl {
         
         
         
+        /* A player that starts posts its notification seconds after its session plays, and the session was ignored until then, so the Now pill picked a new song up 1 to 6 s late; a playing session is taken at once, only a silent one needs the notification to prove it is not a closed player's leftover. */
         val offered = controllers.filter {
-            IslandNotificationListener.isOfferingPlayer(it.packageName) != false
+            it.playbackState?.state == PlaybackState.STATE_PLAYING || IslandNotificationListener.isOfferingPlayer(it.packageName) != false
         }
         val next = offered.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
             ?: offered.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PAUSED }
@@ -333,8 +334,8 @@ object MediaControl {
         val artist = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)
             ?: metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST).orEmpty()
 
-        val art = encodeArt(metadata, title + artist)
-        if (art === ART_PENDING) return
+        /* A new song's title and play state waited for its cover to be encoded; they go out at once and the cover follows. */
+        val art = encodeArt(metadata, title + artist).let { if (it === ART_PENDING) artSent else it }
         val payload = JSONObject()
             .put("app", AppStyles.of(current.packageName).key)
             .put("package", current.packageName)

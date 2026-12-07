@@ -96,7 +96,9 @@ Walked on the device and reported back, in the order they were reported.
       notification at all (`IslandNotificationListener.isOfferingPlayer`). A media session is not
       proof a player exists; the notification is, because it is what the shade and Samsung's own
       media panel are drawn from. Null — the shade could not be read — passes, since it is a
-      different answer from no.
+      different answer from no. A *playing* session skips the question (0.12.8): its notification
+      posts seconds after it plays, which held every new song back 1–6 s, and a closed player's
+      leftover is never playing.
 - [x] **A new message from the same person replayed the whole alert.** C7, above. The read that
       matters: the payload already carried `lines`, the whole conversation, and the alert was
       drawing only `text` — the last of it. So this was never about accumulating state in the
