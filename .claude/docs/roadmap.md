@@ -1260,6 +1260,7 @@ window. Design and traps in `architecture.md` § The keyboard. One item per sess
       `ClipboardManager.addPrimaryClipChangedListener` — allowed because the default IME may read
       the clipboard — pinned clips kept on top, a tap to paste, a hold to pin or delete. Stored on
       the phone only. Contracts: window (the panel keeps the keyboard's height). Opus.
+- [ ] **K6. Two-finger select-all-copy and paste.** Built in 0.13.9, unverified. A two-finger pull down anywhere on the panel selects the whole field and copies it, a pull up pastes (`performContextMenuAction` with `selectAll`, `copy`, `paste`), past `TWO_FINGER_TRAVEL` 40 with a `Haptic.Snap`. Read in `PointerEventPass.Initial` on the panel; once a second finger lands, `isTwoFingers` cancels whatever key the first one held (no character, backspace repeat stopped). `Keyboard.kt`, `KeyboardService.kt`. Contracts: touch. Opus.
 - [ ] **K4. Text prediction.** Three suggestions in the toolbar strip from a bundled
       word-frequency dictionary (AOSP LatinIME lists, Apache 2.0) plus word pairs learned from
       what is typed, stored on the phone; a tap replaces the word being composed

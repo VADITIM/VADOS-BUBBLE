@@ -58,7 +58,7 @@ class KeyboardService : InputMethodService() {
         val blur = object : View(this) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) = setMeasuredDimension(exactOrZero(widthMeasureSpec), exactOrZero(heightMeasureSpec))
         }
-        val keys = ComposeView(this).apply { setContent { Keyboard(state, ::onKey, ::onPaste) } }
+        val keys = ComposeView(this).apply { setContent { Keyboard(state, ::onKey, ::onPaste, ::onTwoFingerSwipe) } }
         val panel = FrameLayout(this).apply {
             addView(blur, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             addView(keys, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -146,6 +146,14 @@ class KeyboardService : InputMethodService() {
     }
 
     private fun exactOrZero(measureSpec: Int) = if (View.MeasureSpec.getMode(measureSpec) == View.MeasureSpec.EXACTLY) View.MeasureSpec.getSize(measureSpec) else 0
+
+    private fun onTwoFingerSwipe(isDown: Boolean) {
+        val connection = currentInputConnection ?: return
+        if (isDown) {
+            connection.performContextMenuAction(android.R.id.selectAll)
+            connection.performContextMenuAction(android.R.id.copy)
+        } else connection.performContextMenuAction(android.R.id.paste)
+    }
 
     private fun onPaste(clip: Clip) {
         val connection = currentInputConnection ?: return

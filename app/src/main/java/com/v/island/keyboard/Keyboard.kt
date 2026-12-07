@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -50,6 +51,7 @@ import com.v.island.vas.Haptic
 import com.v.island.vas.Haptics
 import com.v.island.vas.Palette
 import kotlinx.coroutines.Job
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -62,6 +64,7 @@ const val REPEAT_INTERVAL = 50L
 const val SWIPE_THRESHOLD = 22
 const val PULL_DROP = 10
 const val ALTERNATE_SCALE = 0.5f
+const val TWO_FINGER_TRAVEL = 40
 
 private val panelTint = Color(0x8C121212)
 private val panelBorder = Color(0x26FFFFFF)
@@ -73,6 +76,7 @@ class KeyboardState {
     var layer by mutableStateOf(Layer.Letters)
     var shift by mutableStateOf(ShiftState.Off)
     var isClipboardOpen by mutableStateOf(false)
+    var isTwoFingers = false
     var feel = KeyFeel.Tick
     var feelStrength = 0.7f
 
@@ -82,7 +86,7 @@ class KeyboardState {
 }
 
 @Composable
-fun Keyboard(state: KeyboardState, onKey: (Key) -> Unit, onPaste: (Clip) -> Unit) {
+fun Keyboard(state: KeyboardState, onKey: (Key) -> Unit, onPaste: (Clip) -> Unit, onTwoFingerSwipe: (isDown: Boolean) -> Unit) {
     val shape = RoundedCornerShape(CORNER.dp)
     Column(
         Modifier
@@ -90,6 +94,30 @@ fun Keyboard(state: KeyboardState, onKey: (Key) -> Unit, onPaste: (Clip) -> Unit
             .clip(shape)
             .background(panelTint)
             .border(1.dp, panelBorder, shape)
+            .pointerInput(Unit) {
+                val threshold = TWO_FINGER_TRAVEL.dp.toPx()
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    var start: Float? = null
+                    var isDone = false
+                    do {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val pressed = event.changes.filter { it.pressed }
+                        if (pressed.size >= 2) {
+                            state.isTwoFingers = true
+                            val height = pressed.sumOf { it.position.y.toDouble() }.toFloat() / pressed.size
+                            val origin = start ?: height.also { start = it }
+                            if (!isDone && abs(height - origin) >= threshold) {
+                                isDone = true
+                                Haptics.play(Haptic.Snap)
+                                onTwoFingerSwipe(height > origin)
+                            }
+                            event.changes.forEach { it.consume() }
+                        }
+                    } while (event.changes.any { it.pressed })
+                    state.isTwoFingers = false
+                }
+            }
             .padding(PANEL_PADDING.dp),
         verticalArrangement = Arrangement.spacedBy(KEY_GAP.dp),
     ) {
@@ -144,13 +172,20 @@ private fun KeyCap(key: Key, state: KeyboardState, onKey: (Key) -> Unit, modifie
                     }
                     var isArmed = false
                     var isLifted = false
+                    var isCancelled = state.isTwoFingers
                     while (true) {
                         val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                        if (state.isTwoFingers && !isCancelled) {
+                            isCancelled = true
+                            repeat?.cancel()
+                            isArmed = false
+                            pull = 0f
+                        }
                         if (!change.pressed) {
                             isLifted = true
                             break
                         }
-                        if (alternate == null) continue
+                        if (alternate == null || isCancelled) continue
                         pull = ((change.position.y - down.position.y) / threshold).coerceIn(0f, 1f)
                         if ((pull >= 1f) != isArmed) {
                             isArmed = pull >= 1f
@@ -159,7 +194,7 @@ private fun KeyCap(key: Key, state: KeyboardState, onKey: (Key) -> Unit, modifie
                     }
                     isPressed = false
                     repeat?.cancel()
-                    if (isLifted && key != Key.Backspace) send.value(if (isArmed && alternate != null) Key.Character(alternate) else key)
+                    if (isLifted && !isCancelled && key != Key.Backspace) send.value(if (isArmed && alternate != null) Key.Character(alternate) else key)
                     if (pull > 0f) scope.launch { animate(pull, 0f, animationSpec = tween(160)) { value, _ -> pull = value } }
                 }
             },

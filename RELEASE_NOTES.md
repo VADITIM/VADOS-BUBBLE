@@ -1,3 +1,7 @@
+# 0.13.9
+
+- **Two-finger copy and paste:** pull down on the keyboard with two fingers to select and copy the whole input; push up with two fingers to paste.
+
 # 0.13.8
 
 - **Keyboard clipboard:** a button above the keys opens everything copied (text and images) in place of the keys. Tap to paste, hold to pin or delete, Clear removes everything not pinned. Pinned clips stay on top; passwords are never kept.
