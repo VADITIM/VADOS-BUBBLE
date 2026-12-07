@@ -1,3 +1,9 @@
+# 0.12.11
+
+- **Unlock animation plays:** home resumed a moment before the keyguard reported itself gone, so the unlock was dropped whenever the unlock broadcast came first; it now plays on every unlock onto home.
+- **Preview lock screen:** the clock stands top left as on the phone, in its own font, hours over minutes with the seconds beside them, and leaves the way the real one does, each figure rolling up past the top edge from the hours to the seconds.
+- **Previews:** no grid behind the phone; each section's phone sticks to the top while its sliders scroll under it, and a tap restarts it at once from the motion itself.
+
 # 0.12.10
 
 - **Animations tab:** the tuning moved out of the launcher into its own tab in the app, beside System, Settings and Debug. Every section has a 9:16 preview that draws this phone's real boxes to scale (Main, the Now pill, the field, the dock), replays on a tap and restarts when a slider is let go, a chip changes or a section is reset; sliders take decimals and have − / + steps.

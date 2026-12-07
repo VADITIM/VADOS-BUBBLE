@@ -3,6 +3,7 @@
 <title>Dynamic Bubble</title>
 <link rel="stylesheet" href="dna.css">
 <style>
+  @font-face { font-family: "Turnaround"; src: url('fonts/Turnaround.ttf') format('truetype'); }
   
   html { font-size: 16px; }
   :root { --nav-reserve-bottom: 5.5rem; }
@@ -664,20 +665,24 @@
     text-transform: uppercase;
     color: var(--section-color);
   }
+  .module.tune-module { overflow: clip; }
+  .tune-holder {
+    position: sticky;
+    top: calc(-1.5rem - 10px - env(safe-area-inset-top));
+    z-index: 2;
+    margin: 0 -1.1rem 0.6rem;
+    padding: 0.4rem 0 0.8rem;
+    background: linear-gradient(var(--panel), var(--panel)), var(--ground);
+    box-shadow: 0 0.6rem 0.8rem -0.6rem rgba(0, 0, 0, 0.8);
+  }
   .tune-stage {
     position: relative;
-    width: min(66%, 15rem);
+    height: 44vh;
     aspect-ratio: 9 / 16;
-    margin: 0.3rem auto 1rem;
-    border: 1px solid var(--border);
-    border-radius: 22px;
-    corner-shape: squircle;
-    background: var(--sunken-deep);
-    overflow: hidden;
+    margin: 0 auto;
     touch-action: pan-y;
   }
   .tune-stage canvas { display: block; width: 100%; height: 100%; }
-  .tune-stage:active { scale: 0.98; transition: scale 0.08s ease-out; }
   .tune-note {
     margin: 0 0 0.25rem;
     font-size: 0.62rem;
@@ -1986,7 +1991,7 @@
     context.restore();
   }
 
-  function lockScreen(context, lift, alpha) {
+  function lockCover(context, lift, alpha) {
     if (alpha <= 0.001) return;
     context.save();
     context.globalAlpha = clamp(alpha);
@@ -1994,13 +1999,51 @@
     wallpaper(context, 1, 6);
     context.fillStyle = 'rgba(0,0,0,0.45)';
     context.fillRect(0, 0, W, H);
-    context.fillStyle = '#f0f0f0';
-    context.textAlign = 'center';
-    context.font = '64px Audiowide, sans-serif';
-    context.fillText('12:45', W / 2, H * 0.24);
-    context.font = '14px Mono, monospace';
-    context.fillStyle = '#d8d8d8';
-    context.fillText('MONDAY 7 DECEMBER', W / 2, H * 0.24 + 30);
+    context.restore();
+  }
+
+  // Mirrors LockFace.kt: CLOCK_LEFT, CLOCK_SIZE, CLOCK_LINE, SECONDS_SHARE, SECONDS_LINE, MINUTES_TUCK, SECONDS_GAP, DATE_INSET, DATE_GAP, LINE_GAP, LINE_SIZE, and its leave of LEAVE_FASTEST over LEAVE_SPAN with CLOCK_LEAVE_STAGGER, LEAVE_STAGGER, LEAVE_CHAR_MILLIS and LEAVE_ROOM_PAST on Curves.settle.
+  const LOCK = { left: 24, hour: 89.6, line: 0.8, secondsShare: 0.4, secondsLine: 0.76, tuck: 0.14, secondsGap: 10, dateInset: 4, dateGap: 2, lineGap: 8, date: 13.6, fastest: 900, span: 1788, figureStagger: 50, charStagger: 18, charMillis: 1500, past: 1.3 };
+  const settleCurve = bezier(0.2, 1.18, 0.35, 1);
+
+  function lockClock(context, gone) {
+    const leave = order => settleCurve(clamp((gone / LOCK.fastest * LOCK.span - order) / LOCK.charMillis));
+    const top = GEOMETRY.mainTop + GEOMETRY.mainHeight + LOCK.lineGap;
+    context.save();
+    context.fillStyle = '#ffffff';
+    context.shadowColor = 'rgba(0,0,0,0.35)';
+    context.shadowBlur = 6;
+    context.textBaseline = 'middle';
+    context.textAlign = 'left';
+    context.font = `${LOCK.date}px Mono, monospace`;
+    let x = LOCK.left + LOCK.dateInset;
+    [...'Mon 7. Dec'].forEach((character, index) => {
+      const lift = leave(index * LOCK.charStagger) * (top + LOCK.date) * LOCK.past;
+      context.fillText(character, x, top + LOCK.date / 2 - lift);
+      x += context.measureText(character).width;
+    });
+    const digitsTop = top + LOCK.date + LOCK.dateGap;
+    const figure = (text, size, line, cellLeft, rowTop, order) => {
+      context.font = `${size}px Turnaround, sans-serif`;
+      const cell = Math.max(...[...'0123456789'].map(digit => context.measureText(digit).width));
+      [...text].forEach((character, index) => {
+        const height = size * line;
+        const lift = leave((order + index) * LOCK.figureStagger) * (rowTop + height) * LOCK.past;
+        context.textAlign = 'center';
+        context.fillText(character, cellLeft + cell * (index + 0.5), rowTop + height / 2 - lift);
+      });
+      return cell;
+    };
+    const rowHeight = LOCK.hour * LOCK.line;
+    const tuck = rowHeight * LOCK.tuck;
+    const cell = figure('12', LOCK.hour, LOCK.line, LOCK.left, digitsTop, 0);
+    figure('45', LOCK.hour, LOCK.line, LOCK.left, digitsTop + rowHeight - tuck, 2);
+    const seconds = LOCK.hour * LOCK.secondsShare;
+    const secondsHeight = seconds * LOCK.secondsLine;
+    const secondsTop = digitsTop + (rowHeight * 2 - tuck - secondsHeight * 2) / 2;
+    const secondsLeft = LOCK.left + cell * 2 + LOCK.secondsGap;
+    figure('3', seconds, LOCK.secondsLine, secondsLeft, secondsTop, 4);
+    figure('0', seconds, LOCK.secondsLine, secondsLeft, secondsTop + secondsHeight, 5);
     context.restore();
   }
 
@@ -2205,7 +2248,7 @@
       },
     },
     unlock: {
-      length: () => PAUSE + Math.max(tune.lockExit, springLength(tune.unlockDamping, tune.unlockStiffness), springLength(tune.iconDamping, tune.unlockStiffness) + tune.iconStagger) + HOLD,
+      length: () => PAUSE + Math.max(tune.lockExit, LOCK.fastest, springLength(tune.unlockDamping, tune.unlockStiffness), springLength(tune.iconDamping, tune.unlockStiffness) + tune.iconStagger) + HOLD,
       draw(context, time) {
         const elapsed = time - PAUSE;
         const settle = elapsed > 0 ? springAt(0, 1, 0, tune.unlockDamping, tune.unlockStiffness, elapsed) : 0;
@@ -2221,7 +2264,8 @@
           corners(context);
         });
         main(context);
-        lockScreen(context, H * tune.lockLift * exit, 1 - exit);
+        lockCover(context, H * tune.lockLift * exit, 1 - exit);
+        lockClock(context, Math.max(0, elapsed));
         now(context, REST);
       },
     },
@@ -2235,8 +2279,9 @@
     const canvas = document.createElement('canvas');
     stage.append(canvas);
     const entry = { stage, canvas, preview: PREVIEWS[section.preview], start: performance.now(), isVisible: false };
-    entry.replay = () => { entry.start = performance.now(); };
-    stage.addEventListener('click', () => {
+    // Tapping waited out the opening still frame, so a replay read as late; a replay starts at the motion itself.
+    entry.replay = () => { entry.start = performance.now() - PAUSE; };
+    stage.addEventListener('pointerdown', () => {
       entry.replay();
       Panel.triggerHaptic();
     });
@@ -2255,17 +2300,9 @@
     const context = canvas.getContext('2d');
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.clearRect(0, 0, width, height);
-    context.strokeStyle = 'rgba(255,255,255,0.05)';
-    context.lineWidth = 1;
-    for (let line = 12; line < width; line += 12) {
-      context.beginPath(); context.moveTo(line, 0); context.lineTo(line, height); context.stroke();
-    }
-    for (let line = 12; line < height; line += 12) {
-      context.beginPath(); context.moveTo(0, line); context.lineTo(width, line); context.stroke();
-    }
-    const scale = (height - 16) / H;
+    const scale = (height - 2) / H;
     const left = (width - W * scale) / 2;
-    context.setTransform(ratio * scale, 0, 0, ratio * scale, ratio * left, ratio * 8);
+    context.setTransform(ratio * scale, 0, 0, ratio * scale, ratio * left, ratio);
     context.save();
     context.beginPath();
     context.roundRect(0, 0, W, H, GEOMETRY.screenRadius);
@@ -2384,7 +2421,11 @@
         entry.replay();
         Panel.triggerHaptic();
       });
-      module.append(label, entry.stage, stack, reset);
+      module.classList.add('tune-module');
+      const holder = document.createElement('div');
+      holder.className = 'tune-holder';
+      holder.append(entry.stage);
+      module.append(label, holder, stack, reset);
       root.appendChild(module);
     });
     requestAnimationFrame(animateStages);
@@ -2396,6 +2437,7 @@
   applyGroupFilter();
   buildStates();
   buildTuning();
+  document.fonts.load('90px Turnaround');
   window.onStateChanged(initialState);
   document.documentElement.style.setProperty('--section-color', screens[0].dataset.accent);
   screens[0].classList.add('active');

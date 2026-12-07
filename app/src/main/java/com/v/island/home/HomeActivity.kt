@@ -72,22 +72,25 @@ class HomeActivity : ComponentActivity() {
         playUnlock()
     }
 
-    /* Home cannot hear the keyguard leave directly: the screen going off arms the unlock, and whichever of home resuming and the user being present comes second plays it, so an unlock straight into an app never plays it on a later return. */
+    /* Home resumes about 30 ms before the keyguard reports itself gone, so an unlock whose user-present broadcast came first was dropped by the keyguard check and never played; the broadcast itself counts as the keyguard having gone. */
     private var isUnlockArmed = false
+    private var isUserPresent = false
 
     private val lockWatch = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == Intent.ACTION_SCREEN_OFF) {
                 isUnlockArmed = true
+                isUserPresent = false
                 return
             }
+            isUserPresent = true
             if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return playUnlock()
             window.decorView.postDelayed({ isUnlockArmed = false }, UNLOCK_WINDOW)
         }
     }
 
     private fun playUnlock() {
-        if (!isUnlockArmed || getSystemService(KeyguardManager::class.java).isKeyguardLocked) return
+        if (!isUnlockArmed || !isUserPresent && getSystemService(KeyguardManager::class.java).isKeyguardLocked) return
         isUnlockArmed = false
         state?.unlock()
     }
