@@ -276,10 +276,10 @@ class LockCover(
         val isSliced = shown > 0f || exit != null
         val pulled = 1f - kotlin.math.exp(-shown / (height * BLUR_REACH).coerceAtLeast(1f))
         val crossed = pulled + (1f - pulled) * leave
-        sheetBottom = height - shown
-        val edgeLeave = sheetBottom.coerceAtLeast(0f) / (sheetBottom.coerceAtLeast(0f) + corner)
-        /* The stand-in waited on home's unlock, which on some unlocks came a second or two after the lock wallpaper had already slid off, and it covered home's unlock the whole time; it goes the frame the lock wallpaper's edge passes the top, and only then does home's unlock play. */
-        if (exit != null && leave >= edgeLeave && !isHomeUp) {
+        /* A released pull and a fingerprint slid the lock wallpaper up and away, where the pull had drawn home's wallpaper rising over it; the slice's edge carries on rising to the top over a still lock wallpaper instead. */
+        sheetBottom = (height - shown).coerceAtLeast(0f) * (1f - leave)
+        /* The stand-in waited on home's unlock, which on some unlocks came a second or two after the lock wallpaper had already gone, and it covered home's unlock the whole time; it goes the frame the edge passes the top, and only then does home's unlock play. */
+        if (exit != null && sheetBottom < 1f && !isHomeUp) {
             isHomeUp = true
             releaseHome()
         }
@@ -289,11 +289,9 @@ class LockCover(
         val scale = 1f + (WALLPAPER_MAX_SCALE - 1f) * Tuning.unlockZoom.value * left
         home.scaleX = scale
         home.scaleY = scale
-        /* The stand-in went from blurred to home's sharp wallpaper in one frame as it left; its blur clears over the slide and is gone as the lock wallpaper passes the top. */
-        val clearing = if (exit != null) (leave / edgeLeave.coerceAtLeast(0.01f)).coerceIn(0f, 1f) else 0f
-        homeBlur = blurOn(home, Tuning.unlockBlur.value * (1f - clearing) / scale, homeBlur)
+        /* The stand-in went from blurred to home's sharp wallpaper in one frame as it left; its blur clears as the edge rises and is gone as it passes the top. */
+        homeBlur = blurOn(home, Tuning.unlockBlur.value * (1f - leave) / scale, homeBlur)
         lockBlur = blurOn(image, Tuning.lockBlur.value * crossed, lockBlur)
-        sheet.translationY = -(sheetBottom.coerceAtLeast(0f) + corner) * leave
         sheet.clipToOutline = isSliced
         if (isSliced) sheet.invalidateOutline()
     }
@@ -319,7 +317,6 @@ class LockCover(
         rise = 0f
         riseVelocity = 0f
         speed = 0f
-        sheet.translationY = 0f
         applySlice()
     }
 

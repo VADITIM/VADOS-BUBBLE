@@ -1263,7 +1263,7 @@ window. Design and traps in `architecture.md` § The keyboard. One item per sess
 - [ ] **K4. Text prediction.** Three suggestions in the toolbar strip from a bundled
       word-frequency dictionary (AOSP LatinIME lists, Apache 2.0) plus word pairs learned from
       what is typed, stored on the phone; a tap replaces the word being composed
-      (`setComposingText`). Languages to decide with the user before building. Opus.
+      (`setComposingText`). German and English (decided 2026-12-07): both dictionaries searched at once, ranked by frequency and what was typed before. Opus.
 - [ ] **K5. Shizuku setup.** A Settings row that enables and selects the keyboard through the
       Shizuku shell (`ime enable`, `ime set`) and disables the Samsung keyboard
       (`pm disable-user com.samsung.android.honeyboard`) so it cannot come back, with the reverse
