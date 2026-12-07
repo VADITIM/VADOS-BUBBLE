@@ -16,6 +16,8 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import com.v.island.bubble.Island
 import com.v.island.bubble.NowBubble
+import com.v.island.keyboard.KeyFeel
+import com.v.island.keyboard.KeyboardSwitch
 import com.v.island.home.Gemma
 import com.v.island.home.HomeState
 import com.v.island.home.LauncherSettings
@@ -342,8 +344,19 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun setPreference(key: String, value: Int) {
             val isTurningAiOn = key == Preferences.AI_SERVICES && value == 1 && Preferences.get(preferences, key) == 0
+            val isStrengthChange = key == Preferences.KEYBOARD_VIBRATION_STRENGTH && Preferences.get(preferences, key) != value
+            val isKeyboardSwitch = key == Preferences.KEYBOARD_ENABLED && Preferences.get(preferences, key) != value
             Preferences.set(preferences, key, value)
+            if (isStrengthChange) previewKeyboardVibration()
+            if (isKeyboardSwitch) KeyboardSwitch.set(this@MainActivity, value == 1)
             if (isTurningAiOn && !Gemma.isDownloaded(this@MainActivity) && !Gemma.isDownloading(this@MainActivity)) runOnUiThread { offerGemma() }
+        }
+
+        @JavascriptInterface
+        fun previewKeyboardVibration() {
+            val feel = KeyFeel.of(Preferences.get(preferences, Preferences.KEYBOARD_VIBRATION))
+            val effect = feel.effect(Preferences.get(preferences, Preferences.KEYBOARD_VIBRATION_STRENGTH) / 100f) ?: return
+            getSystemService(VibratorManager::class.java).defaultVibrator.vibrate(effect)
         }
 
         @JavascriptInterface

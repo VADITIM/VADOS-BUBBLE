@@ -1,6 +1,5 @@
 package com.v.island.keyboard
 
-import android.os.VibrationEffect
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.TransformOrigin
@@ -63,15 +62,12 @@ const val REPEAT_INTERVAL = 50L
 const val SWIPE_THRESHOLD = 22
 const val PULL_DROP = 10
 const val ALTERNATE_SCALE = 0.5f
-const val DOUBLE_GAP = 40
 
 private val panelTint = Color(0x8C121212)
 private val panelBorder = Color(0x26FFFFFF)
 private val keyFill = Color(0x17FFFFFF)
 private val keyFillQuiet = Color(0x0AFFFFFF)
 private val keyFillPressed = Color(0x40FFFFFF)
-
-enum class KeyFeel { Off, Tick, SoftTick, Click, Double }
 
 class KeyboardState {
     var layer by mutableStateOf(Layer.Letters)
@@ -80,17 +76,7 @@ class KeyboardState {
     var feelStrength = 0.7f
 
     fun playFeel() {
-        val composition = VibrationEffect.startComposition()
-        when (feel) {
-            KeyFeel.Off -> return
-            KeyFeel.Tick -> composition.addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, feelStrength)
-            KeyFeel.SoftTick -> composition.addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, feelStrength)
-            KeyFeel.Click -> composition.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, feelStrength)
-            KeyFeel.Double -> composition
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, feelStrength)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, feelStrength * 0.6f, DOUBLE_GAP)
-        }
-        Haptics.play(composition.compose())
+        feel.effect(feelStrength)?.let(Haptics::play)
     }
 }
 

@@ -2,7 +2,7 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
-## 0.13: Keyboard (0.13.0 – 0.13.6)
+## 0.13: Keyboard (0.13.0 – 0.13.7)
 
 - **Own keyboard:** a system keyboard in the app, floating and bordered, with Samsung's blur behind the panel only, QWERTZ and symbols, shift and caps lock, sentence capitals and a repeating backspace (0.13.0); anchored to the bottom of the screen (0.13.1); an unlock whose release and fingerprint carry home's wallpaper on rising over a still lock wallpaper, with softer blurs, a stand-in that sharpens as it goes and home's unlock waiting for it (0.13.2); the panel only as tall as its keys, so it really sits at the bottom and no longer takes the whole screen's touches (0.13.3); search's remembered keyboard height comes down as well as up, so the pill sits above the keyboard again (0.13.4); the notification cards under the unlock pull become the liquid pill themselves instead of fading over a second one growing inside them (0.13.5).
 

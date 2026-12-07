@@ -1,3 +1,8 @@
+# 0.13.7
+
+- **More typing vibrations, felt on tap:** eleven to choose from (Off, Tick, Soft tick, Click, Double, Triple, Bubble, Rise, Fall, Spin, Thud); tapping one in Settings plays it, and moving the strength plays the chosen one.
+- **Keyboard on and off:** Settings → Keyboard → VAD/OS Keyboard switches it on as the phone's keyboard, or off back to the keyboard used before.
+
 # 0.13.6
 
 - **German keyboard layout:** 11 keys a row with ü after p and ö ä after l; swipe down for digits on the top row, ß on s and punctuation elsewhere.

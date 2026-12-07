@@ -76,9 +76,10 @@ object Preferences {
 
     const val AI_SERVICES = "aiServices"
 
-    // Mirrors the Keyboard labels in panel.html and KeyFeel in keyboard/Keyboard.kt: an index into that list.
+    // Mirrors the Keyboard labels in panel.html and KeyFeel in keyboard/KeyFeel.kt: an index into that list.
     const val KEYBOARD_VIBRATION = "keyboardVibration"
     const val KEYBOARD_VIBRATION_STRENGTH = "keyboardVibrationStrength"
+    const val KEYBOARD_ENABLED = "keyboardEnabled"
 
     const val FONT_CLOCK = "fontClock"
     const val FONT_MAIN = "fontMain"
@@ -178,6 +179,7 @@ object Preferences {
         AI_SERVICES to 0,
         KEYBOARD_VIBRATION to 1,
         KEYBOARD_VIBRATION_STRENGTH to 70,
+        KEYBOARD_ENABLED to 1,
 
         FONT_CLOCK to 0,
         FONT_MAIN to 0,
@@ -233,6 +235,9 @@ object Preferences {
 
     // Outside `defaults`: Long-valued, and it is One UI's own refresh mode held while the energy saver has the screen at 60Hz, not a setting of this app's.
     const val REFRESH_BEFORE_SAVER = "refreshBeforeSaver"
+
+    // Outside `defaults` too: the keyboard that was the default before ours was switched on, a String, given back when ours is switched off.
+    const val KEYBOARD_BEFORE = "keyboardBefore"
 
     // Outside `defaults` too: the DownloadManager id of the Gemma model while it downloads, a Long.
     const val GEMMA_DOWNLOAD = "gemmaDownload"

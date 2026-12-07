@@ -89,7 +89,7 @@ class KeyboardService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         val preferences = Preferences.of(this)
-        state.feel = KeyFeel.entries[Preferences.get(preferences, Preferences.KEYBOARD_VIBRATION).coerceIn(0, KeyFeel.entries.lastIndex)]
+        state.feel = KeyFeel.of(Preferences.get(preferences, Preferences.KEYBOARD_VIBRATION))
         state.feelStrength = Preferences.get(preferences, Preferences.KEYBOARD_VIBRATION_STRENGTH) / 100f
         val inputClass = info.inputType and InputType.TYPE_MASK_CLASS
         state.layer = if (inputClass == InputType.TYPE_CLASS_NUMBER || inputClass == InputType.TYPE_CLASS_PHONE) Layer.Symbols else Layer.Letters
