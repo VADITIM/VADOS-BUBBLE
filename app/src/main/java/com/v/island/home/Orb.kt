@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import com.v.island.vas.Curves
 import kotlin.math.PI
 import kotlin.math.cos
@@ -144,16 +145,20 @@ private fun leaveReach(share: Float): Float = if (share < LEAVE_TURN) {
 }
 
 @Composable
-fun Orb(accent: Color, orbState: OrbState, isShown: Boolean, chatTop: () -> Float, modifier: Modifier) {
+fun Orb(accent: Color, orbState: OrbState, isShown: Boolean, presence: () -> Float, chatTop: () -> Float, modifier: Modifier) {
     val enter = remember { Animatable(0f) }
     val leave = remember { Animatable(0f) }
+    /* Reopening the chat while the orb was leaving snapped it back to an empty sphere and grew it in again; a half-left orb now plays its leave backwards from where it stands, and only one that had fully gone enters afresh. */
     LaunchedEffect(isShown) {
         if (isShown) {
-            leave.snapTo(0f)
-            enter.snapTo(0f)
-            enter.animateTo(1f, tween(ENTER_MILLISECONDS, easing = LinearEasing))
+            if (leave.value >= 1f || enter.value <= 0f) {
+                leave.snapTo(0f)
+                enter.snapTo(0f)
+            }
+            launch { leave.animateTo(0f, tween((ORB_LEAVE_MILLISECONDS * leave.value).toInt(), easing = LinearEasing)) }
+            enter.animateTo(1f, tween((ENTER_MILLISECONDS * (1f - enter.value)).toInt(), easing = LinearEasing))
         } else {
-            leave.animateTo(1f, tween(ORB_LEAVE_MILLISECONDS, easing = LinearEasing))
+            leave.animateTo(1f, tween((ORB_LEAVE_MILLISECONDS * (1f - leave.value)).toInt(), easing = LinearEasing))
         }
     }
     val points = remember { fibonacciSphere() }
@@ -174,7 +179,9 @@ fun Orb(accent: Color, orbState: OrbState, isShown: Boolean, chatTop: () -> Floa
     Canvas(modifier.onGloballyPositioned { boxTop[0] = it.positionInRoot().y }) {
         val seconds = now / 1000f
         val radius = size.minDimension / 2f / BODY * 0.92f
-        val shown = enter.value.coerceIn(0f, 1f) * (1f - leave.value)
+        /* Its leave ran on a clock of its own, so a close that finished first took the orb away mid-leave and the next open started it from nothing; it leaves at least as far as the close has pulled, and so follows the pull both ways. */
+        val leaving = maxOf(leave.value, 1f - presence())
+        val shown = enter.value.coerceIn(0f, 1f) * (1f - leaving)
         if (shown <= 0f) return@Canvas
         val elapsed = (seconds - turnClock[0]).coerceIn(0f, 0.1f)
         turnClock[1] += elapsed
@@ -230,7 +237,7 @@ fun Orb(accent: Color, orbState: OrbState, isShown: Boolean, chatTop: () -> Floa
                 val own = (enter.value * (1f + ENTER_SPREAD) - middle * ENTER_SPREAD).coerceIn(0f, 1f)
                 if (own <= 0f) return@forEachIndexed
                 val pop = popOf(own)
-                val gone = (leave.value * (1f + LEAVE_SPREAD) - (1f - middle) * LEAVE_SPREAD).coerceIn(0f, 1f)
+                val gone = (leaving * (1f + LEAVE_SPREAD) - (1f - middle) * LEAVE_SPREAD).coerceIn(0f, 1f)
                 val near = (depth + 1f) / 2f
                 val rise = thinking * bubble(point, seconds)
                 val extruded = starting * spike(point, seconds)
