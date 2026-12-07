@@ -1,3 +1,7 @@
+# 0.12.6
+
+- **Apps open out of the Now pill:** a hold on home grows the playing app out of the pill's box while the pill grows with it and fades, and the media goes back to Main without a flight. Coming home again, the pill takes the screen's box and retracts into its own shape.
+
 # 0.12.5
 
 - **Now pill, media only:** the Alarm, Uptime and Moon tabs are gone for now, so a sideways swipe skips tracks again with the player's own animation. Scrubbing the timeline grows the wave about its middle while the times stay put. A hold that opens the app on home slings the pill into Main with the haptic.

@@ -782,12 +782,22 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         if (!IslandNotificationListener.open(key)) android.util.Log.w("IslandBubble", "nothing opened for $key")
     }
 
-    override fun openApp(packageName: String) {
+    override fun openApp(packageName: String, source: Rect?) {
         if (Island.isCovered) Island.isLaunchPending = true
-        if (packageName == MediaControl.packageName && MediaControl.open(this)) return
+        val options = source?.let(::growFrom)
+        if (packageName == MediaControl.packageName && MediaControl.open(this, options)) return
         val intent = packageManager.getLaunchIntentForPackage(packageName) ?: return
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { startActivity(intent) }.onFailure { android.util.Log.w("IslandBubble", "cannot open $packageName", it) }
+        runCatching { startActivity(intent, options?.toBundle()) }.onFailure { android.util.Log.w("IslandBubble", "cannot open $packageName", it) }
+    }
+
+    private fun growFrom(source: Rect): android.app.ActivityOptions {
+        val density = resources.displayMetrics.density
+        return android.app.ActivityOptions.makeScaleUpAnimation(
+            composeView,
+            (source.left * density).roundToInt(), (source.top * density).roundToInt(),
+            (source.width * density).roundToInt(), (source.height * density).roundToInt(),
+        )
     }
 
     override fun openClock() {

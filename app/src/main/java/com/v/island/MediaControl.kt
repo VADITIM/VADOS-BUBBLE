@@ -253,8 +253,8 @@ object MediaControl {
 
 
 
-    fun open(context: Context): Boolean {
-        val options = ActivityOptions.makeBasic()
+    fun open(context: Context, launch: ActivityOptions? = null): Boolean {
+        val options = (launch ?: ActivityOptions.makeBasic())
             .setPendingIntentBackgroundActivityStartMode(
                 ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS
             )
@@ -268,7 +268,7 @@ object MediaControl {
             ?.let { context.packageManager.getLaunchIntentForPackage(it) }
             ?: return false
         fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return runCatching { context.startActivity(fallback) }.isSuccess
+        return runCatching { context.startActivity(fallback, launch?.toBundle()) }.isSuccess
     }
 
 

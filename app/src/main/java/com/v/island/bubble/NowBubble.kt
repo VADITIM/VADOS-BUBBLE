@@ -90,6 +90,11 @@ class NowBubble {
         private set
     var areLabelsShown by mutableStateOf(true)
         private set
+    var appShare by mutableFloatStateOf(0f)
+        private set
+    var appShown by mutableFloatStateOf(1f)
+        private set
+    private var isAppOut = false
     var isPressing by mutableStateOf(false)
     var isScrubbing by mutableStateOf(false)
     var scrubPosition by mutableStateOf(0L)
@@ -184,6 +189,14 @@ class NowBubble {
 
     val homeShare: Float get() = if (isHomeStand) home?.searchShare ?: 0f else 0f
 
+    fun appMorph(share: Float): Rect {
+        val from = rest()
+        fun mix(start: Float, end: Float) = start + (end - start) * share
+        return Rect(mix(from.left, 0f), mix(from.top, 0f), mix(from.right, Island.screenWidth), mix(from.bottom, Island.screenHeight))
+    }
+
+    fun appMorphCorner(share: Float): Float = restRadius + (SCREEN_RADIUS - restRadius) * share.coerceIn(0f, 1f)
+
     fun lockTop(): Float = lockBottom(isLockOpen) - if (isLockOpen) HEIGHT else COMPACT_HEIGHT
 
     val restShift: Float get() = if (stand.isInPanel) Island.appearance.shift(DashboardGroup.Now).x else 0f
@@ -235,6 +248,7 @@ class NowBubble {
         if (!covered && isLaunching) isHomeBehindCover = false
         if (covered) {
             away?.cancel()
+            isAppOut = false
             if (isOnHome) {
                 isHomeBehindCover = true
                 isOnHome = false
@@ -285,6 +299,7 @@ class NowBubble {
             isHomeBehindCover = false
             if (isOnHome) return
             isOnHome = true
+            if (isAppOut && !isInPanel) return retract()
             if (phase == NowPhase.Leaving && !isMelting) return turnHome()
             Island.bubble.onModsChanged()
             settle()
@@ -363,6 +378,61 @@ class NowBubble {
                 ballShare = fromBall * (1f - it)
                 metaShown = fromMeta + (1f - fromMeta) * it
                 timelineShown = fromTimeline + (1f - fromTimeline) * it
+            }
+            labelsGeneration += 1
+            areLabelsShown = true
+        }
+    }
+
+    /* A hold on home slung the pill into Main while the app opened on its own elsewhere; the app grows out of the pill's box, the pill grows with it and fades, and the media goes back to Main without a flight. */
+    private fun handOff() {
+        away?.cancel()
+        isAppOut = true
+        isOnHome = false
+        isHomeOpen = false
+        isHomeHeld = true
+        phase = NowPhase.Leaving
+        isPressing = false
+        isScrubbing = false
+        launchFlight {
+            run(APP_GROW, APP_EASE) {
+                appShare = it
+                appShown = (1f - it / APP_FADE).coerceIn(0f, 1f)
+            }
+            appShare = 0f
+            appShown = 1f
+            land()
+            Island.bubble.onModsChanged()
+        }
+    }
+
+    /* Coming home from an app the pill opened slung the pill out of Main again; the pill takes the screen's box and retracts into its own shape, as if the app were drawn back into it. */
+    private fun retract() {
+        isAppOut = false
+        flown = null
+        isHomeHeld = false
+        isMelting = false
+        isArtHeld = false
+        isFoldCentred = false
+        place(Offset.Zero)
+        poseScale = 1f
+        ballShare = 0f
+        opacity = 1f
+        metaShown = 1f
+        timelineShown = 1f
+        appShare = 1f
+        appShown = 0f
+        phase = NowPhase.Rest
+        Island.bubble.onModsChanged()
+        launchFlight {
+            try {
+                coroutineScope {
+                    launch { run(RETRACT_FADE) { appShown = it } }
+                    run(RETRACT, APP_EASE) { appShare = 1f - it }
+                }
+            } finally {
+                appShare = 0f
+                appShown = 1f
             }
             labelsGeneration += 1
             areLabelsShown = true
@@ -738,10 +808,11 @@ class NowBubble {
             return
         }
         Haptics.play(Haptic.Expand)
-        Island.media?.packageName?.takeIf { it.isNotEmpty() }?.let(Island.actions::openApp)
+        val isFromHome = stand.isOnHome && phase == NowPhase.Rest
+        val packageName = Island.media?.packageName?.takeIf { it.isNotEmpty() }
+        packageName?.let { Island.actions.openApp(it, if (isFromHome) frameRect else null) }
         if (isInPanel) Island.dashboard.close()
-        /* A hold on home opened the app and the pill waited for home to be paused before slinging into Main, a beat behind the haptic; the hold slings it itself. */
-        if (isOnHome) leaveHome()
+        if (isFromHome && packageName != null) handOff() else if (isOnHome) leaveHome()
     }
 
     companion object {
@@ -754,6 +825,13 @@ class NowBubble {
         /* Mirrors FIELD_RADIUS in home/Search.kt. */
         const val FIELD_RADIUS = 26f
         const val HOME_GRACE = 500L
+        /* The S25's display corner, which the app's window wears as it grows out of and back into the pill. */
+        const val SCREEN_RADIUS = 44f
+        const val APP_GROW = 360
+        const val APP_FADE = 0.5f
+        const val RETRACT = 520
+        const val RETRACT_FADE = 90
+        val APP_EASE = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
         const val HOME_WAIT = 1_500L
         const val TURN_HOME = 420
         const val COMPACT_RADIUS = COMPACT_HEIGHT / 2f

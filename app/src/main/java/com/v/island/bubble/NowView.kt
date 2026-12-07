@@ -87,11 +87,11 @@ fun NowView(now: NowBubble) {
     val swipe = Island.lockSwipe
     val veil = animateFloatAsState(if (now.isOnHome && now.home?.isVeiled == true) 0f else 1f, tween(VEIL_FADE, easing = Curves.split), label = "nowVeil")
     fun homeShown(): Float = (1f - (now.homeShare - HOME_BODY_FADE) / (1f - HOME_BODY_FADE)).coerceIn(0f, 1f) * veil.value
-    fun faceShown(): Float = (1f - now.homeShare / HOME_FACE_GONE).coerceIn(0f, 1f)
+    fun faceShown(): Float = (1f - maxOf(now.homeShare, now.appShare) / HOME_FACE_GONE).coerceIn(0f, 1f)
 
     /* The proxy stood at the rest box for the whole flight out of Main while followNow ignored every touch until Rest, so a home pull begun there never reached the launcher. */
     val isTouchable = now.phase == NowPhase.Rest && (Island.media != null || now.hasTabs) && !(isCovered && Island.lockFocus.isFocused) &&
-        now.homeShare == 0f && !(now.isOnHome && now.home?.isVeiled == true)
+        now.homeShare == 0f && now.appShare == 0f && !(now.isOnHome && now.home?.isVeiled == true)
     SideEffect {
         if (isTouchable) Island.regions[Region.Now] = now.rest() else Island.regions.remove(Region.Now)
     }
@@ -134,6 +134,12 @@ fun NowView(now: NowBubble) {
 
     fun frame(): NowFrame {
         val base = restingFrame()
+        val app = now.appShare
+        if (app != 0f) {
+            val box = now.appMorph(app)
+            val moved = box.topLeft - base.rect.topLeft
+            return NowFrame(box, now.appMorphCorner(app), base.anchor + moved, base.scale, base.art + moved)
+        }
         val share = now.homeShare
         if (share == 0f) return base
         val box = now.homeMorph(share)
@@ -146,7 +152,7 @@ fun NowView(now: NowBubble) {
         val frame = frame()
         val rect = frame.rect
         val density = Island.density
-        BlobShape(Rect(rect.left * density, rect.top * density, rect.right * density, rect.bottom * density), frame.corner * density, Palette.border, if (now.homeShare > 0f) 0f else now.opacity * homeShown())
+        BlobShape(Rect(rect.left * density, rect.top * density, rect.right * density, rect.bottom * density), frame.corner * density, Palette.border, if (now.homeShare > 0f || now.appShare != 0f) 0f else now.opacity * homeShown())
     }
 
     Box(
@@ -159,13 +165,13 @@ fun NowView(now: NowBubble) {
             }
             .layoutAt { frame().rect }
             .graphicsLayer {
-                alpha = now.opacity * homeShown()
+                alpha = now.opacity * homeShown() * now.appShown
                 clip = true
                 shape = RoundedCornerShape(frame().corner.dp)
             }
             .drawBehind {
                 val frame = frame()
-                val shown = if (now.homeShare > 0f) 1f else now.bodyShown(frame.rect)
+                val shown = if (now.homeShare > 0f || now.appShare != 0f) 1f else now.bodyShown(frame.rect)
                 if (shown <= 0f) return@drawBehind
                 val fill = Island.appearance.pillFill
                 drawRect(fill.copy(alpha = fill.alpha * shown))

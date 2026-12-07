@@ -20,7 +20,7 @@ class DarkAlert(val appName: String, val title: String, val text: String, val ac
 
 interface HostActions {
     fun openNotification(key: String)
-    fun openApp(packageName: String)
+    fun openApp(packageName: String, source: androidx.compose.ui.geometry.Rect? = null)
     fun openClock()
     fun openControlPanel()
     fun openPowerMenu()
