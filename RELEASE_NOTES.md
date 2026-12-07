@@ -1,3 +1,7 @@
+# 0.12.19
+
+- **Animations tab tidied:** a preview stops just below the status bar instead of sliding under it; each section's numbers are a three-wide grid of tiles, each with its name, value, Reset, − and + and a vertical slider down its side; the interpolator's curves sit in one box below.
+
 # 0.12.18
 
 - **Home's wallpaper at one scale:** the lock screen's stand-in for home's wallpaper now follows home's own unlock zoom and blur, so the two draw at the same scale and hand over without a jump; it no longer fades out, it is simply taken away.

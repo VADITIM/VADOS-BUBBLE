@@ -668,7 +668,8 @@
   .module.tune-module { overflow: clip; }
   .tune-holder {
     position: sticky;
-    top: calc(-1.5rem - 10px - env(safe-area-inset-top));
+    /* The holder stuck above the screen's own padding, so the preview's top slid up under the status bar; it stops just below it. */
+    top: env(safe-area-inset-top);
     z-index: 2;
     margin: 0 -1.1rem 0.6rem;
     padding: 0.4rem 0 0.8rem;
@@ -683,12 +684,6 @@
     touch-action: pan-y;
   }
   .tune-stage canvas { display: block; width: 100%; height: 100%; }
-  .tune-note {
-    margin: 0 0 0.25rem;
-    font-size: 0.62rem;
-    line-height: 1.45;
-    color: var(--text-muted);
-  }
   .ease-row {
     display: flex;
     gap: 0.4rem;
@@ -716,6 +711,81 @@
     color: var(--ground);
   }
   .tune-reset { display: block; margin: 0.9rem auto 0; }
+  .tune-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.45rem;
+  }
+  .tune-tile {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto 1fr auto;
+    column-gap: 0.4rem;
+    min-height: 7.2rem;
+    padding: 0.55rem 0.45rem 0.5rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    corner-shape: squircle;
+    background: var(--sunken);
+  }
+  .tune-tile .tune-name {
+    grid-column: 1;
+    font-size: 0.5rem;
+    line-height: 1.35;
+    letter-spacing: 0.1rem;
+    text-transform: uppercase;
+    color: var(--section-color);
+    overflow-wrap: anywhere;
+  }
+  .tune-tile .value {
+    grid-column: 1;
+    margin-top: 0.2rem;
+    font-size: 0.82rem;
+    color: var(--text-bright);
+    font-variant-numeric: tabular-nums;
+  }
+  .tune-tile .reset-mini {
+    grid-column: 1;
+    justify-self: start;
+    align-self: end;
+    padding: 0.2rem 0.3rem;
+    font-size: 0.5rem;
+    letter-spacing: 0.08rem;
+  }
+  .tune-tile .step-row {
+    grid-column: 1;
+    display: flex;
+    gap: 0.25rem;
+    margin-top: 0.3rem;
+  }
+  .tune-tile .step-row button {
+    flex: 1;
+    min-width: 0;
+    padding: 0.3rem 0;
+    border-radius: 12px;
+    corner-shape: squircle;
+    font-size: 0.72rem;
+  }
+  .tune-tile .slider {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    width: 0.85rem;
+    height: auto;
+    padding: 0;
+  }
+  .slider.vertical { touch-action: none; cursor: ns-resize; }
+  .slider.vertical .slider-fill { top: auto; right: 0; }
+  .slider.vertical:not(.dragging) .slider-fill { transition: height 0.18s ease-out; }
+  .tune-eases {
+    margin-top: 0.45rem;
+  }
+  .tune-eases .ease-row {
+    padding: 0.3rem;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    corner-shape: squircle;
+    background: var(--sunken);
+  }
 
 </style>
 
@@ -1014,19 +1084,20 @@
     const clamp = to => Math.min(field.max, Math.max(field.min, Math.round(to * factor) / factor));
     const apply = written => {
       current = clamp(Number(written));
-      fill.style.width = ((current - field.min) / (field.max - field.min) * 100) + "%";
+      fill.style[field.isVertical ? "height" : "width"] = ((current - field.min) / (field.max - field.min) * 100) + "%";
       onChange(current);
     };
 
     apply(startValue);
 
+    if (field.isVertical) slider.classList.add("vertical");
     let from = null;
     slider.addEventListener("pointerdown", event => {
-      from = { x: event.clientX, value: current, armed: false };
+      from = { x: field.isVertical ? -event.clientY : event.clientX, value: current, armed: false };
     });
     slider.addEventListener("pointermove", event => {
       if (!from) return;
-      const travelled = event.clientX - from.x;
+      const travelled = (field.isVertical ? -event.clientY : event.clientX) - from.x;
       if (!from.armed) {
         if (Math.abs(travelled) < 8) return;
         from.armed = true;
@@ -1034,7 +1105,7 @@
         slider.setPointerCapture(event.pointerId);
         Panel.triggerHaptic();
       }
-      apply(from.value + travelled / track.clientWidth * (field.max - field.min));
+      apply(from.value + travelled / (field.isVertical ? track.clientHeight : track.clientWidth) * (field.max - field.min));
     });
     const release = () => {
       if (from && from.armed) {
@@ -2357,22 +2428,19 @@
       label.textContent = section.title;
       const entry = buildStage(section);
       const stack = document.createElement('div');
-      stack.className = 'field-stack';
+      const grid = document.createElement('div');
+      grid.className = 'tune-grid';
+      stack.appendChild(grid);
       const appliers = [];
       for (const knob of section.knobs) {
         const wrapper = document.createElement('div');
-        wrapper.className = 'field';
-        const head = document.createElement('div');
-        head.className = 'field-head';
+        wrapper.className = 'tune-tile';
         const name = document.createElement('span');
+        name.className = 'tune-name';
         name.textContent = knob.label;
         const value = document.createElement('span');
         value.className = 'value';
-        head.append(name, value);
-        const note = document.createElement('p');
-        note.className = 'tune-note';
-        note.textContent = knob.note;
-        const field = { min: knob.low, max: knob.high, decimals: knob.decimals, onSettle: entry.replay };
+        const field = { min: knob.low, max: knob.high, decimals: knob.decimals, isVertical: true, onSettle: entry.replay };
         const control = buildSlider(field, knob.value, knob.default, current => {
           value.textContent = current.toFixed(knob.decimals);
           if (Math.abs(tune[knob.key] - current) < 0.5 / 10 ** knob.decimals) return;
@@ -2380,20 +2448,17 @@
           Panel.setTuning(knob.key, current);
         });
         appliers.push(() => control.apply(knob.default));
-        wrapper.append(head, note, control.slider, control.buttons);
-        stack.appendChild(wrapper);
+        wrapper.append(name, value, control.buttons.querySelector('.reset-mini'), control.buttons.querySelector('.step-row'), control.slider);
+        grid.appendChild(wrapper);
       }
       for (const ease of section.eases) {
         const wrapper = document.createElement('div');
-        wrapper.className = 'field';
+        wrapper.className = 'tune-eases';
         const head = document.createElement('div');
         head.className = 'field-head';
         const name = document.createElement('span');
         name.textContent = ease.label;
         head.append(name);
-        const note = document.createElement('p');
-        note.className = 'tune-note';
-        note.textContent = ease.note;
         const row = document.createElement('div');
         row.className = 'ease-row';
         const chips = TUNING.eases.map((choice, index) => {
@@ -2416,7 +2481,7 @@
         };
         chips.forEach((chip, at) => chip.setAttribute('aria-current', String(at === ease.index)));
         appliers.push(() => choose(ease.default));
-        wrapper.append(head, note, row);
+        wrapper.append(head, row);
         stack.appendChild(wrapper);
       }
       const reset = document.createElement('button');
