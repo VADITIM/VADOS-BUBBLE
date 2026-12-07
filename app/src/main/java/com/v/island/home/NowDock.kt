@@ -46,6 +46,7 @@ fun NowDock(state: HomeState, modifier: Modifier = Modifier) {
                 val bounds = it.boundsInRoot()
                 state.dockBounds = bounds
                 state.nowBottom = bounds.center.y / density.density + NowBubble.COMPACT_HEIGHT / 2f
+                Island.now.homeBottom = state.nowBottom
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {

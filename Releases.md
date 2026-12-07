@@ -2,9 +2,9 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
-## 0.12: Braindump Q (0.12.0 – 0.12.1)
+## 0.12: Braindump Q (0.12.0 – 0.12.2)
 
-- **Phase Q in one batch:** the orb's slower ring-by-ring leave with its label un-typing; the AI chat reworked (wave replies, shaped messages, copy, enlarge and shrink, send flight, shared blur, checks with a Checking ring, all-core inference); the lock screen's hold, clock rise, travelling art, pop-in first, tap flood and AOD filter; the launcher's right-to-left sweep, still Now pill, dipping pull-down with wallpaper zoom, staggered dots, pill pull-down closing search and a found-app hold menu; the Now pill's still-lift Remove return, interruptible arrival, no Telegram and a persisted last song; an ahead-of-time compiled build without long-run leaks and a volume slider that steps by 1 (0.12.0); AI chat messages that pop into place, a + that no longer crashes, an orb 16 dp higher whose leave follows the close (0.12.1).
+- **Phase Q in one batch:** the orb's slower ring-by-ring leave with its label un-typing; the AI chat reworked (wave replies, shaped messages, copy, enlarge and shrink, send flight, shared blur, checks with a Checking ring, all-core inference); the lock screen's hold, clock rise, travelling art, pop-in first, tap flood and AOD filter; the launcher's right-to-left sweep, still Now pill, dipping pull-down with wallpaper zoom, staggered dots, pill pull-down closing search and a found-app hold menu; the Now pill's still-lift Remove return, interruptible arrival, no Telegram and a persisted last song; an ahead-of-time compiled build without long-run leaks and a volume slider that steps by 1 (0.12.0); AI chat messages that pop into place, a + that no longer crashes, an orb 16 dp higher whose leave follows the close (0.12.1); a Now pill at home's height on the lock screen and in the Dashboard, the Dashboard dropping with it but for the weather line (0.12.2).
 
 ## 0.11: Dot Matrix (0.11.0 – 0.11.11)
 

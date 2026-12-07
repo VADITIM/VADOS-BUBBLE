@@ -59,6 +59,14 @@ class NowBubble {
     var isHomeOpen by mutableStateOf(false)
         private set
     var home by mutableStateOf<HomeLink?>(null)
+    var homeBottom by mutableFloatStateOf(0f)
+
+    /* The Now pill stood lower on home than on the lock screen and in the Dashboard; the lock pill stands at home's bottom and the Dashboard drops by the difference, weather excepted. */
+    val dashboardDrop: Float get() {
+        val compact = Island.dashboard.compactNowBottom
+        if (homeBottom <= 0f || compact <= 0f || Island.screenWidth > Island.screenHeight) return 0f
+        return homeBottom - compact - Island.appearance.shift(DashboardGroup.Now).y
+    }
 
     var poseX by mutableFloatStateOf(0f)
         private set
@@ -151,7 +159,7 @@ class NowBubble {
     }
 
     val restBottom: Float get() = when {
-        stand.isInPanel -> Island.dashboard.nowBottom + Island.appearance.shift(DashboardGroup.Now).y
+        stand.isInPanel -> Island.dashboard.nowBottom + Island.appearance.shift(DashboardGroup.Now).y + dashboardDrop
         stand.isOnLock -> lockBottom(stand.isOpen)
         stand.isOnHome -> home?.nowBottom?.takeIf { it > 0f } ?: (Island.screenHeight - BOTTOM)
         else -> Island.screenHeight - BOTTOM
@@ -159,7 +167,8 @@ class NowBubble {
 
     /* The lock screen's pill stood over the fingerprint sensor, higher than the Dashboard's, so the same bubble had two homes; it stands where the Dashboard puts it, and the cards take the room it left. */
     private fun lockBottom(isOpen: Boolean): Float =
-        (if (isOpen) Island.dashboard.openNowBottom else Island.dashboard.compactNowBottom) + Island.appearance.shift(DashboardGroup.Now).y
+        if (homeBottom > 0f) homeBottom
+        else (if (isOpen) Island.dashboard.openNowBottom else Island.dashboard.compactNowBottom) + Island.appearance.shift(DashboardGroup.Now).y
 
     /* The launcher's search field is the home pill pulled up and widened, so the field and the pill are one element: both draw this box for the same pull. */
     fun homeMorph(share: Float): Rect {

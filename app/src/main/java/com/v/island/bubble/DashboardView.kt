@@ -409,7 +409,7 @@ fun DashboardPanel(dashboard: Dashboard) {
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (isHidden) 0f else 1f }.then(if (isOpen) Modifier.pointerInput(dashboard) { ground(dashboard) } else Modifier)) {
         Box(
             Modifier
-                .offset { IntOffset((geometry.left * Island.density).roundToInt(), (geometry.top * Island.density).roundToInt()) }
+                .offset { IntOffset((geometry.left * Island.density).roundToInt(), ((geometry.top + Island.now.dashboardDrop) * Island.density).roundToInt()) }
                 .size(geometry.width.dp, geometry.height.dp),
         ) {
             StatsSection(dashboard, geometry, appearance)
@@ -500,7 +500,8 @@ private fun Modifier.below(gap: Float): Modifier = layout { measurable, constrai
 
 private fun Modifier.shifted(group: DashboardGroup): Modifier = offset {
     val shift = Island.appearance.shift(group)
-    IntOffset((shift.x * Island.density).roundToInt(), (shift.y * Island.density).roundToInt())
+    val lift = if (group == DashboardGroup.Weather) Island.now.dashboardDrop else 0f
+    IntOffset((shift.x * Island.density).roundToInt(), ((shift.y - lift) * Island.density).roundToInt())
 }.recorded(group)
 
 private fun Modifier.recorded(group: DashboardGroup): Modifier = onGloballyPositioned { coordinates ->

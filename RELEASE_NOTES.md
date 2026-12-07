@@ -1,3 +1,7 @@
+# 0.12.2
+
+- **One Now pill height:** the lock screen's Now pill stands exactly where home's does, and the Dashboard drops as a whole by the same amount so its Now pill does too; only the weather line stays where it was.
+
 # 0.12.1
 
 - **AI chat fixes:** messages pop into place; + no longer crashes on a negative chat height; the orb stands 16 dp higher; the orb's leave reverses and follows the close.
