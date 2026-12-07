@@ -1,3 +1,8 @@
+# 0.15.11
+
+- **Fingerprint unlock goes once:** after a fingerprint unlock the lock screen could come back for a moment and slide out again, showing the home wallpaper copy a second time; it now leaves once and stays away until the screen goes off.
+- **Weather comes in sooner:** in the Dashboard the weather line appears after 80 ms instead of 160 ms.
+
 # 0.15.10
 
 - **Copy and paste icon centred:** the icon of the two-finger pull now lands in the middle of the keyboard instead of stopping below or above it.

@@ -139,6 +139,7 @@ class LockCover(
         /* The released pull and the fingerprint faded the lock wallpaper in place; an unlock carries the slice's rounded edge on up past the top, crossing its blur over to home's. */
         /* The home layer faded out over the window's black background, so the slide-out ended on a black frame before the cover went; the black goes as the slide starts, and the real home shows through instead. */
         view.background = null
+        hasUnlocked = true
         Island.now.isUnlockHeld = true
         Island.now.home?.holdUnlock()
         val ease = Ease.entries[Tuning.lockEase.index]
@@ -175,6 +176,7 @@ class LockCover(
     fun onScreen(isOn: Boolean) {
         if (isScreenOn == isOn) return
         isScreenOn = isOn
+        if (!isOn) hasUnlocked = false
         if (!isOn) coverWallpaper() else if (isShown) revealWallpaper()
     }
 
@@ -223,6 +225,8 @@ class LockCover(
     /* The pull's slice stood a fixed share of the travel behind the finger and froze on release; it is a spring chasing the travel plus a lead by the pull's speed, with no end to how far it goes. */
     var isUnlocking = false
     var isUserPresent = false
+    var hasUnlocked = false
+        private set
     private var exit: android.animation.ValueAnimator? = null
     private var leave = 0f
     private var travel = 0f

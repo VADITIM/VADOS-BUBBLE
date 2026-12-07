@@ -577,7 +577,7 @@ private fun HeldReveal(dashboard: Dashboard, text: String, style: TextStyle, bar
 
 @Composable
 private fun WeatherLine(dashboard: Dashboard, appearance: Appearance) {
-    val shown = appearing(dashboard, 160)
+    val shown = appearing(dashboard, 80)
     val weather = dashboard.weather
     val accent = LocalAccent.current
     Row(

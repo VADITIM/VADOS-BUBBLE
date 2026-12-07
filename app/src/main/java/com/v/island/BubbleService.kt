@@ -741,7 +741,8 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
     private fun applyCover() {
         if (!::cover.isInitialized) return
         /* The lock screen drew over the always-on alert; the cover waits for the dark to end, so the alert is read alone and the lock screen enters fresh after it. */
-        val isShown = Island.isLocked && !isEscaped && !Island.isScreenDark && !isOccluded()
+        /* The keyguard still read as locked for a moment after a fingerprint unlock, so the cover came back over home and slid out a second time, its home wallpaper copy showing again; once it has left for an unlock it stays away until the screen goes off. */
+        val isShown = Island.isLocked && !isEscaped && !Island.isScreenDark && !cover.hasUnlocked && !isOccluded()
         cover.show(isShown)
         Island.isCovered = isShown
         /* The Now pill heard of the cover a frame later through the stage's composition, which does not run while the screen is off, so a wake showed the stage and settled the pill before it knew it was covered; it is told with the cover. */
