@@ -1,3 +1,9 @@
+# 0.13.2
+
+- **Home's wallpaper keeps rising on release:** letting go of the unlock pull past the threshold no longer slides the lock wallpaper up; home's wallpaper carries on rising over it to the top, as it did while held. A fingerprint unlock plays the same rise from the bottom.
+- **Softer unlock blur:** the lock wallpaper and home's wallpaper blur less (10 px instead of 24 px by default), and the blurred copy of home's wallpaper clears as the unlock finishes, so nothing snaps from blurred to sharp when it goes.
+- **Home enters after the copy:** home's unlock (zoom and icons settling) waits until the copy is gone, instead of playing unseen under it.
+
 # 0.13.1
 
 - **Keyboard at the bottom:** the keyboard stood at the top of the screen; it sits at the bottom now.
