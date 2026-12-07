@@ -1255,7 +1255,7 @@ window. Design and traps in `architecture.md` § The keyboard. One item per sess
       a s, digits on the top row, punctuation on the rest). The second character slides down
       into the key's centre with the finger, the first fades. `Keys.kt`, `Keyboard.kt`.
       Contracts: motion. Opus.
-- [ ] **K3. Clipboard like One UI.** A toolbar strip above the keys with a clipboard button
+- [ ] **K3. Clipboard like One UI.** Built in 0.13.8, unverified. `ClipboardHistory` (attached in the service's `onCreate`) keeps up to 40 unpinned clips plus every pinned one in the `clipboard` store, newest first with pinned on top; a copied text already there moves to the front, a clip marked `EXTRA_IS_SENSITIVE` (passwords) is never kept, images are copied into `files/clips/`. `Toolbar` (36 high) above the keys swaps the keys for `ClipboardPanel` at the same height: a two-column grid, a tap pastes (`commitText`, or `commitContent` through the `${applicationId}.clips` FileProvider when the field accepts the image's type, a `Haptic.Dismiss` when it does not), a hold shows Pin and Delete, Clear drops the unpinned ones. Text that runs out fades. `ClipboardHistory.kt`, `Clipboard.kt`, `Keyboard.kt`, `KeyboardService.kt`, `AndroidManifest.xml`, `res/xml/clips.xml`. A toolbar strip above the keys with a clipboard button
       opening a panel in place of the keys: history (text and images) from
       `ClipboardManager.addPrimaryClipChangedListener` — allowed because the default IME may read
       the clipboard — pinned clips kept on top, a tap to paste, a hold to pin or delete. Stored on

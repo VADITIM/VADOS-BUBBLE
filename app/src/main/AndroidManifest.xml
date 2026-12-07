@@ -190,6 +190,15 @@
                 android:name="android.view.im"
                 android:resource="@xml/keyboard" />
         </service>
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.clips"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/clips" />
+        </provider>
         <receiver
             android:name=".WirelessAdb$PairingReceiver"
             android:exported="false" />

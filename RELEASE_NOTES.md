@@ -1,3 +1,7 @@
+# 0.13.8
+
+- **Keyboard clipboard:** a button above the keys opens everything copied (text and images) in place of the keys. Tap to paste, hold to pin or delete, Clear removes everything not pinned. Pinned clips stay on top; passwords are never kept.
+
 # 0.13.7
 
 - **More typing vibrations, felt on tap:** eleven to choose from (Off, Tick, Soft tick, Click, Double, Triple, Bubble, Rise, Fall, Spin, Thud); tapping one in Settings plays it, and moving the strength plays the chosen one.

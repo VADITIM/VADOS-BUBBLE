@@ -1,5 +1,6 @@
 package com.v.island.keyboard
 
+import android.content.ClipDescription
 import android.inputmethodservice.InputMethodService
 import android.os.SystemClock
 import android.text.InputType
@@ -9,14 +10,18 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputContentInfo
 import android.widget.FrameLayout
 import androidx.compose.ui.platform.ComposeView
+import androidx.core.content.FileProvider
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.v.island.OverlayOwner
 import com.v.island.Preferences
 import com.v.island.SamsungBlur
+import com.v.island.vas.Haptic
 import com.v.island.vas.Haptics
 import kotlin.math.roundToInt
 
@@ -30,6 +35,7 @@ class KeyboardService : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         Haptics.attach(this)
+        ClipboardHistory.attach(this)
         owner.start()
         window.window?.decorView?.apply {
             setViewTreeLifecycleOwner(owner)
@@ -40,6 +46,7 @@ class KeyboardService : InputMethodService() {
 
     override fun onDestroy() {
         owner.stop()
+        ClipboardHistory.detach()
         super.onDestroy()
     }
 
@@ -51,7 +58,7 @@ class KeyboardService : InputMethodService() {
         val blur = object : View(this) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) = setMeasuredDimension(exactOrZero(widthMeasureSpec), exactOrZero(heightMeasureSpec))
         }
-        val keys = ComposeView(this).apply { setContent { Keyboard(state, ::onKey) } }
+        val keys = ComposeView(this).apply { setContent { Keyboard(state, ::onKey, ::onPaste) } }
         val panel = FrameLayout(this).apply {
             addView(blur, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             addView(keys, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -94,6 +101,7 @@ class KeyboardService : InputMethodService() {
         val inputClass = info.inputType and InputType.TYPE_MASK_CLASS
         state.layer = if (inputClass == InputType.TYPE_CLASS_NUMBER || inputClass == InputType.TYPE_CLASS_PHONE) Layer.Symbols else Layer.Letters
         state.shift = ShiftState.Off
+        state.isClipboardOpen = false
         updateAutoShift()
     }
 
@@ -138,6 +146,24 @@ class KeyboardService : InputMethodService() {
     }
 
     private fun exactOrZero(measureSpec: Int) = if (View.MeasureSpec.getMode(measureSpec) == View.MeasureSpec.EXACTLY) View.MeasureSpec.getSize(measureSpec) else 0
+
+    private fun onPaste(clip: Clip) {
+        val connection = currentInputConnection ?: return
+        val text = clip.text
+        if (text != null) {
+            connection.commitText(text, 1)
+            return
+        }
+        val file = ClipboardHistory.imageFile(clip) ?: return
+        val mime = "image/" + file.extension
+        val accepted = currentInputEditorInfo.contentMimeTypes.orEmpty()
+        if (accepted.none { ClipDescription.compareMimeTypes(mime, it) }) {
+            Haptics.play(Haptic.Dismiss)
+            return
+        }
+        val uri = FileProvider.getUriForFile(this, "$packageName.clips", file)
+        connection.commitContent(InputContentInfo(uri, ClipDescription("clip", arrayOf(mime))), InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null)
+    }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
 

@@ -72,6 +72,7 @@ private val keyFillPressed = Color(0x40FFFFFF)
 class KeyboardState {
     var layer by mutableStateOf(Layer.Letters)
     var shift by mutableStateOf(ShiftState.Off)
+    var isClipboardOpen by mutableStateOf(false)
     var feel = KeyFeel.Tick
     var feelStrength = 0.7f
 
@@ -81,7 +82,7 @@ class KeyboardState {
 }
 
 @Composable
-fun Keyboard(state: KeyboardState, onKey: (Key) -> Unit) {
+fun Keyboard(state: KeyboardState, onKey: (Key) -> Unit, onPaste: (Clip) -> Unit) {
     val shape = RoundedCornerShape(CORNER.dp)
     Column(
         Modifier
@@ -92,7 +93,13 @@ fun Keyboard(state: KeyboardState, onKey: (Key) -> Unit) {
             .padding(PANEL_PADDING.dp),
         verticalArrangement = Arrangement.spacedBy(KEY_GAP.dp),
     ) {
-        layouts.getValue(state.layer).forEach { row ->
+        Toolbar(state)
+        val rows = layouts.getValue(state.layer)
+        if (state.isClipboardOpen) {
+            ClipboardPanel(state, rows.size * KEY_HEIGHT + (rows.size - 1) * KEY_GAP, onPaste)
+            return@Column
+        }
+        rows.forEach { row ->
             Row(Modifier.fillMaxWidth().height(KEY_HEIGHT.dp), horizontalArrangement = Arrangement.spacedBy(KEY_GAP.dp)) {
                 row.forEach { key ->
                     if (key is Key.Gap) Spacer(Modifier.weight(key.weight))
