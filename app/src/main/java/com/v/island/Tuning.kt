@@ -4,33 +4,30 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.FloatSpringSpec
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
-import kotlin.math.pow
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlin.math.roundToInt
 
-enum class Ease(val label: String, val easing: Easing) {
-    Emphasized("Emphasized", CubicBezierEasing(0.2f, 0f, 0f, 1f)),
-    Standard("Standard", CubicBezierEasing(0.4f, 0f, 0.2f, 1f)),
-    InOut("In-out", CubicBezierEasing(0.55f, 0f, 0.45f, 1f)),
-    Sweep("Sweep", CubicBezierEasing(0.65f, 0f, 0.35f, 1f)),
-    Overshoot("Overshoot", CubicBezierEasing(0.22f, 1.12f, 0.36f, 1f)),
-    Linear("Linear", LinearEasing),
+/* Mirrors EASES in panel.html: the previews draw the same four control points the animations run on. */
+enum class Ease(val label: String, val x1: Float, val y1: Float, val x2: Float, val y2: Float) {
+    Emphasized("Emphasized", 0.2f, 0f, 0f, 1f),
+    Standard("Standard", 0.4f, 0f, 0.2f, 1f),
+    InOut("In-out", 0.55f, 0f, 0.45f, 1f),
+    Sweep("Sweep", 0.65f, 0f, 0.35f, 1f),
+    Overshoot("Overshoot", 0.22f, 1.12f, 0.36f, 1f),
+    Linear("Linear", 0f, 0f, 1f, 1f);
+
+    val easing: Easing = CubicBezierEasing(x1, y1, x2, y2)
 }
 
 class Knob(val key: String, val label: String, val note: String, val low: Float, val high: Float, val default: Float, val decimals: Int) {
     var value by mutableFloatStateOf(default)
     val whole get() = value.roundToInt()
-
-    fun snap(raw: Float): Float {
-        val factor = 10f.pow(decimals)
-        return ((raw.coerceIn(low, high) * factor).roundToInt() / factor)
-    }
-
-    fun text() = if (decimals == 0) whole.toString() else "%.${decimals}f".format(value)
 }
 
 class EaseKnob(val key: String, val label: String, val note: String, val default: Ease) {
@@ -38,9 +35,7 @@ class EaseKnob(val key: String, val label: String, val note: String, val default
     val easing get() = Ease.entries[index].easing
 }
 
-enum class Preview { Arrive, Leave, Grow, Retract, Spring, Recede }
-
-class TuningSection(val title: String, val preview: Preview, val knobs: List<Knob>, val eases: List<EaseKnob> = emptyList())
+class TuningSection(val group: String, val title: String, val preview: String, val knobs: List<Knob>, val eases: List<EaseKnob> = emptyList())
 
 object Tuning {
     private const val STORE = "tuning"
@@ -65,49 +60,112 @@ object Tuning {
     val retractFade = Knob("retractFade", "Pill fade-in", "How long the pill takes to appear over the app, in ms.", 0f, 500f, 90f, 0)
     val retractEase = EaseKnob("retractEase", "Interpolator", "The curve the app retracts on.", Ease.Emphasized)
 
-    val homeDamping = Knob("homeDamping", "Damping", "The higher the value, the less the launcher vibrates.", 0.2f, 1f, 0.78f, 2)
-    val homeLandDamping = Knob("homeLandDamping", "Landing damping", "Damping of the drawer and dots as they land.", 0.2f, 1f, 0.55f, 2)
-    val homeSnapDamping = Knob("homeSnapDamping", "Closing damping", "Damping of a pull as it closes.", 0.2f, 1f, 0.6f, 2)
+    val fieldOpenDamping = Knob("fieldOpenDamping", "Opening damping", "The higher the value, the less the field bounces as it opens.", 0.2f, 1f, 0.55f, 2)
+    val fieldCloseDamping = Knob("fieldCloseDamping", "Closing damping", "The higher the value, the less the pill bounces as it comes back.", 0.2f, 1f, 0.6f, 2)
+    val fieldStiffness = Knob("fieldStiffness", "Stiffness", "The higher the value, the faster the pill becomes the field.", 50f, 1500f, 420f, 0)
+
+    val nowResize = Knob("nowResize", "Duration", "How long the pill takes to open and close on home, in ms.", 100f, 900f, 340f, 0)
+    val nowCornerDamping = Knob("nowCornerDamping", "Corner damping", "Damping of the dock corners making room for the open pill.", 0.2f, 1f, 0.78f, 2)
+    val nowCornerStiffness = Knob("nowCornerStiffness", "Corner stiffness", "Stiffness of the dock corners making room for the open pill.", 50f, 1500f, 420f, 0)
+
+    val homeDamping = Knob("homeDamping", "Damping", "Icons sliding to a new cell, the drawer closing, sheets and search panels. The higher, the less they vibrate.", 0.2f, 1f, 0.78f, 2)
+    val homeLandDamping = Knob("homeLandDamping", "Landing damping", "The drawer and home landing after a pull, and the page dots popping. The higher, the less they bounce.", 0.2f, 1f, 0.55f, 2)
     val homeStiffness = Knob("homeStiffness", "Stiffness", "The higher the value, the faster the launcher moves.", 50f, 1500f, 420f, 0)
 
     val recedeShrink = Knob("recedeShrink", "Shrink", "How far home shrinks as an app opens over it.", 0f, 0.3f, 0.08f, 2)
     val recedeDuration = Knob("recedeDuration", "Duration", "How long home takes to recede, in ms.", 0f, 900f, 260f, 0)
     val recedeEase = EaseKnob("recedeEase", "Interpolator", "The curve home recedes on.", Ease.Standard)
-    val wallpaperZoom = Knob("wallpaperZoom", "Wallpaper zoom", "How far the wallpaper zooms as home recedes.", 0f, 1f, 0.5f, 2)
+    val wallpaperZoom = Knob("wallpaperZoom", "Wallpaper zoom", "How far the wallpaper zooms as home recedes or search opens.", 0f, 1f, 0.5f, 2)
+
+    val lockLift = Knob("lockLift", "Lock travel", "How far up the lock screen travels as it leaves, as a share of the screen.", 0f, 0.6f, 0.12f, 2)
+    val lockExit = Knob("lockExit", "Lock exit", "How long the lock screen takes to leave, in ms.", 60f, 900f, 300f, 0)
+    val lockEase = EaseKnob("lockEase", "Lock interpolator", "The curve the lock screen leaves on.", Ease.Emphasized)
+    val unlockScale = Knob("unlockScale", "Home scale", "The size home starts at before it settles to 1.", 1f, 1.4f, 1.1f, 2)
+    val unlockDamping = Knob("unlockDamping", "Home damping", "The higher the value, the less home overshoots as it settles.", 0.3f, 1f, 0.82f, 2)
+    val unlockStiffness = Knob("unlockStiffness", "Home stiffness", "The higher the value, the faster home settles.", 50f, 1000f, 240f, 0)
+    val unlockFade = Knob("unlockFade", "Home fade-in", "How long home takes to come into full opacity, in ms.", 0f, 600f, 160f, 0)
+    val iconRise = Knob("iconRise", "Icon rise", "How far below its cell each icon starts, in dp.", 0f, 80f, 24f, 0)
+    val iconStagger = Knob("iconStagger", "Icon stagger", "How much later the outermost icons land than the middle ones, in ms.", 0f, 400f, 120f, 0)
+    val iconDamping = Knob("iconDamping", "Icon damping", "The higher the value, the crisper the icons lock into the grid.", 0.3f, 1f, 0.72f, 2)
+    val unlockBlur = Knob("unlockBlur", "Wallpaper blur", "How blurred the wallpaper starts, in px.", 0f, 60f, 24f, 0)
+    val unlockZoom = Knob("unlockZoom", "Wallpaper zoom", "How far zoomed the wallpaper starts.", 0f, 1f, 0.6f, 2)
 
     val sections = listOf(
-        TuningSection("Main → Now", Preview.Arrive, listOf(arriveDamping, arriveStiffness, arriveLaunch, arriveSwell)),
-        TuningSection("Now → Main", Preview.Leave, listOf(windUp, windBack, pull, leaveBend), listOf(pullEase)),
-        TuningSection("Now → App", Preview.Grow, listOf(appGrow, appFade), listOf(appEase)),
-        TuningSection("App → Now", Preview.Retract, listOf(retract, retractFade), listOf(retractEase)),
-        TuningSection("Launcher motion", Preview.Spring, listOf(homeDamping, homeLandDamping, homeSnapDamping, homeStiffness)),
-        TuningSection("Home recede", Preview.Recede, listOf(recedeShrink, recedeDuration, wallpaperZoom), listOf(recedeEase)),
+        TuningSection("Now pill", "Main → Now", "arrive", listOf(arriveDamping, arriveStiffness, arriveLaunch, arriveSwell)),
+        TuningSection("Now pill", "Now → Main", "leave", listOf(windUp, windBack, pull, leaveBend), listOf(pullEase)),
+        TuningSection("Now pill", "Now → App", "grow", listOf(appGrow, appFade), listOf(appEase)),
+        TuningSection("Now pill", "App → Now", "retract", listOf(retract, retractFade), listOf(retractEase)),
+        TuningSection("Now pill", "Now → Search field", "field", listOf(fieldOpenDamping, fieldCloseDamping, fieldStiffness)),
+        TuningSection("Now pill", "Open and close on home", "resize", listOf(nowResize, nowCornerDamping, nowCornerStiffness)),
+        TuningSection("Launcher", "Icons and drawer", "launcher", listOf(homeDamping, homeLandDamping, homeStiffness)),
+        TuningSection("Launcher", "Home recede", "recede", listOf(recedeShrink, recedeDuration, wallpaperZoom), listOf(recedeEase)),
+        TuningSection("Launcher", "Unlock", "unlock", listOf(lockLift, lockExit, unlockScale, unlockDamping, unlockStiffness, unlockFade, iconRise, iconStagger, iconDamping, unlockBlur, unlockZoom), listOf(lockEase)),
     )
+
+    private val knobs get() = sections.flatMap { it.knobs }
+    private val eases get() = sections.flatMap { it.eases }
 
     fun attach(context: Context) {
         if (store != null) return
         val opened = context.applicationContext.getSharedPreferences(STORE, Context.MODE_PRIVATE)
         store = opened
-        sections.forEach { section ->
-            section.knobs.forEach { it.value = opened.getFloat(it.key, it.default) }
-            section.eases.forEach { it.index = opened.getInt(it.key, it.default.ordinal).coerceIn(0, Ease.entries.size - 1) }
+        knobs.forEach { it.value = opened.getFloat(it.key, it.default).coerceIn(it.low, it.high) }
+        eases.forEach { it.index = opened.getInt(it.key, it.default.ordinal).coerceIn(0, Ease.entries.size - 1) }
+    }
+
+    fun set(key: String, value: Float) {
+        val knob = knobs.firstOrNull { it.key == key } ?: return
+        knob.value = value.coerceIn(knob.low, knob.high)
+        store?.edit()?.putFloat(key, knob.value)?.apply()
+    }
+
+    fun choose(key: String, index: Int) {
+        val knob = eases.firstOrNull { it.key == key } ?: return
+        knob.index = index.coerceIn(0, Ease.entries.size - 1)
+        store?.edit()?.putInt(key, knob.index)?.apply()
+    }
+
+    fun reset(section: Int) {
+        val chosen = sections.getOrNull(section) ?: return
+        val editor = store?.edit()
+        chosen.knobs.forEach {
+            it.value = it.default
+            editor?.remove(it.key)
         }
-    }
-
-    fun save(knob: Knob) {
-        store?.edit()?.putFloat(knob.key, knob.value)?.apply()
-    }
-
-    fun choose(knob: EaseKnob, ease: Ease) {
-        knob.index = ease.ordinal
-        store?.edit()?.putInt(knob.key, ease.ordinal)?.apply()
-    }
-
-    fun reset() {
-        sections.forEach { section ->
-            section.knobs.forEach { it.value = it.default }
-            section.eases.forEach { it.index = it.default.ordinal }
+        chosen.eases.forEach {
+            it.index = it.default.ordinal
+            editor?.remove(it.key)
         }
-        store?.edit()?.clear()?.apply()
+        editor?.apply()
     }
+
+    /* Settled share of a spring from 0 to 1 after `milliseconds`, for motions that stagger one spring across many elements off a single clock. */
+    fun springAt(milliseconds: Float, damping: Float, stiffness: Float): Float =
+        if (milliseconds <= 0f) 0f else FloatSpringSpec(damping, stiffness, SETTLED).getValueFromNanos((milliseconds * 1_000_000f).toLong(), 0f, 1f, 0f)
+
+    private const val SETTLED = 0.0005f
+
+    fun asJson(geometry: JSONObject): JSONObject = JSONObject()
+        .put("geometry", geometry)
+        .put("eases", JSONArray().apply { Ease.entries.forEach { put(JSONObject().put("label", it.label).put("curve", JSONArray(listOf(it.x1, it.y1, it.x2, it.y2)))) } })
+        .put("sections", JSONArray().apply {
+            sections.forEach { section ->
+                put(
+                    JSONObject()
+                        .put("group", section.group)
+                        .put("title", section.title)
+                        .put("preview", section.preview)
+                        .put("knobs", JSONArray().apply {
+                            section.knobs.forEach {
+                                put(JSONObject().put("key", it.key).put("label", it.label).put("note", it.note).put("low", it.low).put("high", it.high).put("default", it.default).put("decimals", it.decimals).put("value", it.value))
+                            }
+                        })
+                        .put("eases", JSONArray().apply {
+                            section.eases.forEach {
+                                put(JSONObject().put("key", it.key).put("label", it.label).put("note", it.note).put("default", it.default.ordinal).put("index", it.index))
+                            }
+                        }),
+                )
+            }
+        })
 }

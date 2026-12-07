@@ -1,5 +1,6 @@
 package com.v.island
 
+import com.v.island.bubble.Island
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
@@ -99,12 +100,28 @@ class LockCover(
         applyBlockers()
         if (isOn) {
             view.alpha = 1f
+            view.translationY = 0f
             view.visibility = View.VISIBLE
             if (isScreenOn) revealWallpaper() else coverWallpaper()
             return
         }
         setAwake(false)
-        view.animate().alpha(0f).setDuration(FADE_MILLIS).withEndAction { view.visibility = View.GONE }.start()
+        /* The cover faded in place on an unlock, so home came up under a still lock screen; an unlock lifts it off upward as it fades, while anything else covering the keyguard still just fades it. */
+        if (Island.isLocked) {
+            view.animate().alpha(0f).setDuration(FADE_MILLIS).withEndAction { view.visibility = View.GONE }.start()
+            return
+        }
+        val ease = Ease.entries[Tuning.lockEase.index]
+        view.animate()
+            .alpha(0f)
+            .translationY(-view.height * Tuning.lockLift.value)
+            .setDuration(Tuning.lockExit.whole.toLong())
+            .setInterpolator(android.view.animation.PathInterpolator(ease.x1, ease.y1, ease.x2, ease.y2))
+            .withEndAction {
+                view.visibility = View.GONE
+                view.translationY = 0f
+            }
+            .start()
     }
 
     fun onScreen(isOn: Boolean) {

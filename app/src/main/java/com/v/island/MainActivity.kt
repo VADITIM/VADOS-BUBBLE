@@ -14,7 +14,11 @@ import android.os.VibratorManager
 import android.provider.Settings
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import com.v.island.bubble.Island
+import com.v.island.bubble.NowBubble
 import com.v.island.home.Gemma
+import com.v.island.home.HomeState
+import com.v.island.home.LauncherSettings
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -31,6 +35,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Tuning.attach(this)
 
         webView = WebView(this).apply {
             setBackgroundColor(Color.parseColor("#181818"))
@@ -142,6 +147,33 @@ class MainActivity : Activity() {
     )
 
     
+    /* The previews drew their own idea of the pills, which never matched them; they draw this phone's real boxes in dp, scaled into the frame. */
+    private fun geometry(): JSONObject {
+        val width = Island.screenWidth
+        val height = Island.screenHeight
+        val keyboard = getSharedPreferences(HomeState.KEYBOARD_STORE, MODE_PRIVATE).getFloat(HomeState.KEYBOARD_ROOM, 0f).takeIf { it > 0f } ?: height * HomeState.KEYBOARD_GUESS
+        val grid = LauncherSettings(this).home
+        return JSONObject()
+            .put("width", width)
+            .put("height", height)
+            .put("mainWidth", Preferences.get(preferences, Preferences.MAIN_WIDTH))
+            .put("mainHeight", Preferences.get(preferences, Preferences.MAIN_HEIGHT))
+            .put("mainTop", Preferences.get(preferences, Preferences.MAIN_VERTICAL_OFFSET))
+            .put("nowWidth", NowBubble.COMPACT_WIDTH)
+            .put("nowHeight", NowBubble.COMPACT_HEIGHT)
+            .put("nowOpenWidth", width - NowBubble.INSET * 2f)
+            .put("nowOpenHeight", NowBubble.HEIGHT)
+            .put("nowOpenRadius", NowBubble.RADIUS)
+            .put("nowBottom", Island.now.homeBottom.takeIf { it > 0f } ?: (height - NowBubble.BOTTOM))
+            .put("ball", NowBubble.BALL)
+            .put("screenRadius", NowBubble.SCREEN_RADIUS)
+            .put("fieldSide", HomeState.FIELD_SIDE)
+            .put("fieldHeight", HomeState.FIELD_HEIGHT)
+            .put("fieldTop", height - keyboard - HomeState.FIELD_GAP - HomeState.FIELD_HEIGHT)
+            .put("columns", grid.columns)
+            .put("rows", grid.rows)
+    }
+
     private fun testPayload() = JSONObject()
         .put("key", "test")
         .put("app", "generic")
@@ -313,6 +345,18 @@ class MainActivity : Activity() {
             Preferences.set(preferences, key, value)
             if (isTurningAiOn && !Gemma.isDownloaded(this@MainActivity) && !Gemma.isDownloading(this@MainActivity)) runOnUiThread { offerGemma() }
         }
+
+        @JavascriptInterface
+        fun readTuning(): String = Tuning.asJson(geometry()).toString()
+
+        @JavascriptInterface
+        fun setTuning(key: String, value: Double) = runOnUiThread { Tuning.set(key, value.toFloat()) }
+
+        @JavascriptInterface
+        fun chooseTuningEase(key: String, index: Int) = runOnUiThread { Tuning.choose(key, index) }
+
+        @JavascriptInterface
+        fun resetTuning(section: Int) = runOnUiThread { Tuning.reset(section) }
 
         @JavascriptInterface
         fun setConnections(order: String) = preferences.edit().putString(Preferences.CONNECTIONS, order).apply()

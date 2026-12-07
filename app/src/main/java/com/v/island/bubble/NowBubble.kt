@@ -865,7 +865,7 @@ class NowBubble {
         const val INSET = 16f
         const val BOTTOM = 20f
         const val PANEL_GAP = 16f
-        const val GROW = 340
+        val GROW get() = com.v.island.Tuning.nowResize.whole
         const val TAB_SWIPE = 40f
         const val TAB_FOLLOW = 0.45f
         const val TAB_PINCH_REACH = 260f

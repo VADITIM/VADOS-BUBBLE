@@ -1,3 +1,9 @@
+# 0.12.10
+
+- **Animations tab:** the tuning moved out of the launcher into its own tab in the app, beside System, Settings and Debug. Every section has a 9:16 preview that draws this phone's real boxes to scale (Main, the Now pill, the field, the dock), replays on a tap and restarts when a slider is let go, a chip changes or a section is reset; sliders take decimals and have − / + steps.
+- **Now pill apart from the launcher:** the pill becoming the search field and its open/close on home have their own springs and duration, so tuning the launcher no longer moves the pill.
+- **Unlock animation:** unlocking onto home lifts the lock screen up as it fades, while home zooms down into place from a larger size, the wallpaper comes out of a blur and zoom, and the icons settle into the grid from the middle out on a crisp spring. Every part is tunable under Launcher → Unlock.
+
 # 0.12.9
 
 - **Animation tuning:** Launcher → Animations opens a tuning page in the style of One UI's Home Up: each motion has a live looping preview, sliders for damping, stiffness, durations, draw-back and arc, interpolator choices, and a Reset. It covers Main → Now, Now → Main, Now → App, App → Now, the launcher's springs and home's recede with its wallpaper zoom; every change applies at once.

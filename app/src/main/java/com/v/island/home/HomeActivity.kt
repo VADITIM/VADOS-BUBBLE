@@ -3,7 +3,11 @@ package com.v.island.home
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.app.WallpaperManager
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Color
 import android.os.Bundle
 import android.os.IBinder
@@ -39,6 +43,7 @@ class HomeActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Haptics.attach(this)
         com.v.island.Tuning.attach(this)
+        registerReceiver(lockWatch, IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_USER_PRESENT) }, RECEIVER_NOT_EXPORTED)
         onBackPressedDispatcher.addCallback(this) { }
         catalog = AppCatalog(applicationContext).also { it.start() }
         widgets = HomeWidgets(this)
@@ -64,6 +69,27 @@ class HomeActivity : ComponentActivity() {
         super.onResume()
         Island.now.showHome(true)
         state?.recede(false)
+        playUnlock()
+    }
+
+    /* Home cannot hear the keyguard leave directly: the screen going off arms the unlock, and whichever of home resuming and the user being present comes second plays it, so an unlock straight into an app never plays it on a later return. */
+    private var isUnlockArmed = false
+
+    private val lockWatch = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_SCREEN_OFF) {
+                isUnlockArmed = true
+                return
+            }
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return playUnlock()
+            window.decorView.postDelayed({ isUnlockArmed = false }, UNLOCK_WINDOW)
+        }
+    }
+
+    private fun playUnlock() {
+        if (!isUnlockArmed || getSystemService(KeyguardManager::class.java).isKeyguardLocked) return
+        isUnlockArmed = false
+        state?.unlock()
     }
 
     /* The system's swipe to recents pauses home about 170 ms into the swipe, and the Now pill then waited out the half-second grace meant for the lock screen covering home, so it left a second late; a user leaving home (recents, an app) is told apart by this hint and sends the pill at once, and home recedes as One UI's own does. */
@@ -94,12 +120,13 @@ class HomeActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        unregisterReceiver(lockWatch)
         catalog.stop()
         assistant.release()
     }
 
-    private fun blur(progress: Float) {
-        if (windowManager.isCrossWindowBlurEnabled) window.setBackgroundBlurRadius((progress * BLUR_RADIUS).roundToInt())
+    private fun blur(radius: Float) {
+        if (windowManager.isCrossWindowBlurEnabled) window.setBackgroundBlurRadius(radius.roundToInt())
     }
 
     /* An activity cannot scale the system wallpaper itself; the zoom-out the system launcher drives is the only handle on it, and it is not in the public SDK. */
@@ -109,10 +136,10 @@ class HomeActivity : ComponentActivity() {
             .getOrNull()
     }
 
-    private fun zoom(progress: Float) {
+    private fun zoom(amount: Float) {
         val token = window.decorView.windowToken ?: return
         val method = zoomOut ?: return
-        runCatching { method.invoke(WallpaperManager.getInstance(this), token, progress * WALLPAPER_ZOOM) }
+        runCatching { method.invoke(WallpaperManager.getInstance(this), token, amount) }
             .onFailure { Log.w("IslandBubble", "wallpaper zoom refused: $it") }
     }
 
@@ -160,7 +187,6 @@ class HomeActivity : ComponentActivity() {
 
     private companion object {
         const val REQUEST_CONFIGURE = 0x57D
-        const val BLUR_RADIUS = 9f
-        val WALLPAPER_ZOOM get() = com.v.island.Tuning.wallpaperZoom.value
+        const val UNLOCK_WINDOW = 1_200L
     }
 }

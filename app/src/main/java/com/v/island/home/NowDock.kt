@@ -35,7 +35,7 @@ private val CORNER = 76.dp
 @Composable
 fun NowDock(state: HomeState, modifier: Modifier = Modifier) {
     val density = LocalDensity.current
-    val expanded by animateFloatAsState(if (Island.now.isHomeOpen) 1f else 0f, spring(HomeState.DAMPING, HomeState.STIFFNESS), label = "nowExpanded")
+    val expanded by animateFloatAsState(if (Island.now.isHomeOpen) 1f else 0f, spring(com.v.island.Tuning.nowCornerDamping.value, com.v.island.Tuning.nowCornerStiffness.value), label = "nowExpanded")
     Row(
         modifier
             .padding(horizontal = 14.dp)

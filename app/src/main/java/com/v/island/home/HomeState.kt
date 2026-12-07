@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.pager.PagerState
@@ -16,10 +17,13 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
 import com.v.island.bubble.HomeLink
+import com.v.island.Tuning
 import com.v.island.bubble.Island
 import com.v.island.vas.Haptic
 import com.v.island.vas.Haptics
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
@@ -58,8 +62,34 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     val recede = Animatable(0f, visibilityThreshold = SETTLED)
 
     fun recede(isAway: Boolean) {
-        scope.launch { recede.animateTo(if (isAway) 1f else 0f, if (isAway) tween(com.v.island.Tuning.recedeDuration.whole, easing = com.v.island.Tuning.recedeEase.easing) else spring(DAMPING, STIFFNESS)) }
+        scope.launch { recede.animateTo(if (isAway) 1f else 0f, if (isAway) tween(Tuning.recedeDuration.whole, easing = Tuning.recedeEase.easing) else spring(DAMPING, STIFFNESS)) }
     }
+
+    /* Home appeared after an unlock exactly as it was left; it zooms down into place and its icons settle into the grid from the middle out, off one clock so every icon rides the same spring a little later than the one inside it. */
+    var isUnlocking by mutableStateOf(false)
+        private set
+    private val unlockClock = Animatable(0f)
+    private var unlockJob: Job? = null
+
+    fun unlock() {
+        unlockJob?.cancel()
+        isUnlocking = true
+        val length = UNLOCK_LENGTH + Tuning.iconStagger.value
+        unlockJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            unlockClock.snapTo(0f)
+            unlockClock.animateTo(length, tween(length.toInt(), easing = LinearEasing))
+            isUnlocking = false
+        }
+    }
+
+    private val unlockSettle: Float get() = if (isUnlocking) Tuning.springAt(unlockClock.value, Tuning.unlockDamping.value, Tuning.unlockStiffness.value) else 1f
+    val unlockScale: Float get() = Tuning.unlockScale.value + (1f - Tuning.unlockScale.value) * unlockSettle
+    val unlockAlpha: Float get() = if (isUnlocking) (unlockClock.value / Tuning.unlockFade.value.coerceAtLeast(1f)).coerceIn(0f, 1f) else 1f
+    val unlockLeft: Float get() = (1f - unlockSettle).coerceIn(0f, 1f)
+
+    fun unlockIcon(lag: Float): Float =
+        if (isUnlocking) Tuning.springAt(unlockClock.value - lag * Tuning.iconStagger.value, Tuning.iconDamping.value, Tuning.unlockStiffness.value) else 1f
+
     lateinit var pager: PagerState
 
     var drag by mutableStateOf<Drag?>(null)
@@ -68,7 +98,6 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     var isEditing by mutableStateOf(false)
     var isPickingWidget by mutableStateOf(false)
     var isShowingSettings by mutableStateOf(false)
-    var isTuning by mutableStateOf(false)
     var isPulling by mutableStateOf(false)
     var pullCount by mutableStateOf(0)
     var openFolderId by mutableStateOf<Long?>(null)
@@ -83,7 +112,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     override var nowBottom by mutableFloatStateOf(0f)
     override val searchShare get() = search.value
     /* A lift let go without moving opens the tile menu, and counting it veiled faded the Remove face out instead of letting it turn back into the Now pill. */
-    override val isVeiled get() = isShowingSettings || isTuning || isPickingWidget || openFolderId != null || drag != null && drag?.payload !is Payload.Placed
+    override val isVeiled get() = isShowingSettings || isPickingWidget || openFolderId != null || drag != null && drag?.payload !is Payload.Placed
     var isChatOpen = false
     var keyboardInset: () -> Float = { 0f }
     var barInset: () -> Float = { 0f }
@@ -325,7 +354,11 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         Haptics.play(Haptic.Snap)
         val goal = if (isOpening) 1f else 0f
         /* Closing the drawer landed on the flat spring, so home's icons came back without the bounce the drawer's own icons got on opening; both ways land on the bouncy spring. */
-        val motion = if (isOpening || animatable === drawer) spring(LAND_DAMPING, STIFFNESS) else closingSpring()
+        val motion = when {
+            animatable === drawer -> spring(LAND_DAMPING, STIFFNESS)
+            isOpening -> spring(Tuning.fieldOpenDamping.value, Tuning.fieldStiffness.value)
+            else -> closingSpring()
+        }
         /* Search opened from the drawer shut the drawer alongside, so the drawer's icons slid down while they popped; the drawer shuts once search has landed. */
         scope.launch {
             animatable.animateTo(goal, motion, velocity.coerceIn(-MAXIMUM_VELOCITY, MAXIMUM_VELOCITY))
@@ -353,7 +386,6 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         isEditing = false
         isPickingWidget = false
         isShowingSettings = false
-        isTuning = false
         Island.now.closeHome()
         openFolderId = null
         drawerSide = 1f
@@ -367,14 +399,13 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     }
 
     /* Closing an open chat used the field's snappy close, which was over before the chat had folded away; the chat leaves on a slower, settled spring. */
-    fun closingSpring() = if (isChatOpen) spring<Float>(DAMPING, CHAT_LEAVE_STIFFNESS) else spring(SNAP_DAMPING, STIFFNESS)
+    fun closingSpring() = if (isChatOpen) spring<Float>(DAMPING, CHAT_LEAVE_STIFFNESS) else spring(Tuning.fieldCloseDamping.value, Tuning.fieldStiffness.value)
 
     fun rest() {
         menu = null
         isEditing = false
         isPickingWidget = false
         isShowingSettings = false
-        isTuning = false
         Island.now.closeHome()
         openFolderId = null
         scope.launch { search.snapTo(0f) }
@@ -390,7 +421,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     }
 
     val isAtRest get() = drawer.value == 0f && search.value == 0f && menu == null && !isEditing && !isPickingWidget &&
-        !isShowingSettings && !isTuning && !Island.now.isHomeOpen && openFolderId == null
+        !isShowingSettings && !Island.now.isHomeOpen && openFolderId == null
 
     private fun commit(next: List<Tile>) {
         tiles = next.reflowed(grid).withoutEmptyPages()
@@ -400,11 +431,11 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     private fun newId() = System.nanoTime()
 
     companion object {
-        val DAMPING get() = com.v.island.Tuning.homeDamping.value
-        val LAND_DAMPING get() = com.v.island.Tuning.homeLandDamping.value
-        val SNAP_DAMPING get() = com.v.island.Tuning.homeSnapDamping.value
-        val STIFFNESS get() = com.v.island.Tuning.homeStiffness.value
+        val DAMPING get() = Tuning.homeDamping.value
+        val LAND_DAMPING get() = Tuning.homeLandDamping.value
+        val STIFFNESS get() = Tuning.homeStiffness.value
         const val CHAT_LEAVE_STIFFNESS = 160f
+        const val UNLOCK_LENGTH = 1400f
         const val FLING = 2.4f
         const val OPEN_SHARE = 0.4375f
         const val MAXIMUM_VELOCITY = 12f
