@@ -1,6 +1,11 @@
 package com.v.island.home
 
 import android.content.Context
+import android.content.Intent
+import android.os.BatteryManager
+import android.os.Environment
+import android.os.StatFs
+import com.v.island.SystemToggles
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +44,12 @@ sealed interface AssistantStatus {
     data object Loading : AssistantStatus
     data object Ready : AssistantStatus
     data class Failed(val reason: String) : AssistantStatus
+}
+
+sealed interface AssistantStep {
+    class Piece(val text: String) : AssistantStep
+    class Checking(val name: String) : AssistantStep
+    class Checked(val label: String) : AssistantStep
 }
 
 sealed interface AssistantAction {
@@ -215,34 +226,86 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
     }
 
     /* Every question opened a conversation of its own, so Gemma forgot the last answer at once; one conversation is held for the chat until a new one is started or the chat expires with the model. */
-    fun ask(query: String): Flow<String> = flow {
+    fun ask(query: String): Flow<AssistantStep> = flow {
         if (loaded != model) withContext(Dispatchers.Main) { load().join() }
         val ready = loaded ?: throw IllegalStateException((status as? AssistantStatus.Failed)?.reason ?: "${model.title} did not load")
         native.withLock {
-            when (ready) {
-                GemmaModel.Uncensored -> {
-                    if (!hasConversation) Gemma.forget(instruction())
-                    hasConversation = true
-                    if (!Gemma.ask(query)) throw IllegalStateException("${ready.title} could not read the question")
-                    while (true) {
-                        val piece = Gemma.next() ?: break
-                        if (piece.isNotEmpty()) emit(piece)
+            var message = query
+            for (round in 0..CHECK_LIMIT) {
+                var text = ""
+                var isHeld = true
+                turn(ready, message) { piece ->
+                    text += piece
+                    if (!isHeld) {
+                        emit(AssistantStep.Piece(piece))
+                    } else if (!mayBeCheck(text)) {
+                        isHeld = false
+                        emit(AssistantStep.Piece(text))
                     }
                 }
-                GemmaModel.Standard -> {
-                    val config = ConversationConfig(
-                        systemInstruction = Contents.of(instruction()),
-                        samplerConfig = SamplerConfig(topK = TOP_K, topP = TOP_P, temperature = TEMPERATURE),
-                    )
-                    val litert = engine ?: throw IllegalStateException("${ready.title} did not load")
-                    val talk = conversation ?: litert.createConversation(config).also { conversation = it }
-                    talk.sendMessageAsync(query).collect { message ->
-                        emit(message.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text })
-                    }
+                val name = CHECK_LINE.find(text)?.groupValues?.get(1)?.lowercase()
+                if (!isHeld || name == null || round == CHECK_LIMIT) {
+                    if (isHeld) emit(AssistantStep.Piece(text))
+                    break
                 }
+                emit(AssistantStep.Checking(checkTitle(name)))
+                val result = runCatching { check(name) }.getOrElse { "could not be read" }
+                emit(AssistantStep.Checked("${checkTitle(name)}: $result"))
+                message = "CHECK $name: $result\nNow answer my question with this${if (round == CHECK_LIMIT - 1) ", without another CHECK" else ""}."
             }
         }
     }.flowOn(Dispatchers.IO)
+
+    private suspend fun turn(ready: GemmaModel, message: String, onPiece: suspend (String) -> Unit) {
+        when (ready) {
+            GemmaModel.Uncensored -> {
+                if (!hasConversation) Gemma.forget(instruction())
+                hasConversation = true
+                if (!Gemma.ask(message)) throw IllegalStateException("${ready.title} could not read the question")
+                while (true) {
+                    val piece = Gemma.next() ?: break
+                    if (piece.isNotEmpty()) onPiece(piece)
+                }
+            }
+            GemmaModel.Standard -> {
+                val config = ConversationConfig(
+                    systemInstruction = Contents.of(instruction()),
+                    samplerConfig = SamplerConfig(topK = TOP_K, topP = TOP_P, temperature = TEMPERATURE),
+                )
+                val litert = engine ?: throw IllegalStateException("${ready.title} did not load")
+                val talk = conversation ?: litert.createConversation(config).also { conversation = it }
+                talk.sendMessageAsync(message).collect { reply ->
+                    onPiece(reply.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text })
+                }
+            }
+        }
+    }
+
+    private fun mayBeCheck(text: String): Boolean {
+        val trimmed = text.trimStart()
+        return if (trimmed.length <= CHECK.length) CHECK.startsWith(trimmed, ignoreCase = true) else trimmed.startsWith(CHECK, ignoreCase = true) && trimmed.trimEnd().lines().size == 1
+    }
+
+    private fun checkTitle(name: String) = AssistantAction.TOGGLE_NAMES[name] ?: name.replaceFirstChar { it.uppercase() }
+
+    // A check only reads, so it runs without the tap an ACTION needs; nothing here may change the phone.
+    private fun check(name: String): String = when (name) {
+        "battery" -> {
+            val battery = context.getSystemService(BatteryManager::class.java)
+            "${battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)}%, ${if (battery.isCharging) "charging" else "not charging"}"
+        }
+        "storage" -> {
+            val storage = StatFs(Environment.getDataDirectory().path)
+            "${storage.availableBytes / GIGABYTE} GB free of ${storage.totalBytes / GIGABYTE} GB"
+        }
+        "apps" -> "${context.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).size} apps installed"
+        in CHECKED_SETTINGS -> when (val value = SystemToggles.read().opt(name)) {
+            is Boolean -> if (value) "on" else "off"
+            is Number -> "${value.toInt()}%"
+            else -> "could not be read"
+        }
+        else -> "is not a check this phone has"
+    }
 
     fun startChat(answer: Answer) {
         isChatting = true
@@ -314,6 +377,8 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
             ACTION setting <wifi|bluetooth|mobile|plane|gps|rotate|saver|dim|hotspot> <on|off>
             ACTION level <brightness|volume> <percent>
             ACTION settings <wifi|bluetooth|display|sound|battery|apps|location|notifications|storage|accessibility|security|network|date|language|developer>
+            When the answer needs a fact about this phone that you do not know, reply with only this one line and nothing else, and the result comes back to you:
+            CHECK <battery|storage|apps|wifi|bluetooth|mobile|plane|gps|rotate|saver|dim|brightness|volume>
         """.trimIndent()
     }
 
@@ -323,5 +388,10 @@ class Assistant(private val context: Context, private val scope: CoroutineScope)
         const val TOP_K = 40
         const val POLL = 1_000L
         const val KEEP = 60_000L
+        const val CHECK = "CHECK"
+        const val CHECK_LIMIT = 3
+        const val GIGABYTE = 1_000_000_000L
+        val CHECK_LINE = Regex("""^\s*CHECK:?\s+(\w+)""", RegexOption.IGNORE_CASE)
+        val CHECKED_SETTINGS = setOf("wifi", "bluetooth", "mobile", "plane", "gps", "rotate", "saver", "dim", "brightness", "volume")
     }
 }

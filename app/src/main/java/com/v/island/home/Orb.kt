@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
@@ -51,6 +52,14 @@ private const val LEAVE_SWELL = 0.22f
 private const val LEAVE_SPREAD = 1.2f
 private const val LEAVE_TURN = 0.35f
 private const val BACK = 1.70158f
+private const val RING_DOTS = 56
+private const val RING_REACH = 1.24f
+private const val RING_TILT = 0.55f
+private const val RING_TURN_SECONDS = 6f
+private const val RING_PERIOD = 0.9f
+private const val RING_STEP = 2f
+private const val RING_MOVE_SHARE = 0.55f
+private const val RING_JAM = 0.35f
 private val DOT = 1.7.dp
 private val CHAT_REPEL_RANGE = 4.dp
 
@@ -58,6 +67,7 @@ enum class OrbState(val label: String) {
     Off(""),
     Starting("Starting"),
     Thinking("Thinking"),
+    Checking("Checking"),
 }
 
 private class Point(val x: Float, val y: Float, val z: Float, val seed: Float)
@@ -86,6 +96,37 @@ private fun spike(point: Point, seconds: Float): Float {
     val draw = sin(cycle * 12.9898f + point.seed * 78.233f) * 43758.547f
     if (draw - floor(draw) >= SPIKE_SHARE) return 0f
     return sin(phase).coerceAtLeast(0f).pow(SPIKE_SHARPNESS)
+}
+
+private fun ringTravel(seconds: Float, index: Int): Float {
+    val jam = RING_JAM * RING_PERIOD * (1f + sin(4f * PI.toFloat() * index / RING_DOTS)) / 2f
+    val periods = (seconds - jam) / RING_PERIOD
+    val move = ((periods - floor(periods)) / RING_MOVE_SHARE).coerceIn(0f, 1f)
+    return RING_STEP * (floor(periods) + move * move * (3f - 2f * move))
+}
+
+private fun DrawScope.drawRing(accent: Color, centre: Offset, radius: Float, seconds: Float, share: Float, isFront: Boolean) {
+    if (share <= 0f) return
+    val precession = seconds / RING_TURN_SECONDS * 2f * PI.toFloat()
+    val precessionCos = cos(precession)
+    val precessionSin = sin(precession)
+    val tiltCos = cos(TILT)
+    val tiltSin = sin(TILT)
+    val reach = radius * RING_REACH
+    val dot = DOT.toPx()
+    for (index in 0 until RING_DOTS) {
+        val angle = 2f * PI.toFloat() * (index + ringTravel(seconds, index)) / RING_DOTS
+        val bandY = -sin(angle) * sin(RING_TILT)
+        val bandZ = sin(angle) * cos(RING_TILT)
+        val x = cos(angle) * precessionCos + bandZ * precessionSin
+        val z = -cos(angle) * precessionSin + bandZ * precessionCos
+        val y = bandY * tiltCos - z * tiltSin
+        val depth = bandY * tiltSin + z * tiltCos
+        if ((depth >= 0f) != isFront) continue
+        val near = (depth + 1f) / 2f
+        val color = accent.copy(alpha = ((0.15f + 0.85f * near.pow(1.6f)) * accent.alpha * share).coerceIn(0f, 1f))
+        drawCircle(color, dot * (0.6f + 0.6f * near) * share, Offset(centre.x + x * reach, centre.y + y * reach))
+    }
 }
 
 private fun popOf(share: Float): Float {
@@ -122,6 +163,7 @@ fun Orb(accent: Color, orbState: OrbState, isShown: Boolean, chatTop: () -> Floa
     }
     val thinking by animateFloatAsState(if (orbState == OrbState.Thinking) 1f else 0f, tween(THINK_RAMP, easing = Curves.split), label = "orbThinking")
     val starting by animateFloatAsState(if (orbState == OrbState.Starting) 1f else 0f, tween(THINK_RAMP, easing = Curves.split), label = "orbStarting")
+    val checking by animateFloatAsState(if (orbState == OrbState.Checking) 1f else 0f, tween(THINK_RAMP, easing = Curves.split), label = "orbChecking")
     val moving by animateFloatAsState(if (orbState == OrbState.Off) 0f else 1f, tween(THINK_RAMP, easing = Curves.split), label = "orbMoving")
     val turnClock = remember { floatArrayOf(0f, 0f) }
     val boxTop = remember { floatArrayOf(Float.NaN) }
@@ -175,6 +217,7 @@ fun Orb(accent: Color, orbState: OrbState, isShown: Boolean, chatTop: () -> Floa
         val tiltSin = sin(TILT)
         drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = (0.16f + 0.1f * thinking) * shown), Color.Transparent), centre, radius * 1.35f), radius * 1.35f, centre)
         val dot = DOT.toPx()
+        drawRing(accent, centre, radius, seconds, checking * shown, isFront = false)
         for (pass in 0..1) {
             points.forEachIndexed { index, point ->
                 val lag = (dotTop[index] - target).takeIf { !it.isNaN() } ?: 0f
@@ -200,5 +243,6 @@ fun Orb(accent: Color, orbState: OrbState, isShown: Boolean, chatTop: () -> Floa
                 drawCircle(color, dot * (0.5f + 0.5f * near) * (1f + 0.9f * rise) * pop.coerceAtLeast(0f), tip)
             }
         }
+        drawRing(accent, centre, radius, seconds, checking * shown, isFront = true)
     }
 }

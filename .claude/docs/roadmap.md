@@ -855,83 +855,96 @@ scroll, fade), `ChatLines` (messages). The model side is `home/Assistant.kt` and
 `cpp/llama_bridge.cpp`. Q9 through Q15 share `ChatLines`. Q10 through Q19 share the `expand`
 Animatable and `chatCut()`. Q20, Q8 and Q17 share `ask()` / `submit()` and the `SendGlyph` row.
 
-- [ ] **Q9. No typing caret in AI messages.** The caret is `TypedRun`'s (`bubble/Type.kt`), drawn
+- [ ] **Q9. No typing caret in AI messages.** Built on the Q·B branch, unverified. Replies draw through `WaveText` (Q7), which has no caret; `TypedRun` keeps its caret everywhere else. The caret is `TypedRun`'s (`bubble/Type.kt`), drawn
       while `isTyping`; `ChatLines` passes `answer.isStreaming`. Stop passing it from the chat only;
       every other `TypedRun` keeps the caret (V1). `Search.kt` (`ChatLines`). Contracts: none
       beyond the look. Sonnet.
-- [ ] **Q7. Reply characters fade in as a wave while they generate.** `ChatLines` draws
+- [ ] **Q7. Reply characters fade in as a wave while they generate.** Built on the Q·B branch, unverified. `WaveText` in `Search.kt`: each new character gets an arrival time `WAVE_STEP` (10 ms) after the one before (never more than `WAVE_LAG` 400 ms ahead) and fades in over `WAVE_FADE` (320 ms); only the characters still fading get their own span. `ChatLines` draws
       `TypedRun(answer.text, answer.text.length, …)`, so each streamed piece appears at once. New
       characters fade in over a short wave behind the newest one (an alpha ramp over the last N
       characters, by arrival time). This replaces `TypedRun` in the chat, so build it with Q9.
       `Search.kt` (`ChatLines`), `Type.kt` if the wave becomes a shared run. Contracts: motion.
       Opus.
-- [ ] **Q12. ⚑ Message containers shaped and at most 90% wide from their side.** Today both
+- [ ] **Q12. ⚑ Message containers shaped and at most 90% wide from their side.** Built on the Q·B branch, unverified. Read as: `MESSAGE_SHARE` 90% of the chat's inner width from the message's own side, and the squircle's bottom corner on the sender's side tightened to `MESSAGE_TAIL` (5 dp); `SquircleShape` takes `bottomEnd`/`bottomStart`. Today both
       bubbles are `widthIn(max = MESSAGE_WIDTH)`, a fixed 290 dp, clipped to
       `SquircleShape(MESSAGE_CORNER)`. Replace it with 90% of the chat's width, anchored to the
       message's own side: the query to the right (`CenterEnd`), the reply to the left. Neither
       reaches the opposite side. **⚑ "Get a shape":** they already have an 18 dp squircle. Read
       as a side-specific shape (a tighter corner on the sender's side), unconfirmed.
       `Search.kt` (`ChatLines`, `MESSAGE_WIDTH`). Contracts: none beyond the look. Sonnet.
-- [ ] **Q15. Long-press a message to copy it, with a haptic.** `ChatLines` messages take no
+- [ ] **Q15. Long-press a message to copy it, with a haptic.** Built on the Q·B branch, unverified. `Modifier.message`: `detectTapGestures` with a long press that copies and plays `Haptic.Toggle`; it consumes no drag, so `ChatBody` still scrolls from a message. `ChatLines` messages take no
       touch at all. Only `AnswerCard` copies, on a tap through `pressable`. Add a long-press on
       both the query and the reply bubble that copies its text through `LocalClipboardManager`
       and plays a haptic (`Haptics.play`). It must not steal the vertical scroll in `ChatBody`.
       `Search.kt` (`ChatLines`). Contracts: touch. Sonnet.
-- [ ] **Q10. Remove the "New chat" string.** `ChatLines` draws `BasicText("New chat", …)` when
+- [ ] **Q10. Remove the "New chat" string.** Built on the Q·B branch, unverified. `ChatLines` draws `BasicText("New chat", …)` when
       `assistant.chat.isEmpty()`. Delete it. Do it with Q18, which depends on the empty chat
       measuring 0. `Search.kt`. Contracts: none. Sonnet.
 - [ ] **Q18. No messages: the chat window is 0 tall, leaving only the input and the model
-      header.** With Q10 done, `ChatLines` still pads `bottom = 4.dp`, so `chatCut()`'s `rest`
+      header.** Built on the Q·B branch, unverified. `ChatLines` draws nothing for an empty chat, so it measures 0 and `chatCut`'s rest is 0; the drag travel is then the full height. With Q10 done, `ChatLines` still pads `bottom = 4.dp`, so `chatCut()`'s `rest`
       (`minOf(content, ANSWER_HEIGHT, full)`) stays above 0. Make an empty chat 0, so the card
       is `CHAT_HEADER` plus the field, and its drag `travel` stays sane at 0. `Search.kt`
       (`ChatLines`, `chatCut`, `ChatBody`). Contracts: motion (the card's spring from 0). Sonnet.
-- [ ] **Q11. Fade the bottom of the chat like the top, with slight padding at both ends.**
+- [ ] **Q11. Fade the bottom of the chat like the top, with slight padding at both ends.** Built on the Q·B branch, unverified. Mirror `DstIn` gradient at the bottom; the lines are padded `CHAT_FADE` at the bottom and `CHAT_FADE - MESSAGE_GAP` at the top (the first message's own gap makes up the rest).
       `ChatBody`'s `drawWithContent` draws one `DstIn` gradient over the top `CHAT_FADE` 18 dp.
       Draw the mirror at the bottom, and pad the scroll content at the top and bottom so the first
       and last messages can scroll clear of the fades. `Search.kt` (`ChatBody`, `ChatLines`
       padding). Contracts: none beyond the look. Sonnet.
-- [ ] **Q14. Tapping the chat outside the input enlarges it.** Only the header's vertical drag
+- [ ] **Q14. Tapping the chat outside the input enlarges it.** Built on the Q·B branch, unverified. A tap on `ChatBody` or a short tap on a message runs `expand.animateTo(1f)`. Only the header's vertical drag
       moves `expand`, and the panel's `Column` swallows taps (`detectTapGestures { }`). A tap on
       the chat body (not a message long-press, not the field) runs
       `expand.animateTo(1f, spring(DAMPING, STIFFNESS))`. **Shared:** `expand`, the Animatable
       that the header drag and Q19 also drive. `Search.kt` (`ChatBody`, header `pointerInput`).
       Contracts: touch, motion. Sonnet.
-- [ ] **Q19. Pressing + shrinks the chat back to small.** `+` calls
+- [ ] **Q19. Pressing + shrinks the chat back to small.** Built on the Q·B branch, unverified. `startOver(isShrinking)`: only `+` shrinks; the model switch does not (the default the item names). `+` calls
       `startOver { assistant.newChat() }`, which fades the lines and leaves `expand` where it was.
       Animate `expand` to 0 as part of the new chat. **Shared:** `startOver` also runs the model
       switch (`⇄`). Decide with the user whether the switch shrinks too; by default only `+` does.
       `Search.kt` (`startOver`, `+`). Contracts: motion. Sonnet.
-- [ ] **Q13. The switch icon centred with the model name.** The header `Row` sets `⇄` at
+- [ ] **Q13. The switch icon centred with the model name.** Built on the Q·B branch, unverified. The `⇄` character is replaced by `SwitchGlyph`, two drawn arrows 13×10 dp, which `CenterVertically` centres on the title. The header `Row` sets `⇄` at
       `type(1.3f)` and the title at `type(0.62f)`. `CenterVertically` centres their line boxes,
       not their glyphs, so the arrow sits low. Align the glyph optically with the title's
       x-height, or lift it in its own box. `Search.kt` (chat header `Row`). Contracts: none beyond
       the look. Sonnet.
-- [ ] **Q20. Sending a message dismisses the keyboard.** `ask()` clears `query` and calls
+- [ ] **Q20. Sending a message dismisses the keyboard.** Built on the Q·B branch, unverified. `ask()` hides the keyboard and clears focus. `ask()` clears `query` and calls
       `showMore(false)`, but the keyboard stays. Call `keyboard?.hide()` there, and clear the
       field's focus so it does not reopen. The docked field then drops to the bars (`chatFrame`'s
       `bottom` follows `ime`), so check that the card does not jump. **Shared:** `ask()`, reached
       from `submit()`, Enter and `SendGlyph`. `Search.kt`. Contracts: motion (the dock falling
       with the keyboard). Sonnet.
-- [ ] **Q8. Animate the send.** Today the query clears and a bubble appears in `ChatLines`. The
+- [ ] **Q8. Animate the send.** Built on the Q·B branch, unverified. The send glyph kicks up `SEND_KICK_REACH` (5 dp, with a 12% swell) over `SEND_KICK` (360 ms) as it leaves; the new query bubble starts at the field's text position (`Answer.origin`) and springs into its place (`SEND_FLIGHT_DAMPING` 0.62, stiffness 260), its tint filling in as it lands. The chat window clips, so the bubble rises out of the chat's bottom edge rather than over the field. Today the query clears and a bubble appears in `ChatLines`. The
       send plays as one gesture: the typed text leaves the field into the new query bubble, the
       send glyph kicks, and the bubble lands in the list. **Shared:** `ask()` and the
       `AnimatedVisibility` around `SendGlyph`. Build it after Q20, since the keyboard leaving is
       part of the same frame. `Search.kt` (`ask`, `SendGlyph`, `ChatLines`). Contracts: motion.
       Opus.
-- [ ] **Q17. The send button may overflow.** Two clips cut it. The `AnimatedVisibility` around
+- [ ] **Q17. The send button may overflow.** Built on the Q·B branch, unverified. `expandHorizontally`/`shrinkHorizontally` take `clip = false`; the glyph's overshoot and kick stay inside the pill's padding (34 dp glyph in a 54 dp pill), so the field's clip is left alone. Two clips cut it. The `AnimatedVisibility` around
       `SendGlyph` enters with `scaleIn(spring)` plus `expandHorizontally`, and `expandHorizontally`
       clips to its animated bounds by default, cutting the spring's overshoot. The field
       `Column`'s `graphicsLayer { clip = true }` (the morph corner) also cuts anything past the
       pill. Unclip the visibility, and keep the glyph's overshoot inside the pill's padding or lift
       the clip for that row only. `Search.kt`. Contracts: motion. Sonnet.
-- [ ] **Q16. ⚑ A 10% background blur behind the AI pill, the search pill and the app drawer.**
+- [ ] **Q16. ⚑ A 10% background blur behind the AI pill, the search pill and the app drawer.** Built on the Q·B branch, unverified. Built as the item's reading: `BLUR_RADIUS` 9 px for all three, fed `max(drawer, search)`. This also lowers the drawer's blur from 90 to 9 px.
       The only blur is the window's: `HomeActivity.blur(progress)` sets
       `setBackgroundBlurRadius(progress * BLUR_RADIUS)` with `BLUR_RADIUS` 90, fed only by
       `state.drawer` (`HomeScreen`'s `snapshotFlow`). Search and the AI chat get none. Feed
       `max(drawer, search)` into it. **⚑ "10%":** read as a radius of 10% of today's 90 (9 px)
       for all three. It could instead mean 10 dp, or 10% added to the drawer's. `HomeActivity.kt`,
       `HomeScreen.kt`. Contracts: blur (window background blur, cross-window blur gate). Sonnet.
-- [ ] **Q5. Use GPU and CPU together for inference: report first, then change.** What is there
+- [ ] **Q5. Use GPU and CPU together for inference: report first, then change.** **Report (Q·B session, 2026-12-07):** (1) llama.cpp `b12931`'s OpenCL backend lists the
+      Snapdragon 8 Elite as supported and, unlike older tags, has `MUL_MAT` kernels for Q4_K, Q5_K and Q6_K (all of a
+      Q4_K_M file), with Adreno-tuned matmuls (`GGML_OPENCL_USE_ADRENO_KERNELS`, on by default). Building it needs the
+      Khronos OpenCL headers and a link-time `libOpenCL.so` that is **not** packaged (the vendor's is loaded at run time,
+      declared with `<uses-native-library android:name="libOpenCL.so">`), Python 3 for the embedded kernels, and
+      `GGML_OPENCL_USE_ADRENO_BIN_KERNELS`/`…_FETCH` off unless Qualcomm's binary kernel licence is accepted. Offload is
+      by layer (`n_gpu_layers`), so CPU and GPU split the model; the split point has to be measured. (2) The 8 Elite
+      has eight big cores (2 prime + 6 performance, no efficiency cores); decode is memory-bound and gains little past
+      six threads, the prompt (prefill) is compute-bound and scales to all eight. (3) LiteRT-LM 0.19.1 takes one
+      `backend` per engine (plus vision/audio backends); there is no CPU prefill beside a GPU decode, so the Standard
+      model stays `Backend.GPU()`. **Changed:** nothing was measured, since this session cannot install. The prompt now
+      runs on all cores (`n_threads_batch = cores`, decode unchanged) and every answer logs
+      `Gemma speed: prompt … t/s, answer … t/s` to `IslandBubble`, so the next step is measured: compare that line before
+      and after, then build the OpenCL backend and sweep `n_gpu_layers`. What is there
       today: the Uncensored GGUF runs on llama.cpp **CPU only**. `cpp/CMakeLists.txt` builds no
       GPU backend (no `GGML_OPENCL`, no `GGML_VULKAN`), `llama_bridge.cpp` sets
       `n_threads = n_threads_batch = clamp(cores - 2, 2, 6)`, and no `n_gpu_layers` is set. The
@@ -942,7 +955,15 @@ Animatable and `chatCut()`. Q20, Q8 and Q17 share `ask()` / `submit()` and the `
       decode. Then it changes only what measured faster. `cpp/CMakeLists.txt`,
       `cpp/llama_bridge.cpp`, `Gemma.kt` (`load`), `Assistant.kt` (`load`), `app/build.gradle.kts`.
       Contracts: none shared with the bubble. Opus.
-- [ ] **Q6. ⚑ A check runs to its end and the answer is appended after it.** **⚑ There are no
+- [ ] **Q6. ⚑ A check runs to its end and the answer is appended after it.** Built on the Q·B branch, unverified. **Reading built:** checks only read, so
+      they run without a tap; actions stay tap-only. The model replies with only `CHECK <battery|storage|apps|wifi|
+      bluetooth|mobile|plane|gps|rotate|saver|dim|brightness|volume>`; `Assistant.ask` (now a `Flow<AssistantStep>`)
+      holds back a reply that may still be that line, reads the value, emits `Checking`/`Checked`, and sends
+      `CHECK <name>: <result>` back as the next turn, at most `CHECK_LIMIT` (3) a question. The reply bubble lists each
+      check as a muted line above the answer. `OrbState.Checking` is set while a check runs and draws the ring
+      (`drawRing` in `Orb.kt`). **Not built:** Executing Command and Browsing — nothing the assistant does runs a command
+      or browses; they need the user's call on which actions may run without a tap and whether the assistant may read
+      the web. **⚑ There are no
       checks in code.** The assistant streams one answer, and an `ACTION` line becomes a pill the
       user taps (`AssistantAction`, `perform()`). Nothing runs on the phone and feeds back.
       Building this means a step model: the model emits a check, `Assistant` runs it (read a

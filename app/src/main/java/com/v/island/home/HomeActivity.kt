@@ -134,6 +134,6 @@ class HomeActivity : ComponentActivity() {
 
     private companion object {
         const val REQUEST_CONFIGURE = 0x57D
-        const val BLUR_RADIUS = 90f
+        const val BLUR_RADIUS = 9f
     }
 }

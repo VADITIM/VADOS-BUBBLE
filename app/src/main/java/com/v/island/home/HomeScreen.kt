@@ -165,7 +165,7 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit) 
         if (state.catalog.isLoaded) state.onCatalogLoaded()
     }
     LaunchedEffect(Unit) {
-        snapshotFlow { state.drawer.value.coerceIn(0f, 1f) }.collect { onBlur(it) }
+        snapshotFlow { max(state.drawer.value, state.search.value).coerceIn(0f, 1f) }.collect { onBlur(it) }
     }
     val ime = WindowInsets.ime
     val bars = WindowInsets.navigationBars
