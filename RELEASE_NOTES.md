@@ -1,3 +1,7 @@
+# 0.12.24
+
+- **Interpolator under the preview:** in the Animations tab a section's curve choice now sits below its preview.
+
 # 0.12.23
 
 - **Previews at the bottom:** in the Animations tab each preview now stands under its section's numbers and scrolls with the page, no longer pinned to the top (the change itself went out inside 0.12.22's commit).

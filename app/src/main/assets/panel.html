@@ -2421,6 +2421,7 @@
       const grid = document.createElement('div');
       grid.className = 'tune-grid';
       stack.appendChild(grid);
+      const curves = document.createElement('div');
       const appliers = [];
       for (const knob of section.knobs) {
         const wrapper = document.createElement('div');
@@ -2472,7 +2473,7 @@
         chips.forEach((chip, at) => chip.setAttribute('aria-current', String(at === ease.index)));
         appliers.push(() => choose(ease.default));
         wrapper.append(head, row);
-        stack.appendChild(wrapper);
+        curves.appendChild(wrapper);
       }
       const reset = document.createElement('button');
       reset.className = 'quiet tune-reset';
@@ -2486,7 +2487,7 @@
       const holder = document.createElement('div');
       holder.className = 'tune-holder';
       holder.append(entry.stage);
-      module.append(label, stack, holder, reset);
+      module.append(label, stack, holder, curves, reset);
       root.appendChild(module);
     });
     requestAnimationFrame(animateStages);
