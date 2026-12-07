@@ -80,13 +80,18 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     var isChatOpen = false
     var keyboardInset: () -> Float = { 0f }
     var barInset: () -> Float = { 0f }
-    private var keyboardRoom = 0f
+    private val keyboardStore = context.getSharedPreferences(KEYBOARD_STORE, Context.MODE_PRIVATE)
+    /* The keyboard's height was only learnt the first time it showed in a process, so the first pull after a launch aimed the field at a 40% guess near the middle and the Now pill bounced there before the keyboard corrected it; the height is kept across launches. */
+    private var keyboardRoom = keyboardStore.getFloat(KEYBOARD_ROOM, 0f)
     private var hasKeyboardArrived = false
 
     /* The pull aimed the field at a fixed height and the open docked it above the keyboard, so the pill shot up and came back down; it aims at where the keyboard will put it, remembered from the last time it showed, and follows the keyboard once it has. */
     override val field: Rect get() {
         val keyboard = keyboardInset()
-        keyboardRoom = max(keyboardRoom, keyboard)
+        if (keyboard > keyboardRoom + 1f) {
+            keyboardRoom = keyboard
+            keyboardStore.edit().putFloat(KEYBOARD_ROOM, keyboard).apply()
+        }
         val expected = if (keyboardRoom > 0f) keyboardRoom else Island.screenHeight * KEYBOARD_GUESS
         if (keyboard >= expected - 1f) hasKeyboardArrived = true
         val top = Island.screenHeight - max(barInset(), if (hasKeyboardArrived) keyboard else max(keyboard, expected)) - FIELD_GAP - FIELD_HEIGHT
@@ -395,6 +400,8 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         const val FOLDER_REACH = 0.3f
         const val FOLDER_NAME = "Folder"
         const val KEYBOARD_GUESS = 0.4f
+        const val KEYBOARD_STORE = "keyboard"
+        const val KEYBOARD_ROOM = "keyboardRoom"
         const val FIELD_GAP = 16f
         const val REMOVE_REACH = 24f
         const val SETTLED = 0.0005f

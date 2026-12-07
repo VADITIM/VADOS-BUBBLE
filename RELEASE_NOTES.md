@@ -1,3 +1,7 @@
+# 0.12.3
+
+- **First pull to search after a launch:** the keyboard's height is kept across launches, so the Now pill no longer bounces towards the middle before settling on the first pull down.
+
 # 0.12.2
 
 - **One Now pill height:** the lock screen's Now pill stands exactly where home's does, and the Dashboard drops as a whole by the same amount so its Now pill does too; only the weather line stays where it was.

@@ -180,7 +180,7 @@ field out in the same box (`morphing` in Search.kt), its fill and content fading
 pill's body fades out from 70%, so the two read as one element changing its content. At the threshold it
 snaps into place on an under-damped spring and bounces, settling to a 0.0005 threshold (`SETTLED`) so the last few dp are not jumped; closing runs it backwards into the pill. The field
 stands `FIELD_GAP` (16 dp) above the keyboard (`HomeState.field`): while it opens it aims at the keyboard's
-height remembered from the last time it showed (`KEYBOARD_GUESS` 40% of the screen before the first), so the pull
+height remembered from the last time it showed, kept across launches in the `keyboard` store (`KEYBOARD_GUESS` 40% of the screen only before it has ever shown), so the pull
 travels only that far (`aimField` at every pull towards search forgets the keyboard of the last open) and the snap lands where the keyboard leaves it; once the keyboard is up it follows it, in
 the pill's fill and hairline. The wallpaper fades
 to black. In AI mode the orb (`Orb.kt`, up to 150 dp) stands above the chat: 420 accent dots on a Fibonacci sphere, tilted
