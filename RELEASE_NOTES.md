@@ -1,3 +1,8 @@
+# 0.12.21
+
+- **Previews halve as they pin:** in the Animations tab a preview no longer pins at its full height; from the moment it reaches the top it shrinks to half over the next stretch of scrolling, so more of its numbers fit under it.
+- **Full-width containers:** every settings container now reaches both edges of the screen, with less padding inside.
+
 # 0.12.20
 
 - **Home's unlock no longer hidden:** the lock screen's blurred copy of home's wallpaper stayed over home until the lock wallpaper had slid away, hiding home's own unlock; it goes the moment home's unlock plays, on a released pull and on a fingerprint alike, and the lock wallpaper slides off over the real home.
