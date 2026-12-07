@@ -67,12 +67,12 @@ Java_com_v_island_home_Gemma_load(JNIEnv * env, jobject, jstring path, jfloat te
     model = llama_model_load_from_file(string(env, path).c_str(), llama_model_default_params());
     if (!model) return false;
     llama_context_params parameters = llama_context_default_params();
-    const int threads = std::clamp((int) sysconf(_SC_NPROCESSORS_ONLN) - 2, 2, 6);
+    const int cores = (int) sysconf(_SC_NPROCESSORS_ONLN);
     parameters.n_ctx = CONTEXT_SIZE;
     parameters.n_batch = BATCH_SIZE;
     parameters.n_ubatch = BATCH_SIZE;
-    parameters.n_threads = threads;
-    parameters.n_threads_batch = threads;
+    parameters.n_threads = std::clamp(cores - 2, 2, 6);
+    parameters.n_threads_batch = cores;
     context = llama_init_from_model(model, parameters);
     if (!context) {
         llama_model_free(model);
@@ -120,6 +120,7 @@ Java_com_v_island_home_Gemma_ask(JNIEnv * env, jobject, jstring question) {
         kept = 0;
     }
     common_sampler_reset(sampler);
+    llama_perf_context_reset(context);
     pending.clear();
     answer.clear();
     generated = 0;
@@ -150,6 +151,10 @@ Java_com_v_island_home_Gemma_next(JNIEnv * env, jobject) {
             return piece;
         }
     }
+    const llama_perf_context_data speed = llama_perf_context(context);
+    __android_log_print(ANDROID_LOG_INFO, "IslandBubble", "Gemma speed: prompt %d tokens in %.0f ms (%.1f t/s), answer %d tokens in %.0f ms (%.1f t/s)",
+        speed.n_p_eval, speed.t_p_eval_ms, speed.t_p_eval_ms > 0 ? speed.n_p_eval * 1000.0 / speed.t_p_eval_ms : 0.0,
+        speed.n_eval, speed.t_eval_ms, speed.t_eval_ms > 0 ? speed.n_eval * 1000.0 / speed.t_eval_ms : 0.0);
     common_chat_msg reply;
     reply.role = "assistant";
     reply.content = answer;

@@ -14,9 +14,10 @@ app → VADOS Home); nothing in the app asks for the role.
 - **One `ComposeView`, layers in one `Box`:** the scrim, the home pages, the drawer, the Now dock, the search
   panel, an open folder, then the edit bar, tile menu, launcher settings, widget picker and the drag
   layer.
-- **The blur is the window's own, and only the drawer's.** `Window.setBackgroundBlurRadius` blurs the wallpaper
-  behind the window, driven every frame by the drawer up to `BLUR_RADIUS` (90 px), under a black scrim of up to
-  42%. Search has no blur: it fades the wallpaper to black, a scrim of up to 78%.
+- **The blur is the window's own, shared by the drawer and search.** `Window.setBackgroundBlurRadius` blurs the wallpaper
+  behind the window, driven every frame by `max(drawer, search)` up to `BLUR_RADIUS` (9 px, 10% of the 90 it was; Q16),
+  so the drawer, the search pill and the AI chat all stand on the same light blur, under a black scrim of up to
+  42% for the drawer and 78% for search.
 
 ## The grid
 
@@ -176,7 +177,7 @@ the surface with a stroke back to it; **Thinking** breathes, and travelling swel
 (720 ms, mirrored by `ORB_LEAVE` in `Search.kt`, which times `orbPresence`) dot by dot, the outermost first: each dot
 starts later the nearer it is to the middle of the disc (`LEAVE_SPREAD` 1.2, the enter's stagger reversed), swells
 `LEAVE_SWELL` (22%) outwards for the first 35% of its own leave, then falls in on the centre and fades.
-Above it a label names the AI's state (`OrbState`, derived in `SearchPanel`) in the symbol typewriter, set in Clash Semibold: **Off** (no label; nothing asked or answering), **Starting** (the model is loading, `AssistantStatus.Loading`) and **Thinking** (the newest chat line is streaming). A change un-types the old label from its end before the new one types in, as the placeholder does. Executing Command, Checking and Browsing join the vocabulary, with their orb loops, once the assistant runs steps (roadmap Q6); today it only parses one `ACTION` line after the answer. It keeps one size, keyboard or not, and stands `ORB_GAP` (6 dp) above the chat's top edge
+Above it a label names the AI's state (`OrbState`, derived in `SearchPanel`) in the symbol typewriter, set in Clash Semibold: **Off** (no label; nothing asked or answering), **Starting** (the model is loading, `AssistantStatus.Loading`), **Checking** (the newest answer is running a check, `Answer.checking`) and **Thinking** (the newest chat line is streaming). A change un-types the old label from its end before the new one types in, as the placeholder does. While Checking a ring of `RING_DOTS` (56) dots circles the orb at `RING_REACH` (1.24×) its radius, tilted `RING_TILT` on an axis of its own that turns every `RING_TURN_SECONDS` (6 s) apart from the sphere; the band travels along itself stop-and-go (moving for `RING_MOVE_SHARE` 55% of each 0.9 s period, standing for the rest), and each dot runs up to `RING_JAM` of a period behind its neighbours so it bunches and spreads like traffic. It is drawn in two halves around the sphere, so the sphere stands between its back and its front. Executing Command and Browsing are not built: nothing the assistant does yet runs a command or browses (roadmap Q6). It keeps one size, keyboard or not, and stands `ORB_GAP` (6 dp) above the chat's top edge
 (`panelTop`), so it rises and falls with the chat's live height; at full height that is `ORB_TOP` (16 dp) under the status
 bar and the Now pill (`chatFrame`), which it never goes above. Each dot follows the orb on its own under-damped spring
 (`DOT_STIFFNESS` 260, scaled 0.8–1.2× by the dot's seed, `DOT_DAMPING` 0.6), so as the orb moves its dots trail,
@@ -196,9 +197,15 @@ found), or Ask on the card. Nothing is asked by itself while typing any more.
 **An asked question opens a chat and docks the field**: the field grows upwards into the chat (`ChatBody`,
 up to `ANSWER_HEIGHT` 320 dp, scrolling past it and pinned to its newest line) and moves down to sit
 `DOCK_GAP` (16 dp) above the keyboard, or above the navigation bar without one (`morphing`, `dock`). The
-query empties after each question and Enter asks whatever is typed while chatting. Each message is its own
-container, at most `MESSAGE_WIDTH` (290 dp), with a `MESSAGE_CORNER` (18 dp) squircle: the user's on the right in the accent
-over a `QUERY_TINT` (14%) accent fill, Gemma's on the left over the sunken fill. The lines start at the top
+query empties after each question, the keyboard goes down and the field loses focus, and Enter asks whatever is typed while chatting.
+The send plays as one gesture: the send glyph kicks up `SEND_KICK_REACH` (5 dp) as it leaves, and the query bubble flies from where the text
+stood in the field to its place in the list on a spring (`SEND_FLIGHT_*`), its tint filling in as it lands; it rises out of the chat's bottom edge, since the chat window clips.
+Each message is its own container, at most `MESSAGE_SHARE` (90%) of the chat's width from its own side, with a `MESSAGE_CORNER` (18 dp) squircle
+whose corner on the sender's side at the bottom is tight (`MESSAGE_TAIL` 5 dp): the user's on the right in the accent
+over a `QUERY_TINT` (14%) accent fill, Gemma's on the left over the sunken fill. A reply washes in: each streamed character
+fades in over `WAVE_FADE` (320 ms), `WAVE_STEP` (10 ms) after the one before it, with no caret. A long press on either message
+copies it with a haptic; a short tap anywhere on the chat body enlarges the chat. An empty chat is 0 tall (no "New chat" line),
+leaving only the header and the field; the lines are padded by `CHAT_FADE` at both ends and fade out at the top and bottom alike. The lines start at the top
 of the card; only a chat taller than the card is held at its newest line. The card's height follows the
 lines on a spring rather than jumping to them, and a new chat or a model switch (`startOver`) fades the lines
 out, clears them, lets the card shrink, and fades the empty chat in. While search closes the chat is laid out
@@ -207,10 +214,10 @@ at the open field's width and clipped by the narrowing pill, so its text never r
 - **One conversation for the chat** (`Assistant.chat`, `isChatting`, the llama.cpp context and its message list
   held between questions), so Gemma remembers what was said. It lives while search is open and for `KEEP`
   (1 min) after it closes, released with the model; the search glyph brings it back within that time.
-- **`+` at the top right starts a new chat**: the conversation is dropped and the field stays docked, empty.
+- **`+` at the top right starts a new chat**: the conversation is dropped, the chat shrinks back to small (`expand` to 0) and the field stays docked, empty. The model switch starts a new chat without shrinking it.
   A pull down always opens search, never the chat: closing search turns AI mode off (`isChatLeaving`), and the
   kept chat waits behind the glyph.
-- **The model switch** stands where "VADOS · Gemma" stood: a bare `⇄` at 1.3× and the current model's name,
+- **The model switch** stands where "VADOS · Gemma" stood: a drawn two-arrow switch glyph (`SwitchGlyph`, 13×10 dp, centred on the title) and the current model's name,
   that swaps between the two Gemmas (`GemmaModel`, kept in `gemmaModel`). The models remember nothing of each
   other, so a switch starts a new chat and frees the loaded model; the other loads on the next question.
 - **The white grip sits on the card's top edge**, over the row with the model switch and `+`; dragging that row
@@ -219,7 +226,7 @@ at the open field's width and clipped by the narrowing pill, so its text never r
   the full height less the rest height, both from one frame (`chatFrame`, `chatCut`), so the keyboard shrinking
   the room can no longer make a drag jump. The orb rides `ORB_GAP` (6 dp) above the card at every height; the note
   ("AI can make mistakes.", small, at `NOTE_ALPHA` 70%) takes no room and stands in the `DOCK_GAP` under the field; its messages scroll in one window
-  (`ChatBody`) and fade out at its top over `CHAT_FADE` (18 dp).
+  (`ChatBody`) and fade out at its top and bottom over `CHAT_FADE` (18 dp).
 - **The chat and the dock leave as soon as search starts closing** (`isChatShown`), so a pull up carries the
   field back into the pill rather than shrinking it in place above the keyboard. The chat collapses with the
   close itself (`chatLeave`: its height and alpha follow `search` down to `CHAT_GONE` 0.3, so it never hangs
@@ -247,17 +254,22 @@ answer opens them by itself:
    default). Two models, switched from the chat's header (`GemmaModel`):
    **Gemma 4 E4B Uncensored** (`HauhauCS/Gemma-4-E4B-Uncensored-HauhauCS-Aggressive`, `…-Q4_K_M.gguf`,
    5.3 GB, in the phone's `Download/` folder) through llama.cpp (tag `b12931`, fetched by CMake and built
-   into `libvados_llama.so`, `app/src/main/cpp/`) on the CPU, 4096 tokens of context, the GGUF's own Jinja
+   into `libvados_llama.so`, `app/src/main/cpp/`) on the CPU (decode on `clamp(cores - 2, 2, 6)` threads, the prompt on all eight cores; each answer logs its prompt and answer speed to `IslandBubble` as `Gemma speed:`), 4096 tokens of context, the GGUF's own Jinja
    chat template with thinking off; and **Gemma 4 E4B** (`litert-community/gemma-4-E4B-it-litert-lm`,
    `gemma-4-E4B-it.litertlm`, 3.7 GB, in the app's external files dir) through LiteRT-LM
-   (`litertlm-android`) on the GPU with speculative decoding. Either is streamed into the card with the typewriter caret. Asked on the keyboard's search
+   (`litertlm-android`) on the GPU with speculative decoding. Either is streamed into the chat as a wave. Asked on the keyboard's search
    key, a tap on Ask, or by itself 900 ms after typing stops when the query reads as a question (ends in
    `?`, opens with a question or command word and has three words, or has five) and the model is loaded.
    The system instruction asks for at most three short sentences and, for a request to do something, one
    `ACTION <kind> <argument>` line first — `timer`, `alarm`, `open`, `call`, `web`, `map`, `setting <toggle>
    on|off` (through the bubble's `setToggle`: Wi-Fi, Bluetooth, mobile data, airplane, location, rotate,
    saver, extra dim, hotspot), `level <brightness|volume> <percent>`, `settings <page>` — which becomes
-   a pill the user taps. **Nothing the model says is ever run without that tap.**
+   a pill the user taps. **Nothing the model says is ever run without that tap.** To learn a fact about the phone the model
+   replies with only `CHECK <battery|storage|apps|wifi|bluetooth|mobile|plane|gps|rotate|saver|dim|brightness|volume>`;
+   `Assistant.ask` holds back a reply that may still be such a line, reads the value (battery and storage from the system,
+   apps from the package manager, the toggles and levels through `SystemToggles.read`), shows it in the reply bubble as a
+   muted line, and sends it back as the next turn, so the answer continues in the same bubble — at most `CHECK_LIMIT` (3)
+   checks a question. Checks only read, so they run without a tap.
 5. **Files**: `MediaStore.Files` by display name, newest first, six at most; works because the app already
    holds `MANAGE_EXTERNAL_STORAGE`.
 6. **Search the web** for the query, a tap away.

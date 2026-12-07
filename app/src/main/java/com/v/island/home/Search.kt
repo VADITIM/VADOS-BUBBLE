@@ -40,11 +40,12 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.rememberScrollableState
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.ui.graphics.BlendMode
@@ -104,6 +105,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
@@ -112,6 +114,14 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import android.os.SystemClock
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
@@ -123,7 +133,6 @@ import com.v.island.bubble.Appearance
 import com.v.island.bubble.Island
 import com.v.island.bubble.ScrambleText
 import com.v.island.bubble.scrambleDuration
-import com.v.island.bubble.TypedRun
 import com.v.island.bubble.type
 import com.v.island.vas.Curves
 import com.v.island.vas.Durations
@@ -158,8 +167,19 @@ private val ORB_SIZE = 150.dp
 private val ANSWER_HEIGHT = 320.dp
 private val CHAT_HEADER = 28.dp
 private val ORB_TOP = 16.dp
-private val MESSAGE_WIDTH = 290.dp
+private const val MESSAGE_SHARE = 0.9f
 private val MESSAGE_CORNER = 18.dp
+private val MESSAGE_TAIL = 5.dp
+private val MESSAGE_GAP = 10.dp
+private val MESSAGE_PADDING_X = 14.dp
+private val MESSAGE_PADDING_Y = 9.dp
+private const val WAVE_FADE = 320L
+private const val WAVE_STEP = 10L
+private const val WAVE_LAG = 400L
+private const val SEND_KICK = 360
+private val SEND_KICK_REACH = 5.dp
+private const val SEND_FLIGHT_DAMPING = 0.62f
+private const val SEND_FLIGHT_STIFFNESS = 260f
 private const val QUERY_TINT = 0.14f
 private const val NOTE_ALPHA = 0.7f
 private val ORB_GAP = 6.dp
@@ -178,6 +198,9 @@ class Answer(val query: String) {
     var action by mutableStateOf<AssistantAction?>(null)
     var isStreaming by mutableStateOf(true)
     var error by mutableStateOf<String?>(null)
+    var checking by mutableStateOf<String?>(null)
+    val checks = mutableStateListOf<String>()
+    var origin: Offset? = null
 
     fun absorb(raw: String) {
         val trimmed = raw.trimStart()
@@ -224,8 +247,11 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val clipboard = LocalClipboardManager.current
+    val focusManager = LocalFocusManager.current
     val accent = remember { Appearance.read(Preferences.of(context)).accent }
     var query by remember { mutableStateOf("") }
+    val fieldOrigin = remember { arrayOf(Offset.Zero) }
+    val sendKick = remember { Animatable(0f) }
     var job by remember { mutableStateOf<Job?>(null) }
     val more = remember { Animatable(0f) }
     val expand = remember { Animatable(0f) }
@@ -248,11 +274,12 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
     }
 
     /* A new chat or a model switch cleared the lines at once, so the card dropped to its bare height in one frame; the lines fade out first, the card then shrinks on its own spring, and the empty chat fades in. */
-    fun startOver(change: () -> Unit) {
+    fun startOver(isShrinking: Boolean, change: () -> Unit) {
         job?.cancel()
         scope.launch {
             chatFade.animateTo(0f, tween(Durations.POP_OUT))
             change()
+            if (isShrinking) launch { expand.animateTo(0f, spring(HomeState.DAMPING, HomeState.STIFFNESS)) }
             chatFade.animateTo(1f, tween(Durations.CONTENT_DROP))
         }
     }
@@ -261,9 +288,16 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
         if (text.isBlank()) return
         job?.cancel()
         val next = Answer(text.trim())
+        next.origin = fieldOrigin[0]
         assistant.startChat(next)
         query = ""
         showMore(false)
+        keyboard?.hide()
+        focusManager.clearFocus()
+        scope.launch {
+            sendKick.snapTo(0f)
+            sendKick.animateTo(1f, tween(SEND_KICK))
+        }
         if (assistant.status !is AssistantStatus.Ready && assistant.status !is AssistantStatus.Asleep && assistant.status !is AssistantStatus.Loading) {
             next.isStreaming = false
             next.error = "${assistant.model.title} is not ready yet."
@@ -272,15 +306,25 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
         job = scope.launch {
             var raw = ""
             try {
-                assistant.ask(next.query).collect { chunk ->
-                    raw += chunk
-                    next.absorb(raw)
+                assistant.ask(next.query).collect { step ->
+                    when (step) {
+                        is AssistantStep.Piece -> {
+                            raw += step.text
+                            next.absorb(raw)
+                        }
+                        is AssistantStep.Checking -> next.checking = step.name
+                        is AssistantStep.Checked -> {
+                            next.checking = null
+                            next.checks.add(step.label)
+                        }
+                    }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
                 next.error = failure.message ?: failure.javaClass.simpleName
             } finally {
+                next.checking = null
                 next.isStreaming = false
             }
         }
@@ -345,6 +389,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
     }
     val orbState = when {
         assistant.status is AssistantStatus.Loading -> OrbState.Starting
+        assistant.chat.lastOrNull()?.checking != null -> OrbState.Checking
         assistant.chat.lastOrNull()?.isStreaming == true -> OrbState.Thinking
         else -> OrbState.Off
     }
@@ -563,23 +608,23 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                             Row(Modifier.fillMaxSize().padding(start = 18.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.weight(1f)) {
                                 Row(
-                                    Modifier.pressable(pressedScale = 0.9f, haptic = Haptic.Toggle) { startOver { assistant.switchModel() } },
+                                    Modifier.pressable(pressedScale = 0.9f, haptic = Haptic.Toggle) { startOver(isShrinking = false) { assistant.switchModel() } },
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    BasicText("⇄", Modifier.padding(end = 6.dp), style = type(1.3f, accent, Faces.mono))
+                                    SwitchGlyph(accent, Modifier.padding(end = 6.dp).size(13.dp, 10.dp))
                                     BasicText(assistant.model.title, style = type(0.62f, accent, Faces.mono))
                                 }
                             }
                             BasicText(
                                 "+",
                                 Modifier
-                                    .pressable(haptic = Haptic.Toggle) { startOver { assistant.newChat() } }
+                                    .pressable(haptic = Haptic.Toggle) { startOver(isShrinking = true) { assistant.newChat() } }
                                     .padding(horizontal = 12.dp),
                                 style = type(1.2f, Palette.textBright, Faces.mono),
                             )
                             }
                         }
-                        ChatBody(assistant, accent, expand, chatFade, travel, ime, bars, top) { perform(context, state, view, it); close() }
+                        ChatBody(assistant, accent, expand, chatFade, travel, ime, bars, top, { scope.launch { expand.animateTo(1f, spring(HomeState.DAMPING, HomeState.STIFFNESS)) } }) { perform(context, state, view, it); close() }
                     }
                 }
                 Row(
@@ -608,7 +653,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                     BasicTextField(
                         value = query,
                         onValueChange = { query = it },
-                        modifier = Modifier.weight(1f).padding(start = 12.dp).focusRequester(focus),
+                        modifier = Modifier.weight(1f).padding(start = 12.dp).focusRequester(focus).onGloballyPositioned { fieldOrigin[0] = it.positionInRoot() },
                         singleLine = true,
                         textStyle = type(0.9f, Palette.textBright, Faces.mono),
                         cursorBrush = SolidColor(accent),
@@ -650,13 +695,19 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                     )
                     AnimatedVisibility(
                         isChatting && query.isNotBlank(),
-                        enter = fadeIn(tween(Durations.CONTENT_DROP)) + scaleIn(spring(HomeState.DAMPING, HomeState.STIFFNESS), initialScale = 0.4f) + expandHorizontally(spring(HomeState.DAMPING, HomeState.STIFFNESS)),
-                        exit = fadeOut(tween(Durations.POP_OUT)) + scaleOut(spring(HomeState.DAMPING, HomeState.STIFFNESS), targetScale = 0.4f) + shrinkHorizontally(spring(HomeState.DAMPING, HomeState.STIFFNESS)),
+                        enter = fadeIn(tween(Durations.CONTENT_DROP)) + scaleIn(spring(HomeState.DAMPING, HomeState.STIFFNESS), initialScale = 0.4f) + expandHorizontally(spring(HomeState.DAMPING, HomeState.STIFFNESS), clip = false),
+                        exit = fadeOut(tween(Durations.POP_OUT)) + scaleOut(spring(HomeState.DAMPING, HomeState.STIFFNESS), targetScale = 0.4f) + shrinkHorizontally(spring(HomeState.DAMPING, HomeState.STIFFNESS), clip = false),
                     ) {
                         SendGlyph(
                             accent,
                             Modifier
                                 .padding(start = 4.dp)
+                                .graphicsLayer {
+                                    val kick = kotlin.math.sin(sendKick.value * kotlin.math.PI.toFloat())
+                                    translationY = -kick * SEND_KICK_REACH.toPx()
+                                    scaleX = 1f + 0.12f * kick
+                                    scaleY = 1f + 0.12f * kick
+                                }
                                 .size(34.dp)
                                 .clip(CircleShape)
                                 .pressable(pressedScale = 0.85f, haptic = Haptic.Expand) { submit() },
@@ -908,6 +959,21 @@ private fun SendGlyph(color: Color, modifier: Modifier) {
     }
 }
 
+/* The ⇄ character sat on its own line box at a larger size, so centring the boxes left the arrows below the title; it is drawn at the title's height and centres on it. */
+@Composable
+private fun SwitchGlyph(color: Color, modifier: Modifier) {
+    Canvas(modifier) {
+        val stroke = 1.4.dp.toPx()
+        val head = size.height * 0.3f
+        val upper = size.height * 0.25f
+        val lower = size.height * 0.75f
+        drawLine(color, Offset(0f, upper), Offset(size.width, upper), stroke, StrokeCap.Round)
+        drawLine(color, Offset(size.width - head, upper - head), Offset(size.width, upper), stroke, StrokeCap.Round)
+        drawLine(color, Offset(0f, lower), Offset(size.width, lower), stroke, StrokeCap.Round)
+        drawLine(color, Offset(head, lower + head), Offset(0f, lower), stroke, StrokeCap.Round)
+    }
+}
+
 @Composable
 private fun MicGlyph(color: Color, modifier: Modifier) {
     Canvas(modifier) {
@@ -960,7 +1026,7 @@ private fun AnswerCard(assistant: Assistant, accent: Color, onAsk: () -> Unit) {
 
 /* The answer opened in the list above the field, so a question asked with Enter landed out of sight under the handle; the field itself grows upwards into the chat and docks above the keyboard, or at the bottom without one. */
 @Composable
-private fun ChatBody(assistant: Assistant, accent: Color, expand: Animatable<Float, *>, fade: Animatable<Float, *>, travel: FloatArray, ime: WindowInsets, bars: WindowInsets, top: WindowInsets, onAction: (AssistantAction) -> Unit) {
+private fun ChatBody(assistant: Assistant, accent: Color, expand: Animatable<Float, *>, fade: Animatable<Float, *>, travel: FloatArray, ime: WindowInsets, bars: WindowInsets, top: WindowInsets, onEnlarge: () -> Unit, onAction: (AssistantAction) -> Unit) {
     var offset by remember { mutableFloatStateOf(0f) }
     var measured by remember { mutableIntStateOf(-1) }
     val content = remember { Animatable(-1f) }
@@ -977,7 +1043,7 @@ private fun ChatBody(assistant: Assistant, accent: Color, expand: Animatable<Flo
     }
     Layout(
         {
-            Box(Modifier.graphicsLayer { alpha = fade.value.coerceIn(0f, 1f) }) { ChatLines(assistant, accent, onAction) }
+            Box(Modifier.graphicsLayer { alpha = fade.value.coerceIn(0f, 1f) }) { ChatLines(assistant, accent, onEnlarge, onAction) }
         },
         Modifier
             .fillMaxWidth()
@@ -987,7 +1053,9 @@ private fun ChatBody(assistant: Assistant, accent: Color, expand: Animatable<Flo
                 drawContent()
                 val fade = CHAT_FADE.toPx()
                 drawRect(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black, startY = 0f, endY = fade), size = Size(size.width, fade), blendMode = BlendMode.DstIn)
+                drawRect(Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = size.height - fade, endY = size.height), Offset(0f, size.height - fade), Size(size.width, fade), blendMode = BlendMode.DstIn)
             }
+            .pointerInput(Unit) { detectTapGestures(onTap = { onEnlarge() }) }
             .scrollable(scrolling, Orientation.Vertical),
     ) { measurables, constraints ->
         val lines = measurables[0].measure(Constraints(minWidth = constraints.maxWidth, maxWidth = constraints.maxWidth))
@@ -1003,42 +1071,117 @@ private fun ChatBody(assistant: Assistant, accent: Color, expand: Animatable<Flo
 }
 
 @Composable
-private fun ChatLines(assistant: Assistant, accent: Color, onAction: (AssistantAction) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 4.dp)) {
-        if (assistant.chat.isEmpty()) {
-            BasicText("New chat", Modifier.padding(vertical = 6.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
-        }
+private fun ChatLines(assistant: Assistant, accent: Color, onEnlarge: () -> Unit, onAction: (AssistantAction) -> Unit) {
+    if (assistant.chat.isEmpty()) return
+    val clipboard = LocalClipboardManager.current
+    fun copy(text: String) {
+        Haptics.play(Haptic.Toggle)
+        clipboard.setText(AnnotatedString(text))
+    }
+    Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = CHAT_FADE - MESSAGE_GAP, bottom = CHAT_FADE)) {
         assistant.chat.forEach { answer ->
-            Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.CenterEnd) {
-                BasicText(
-                    answer.query,
-                    Modifier
-                        .widthIn(max = MESSAGE_WIDTH)
-                        .clip(SquircleShape(MESSAGE_CORNER))
-                        .background(accent.copy(alpha = QUERY_TINT))
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                    style = type(0.85f, accent, Faces.mono),
-                )
-            }
-            answer.action?.let { action -> ActionPill(action, accent, Modifier.padding(top = 10.dp)) { onAction(action) } }
-            if (answer.text.isNotEmpty() || answer.isStreaming) {
-                Box(
-                    Modifier
-                        .padding(top = 10.dp)
-                        .widthIn(max = MESSAGE_WIDTH)
-                        .clip(SquircleShape(MESSAGE_CORNER))
-                        .background(Palette.sunken)
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                ) {
-                    TypedRun(answer.text, answer.text.length, answer.isStreaming, type(0.85f, Palette.textBody, Faces.mono))
+            key(answer) {
+                Box(Modifier.fillMaxWidth().padding(top = MESSAGE_GAP), contentAlignment = Alignment.CenterEnd) {
+                    QueryBubble(answer, accent, Modifier.message(answer, onEnlarge) { copy(answer.query) })
                 }
+                answer.action?.let { action -> ActionPill(action, accent, Modifier.padding(top = MESSAGE_GAP)) { onAction(action) } }
+                if (answer.text.isNotEmpty() || answer.checks.isNotEmpty() || answer.checking != null) {
+                    Column(
+                        Modifier
+                            .padding(top = MESSAGE_GAP)
+                            .messageWidth()
+                            .clip(SquircleShape(MESSAGE_CORNER, bottomStart = MESSAGE_TAIL))
+                            .background(Palette.sunken)
+                            .message(answer, onEnlarge) { copy(answer.text) }
+                            .padding(horizontal = MESSAGE_PADDING_X, vertical = MESSAGE_PADDING_Y),
+                    ) {
+                        answer.checks.forEach { BasicText(it, Modifier.padding(bottom = 4.dp), style = type(0.62f, Palette.textMuted, Faces.mono)) }
+                        answer.checking?.let { BasicText("Checking $it", Modifier.padding(bottom = 4.dp), style = type(0.62f, Palette.textFaint, Faces.mono)) }
+                        if (answer.text.isNotEmpty()) WaveText(answer, type(0.85f, Palette.textBody, Faces.mono))
+                    }
+                }
+                if (assistant.status is AssistantStatus.Loading && answer.text.isEmpty() && answer.error == null) {
+                    BasicText("Loading ${assistant.model.title}…", Modifier.padding(top = MESSAGE_GAP), style = type(0.75f, Palette.textMuted, Faces.mono))
+                }
+                answer.error?.let { BasicText(it, Modifier.padding(top = MESSAGE_GAP), style = type(0.75f, Palette.danger, Faces.mono)) }
             }
-            if (assistant.status is AssistantStatus.Loading && answer.text.isEmpty() && answer.error == null) {
-                BasicText("Loading ${assistant.model.title}…", Modifier.padding(top = 10.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
-            }
-            answer.error?.let { BasicText(it, Modifier.padding(top = 10.dp), style = type(0.75f, Palette.danger, Faces.mono)) }
         }
     }
+}
+
+/* The query appeared in the list in the frame it was sent, unconnected to the field it was typed in; it flies from where the text stood in the field and lands in its place with a spring, its tint filling in as it arrives. */
+@Composable
+private fun QueryBubble(answer: Answer, accent: Color, modifier: Modifier) {
+    val origin = remember(answer) { answer.origin }
+    val flight = remember(answer) { Animatable(if (origin == null) 1f else 0f) }
+    val place = remember(answer) { arrayOf<Offset?>(null) }
+    LaunchedEffect(answer) {
+        answer.origin = null
+        flight.animateTo(1f, spring(SEND_FLIGHT_DAMPING, SEND_FLIGHT_STIFFNESS))
+    }
+    val shape = SquircleShape(MESSAGE_CORNER, bottomEnd = MESSAGE_TAIL)
+    BasicText(
+        answer.query,
+        modifier
+            .messageWidth()
+            .onGloballyPositioned { place[0] = it.positionInRoot() }
+            .graphicsLayer {
+                val from = origin ?: return@graphicsLayer
+                val landed = place[0] ?: return@graphicsLayer
+                val left = 1f - flight.value
+                translationX = (from.x - MESSAGE_PADDING_X.toPx() - landed.x) * left
+                translationY = (from.y - MESSAGE_PADDING_Y.toPx() - landed.y) * left
+            }
+            .drawBehind {
+                val tint = accent.copy(alpha = QUERY_TINT * flight.value.coerceIn(0f, 1f))
+                drawOutline(shape.createOutline(size, layoutDirection, this), tint)
+            }
+            .padding(horizontal = MESSAGE_PADDING_X, vertical = MESSAGE_PADDING_Y),
+        style = type(0.85f, accent, Faces.mono),
+    )
+}
+
+/* Long-pressing a message copied nothing; it copies with a haptic, and a short tap enlarges the chat like the rest of its body. Neither consumes a drag, so the chat still scrolls from a message. */
+private fun Modifier.message(answer: Answer, onTap: () -> Unit, onCopy: () -> Unit): Modifier =
+    pointerInput(answer) { detectTapGestures(onTap = { onTap() }, onLongPress = { onCopy() }) }
+
+private fun Modifier.messageWidth(): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = (constraints.maxWidth * MESSAGE_SHARE).roundToInt()))
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+}
+
+/* A streamed piece appeared whole, with a caret behind it; each new character fades in on its own, a little after the one before it, so a reply washes in as a wave and needs no caret. */
+@Composable
+private fun WaveText(answer: Answer, style: TextStyle) {
+    val text = answer.text
+    val described = remember(answer) { arrayOf(if (answer.isStreaming) "" else text) }
+    val arrivals = remember(answer) { MutableList(described[0].length) { 0L } }
+    if (text != described[0]) {
+        val kept = text.commonPrefixWith(described[0]).length
+        while (arrivals.size > kept) arrivals.removeAt(arrivals.lastIndex)
+        val now = SystemClock.uptimeMillis()
+        var last = arrivals.lastOrNull() ?: 0L
+        repeat(text.length - kept) {
+            last = (last + WAVE_STEP).coerceIn(now, now + WAVE_LAG)
+            arrivals.add(last)
+        }
+        described[0] = text
+    }
+    val finish = (arrivals.lastOrNull() ?: 0L) + WAVE_FADE
+    var frame by remember(answer) { mutableLongStateOf(SystemClock.uptimeMillis()) }
+    LaunchedEffect(answer, finish) {
+        while (frame < finish) withFrameMillis { frame = SystemClock.uptimeMillis() }
+    }
+    var settled = arrivals.size
+    while (settled > 0 && arrivals[settled - 1] + WAVE_FADE > frame) settled--
+    val shown = buildAnnotatedString {
+        append(text, 0, settled)
+        for (index in settled until text.length) {
+            val share = ((frame - arrivals[index]).toFloat() / WAVE_FADE).coerceIn(0f, 1f)
+            withStyle(SpanStyle(color = style.color.copy(alpha = style.color.alpha * share))) { append(text[index]) }
+        }
+    }
+    BasicText(shown, style = style)
 }
 
 @Composable
