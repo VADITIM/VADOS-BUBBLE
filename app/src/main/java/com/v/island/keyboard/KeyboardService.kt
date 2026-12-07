@@ -46,7 +46,10 @@ class KeyboardService : InputMethodService() {
 
     override fun onCreateInputView(): View {
         val margin = dp(PANEL_MARGIN)
-        val blur = View(this)
+        // A plain View at MATCH_PARENT measured itself to the whole window height, so the panel filled the window and the keys stood at its top; it now takes only the size the panel hands it.
+        val blur = object : View(this) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) = setMeasuredDimension(exactOrZero(widthMeasureSpec), exactOrZero(heightMeasureSpec))
+        }
         val keys = ComposeView(this).apply { setContent { Keyboard(state, ::onKey) } }
         val panel = FrameLayout(this).apply {
             addView(blur, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -129,6 +132,8 @@ class KeyboardService : InputMethodService() {
             is Key.Gap -> Unit
         }
     }
+
+    private fun exactOrZero(measureSpec: Int) = if (View.MeasureSpec.getMode(measureSpec) == View.MeasureSpec.EXACTLY) View.MeasureSpec.getSize(measureSpec) else 0
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
 

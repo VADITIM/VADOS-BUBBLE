@@ -1,3 +1,7 @@
+# 0.13.3
+
+- **Keyboard at the bottom, really:** the panel's blur layer stretched it to the whole screen height, so the keys still stood at the top and the whole screen took the keyboard's touches; the panel is only as tall as its keys now and sits at the bottom.
+
 # 0.13.2
 
 - **Home's wallpaper keeps rising on release:** letting go of the unlock pull past the threshold no longer slides the lock wallpaper up; home's wallpaper carries on rising over it to the top, as it did while held. A fingerprint unlock plays the same rise from the bottom.
