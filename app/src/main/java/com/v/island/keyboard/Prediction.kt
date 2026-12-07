@@ -99,7 +99,7 @@ object Prediction {
             context.assets.open("dictionary/$language.txt").bufferedReader().useLines { lines ->
                 lines.forEach { line ->
                     val tab = line.indexOf('\t')
-                    if (tab > 0) loaded.add(Entry(line.substring(0, tab).lowercase(), line.substring(0, tab), line.substring(tab + 1).toInt()))
+                    if (tab > 0) loaded.add(Entry(line.substring(0, tab).lowercase(), line.substring(0, tab), line.substring(tab + 1).trim().toInt()))
                 }
             }
         }
