@@ -1,3 +1,7 @@
+# 0.12.17
+
+- **Held unlock pull merges like the release:** while the unlock is held, the cards no longer stay scaled glass cards; each turns into the same liquid pill that pours into Main on release, narrowing and squashing by how far its spring has come, and the release carries on from exactly that shape.
+
 # 0.12.16
 
 - **No black flash after the unlock:** the lock wallpaper's slide-out ended on a black frame, since home's wallpaper faded out over the cover's black background; the black is cleared as the slide starts, so the real home shows through.

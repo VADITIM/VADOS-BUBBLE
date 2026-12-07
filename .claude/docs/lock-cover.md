@@ -201,6 +201,7 @@ list) is read by the stage ahead of every element. `travel` is the finger's rise
   Stiffness `CARD_STIFFNESS` (420) falls with distance over `CARD_LAG_REACH` (260dp), so the far cards trail
   the near ones like a chain; damping 0.72. Each shrinks toward its top centre by how much of its own way it
   has really come, to `CARD_FLOOR` (0.2) at Main, and stretches along its speed by up to `CARD_STRETCH` (10 %).
+  The cards that home on the unlock (`MainBubble.homingRows`, the clear band, at most `HOMING_LIMIT`) are drawn while held as the same liquid pill the release homes (0.12.17): over the first `CARD_SWAP` (12 %) of its way a card's glass and content hand over to a liquid blob at its rest box (`rowRests`), which narrows toward Main's width on `powerTwoOut` and squashes to its height on `powerTwoIn` by that share, rises by the spring's `rise` and stretches with it; the release homes each card from the shape the pull drew (`pulledShapes`) with no hold, so held and released are one motion.
   The snap's kick lands on every card's target, so they bounce as springs rather than as one box. Past the snap their content fades with `beyond` while the silhouettes stay, and on the unlock they home into
   Main from there as the Now pill does.
 - **Reader pill:** rises at 1.0 of `lift`, shrinks by `drive x 6 %`, fades with `beyond`.

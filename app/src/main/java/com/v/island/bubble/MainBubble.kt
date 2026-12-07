@@ -118,6 +118,16 @@ class MainBubble {
         private set
     var isHomingFlung by mutableStateOf(false)
         private set
+    var isHomingPulled = false
+    val rowRests = HashMap<String, androidx.compose.ui.geometry.Rect>()
+    val pulledShapes = HashMap<String, androidx.compose.ui.geometry.Rect>()
+
+    fun homingRows(isLockList: Boolean): List<String> {
+        val menu = menuFrame()
+        return groups.mapNotNull { group -> (rowRests[group.id] ?: rowBounds[group.id])?.let { group.id to it } }
+            .filter { (_, it) -> it.height > HOMING_FLOOR && if (isLockList) it.bottom > lockClearTop() && it.top < LOCK_FLOOR else it.top < menu.top + menu.height }
+            .sortedBy { it.second.top }.take(HOMING_LIMIT).map { it.first }
+    }
 
     private var satelliteSide by mutableIntStateOf(1)
     private var swapDirection = 1
@@ -852,6 +862,7 @@ class MainBubble {
             val top = shown.top + drag.y
             homing = listOf(androidx.compose.ui.geometry.Rect(left, top, left + shown.width, top + shown.height))
             isHomingFlung = hasDismissed && Island.isTouchDown
+            isHomingPulled = false
             homingRound++
         }
         if (Island.isScreenDark) Island.sleepDark()
@@ -859,11 +870,13 @@ class MainBubble {
         if (wasOpen) closedInTouch = Island.isTouchDown
         if (size == Size.Notifications) {
             notificationsClosedAt = SystemClock.uptimeMillis()
-            val menu = menuFrame()
             isHomingFlung = false
             /* On unlock the cover had already lifted, so the menu's box no longer stood where the cards were and none of them flew home; the cover's cards are the ones between the clock's fade and the floor. */
             val focused = Island.lockFocus.cardId?.takeIf { isMenuCovered }
-            homing = if (focused != null) listOfNotNull(rowBounds[focused]) else groups.mapNotNull { rowBounds[it.id] }.filter { it.height > HOMING_FLOOR && if (isMenuCovered) it.bottom > lockClearTop() && it.top < LOCK_FLOOR else it.top < menu.top + menu.height }.sortedBy { it.top }.take(HOMING_LIMIT) + systemBounds.values.sortedBy { it.top }
+            /* The held unlock pull drew the cards as scaled glass and only the release turned them into the liquid homing into Main, so held and released read as two animations; the release homes each card from the liquid shape the pull already drew. */
+            isHomingPulled = focused == null && pulledShapes.isNotEmpty()
+            homing = if (focused != null) listOfNotNull(rowBounds[focused]) else homingRows(isMenuCovered).mapNotNull { pulledShapes[it] ?: rowBounds[it] } + systemBounds.values.sortedBy { it.top }
+            pulledShapes.clear()
             homingRound++
         }
         mode = Mode.Idle

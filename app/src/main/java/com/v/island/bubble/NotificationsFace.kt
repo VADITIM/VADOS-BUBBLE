@@ -213,6 +213,7 @@ private fun HomingPill(bubble: MainBubble, card: Rect, index: Int, isLast: Boole
     val isSystem = remember { bubble.systemBounds.values.any { it == card } }
     /* A swiped-away Alert drifted home on the same slow, held flight as a timed-out one, so the swipe's throw died under the finger; it shoots on at once, faster, and sinks deeper into Main, which takes the hit with a quick dip. */
     val isFlung = remember { bubble.isHomingFlung }
+    val isPulled = remember { bubble.isHomingPulled }
     LaunchedEffect(Unit) {
         delay(index * HOMING_STAGGER)
         travel.animateTo(1f, tween(if (isFlung) FLUNG_MILLISECONDS else HOMING_MILLISECONDS, easing = androidx.compose.animation.core.LinearEasing))
@@ -223,7 +224,7 @@ private fun HomingPill(bubble: MainBubble, card: Rect, index: Int, isLast: Boole
     }
     if (travel.value >= 1f) return
     Blob(Island.liquid) {
-        val hold = if (isFlung) 0f else HOMING_HOLD
+        val hold = if (isFlung || isPulled) 0f else HOMING_HOLD
         val progress = ((travel.value - hold) / (1f - hold)).coerceIn(0f, 1f)
         val pill = bubble.target()
         /* A system notice narrowed across the whole flight, so it stayed wide most of the way home; it snaps narrow first and travels as a small pill. */
@@ -398,6 +399,8 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     androidx.compose.runtime.DisposableEffect(group.id) {
         onDispose {
             bubble.rowBounds.remove(group.id)
+            bubble.rowRests.remove(group.id)
+            bubble.pulledShapes.remove(group.id)
             bubble.rowTops.remove(group.id)
             bubble.rowHeights.remove(group.id)
             unfoldedHeights.remove(group.id)
@@ -505,6 +508,35 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
         val progress = focus.progress.coerceIn(0f, 1f)
         return if (focus.cardId == group.id) fade + (1f - fade) * progress else fade * (1f - progress)
     }
+    val pull = remember { CardPull() }
+    val homesOnPull = remember { IntArray(1) }
+    fun swapped(): Float {
+        if (pull.share <= 0f) {
+            homesOnPull[0] = 0
+            return 0f
+        }
+        if (homesOnPull[0] == 0) homesOnPull[0] = if (Island.isCovered && group.id in bubble.homingRows(true)) 1 else 2
+        return if (homesOnPull[0] == 1) (pull.share / LockSwipe.CARD_SWAP).coerceIn(0f, 1f) else 0f
+    }
+    Blob(Island.liquid) {
+        val rest = bubble.rowRests[group.id]
+        val shown = swapped()
+        if (rest == null || shown <= 0f || bubble.size != Size.Notifications) {
+            bubble.pulledShapes.remove(group.id)
+            return@Blob null
+        }
+        val share = pull.share
+        val pill = bubble.target()
+        val stretched = pull.stretch * LockSwipe.CARD_STRETCH
+        val wide = (rest.width + (pill.width - rest.width) * Curves.powerTwoOut.transform(share)) * (1f - stretched / 2f)
+        val tall = (rest.height + (pill.height - rest.height) * Curves.powerTwoIn.transform(share)) * (1f + stretched)
+        val x = rest.center.x + (Island.screenWidth / 2f + pill.shift - rest.center.x) * share
+        val y = rest.center.y - pull.rise
+        val shape = Rect(x - wide / 2f, y - tall / 2f, x + wide / 2f, y + tall / 2f)
+        bubble.pulledShapes[group.id] = shape
+        val density = Island.density
+        BlobShape(Rect(shape.left * density, shape.top * density, shape.right * density, shape.bottom * density), minOf(tall / 2f, 22f) * density, bubble.border(), shown)
+    }
     /* The cards sat on a fixed black at a fixed alpha with nothing blurred behind them, unlike every other pill; they take the settings' fill and lend their box to a blur pane like the liquid does. */
     val isGlassed = (isRevealed || !isDropped) && bubble.size == Size.Notifications
     SideEffect {
@@ -519,13 +551,13 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 val slice = Rect((box.left + inset) * density, box.top * density, (box.right - inset) * density, box.bottom * density)
                 if (slice.height <= 0f || slice.width <= 0f) return@glass null
                 val clipped = clipGlass(bubble, slice, group.id) ?: return@glass null
-                return@glass BlobShape(clipped, minOf(ROW_CORNER.value * density * steppedBack(group.id), clipped.height / 2f), Color.Transparent, rise.value.coerceIn(0f, 1f) * (1f - leave.value) * (STACK_SHARE + (1f - STACK_SHARE) * out) * focused(glassShown(clipped.height / density)))
+                return@glass BlobShape(clipped, minOf(ROW_CORNER.value * density * steppedBack(group.id), clipped.height / 2f), Color.Transparent, rise.value.coerceIn(0f, 1f) * (1f - leave.value) * (STACK_SHARE + (1f - STACK_SHARE) * out) * (1f - swapped()) * focused(glassShown(clipped.height / density)))
             }
             val bounds = card[0] ?: return@glass null
             val cut = cut()
             val beside = if (cut.height > 0f) Rect(bounds.left + cut.width * density, bounds.top, bounds.right, minOf(bounds.bottom, bounds.top + (cut.height + ROW_CORNER.value) * density)) else bounds
             val clipped = clipGlass(bubble, beside, group.id) ?: return@glass null
-            BlobShape(clipped, minOf(ROW_CORNER.value * density * steppedBack(group.id), clipped.height / 2f), Color.Transparent, rise.value.coerceIn(0f, 1f) * (1f - leave.value) * (1f - collapse.value) * focused(glassShown(clipped.height / density)))
+            BlobShape(clipped, minOf(ROW_CORNER.value * density * steppedBack(group.id), clipped.height / 2f), Color.Transparent, rise.value.coerceIn(0f, 1f) * (1f - leave.value) * (1f - collapse.value) * (1f - swapped()) * focused(glassShown(clipped.height / density)))
         }
         /* A blur pane is a rounded rectangle, so a card cut around the clock lends its box to two: the part beside the clock and the full-width part under it. */
         Island.glass[group.id + CUT_PANE] = glass@{
@@ -535,7 +567,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
             val cut = cut()
             if (cut.height <= 0f || bounds.top + cut.height * density >= bounds.bottom) return@glass null
             val clipped = clipGlass(bubble, Rect(bounds.left, bounds.top + cut.height * density, bounds.right, bounds.bottom), group.id) ?: return@glass null
-            BlobShape(clipped, minOf(ROW_CORNER.value * density * steppedBack(group.id), clipped.height / 2f), Color.Transparent, rise.value.coerceIn(0f, 1f) * (1f - leave.value) * (1f - collapse.value) * focused(glassShown(clipped.height / density)))
+            BlobShape(clipped, minOf(ROW_CORNER.value * density * steppedBack(group.id), clipped.height / 2f), Color.Transparent, rise.value.coerceIn(0f, 1f) * (1f - leave.value) * (1f - collapse.value) * (1f - swapped()) * focused(glassShown(clipped.height / density)))
         }
     }
     androidx.compose.runtime.DisposableEffect(group.id) {
@@ -560,7 +592,6 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     }
     val snap = remember { Animatable(0f) }
     fun offset() = if (isDragging) held + snap.value * trashSide else drag.value
-    val pull = remember { CardPull() }
     var cardHeight by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) { pull.follow { baseTop + cardHeight / 2f - Island.appearance.grab - Island.appearance.compactHeight / 2f } }
     Box(
@@ -576,7 +607,10 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 baseTop = it.positionInRoot().y / Island.density
                 cardHeight = it.size.height / Island.density
             }
-            .graphicsLayer { cardPulled(pull) }
+            .graphicsLayer {
+                cardPulled(pull)
+                alpha = 1f - swapped()
+            }
             .graphicsLayer {
                 val focus = Island.lockFocus
                 val entering = 1f - rise.value
@@ -605,6 +639,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 rowTop = bounds.top / Island.density
                 val stack = if (hidden > 0) CLUSTER_SEAM + minOf(hidden, STACK_LAYERS) * STACK_PEEK else 0f
                 bubble.rowBounds[group.id] = Rect(bounds.left / Island.density, bounds.top / Island.density, bounds.right / Island.density, bounds.bottom / Island.density - stack)
+                if (pull.rise == 0f) bubble.rowRests[group.id] = bubble.rowBounds.getValue(group.id)
             }
             .graphicsLayer {
                 alpha = 1f - collapse.value

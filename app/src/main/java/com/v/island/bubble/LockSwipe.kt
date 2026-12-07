@@ -219,6 +219,7 @@ class LockSwipe {
         const val CARD_STRETCH_SPEED = 1600f
         const val CARD_LONGEST_STEP = 0.032f
         const val CARD_RESTING = 0.3f
+        const val CARD_SWAP = 0.12f
         const val SLOP = 14f
     }
 }
@@ -233,7 +234,9 @@ class CardPull {
     private var velocity = 0f
     private var distance = 0f
 
-    val scale: Float get() = 1f - (1f - LockSwipe.CARD_FLOOR) * if (distance > 0f) (rise / distance).coerceIn(0f, 1f) else 0f
+    val share: Float get() = if (distance > 0f) (rise / distance).coerceIn(0f, 1f) else 0f
+
+    val scale: Float get() = 1f - (1f - LockSwipe.CARD_FLOOR) * share
 
     suspend fun follow(restDistance: () -> Float) {
         val swipe = Island.lockSwipe
