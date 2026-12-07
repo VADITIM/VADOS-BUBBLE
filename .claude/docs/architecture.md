@@ -309,4 +309,6 @@ Its clipboard history listens with `addPrimaryClipChangedListener`, which only r
 
 **Compose needs its owners on the decor view.** The window recomposer looks up the lifecycle from the window's root, so `OverlayOwner` is set on `window.window.decorView` in `onCreate`, not on the returned view.
 
+**Prediction reads the field, it does not compose.** `Prediction` keeps both bundled word lists (`assets/dictionary/`) in one array sorted by lowercase key and the learned words and pairs in `files/learned.json`; the service reads the word under the cursor and the one before it from `getTextBeforeCursor` on every selection update instead of holding composing text, so a cursor moved by a tap or the app cannot leave a stale composition behind. Password and no-suggestion fields get no suggestions and teach nothing.
+
 **Selecting it.** `adb shell ime enable com.v.island/.keyboard.KeyboardService` and `ime set` with the same name; `ime set com.samsung.android.honeyboard/.service.HoneyBoardService` gives the Samsung keyboard back. A reinstall keeps it selected.

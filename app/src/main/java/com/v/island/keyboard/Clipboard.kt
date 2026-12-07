@@ -8,7 +8,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -43,6 +43,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.v.island.vas.Haptic
@@ -56,10 +57,34 @@ private val clipFill = Color(0x17FFFFFF)
 private val clipHeld = Color(0x33FFFFFF)
 
 @Composable
-fun Toolbar(state: KeyboardState) {
+fun Toolbar(state: KeyboardState, onSuggestion: (String) -> Unit) {
     Row(Modifier.fillMaxWidth().height(TOOLBAR_HEIGHT.dp), verticalAlignment = Alignment.CenterVertically) {
         ToolButton(state) { state.isClipboardOpen = !state.isClipboardOpen }
-        Spacer(Modifier.weight(1f))
+        Row(Modifier.weight(1f).fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
+            if (!state.isClipboardOpen) state.suggestions.forEachIndexed { index, word ->
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(10.dp))
+                        .pointerInput(word) {
+                            detectTapGestures {
+                                state.playFeel()
+                                onSuggestion(word)
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(
+                        word,
+                        Modifier.fillMaxWidth().padding(horizontal = 6.dp).fadeEnd(),
+                        style = TextStyle(color = if (index == 0) Palette.textBright else Palette.textBody, fontSize = 15.sp, fontWeight = if (index == 0) FontWeight.Medium else FontWeight.Normal, textAlign = TextAlign.Center),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+        }
         if (state.isClipboardOpen && ClipboardHistory.clips.any { !it.isPinned }) {
             Box(
                 Modifier
@@ -187,6 +212,12 @@ private fun CardAction(label: String, onTap: () -> Unit) {
         BasicText(label, style = TextStyle(color = Palette.textBright, fontSize = 13.sp, fontWeight = FontWeight.Medium))
     }
 }
+
+private fun Modifier.fadeEnd() = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        drawRect(Brush.horizontalGradient(0.8f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+    }
 
 private fun Modifier.fadeBottom() = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {

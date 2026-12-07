@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +66,7 @@ const val SWIPE_THRESHOLD = 22
 const val PULL_DROP = 10
 const val ALTERNATE_SCALE = 0.5f
 const val TWO_FINGER_TRAVEL = 40
+const val TWO_FINGER_ARM = 16
 
 private val panelTint = Color(0x8C121212)
 private val panelBorder = Color(0x26FFFFFF)
@@ -76,6 +78,7 @@ class KeyboardState {
     var layer by mutableStateOf(Layer.Letters)
     var shift by mutableStateOf(ShiftState.Off)
     var isClipboardOpen by mutableStateOf(false)
+    var suggestions by mutableStateOf(emptyList<String>())
     var isTwoFingers = false
     var feel = KeyFeel.Tick
     var feelStrength = 0.7f
@@ -86,7 +89,7 @@ class KeyboardState {
 }
 
 @Composable
-fun Keyboard(state: KeyboardState, onKey: (Key) -> Unit, onPaste: (Clip) -> Unit, onTwoFingerSwipe: (isDown: Boolean) -> Unit) {
+fun Keyboard(state: KeyboardState, onKey: (Key) -> Unit, onPaste: (Clip) -> Unit, onTwoFingerSwipe: (isDown: Boolean) -> Unit, onSuggestion: (String) -> Unit) {
     val shape = RoundedCornerShape(CORNER.dp)
     Column(
         Modifier
@@ -98,21 +101,27 @@ fun Keyboard(state: KeyboardState, onKey: (Key) -> Unit, onPaste: (Clip) -> Unit
                 val threshold = TWO_FINGER_TRAVEL.dp.toPx()
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    var start: Float? = null
+                    val arm = TWO_FINGER_ARM.dp.toPx()
+                    val origins = HashMap<PointerId, Float>()
                     var isDone = false
+                    // Two fingers landing at once also happens in fast typing, so the gesture claimed both keys and their presses were lost; it now engages only once both fingers travel the same way past TWO_FINGER_ARM.
                     do {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         val pressed = event.changes.filter { it.pressed }
+                        pressed.forEach { origins.getOrPut(it.id) { it.position.y } }
                         if (pressed.size >= 2) {
-                            state.isTwoFingers = true
-                            val height = pressed.sumOf { it.position.y.toDouble() }.toFloat() / pressed.size
-                            val origin = start ?: height.also { start = it }
-                            if (!isDone && abs(height - origin) >= threshold) {
-                                isDone = true
-                                Haptics.play(Haptic.Snap)
-                                onTwoFingerSwipe(height > origin)
+                            val travels = pressed.map { it.position.y - origins.getValue(it.id) }
+                            val isTogether = travels.all { it >= arm } || travels.all { it <= -arm }
+                            if (!state.isTwoFingers && isTogether) state.isTwoFingers = true
+                            if (state.isTwoFingers) {
+                                val travel = travels.average().toFloat()
+                                if (!isDone && abs(travel) >= threshold) {
+                                    isDone = true
+                                    Haptics.play(Haptic.Snap)
+                                    onTwoFingerSwipe(travel > 0)
+                                }
+                                event.changes.forEach { it.consume() }
                             }
-                            event.changes.forEach { it.consume() }
                         }
                     } while (event.changes.any { it.pressed })
                     state.isTwoFingers = false
@@ -121,7 +130,7 @@ fun Keyboard(state: KeyboardState, onKey: (Key) -> Unit, onPaste: (Clip) -> Unit
             .padding(PANEL_PADDING.dp),
         verticalArrangement = Arrangement.spacedBy(KEY_GAP.dp),
     ) {
-        Toolbar(state)
+        Toolbar(state, onSuggestion)
         val rows = layouts.getValue(state.layer)
         if (state.isClipboardOpen) {
             ClipboardPanel(state, rows.size * KEY_HEIGHT + (rows.size - 1) * KEY_GAP, onPaste)

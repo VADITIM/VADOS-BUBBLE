@@ -1,3 +1,8 @@
+# 0.14.0
+
+- **Word suggestions:** three German and English suggestions above the keys, for the word being typed or, after a space, the word likely to come next; tap one to put it in with a space. The keyboard learns the words and word pairs you type (never in password fields or incognito fields) and ranks them higher.
+- **Fast typing no longer lost to two fingers:** two fingers down at once counted as the two-finger copy and paste gesture and swallowed both keys; the gesture now waits until both fingers move the same way, so overlapping taps type.
+
 # 0.13.9
 
 - **Two-finger copy and paste:** pull down on the keyboard with two fingers to select and copy the whole input; push up with two fingers to paste.
