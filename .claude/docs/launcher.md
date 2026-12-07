@@ -127,7 +127,7 @@ and while home is showing it steals the media mod from Main as the Dashboard doe
 one (`Apps.launch` calls `leaveHome`), and slung out again when that app is left for home. Every other way
 on or off home only moves it between stands:
 
-- **Home paused for another reason** (the system's swipe up, a notification, the screen going off) keeps
+- **Home paused for another reason** (a notification, the screen going off) keeps
   the pill on home for `HOME_GRACE` (500 ms) before it leaves; home back within that time, and nothing moved.
 - **The user leaving home** (the system swipe to recents, an app opened) is told apart by `onUserLeaveHint`, which
   arrives with the pause about 170 ms into the swipe: the pill leaves at once (`leaveHome`) instead of waiting out
