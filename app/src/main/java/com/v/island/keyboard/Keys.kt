@@ -20,14 +20,16 @@ private fun characters(row: String, alternates: String? = null) = row.mapIndexed
 
 val layouts: Map<Layer, List<List<Key>>> = mapOf(
     Layer.Letters to listOf(
-        characters("qwertzuiopü", "1234567890 "),
-        characters("asdfghjklöä", "@ß#&-+()/'\""),
-        listOf(Key.Shift) + characters("yxcvbnm", "*_:;€%=") + Key.Backspace,
+        characters("1234567890"),
+        characters("qwertzuiopü", "@+ =/_<>[]~"),
+        characters("asdfghjklöä", "/ #$% &*()!"),
+        listOf(Key.Shift) + characters("yxcvbnm", "-';:.,?") + Key.Backspace,
         listOf(Key.Switch(Layer.Symbols, "?123"), Key.Character(",", "?"), Key.Space, Key.Character(".", "!"), Key.Enter),
     ),
     Layer.Symbols to listOf(
         characters("1234567890"),
         characters("@#€&_-()/\""),
+        characters("%^~<>[]{}|"),
         listOf(Key.Character("=")) + characters("!?:;'*+") + Key.Backspace,
         listOf(Key.Switch(Layer.Letters, "ABC"), Key.Character(","), Key.Space, Key.Character("."), Key.Enter),
     ),

@@ -1,3 +1,7 @@
+# 0.15.1
+
+- **Samsung's alternate keys:** a number row above the letters, and the second characters on the letters are the ones Samsung's German keyboard puts there; the symbols page gets a row of % ^ ~ < > [ ] { } |.
+
 # 0.15.0
 
 - **A vibration for each kind of touch:** keys, space and the cursor, function keys, the swipe down and the two-finger gesture each have their own vibration and strength in Settings → Keyboard → Vibration. A held backspace vibrates for every character it deletes.
