@@ -57,7 +57,8 @@ the OS lock screen as it is, for the times the sensor fails.
 - Centre-cropped to the 1080x2340 screen the way SystemUI crops it, then dimmed by the keyguard's own
   scrim. That scrim's strength is a measurement, not a guess: screenshot Samsung's lock screen with no
   clock, screenshot the cover, match them, name the result `KEYGUARD_SCRIM`.
-- **The unlock pull clips it from the bottom** (`LockCover.setPull`, fed `LockSwipe.travel`): the wallpaper sits in a `sheet` clipped to an outline whose bottom rises `CLIP_FOLLOW` (0.6) of the pull, with `CORNER_DP` (28) bottom corners, over a second `ImageView` of the home wallpaper (`FLAG_SYSTEM`), blurred by `Tuning.unlockBlur` and zoomed by `Tuning.unlockScale` as home starts its unlock. The home layer is only shown while pulled, so the wake reveal still comes from black.
+- **The unlock pull slices it from the bottom** (`LockCover.setPull`, fed `LockSwipe.travel`): the wallpaper sits in a `sheet` clipped to an outline with `CORNER_DP` (28) bottom corners, over a second `ImageView` of the home wallpaper (`FLAG_SYSTEM`) zoomed by `Tuning.unlockScale`. The slice's bottom is a spring (`SLICE_STIFFNESS` 520, `SLICE_DAMPING` 0.82, stepped every frame) chasing the whole travel plus a lead of the pull's speed (`SPEED_LEAD` 0.08 s), with no end to how far it goes. The blur crosses over as it rises: home starts at `Tuning.unlockBlur` and clears, the lock wallpaper blurs up to `Tuning.lockBlur`, by 1 − e^(−rise / (`BLUR_REACH` 0.45 of the screen)), rebuilt only per `BLUR_STEP` (0.5 px). The home layer is only shown while sliced, so the wake reveal still comes from black.
+- **An unlock slides it out past the top** (0.12.15): a released pull (`unlock`), the sensor hold (`swipeUnlock`) and the fingerprint (the keyguard going) slide what is left of the sheet up past the top edge on its rounded bottom over `Tuning.lockExit` on `Tuning.lockEase`, its blur finishing the cross-over while the home layer fades out under it; the slice never sinks back while it does. The escape and an occluding call still fade the cover over `FADE_MILLIS`.
 - Re-read on `ACTION_WALLPAPER_CHANGED` and on every screen-on, since Samsung's dynamic lock screen
   changes the wallpaper per wake.
 - A video or motion lock wallpaper cannot be matched; the cover shows its still frame.
@@ -212,8 +213,8 @@ a secure one brings up Samsung's own PIN or pattern in view, and the fingerprint
 
 **Exit** (the keyguard goes, the escape, or the swipe): the cards close the way the menu always does
 — they narrow, rise and squash home into Main as liquid (`homing`), from wherever the swipe lifted
-them. The Now pill flies home into Main, from where the swipe drew it back when it did. The wallpaper fades
-out over 260 ms so the launcher shows through, and the clock, date and weather play the pull's own leave
+them. The Now pill flies home into Main, from where the swipe drew it back when it did. The wallpaper slides
+out past the top (above) so the launcher shows through, and the clock, date and weather play the pull's own leave
 (0.8.59): without a pull `LockFace` drives it itself over `LockSwipe.LEAVE_FASTEST` (900 ms). The lift is cleared 600 ms later.
 
 **Exit** homes the cards that stood between `lockClearTop()` and `LOCK_FLOOR` (`isMenuCovered`), since by the time the cover goes the menu's box no longer stands where they were.

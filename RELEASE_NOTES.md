@@ -1,3 +1,9 @@
+# 0.12.15
+
+- **Unlock slice follows the pull:** the lock wallpaper's rounded bottom edge is a spring chasing the whole pull plus a lead by its speed, with no limit to how far it goes.
+- **Blur crosses over:** home's wallpaper starts blurred and clears as the slice rises, while the lock wallpaper blurs out (Lock blur in the Unlock animations).
+- **Slide out, not fade:** once unlocked, by fingerprint or a released pull, the lock wallpaper slides out past the top on its rounded edge over Lock exit and Lock interpolator, which the preview now shows; Lock travel is gone.
+
 # 0.12.14
 
 - **Main stays a pill on Now → Main:** Main no longer shrinks to the punch-hole circle while the Now pill flies home; it stands as its own pill and catches the drop.

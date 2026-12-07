@@ -77,9 +77,9 @@ object Tuning {
     val recedeEase = EaseKnob("recedeEase", "Interpolator", "The curve home recedes on.", Ease.Standard)
     val wallpaperZoom = Knob("wallpaperZoom", "Wallpaper zoom", "How far the wallpaper zooms as home recedes or search opens.", 0f, 1f, 0.5f, 2)
 
-    val lockLift = Knob("lockLift", "Lock travel", "How far up the lock screen travels as it leaves, as a share of the screen.", 0f, 0.6f, 0.12f, 2)
-    val lockExit = Knob("lockExit", "Lock exit", "How long the lock screen takes to leave, in ms.", 60f, 900f, 300f, 0)
-    val lockEase = EaseKnob("lockEase", "Lock interpolator", "The curve the lock screen leaves on.", Ease.Emphasized)
+    val lockExit = Knob("lockExit", "Lock exit", "How long the lock wallpaper takes to slide out past the top once unlocked, by fingerprint or by a released pull, in ms.", 60f, 1200f, 420f, 0)
+    val lockEase = EaseKnob("lockEase", "Lock interpolator", "The curve the lock wallpaper slides out on.", Ease.Emphasized)
+    val lockBlur = Knob("lockBlur", "Lock blur", "How blurred the lock wallpaper gets as it is pulled and slid away, in px.", 0f, 60f, 24f, 0)
     val unlockScale = Knob("unlockScale", "Home scale", "The size home starts at before it settles to 1.", 1f, 1.4f, 1.1f, 2)
     val unlockDamping = Knob("unlockDamping", "Home damping", "The higher the value, the less home overshoots as it settles.", 0.3f, 1f, 0.82f, 2)
     val unlockStiffness = Knob("unlockStiffness", "Home stiffness", "The higher the value, the faster home settles.", 50f, 1000f, 240f, 0)
@@ -99,7 +99,7 @@ object Tuning {
         TuningSection("Now pill", "Open and close on home", "resize", listOf(nowResize, nowCornerDamping, nowCornerStiffness)),
         TuningSection("Launcher", "Icons and drawer", "launcher", listOf(homeDamping, homeLandDamping, homeStiffness)),
         TuningSection("Launcher", "Home recede", "recede", listOf(recedeShrink, recedeDuration, wallpaperZoom), listOf(recedeEase)),
-        TuningSection("Launcher", "Unlock", "unlock", listOf(lockLift, lockExit, unlockScale, unlockDamping, unlockStiffness, unlockFade, iconRise, iconStagger, iconDamping, unlockBlur, unlockZoom), listOf(lockEase)),
+        TuningSection("Launcher", "Unlock", "unlock", listOf(lockExit, lockBlur, unlockScale, unlockDamping, unlockStiffness, unlockFade, iconRise, iconStagger, iconDamping, unlockBlur, unlockZoom), listOf(lockEase)),
     )
 
     private val knobs get() = sections.flatMap { it.knobs }

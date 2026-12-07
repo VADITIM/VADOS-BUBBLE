@@ -971,6 +971,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
 
     /* The swipe stands the cover aside first, so a secure keyguard's bouncer comes up where it can be seen and typed into. */
     override fun unlock() {
+        cover.isUnlocking = true
         isEscaped = true
         applyCover()
         startActivity(Intent(this, UnlockActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
@@ -978,6 +979,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
 
     /* With extended unlock trusting the phone the sensor reads nothing, so the held pill swipes the keyguard itself once the cover has stood aside; a refused gesture falls back to asking for the dismissal. */
     override fun swipeUnlock() {
+        cover.isUnlocking = true
         isEscaped = true
         applyCover()
         stage.postDelayed({

@@ -48,7 +48,7 @@ class LockCover(
         addView(image, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) {
-                outline.setRoundRect(0, -corner.roundToInt(), view.width, sheetBottom.roundToInt(), corner)
+                outline.setRoundRect(0, -corner.roundToInt(), view.width, sheetBottom.roundToInt().coerceAtLeast(0), corner)
             }
         }
     }
@@ -121,29 +121,39 @@ class LockCover(
         view.removeCallbacks(releaseAwake)
         applyBlockers()
         if (isOn) {
+            exit?.cancel()
+            exit = null
+            isUnlocking = false
             view.alpha = 1f
-            view.translationY = 0f
+            settleSlice()
             view.visibility = View.VISIBLE
             if (isScreenOn) revealWallpaper() else coverWallpaper()
             return
         }
         setAwake(false)
-        /* The cover faded in place on an unlock, so home came up under a still lock screen; an unlock lifts it off upward as it fades, while anything else covering the keyguard still just fades it. */
-        if (Island.isLocked) {
+        if (Island.isLocked && !isUnlocking) {
             view.animate().alpha(0f).setDuration(FADE_MILLIS).withEndAction { view.visibility = View.GONE }.start()
             return
         }
+        /* The released pull and the fingerprint faded the lock wallpaper in place; an unlock slides what is left of it out past the top on its rounded edge, crossing its blur over to home's. */
         val ease = Ease.entries[Tuning.lockEase.index]
-        view.animate()
-            .alpha(0f)
-            .translationY(-view.height * Tuning.lockLift.value)
-            .setDuration(Tuning.lockExit.whole.toLong())
-            .setInterpolator(android.view.animation.PathInterpolator(ease.x1, ease.y1, ease.x2, ease.y2))
-            .withEndAction {
-                view.visibility = View.GONE
-                view.translationY = 0f
+        exit = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = Tuning.lockExit.whole.toLong()
+            interpolator = PathInterpolator(ease.x1, ease.y1, ease.x2, ease.y2)
+            addUpdateListener {
+                leave = it.animatedValue as Float
+                applySlice()
             }
-            .start()
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (exit !== animation) return
+                    exit = null
+                    view.visibility = View.GONE
+                    settleSlice()
+                }
+            })
+            start()
+        }
     }
 
     fun onScreen(isOn: Boolean) {
@@ -194,19 +204,90 @@ class LockCover(
         view.postDelayed(releaseAwake, AWAKE_MILLIS)
     }
 
-    fun setPull(travel: Float) {
-        val rise = travel.coerceAtLeast(0f) * CLIP_FOLLOW * context.resources.displayMetrics.density
-        val isClipped = rise > 0f
-        if (isClipped && home.visibility != View.VISIBLE) {
-            val blur = Tuning.unlockBlur.value.coerceAtLeast(0.01f)
-            home.setRenderEffect(RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP))
+    /* The pull's slice stood a fixed share of the travel behind the finger and froze on release; it is a spring chasing the travel plus a lead by the pull's speed, with no end to how far it goes. */
+    var isUnlocking = false
+    private var exit: android.animation.ValueAnimator? = null
+    private var leave = 0f
+    private var travel = 0f
+    private var travelAt = 0L
+    private var speed = 0f
+    private var rise = 0f
+    private var riseVelocity = 0f
+    private var frameAt = 0L
+    private var isStepping = false
+    private var homeBlur = -1f
+    private var lockBlur = -1f
+
+    fun setPull(pulled: Float) {
+        val now = android.os.SystemClock.uptimeMillis()
+        val elapsed = (now - travelAt).coerceAtLeast(1L) / 1000f
+        if (travelAt != 0L && elapsed < SPEED_GAP) speed += ((pulled - travel) / elapsed - speed) * SPEED_SMOOTHING
+        else speed = 0f
+        travel = pulled.coerceAtLeast(0f)
+        travelAt = now
+        if (travel <= 0f) speed = 0f
+        if (isStepping) return
+        isStepping = true
+        frameAt = 0L
+        view.postOnAnimation(::step)
+    }
+
+    private fun step() {
+        val now = System.nanoTime()
+        val dt = if (frameAt == 0L) 1f / 120f else ((now - frameAt) / 1_000_000_000f).coerceAtMost(LONGEST_STEP)
+        frameAt = now
+        val density = context.resources.displayMetrics.density
+        if (android.os.SystemClock.uptimeMillis() - travelAt > SPEED_GAP * 1000f) speed = 0f
+        val pulled = (travel + speed.coerceAtLeast(0f) * SPEED_LEAD) * density
+        /* The pull is cleared while the slide-out still runs, and the slice sank back down under the leaving wallpaper; it never falls back once unlocked. */
+        val target = if (exit != null) maxOf(pulled, rise) else pulled
+        riseVelocity += (SLICE_STIFFNESS * (target - rise) - 2f * SLICE_DAMPING * kotlin.math.sqrt(SLICE_STIFFNESS) * riseVelocity) * dt
+        rise += riseVelocity * dt
+        if (target <= 0f && rise < 0.5f && kotlin.math.abs(riseVelocity) < 1f) {
+            rise = 0f
+            riseVelocity = 0f
+        }
+        applySlice()
+        isStepping = rise != 0f || target != 0f
+        if (isStepping) view.postOnAnimation(::step)
+    }
+
+    private fun applySlice() {
+        val height = sheet.height.toFloat()
+        val shown = rise.coerceAtLeast(0f)
+        val isSliced = shown > 0f || exit != null
+        val pulled = 1f - kotlin.math.exp(-shown / (height * BLUR_REACH).coerceAtLeast(1f))
+        val crossed = pulled + (1f - pulled) * leave
+        if (isSliced && home.visibility != View.VISIBLE) {
             home.scaleX = Tuning.unlockScale.value
             home.scaleY = Tuning.unlockScale.value
+            home.visibility = View.VISIBLE
         }
-        home.visibility = if (isClipped) View.VISIBLE else View.INVISIBLE
-        sheet.clipToOutline = isClipped
-        sheetBottom = sheet.height - rise
-        if (isClipped) sheet.invalidateOutline()
+        if (!isSliced) home.visibility = View.INVISIBLE
+        home.alpha = 1f - leave * leave
+        homeBlur = blurOn(home, Tuning.unlockBlur.value * (1f - crossed), homeBlur)
+        lockBlur = blurOn(image, Tuning.lockBlur.value * crossed, lockBlur)
+        sheetBottom = height - shown
+        sheet.translationY = -(sheetBottom.coerceAtLeast(0f) + corner) * leave
+        sheet.clipToOutline = isSliced
+        if (isSliced) sheet.invalidateOutline()
+    }
+
+    /* A full-screen blur rebuilt every frame of the pull is costly; it is only rebuilt when its radius moves by a step. */
+    private fun blurOn(target: View, radius: Float, last: Float): Float {
+        val stepped = (radius / BLUR_STEP).roundToInt() * BLUR_STEP
+        if (stepped == last) return last
+        target.setRenderEffect(if (stepped <= 0f) null else RenderEffect.createBlurEffect(stepped, stepped, Shader.TileMode.CLAMP))
+        return stepped
+    }
+
+    private fun settleSlice() {
+        leave = 0f
+        rise = 0f
+        riseVelocity = 0f
+        speed = 0f
+        sheet.translationY = 0f
+        applySlice()
     }
 
     private val focusVeil = android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK).apply { alpha = 0 }
@@ -274,7 +355,14 @@ class LockCover(
         private const val REVEAL_ZOOM = 1.16f
         private const val FOCUS_DIM_ALPHA = 13f
         private const val CORNER_DP = 28f
-        private const val CLIP_FOLLOW = 0.6f
+        private const val SPEED_LEAD = 0.08f
+        private const val SPEED_GAP = 0.08f
+        private const val SPEED_SMOOTHING = 0.35f
+        private const val SLICE_STIFFNESS = 520f
+        private const val SLICE_DAMPING = 0.82f
+        private const val LONGEST_STEP = 0.032f
+        private const val BLUR_REACH = 0.45f
+        private const val BLUR_STEP = 0.5f
         /* Measured on the phone: /sys/class/fingerprint/fingerprint/position reads 30.87 mm from the bottom edge, centred, a 14.8 mm active square; the panel is 416 ppi. Mirrored in MainBubble.LOCK_FLOOR. */
         private const val SENSOR_FROM_BOTTOM_MM = 30.87f
         private const val SENSOR_SIDE_MM = 15f

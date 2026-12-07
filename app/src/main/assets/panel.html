@@ -1991,12 +1991,19 @@
     context.restore();
   }
 
-  function lockCover(context, lift, alpha) {
-    if (alpha <= 0.001) return;
+  // Mirrors LockCover.kt: CORNER_DP, and the slide out past the top on lockExit and lockEase with its blur rising to lockBlur.
+  const COVER_CORNER = 28;
+
+  function lockCover(context, leave) {
+    if (leave >= 1) return;
+    const bottom = H - (H + COVER_CORNER) * leave;
     context.save();
-    context.globalAlpha = clamp(alpha);
-    context.translate(0, -lift);
-    wallpaper(context, 1, 6);
+    context.beginPath();
+    context.roundRect(0, -COVER_CORNER, W, bottom + COVER_CORNER, [0, 0, COVER_CORNER, COVER_CORNER]);
+    context.clip();
+    context.translate(0, bottom - H);
+    // Mirrors the px-to-dp of this phone's 3x density: the blur is set in device pixels.
+    wallpaper(context, 1, tune.lockBlur / 3 * leave);
     context.fillStyle = 'rgba(0,0,0,0.45)';
     context.fillRect(0, 0, W, H);
     context.restore();
@@ -2264,7 +2271,7 @@
           corners(context);
         });
         main(context);
-        lockCover(context, H * tune.lockLift * exit, 1 - exit);
+        lockCover(context, exit);
         lockClock(context, Math.max(0, elapsed));
         now(context, REST);
       },
