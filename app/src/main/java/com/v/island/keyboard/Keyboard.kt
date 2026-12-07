@@ -1,0 +1,209 @@
+package com.v.island.keyboard
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.v.island.vas.Haptic
+import com.v.island.vas.Haptics
+import com.v.island.vas.Palette
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+const val CORNER = 24
+const val KEY_HEIGHT = 46
+const val KEY_GAP = 6
+const val PANEL_PADDING = 8
+const val REPEAT_DELAY = 400L
+const val REPEAT_INTERVAL = 50L
+
+private val panelTint = Color(0x8C121212)
+private val panelBorder = Color(0x26FFFFFF)
+private val keyFill = Color(0x17FFFFFF)
+private val keyFillQuiet = Color(0x0AFFFFFF)
+private val keyFillPressed = Color(0x40FFFFFF)
+
+class KeyboardState {
+    var layer by mutableStateOf(Layer.Letters)
+    var shift by mutableStateOf(ShiftState.Off)
+}
+
+@Composable
+fun Keyboard(state: KeyboardState, onKey: (Key) -> Unit) {
+    val shape = RoundedCornerShape(CORNER.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(panelTint)
+            .border(1.dp, panelBorder, shape)
+            .padding(PANEL_PADDING.dp),
+        verticalArrangement = Arrangement.spacedBy(KEY_GAP.dp),
+    ) {
+        layouts.getValue(state.layer).forEach { row ->
+            Row(Modifier.fillMaxWidth().height(KEY_HEIGHT.dp), horizontalArrangement = Arrangement.spacedBy(KEY_GAP.dp)) {
+                row.forEach { key ->
+                    if (key is Key.Gap) Spacer(Modifier.weight(key.weight))
+                    else KeyCap(key, state, onKey, Modifier.weight(key.weight))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KeyCap(key: Key, state: KeyboardState, onKey: (Key) -> Unit, modifier: Modifier) {
+    var isPressed by remember { mutableStateOf(false) }
+    val press by animateFloatAsState(if (isPressed) 1f else 0f, tween(if (isPressed) 30 else 160), label = "press")
+    val scope = rememberCoroutineScope()
+    val send = rememberUpdatedState(onKey)
+    val isQuiet = key !is Key.Character && key != Key.Space
+    val rest = if (isQuiet) keyFillQuiet else keyFill
+    Box(
+        modifier
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(10.dp))
+            .background(lerp(rest, keyFillPressed, press))
+            .pointerInput(key) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    isPressed = true
+                    Haptics.play(Haptic.Release)
+                    var repeat: Job? = null
+                    if (key == Key.Backspace) {
+                        send.value(key)
+                        repeat = scope.launch {
+                            delay(REPEAT_DELAY)
+                            while (true) {
+                                send.value(key)
+                                delay(REPEAT_INTERVAL)
+                            }
+                        }
+                    }
+                    val up = waitForUpOrCancellation()
+                    isPressed = false
+                    repeat?.cancel()
+                    if (up != null && key != Key.Backspace) send.value(key)
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        when (key) {
+            is Key.Character -> BasicText(
+                if (state.shift != ShiftState.Off) key.text.uppercase() else key.text,
+                style = TextStyle(color = Palette.textBright, fontSize = 22.sp),
+            )
+            is Key.Switch -> BasicText(key.label, style = TextStyle(color = Palette.textBody, fontSize = 14.sp, fontWeight = FontWeight.Medium))
+            Key.Shift -> ShiftMark(state.shift)
+            Key.Backspace -> BackspaceMark()
+            Key.Enter -> EnterMark()
+            Key.Space, is Key.Gap -> Unit
+        }
+    }
+}
+
+private fun lerp(from: Color, to: Color, fraction: Float) = Color(
+    red = from.red + (to.red - from.red) * fraction,
+    green = from.green + (to.green - from.green) * fraction,
+    blue = from.blue + (to.blue - from.blue) * fraction,
+    alpha = from.alpha + (to.alpha - from.alpha) * fraction,
+)
+
+@Composable
+private fun ShiftMark(shift: ShiftState) {
+    Canvas(Modifier.size(20.dp)) {
+        val width = size.width
+        val height = size.height
+        val arrow = Path().apply {
+            moveTo(width * 0.5f, height * 0.1f)
+            lineTo(width * 0.92f, height * 0.52f)
+            lineTo(width * 0.68f, height * 0.52f)
+            lineTo(width * 0.68f, height * 0.78f)
+            lineTo(width * 0.32f, height * 0.78f)
+            lineTo(width * 0.32f, height * 0.52f)
+            lineTo(width * 0.08f, height * 0.52f)
+            close()
+        }
+        val ink = Palette.textBright
+        if (shift == ShiftState.Off) drawPath(arrow, ink, style = Stroke(1.6.dp.toPx(), join = StrokeJoin.Round))
+        else drawPath(arrow, ink, style = Fill)
+        if (shift == ShiftState.Locked) drawLine(ink, Offset(width * 0.3f, height * 0.95f), Offset(width * 0.7f, height * 0.95f), 1.8.dp.toPx(), StrokeCap.Round)
+    }
+}
+
+@Composable
+private fun BackspaceMark() {
+    Canvas(Modifier.size(22.dp)) {
+        val width = size.width
+        val height = size.height
+        val stroke = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val body = Path().apply {
+            moveTo(width * 0.34f, height * 0.22f)
+            lineTo(width * 0.94f, height * 0.22f)
+            lineTo(width * 0.94f, height * 0.78f)
+            lineTo(width * 0.34f, height * 0.78f)
+            lineTo(width * 0.06f, height * 0.5f)
+            close()
+        }
+        drawPath(body, Palette.textBright, style = stroke)
+        drawLine(Palette.textBright, Offset(width * 0.52f, height * 0.38f), Offset(width * 0.76f, height * 0.62f), stroke.width, StrokeCap.Round)
+        drawLine(Palette.textBright, Offset(width * 0.76f, height * 0.38f), Offset(width * 0.52f, height * 0.62f), stroke.width, StrokeCap.Round)
+    }
+}
+
+@Composable
+private fun EnterMark() {
+    Canvas(Modifier.size(22.dp)) {
+        val width = size.width
+        val height = size.height
+        val stroke = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val path = Path().apply {
+            moveTo(width * 0.86f, height * 0.2f)
+            lineTo(width * 0.86f, height * 0.62f)
+            lineTo(width * 0.14f, height * 0.62f)
+            moveTo(width * 0.34f, height * 0.42f)
+            lineTo(width * 0.14f, height * 0.62f)
+            lineTo(width * 0.34f, height * 0.82f)
+        }
+        drawPath(path, Palette.textBright, style = stroke)
+    }
+}

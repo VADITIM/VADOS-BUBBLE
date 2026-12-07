@@ -300,3 +300,13 @@ The per-frame pass is the one loop in this project that runs at the display's ra
 **Nothing diagnostic runs ahead of the touch it describes.** The Debug screen's note of where a press landed was a forced layout, an `elementFromPoint` hit test and a synchronous `bridge.note` on every down and every lift, paid before the gesture was answered. It is written from `requestIdleCallback` now.
 
 **The page can be profiled on the phone without touching it.** A debug build has WebView remote debugging on, so `adb forward tcp:9223 localabstract:webview_devtools_remote_<pid>` exposes the page to the DevTools protocol: `Tracing.start` records the renderer and the in-process viz and RenderThread, and `Runtime.evaluate` can run an invisible A/B — the goo region's cost was measured by growing `#liquid` inline and nudging `stdDeviation` a hundredth every frame, with `dumpsys gfxinfo com.v.island framestats` read after each run.
+
+## The keyboard
+
+`keyboard/KeyboardService` is a system keyboard (`InputMethodService`, Phase K in the roadmap), separate from the bubble: its own window, owned by the input method framework, not by `BubbleService`. Its view is a full-width root with a floating panel inset `PANEL_MARGIN` from the sides and from the navigation bar inset; the panel holds a plain `View` carrying Samsung's `SemBlurInfo` (`SamsungBlur.apply`, corner `CORNER`) under a `ComposeView` drawing the tint, border and keys. The blur belongs to that one view, so it covers the panel only — `Window.setBackgroundBlurRadius` would blur the whole keyboard window.
+
+**The insets are the panel, not the window.** `onComputeInsets` reports the panel's top as the content and visible top, and the panel's rectangle as the only touchable region, so the app resizes to the panel and a touch on the margins reaches the app.
+
+**Compose needs its owners on the decor view.** The window recomposer looks up the lifecycle from the window's root, so `OverlayOwner` is set on `window.window.decorView` in `onCreate`, not on the returned view.
+
+**Selecting it.** `adb shell ime enable com.v.island/.keyboard.KeyboardService` and `ime set` with the same name; `ime set com.samsung.android.honeyboard/.service.HoneyBoardService` gives the Samsung keyboard back. A reinstall keeps it selected.

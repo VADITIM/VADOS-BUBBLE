@@ -1233,6 +1233,42 @@ share `MediaControl.select()`.
       `BubbleService.kt`, `Search.kt` (one `toFloat()`). Contracts: mirrored constant (one volume
       scale, 150, for the read and the write). Sonnet.
 
+## Phase K — the keyboard (2026-12-07)
+
+Our own system keyboard, so nothing relies on the Samsung keyboard or Gboard: an
+`InputMethodService` in this app (`keyboard/`), drawn in Compose. A floating, bordered panel
+with Samsung's view blur (`SemBlurInfo`) behind the panel only, never the whole keyboard
+window. Design and traps in `architecture.md` § The keyboard. One item per session.
+
+- [ ] **K1. The service and the floating frame.** Built in 0.13.0, unverified. `KeyboardService`
+      hosts a `ComposeView` panel inset `PANEL_MARGIN` from the sides and the navigation bar; a
+      plain `View` the panel's size behind it carries the blur (`BLUR_RADIUS`, corner `CORNER`).
+      `onComputeInsets` reports only the panel: the app resizes to its top and the margins pass
+      touches through. QWERTZ letters (10 columns; umlauts come with K2's swipe-down) and one
+      symbols layer, shift once / double-tap lock / auto-capital at a sentence start, backspace
+      repeating while held, enter as the field's action. Number and phone fields open on symbols.
+      Enabled and selected over adb (`ime enable`, `ime set`). `KeyboardService.kt`,
+      `Keyboard.kt`, `Keys.kt`, `AndroidManifest.xml`, `res/xml/keyboard.xml`. Contracts: window
+      (insets, touchable region), blur. Opus.
+- [ ] **K2. Swipe down for alternative keys.** Every key carries a second character drawn small
+      in its corner; a press that travels down past a threshold types it instead (ü ö ä ß on u o
+      a s, digits on the top row, punctuation on the rest). The second character slides down
+      into the key's centre with the finger, the first fades. `Keys.kt`, `Keyboard.kt`.
+      Contracts: motion. Opus.
+- [ ] **K3. Clipboard like One UI.** A toolbar strip above the keys with a clipboard button
+      opening a panel in place of the keys: history (text and images) from
+      `ClipboardManager.addPrimaryClipChangedListener` — allowed because the default IME may read
+      the clipboard — pinned clips kept on top, a tap to paste, a hold to pin or delete. Stored on
+      the phone only. Contracts: window (the panel keeps the keyboard's height). Opus.
+- [ ] **K4. Text prediction.** Three suggestions in the toolbar strip from a bundled
+      word-frequency dictionary (AOSP LatinIME lists, Apache 2.0) plus word pairs learned from
+      what is typed, stored on the phone; a tap replaces the word being composed
+      (`setComposingText`). Languages to decide with the user before building. Opus.
+- [ ] **K5. Shizuku setup.** A Settings row that enables and selects the keyboard through the
+      Shizuku shell (`ime enable`, `ime set`) and disables the Samsung keyboard
+      (`pm disable-user com.samsung.android.honeyboard`) so it cannot come back, with the reverse
+      to restore it. Sonnet.
+
 ## Content marking
 
 Added 2026-08-28.
