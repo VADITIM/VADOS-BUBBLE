@@ -38,6 +38,7 @@ class HomeActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         Haptics.attach(this)
+        com.v.island.Tuning.attach(this)
         onBackPressedDispatcher.addCallback(this) { }
         catalog = AppCatalog(applicationContext).also { it.start() }
         widgets = HomeWidgets(this)
@@ -160,6 +161,6 @@ class HomeActivity : ComponentActivity() {
     private companion object {
         const val REQUEST_CONFIGURE = 0x57D
         const val BLUR_RADIUS = 9f
-        const val WALLPAPER_ZOOM = 0.5f
+        val WALLPAPER_ZOOM get() = com.v.island.Tuning.wallpaperZoom.value
     }
 }

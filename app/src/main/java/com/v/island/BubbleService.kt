@@ -343,6 +343,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         if (instance != null) return
         AppStyles.learnFrom(this)
         Haptics.attach(this)
+        Tuning.attach(this)
         preferences = Preferences.of(this)
         preferences.registerOnSharedPreferenceChangeListener(this)
         windowManager = getSystemService(WindowManager::class.java)

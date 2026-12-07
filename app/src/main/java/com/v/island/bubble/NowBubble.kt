@@ -428,7 +428,7 @@ class NowBubble {
             try {
                 coroutineScope {
                     launch { run(RETRACT_FADE) { appShown = it } }
-                    run(RETRACT, APP_EASE) { appShare = 1f - it }
+                    run(RETRACT, RETRACT_EASE) { appShare = 1f - it }
                 }
             } finally {
                 appShare = 0f
@@ -827,11 +827,12 @@ class NowBubble {
         const val HOME_GRACE = 500L
         /* The S25's display corner, which the app's window wears as it grows out of and back into the pill. */
         const val SCREEN_RADIUS = 44f
-        const val APP_GROW = 360
-        const val APP_FADE = 0.5f
-        const val RETRACT = 520
-        const val RETRACT_FADE = 90
-        val APP_EASE = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
+        val APP_GROW get() = com.v.island.Tuning.appGrow.whole
+        val APP_FADE get() = com.v.island.Tuning.appFade.value
+        val RETRACT get() = com.v.island.Tuning.retract.whole
+        val RETRACT_FADE get() = com.v.island.Tuning.retractFade.whole
+        val APP_EASE get() = com.v.island.Tuning.appEase.easing
+        val RETRACT_EASE get() = com.v.island.Tuning.retractEase.easing
         const val HOME_WAIT = 1_500L
         const val TURN_HOME = 420
         const val COMPACT_RADIUS = COMPACT_HEIGHT / 2f
@@ -843,10 +844,10 @@ class NowBubble {
         const val ARC_BEND = 0.16f
         val ARC_BEND_RANGE = 0.06f to 0.3f
         val ARC_PEAK_RANGE = 0.3f to 0.7f
-        const val ARRIVE_LAUNCH = 3f
-        const val ARRIVE_DAMPING = 0.55f
-        const val ARRIVE_STIFFNESS = 110f
-        const val SNAP_SWELL = 1.14f
+        val ARRIVE_LAUNCH get() = com.v.island.Tuning.arriveLaunch.value
+        val ARRIVE_DAMPING get() = com.v.island.Tuning.arriveDamping.value
+        val ARRIVE_STIFFNESS get() = com.v.island.Tuning.arriveStiffness.value
+        val SNAP_SWELL get() = com.v.island.Tuning.arriveSwell.value
         const val SNAP_BACK_DAMPING = 0.55f
         const val SNAP_BACK_STIFFNESS = 380f
         const val POP_FLOOR = 0.01f
@@ -856,11 +857,11 @@ class NowBubble {
         const val UNROLL_STIFFNESS = 380f
         const val SPRIG_LAG = 90
         const val ROLL_UP = 300
-        const val WIND_UP = 200
-        const val WIND_BACK = 10f
+        val WIND_UP get() = com.v.island.Tuning.windUp.whole
+        val WIND_BACK get() = com.v.island.Tuning.windBack.value
         const val WIND_SQUEEZE = 0.9f
-        const val PULL_IN = 440
-        const val LEAVE_BEND = 0.3f
+        val PULL_IN get() = com.v.island.Tuning.pull.whole
+        val LEAVE_BEND get() = com.v.island.Tuning.leaveBend.value
         const val INSET = 16f
         const val BOTTOM = 20f
         const val PANEL_GAP = 16f
@@ -888,6 +889,6 @@ class NowBubble {
     }
 }
 
-private val PULL_EASE = CubicBezierEasing(0.55f, 0f, 0.45f, 1f)
+private val PULL_EASE get() = com.v.island.Tuning.pullEase.easing
 
 enum class MediaEntrance { Full, Placed, Still }

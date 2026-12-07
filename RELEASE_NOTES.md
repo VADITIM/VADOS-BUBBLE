@@ -1,3 +1,7 @@
+# 0.12.9
+
+- **Animation tuning:** Launcher → Animations opens a tuning page in the style of One UI's Home Up: each motion has a live looping preview, sliders for damping, stiffness, durations, draw-back and arc, interpolator choices, and a Reset. It covers Main → Now, Now → Main, Now → App, App → Now, the launcher's springs and home's recede with its wallpaper zoom; every change applies at once.
+
 # 0.12.8
 
 - **Now pill:** shows Media instead of the next alarm, and picks up a new song or a play/pause at once instead of 1–6 s late.

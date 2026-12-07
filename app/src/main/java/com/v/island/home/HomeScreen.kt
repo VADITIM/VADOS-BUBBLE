@@ -125,7 +125,7 @@ private val GRID_SIDE = 10.dp
 private val BAR_ROOM = 28.dp
 private val WIDGET_INSET = 6.dp
 private val EDGE = 28.dp
-private const val RECEDE_SHRINK = 0.08f
+private val RECEDE_SHRINK get() = com.v.island.Tuning.recedeShrink.value
 private const val EDGE_DWELL = 520L
 private const val DRAWER_TRAVEL = 0.42f
 private val SEARCH_TRAVEL = 260.dp
@@ -255,6 +255,7 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit, 
         EditBar(state)
         state.menu?.let { TileMenuView(state, it) }
         if (state.isShowingSettings) SettingsSheet(state)
+        if (state.isTuning) TuningPage(state)
         if (state.isPickingWidget) WidgetPicker(state)
         DragLayer(state)
     }
@@ -303,7 +304,7 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.pullGest
         },
         onVerticalDrag = { change, amount ->
             tracker.addPosition(change.uptimeMillis, change.position)
-            if (state.drag != null || state.isPickingWidget || state.isShowingSettings || state.openFolderId != null) return@detectVerticalDragGestures
+            if (state.drag != null || state.isPickingWidget || state.isShowingSettings || state.isTuning || state.openFolderId != null) return@detectVerticalDragGestures
             val current = pull ?: startPull(amount)?.also {
                 pull = it
                 state.isEditing = false
@@ -968,6 +969,10 @@ private fun SettingsSheet(state: HomeState) {
                 EditPill("Widgets") {
                     state.isShowingSettings = false
                     state.isPickingWidget = true
+                }
+                EditPill("Animations") {
+                    state.isShowingSettings = false
+                    state.isTuning = true
                 }
                 EditPill("Wallpaper") {
                     state.isShowingSettings = false

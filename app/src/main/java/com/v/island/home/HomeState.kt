@@ -58,7 +58,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     val recede = Animatable(0f, visibilityThreshold = SETTLED)
 
     fun recede(isAway: Boolean) {
-        scope.launch { recede.animateTo(if (isAway) 1f else 0f, if (isAway) tween(RECEDE_MILLISECONDS) else spring(DAMPING, STIFFNESS)) }
+        scope.launch { recede.animateTo(if (isAway) 1f else 0f, if (isAway) tween(com.v.island.Tuning.recedeDuration.whole, easing = com.v.island.Tuning.recedeEase.easing) else spring(DAMPING, STIFFNESS)) }
     }
     lateinit var pager: PagerState
 
@@ -68,6 +68,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     var isEditing by mutableStateOf(false)
     var isPickingWidget by mutableStateOf(false)
     var isShowingSettings by mutableStateOf(false)
+    var isTuning by mutableStateOf(false)
     var isPulling by mutableStateOf(false)
     var pullCount by mutableStateOf(0)
     var openFolderId by mutableStateOf<Long?>(null)
@@ -82,7 +83,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     override var nowBottom by mutableFloatStateOf(0f)
     override val searchShare get() = search.value
     /* A lift let go without moving opens the tile menu, and counting it veiled faded the Remove face out instead of letting it turn back into the Now pill. */
-    override val isVeiled get() = isShowingSettings || isPickingWidget || openFolderId != null || drag != null && drag?.payload !is Payload.Placed
+    override val isVeiled get() = isShowingSettings || isTuning || isPickingWidget || openFolderId != null || drag != null && drag?.payload !is Payload.Placed
     var isChatOpen = false
     var keyboardInset: () -> Float = { 0f }
     var barInset: () -> Float = { 0f }
@@ -352,6 +353,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         isEditing = false
         isPickingWidget = false
         isShowingSettings = false
+        isTuning = false
         Island.now.closeHome()
         openFolderId = null
         drawerSide = 1f
@@ -372,6 +374,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         isEditing = false
         isPickingWidget = false
         isShowingSettings = false
+        isTuning = false
         Island.now.closeHome()
         openFolderId = null
         scope.launch { search.snapTo(0f) }
@@ -387,7 +390,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     }
 
     val isAtRest get() = drawer.value == 0f && search.value == 0f && menu == null && !isEditing && !isPickingWidget &&
-        !isShowingSettings && !Island.now.isHomeOpen && openFolderId == null
+        !isShowingSettings && !isTuning && !Island.now.isHomeOpen && openFolderId == null
 
     private fun commit(next: List<Tile>) {
         tiles = next.reflowed(grid).withoutEmptyPages()
@@ -397,10 +400,10 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     private fun newId() = System.nanoTime()
 
     companion object {
-        const val DAMPING = 0.78f
-        const val LAND_DAMPING = 0.55f
-        const val SNAP_DAMPING = 0.6f
-        const val STIFFNESS = 420f
+        val DAMPING get() = com.v.island.Tuning.homeDamping.value
+        val LAND_DAMPING get() = com.v.island.Tuning.homeLandDamping.value
+        val SNAP_DAMPING get() = com.v.island.Tuning.homeSnapDamping.value
+        val STIFFNESS get() = com.v.island.Tuning.homeStiffness.value
         const val CHAT_LEAVE_STIFFNESS = 160f
         const val FLING = 2.4f
         const val OPEN_SHARE = 0.4375f
@@ -410,7 +413,6 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         const val FOLDER_NAME = "Folder"
         const val KEYBOARD_GUESS = 0.4f
         const val KEYBOARD_STORE = "keyboard"
-        const val RECEDE_MILLISECONDS = 260
         const val KEYBOARD_ROOM = "keyboardRoom"
         const val FIELD_GAP = 16f
         const val REMOVE_REACH = 24f
