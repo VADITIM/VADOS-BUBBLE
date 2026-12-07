@@ -665,21 +665,10 @@
     text-transform: uppercase;
     color: var(--section-color);
   }
-  .module.tune-module { overflow: clip; }
-  .tune-holder {
-    position: sticky;
-    /* The holder stuck above the screen's own padding, so the preview's top slid up under the status bar; it stops just below it. */
-    top: env(safe-area-inset-top);
-    z-index: 2;
-    margin: 0 -0.8rem 0.6rem;
-    padding: 0.4rem 0 0.8rem;
-    background: linear-gradient(var(--panel), var(--panel)), var(--ground);
-    box-shadow: 0 0.6rem 0.8rem -0.6rem rgba(0, 0, 0, 0.8);
-  }
+  .tune-holder { margin-top: 0.9rem; }
   .tune-stage {
     position: relative;
     height: 44vh;
-    will-change: height;
     aspect-ratio: 9 / 16;
     margin: 0 auto;
     touch-action: pan-y;
@@ -2400,22 +2389,9 @@
     context.stroke();
   }
 
-  // A pinned preview kept its whole height and left room for two numbers under it; once it pins it halves over the next half of its height scrolled, so more of its numbers can be edited beside it.
-  function foldStage(entry) {
-    const full = window.innerHeight * 0.44;
-    const pinned = parseFloat(getComputedStyle(entry.holder).top) || 0;
-    const scrolled = pinned - entry.mark.getBoundingClientRect().top;
-    const share = Math.min(1, Math.max(0, scrolled / (full / 2)));
-    const height = Math.round(full * (1 - 0.5 * share)) + 'px';
-    if (entry.stage.style.height !== height) entry.stage.style.height = height;
-  }
-
   function animateStages(moment) {
     const isShown = document.querySelector('.screen.active')?.dataset.screen === 'motion';
-    if (isShown) for (const entry of stages) if (entry.isVisible) {
-      foldStage(entry);
-      paintStage(entry, moment);
-    }
+    if (isShown) for (const entry of stages) if (entry.isVisible) paintStage(entry, moment);
     requestAnimationFrame(animateStages);
   }
 
@@ -2507,14 +2483,10 @@
         entry.replay();
         Panel.triggerHaptic();
       });
-      module.classList.add('tune-module');
       const holder = document.createElement('div');
       holder.className = 'tune-holder';
       holder.append(entry.stage);
-      const mark = document.createElement('div');
-      entry.holder = holder;
-      entry.mark = mark;
-      module.append(label, mark, holder, stack, reset);
+      module.append(label, stack, holder, reset);
       root.appendChild(module);
     });
     requestAnimationFrame(animateStages);

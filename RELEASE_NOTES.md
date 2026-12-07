@@ -1,3 +1,7 @@
+# 0.12.22
+
+- **Home's wallpaper copy leaves with the lock wallpaper:** the blurred copy of home's wallpaper under the unlock slide stayed a second or two after the lock wallpaper had slid off, covering home's unlock; it now goes the frame the lock wallpaper's edge passes the top of the screen.
+
 # 0.12.21
 
 - **Previews halve as they pin:** in the Animations tab a preview no longer pins at its full height; from the moment it reaches the top it shrinks to half over the next stretch of scrolling, so more of its numbers fit under it.
