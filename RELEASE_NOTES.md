@@ -1,3 +1,7 @@
+# 0.12.1
+
+- **AI chat fixes:** messages pop into place; + no longer crashes on a negative chat height; the orb stands 16 dp higher; the orb's leave reverses and follows the close.
+
 # 0.12.0
 
 The 2026-12-03 braindump (roadmap Phase Q), all six batches at once:
