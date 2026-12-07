@@ -1,6 +1,9 @@
 package com.v.island.keyboard
 
 import android.graphics.BitmapFactory
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -43,15 +46,24 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.key
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import kotlinx.coroutines.delay
 import com.v.island.vas.Haptic
 import com.v.island.vas.Haptics
 import com.v.island.vas.Palette
 
 const val TOOLBAR_HEIGHT = 36
 const val CLIP_HEIGHT = 64
+
+private const val CHARACTER_STAGGER = 18L
+private const val CHARACTER_RISE = 160
+private const val CHARACTER_SCALE_FROM = 0.6f
 
 private val clipFill = Color(0x17FFFFFF)
 private val clipHeld = Color(0x33FFFFFF)
@@ -75,12 +87,10 @@ fun Toolbar(state: KeyboardState, onSuggestion: (String) -> Unit) {
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    BasicText(
+                    ScalingWord(
                         word,
                         Modifier.fillMaxWidth().padding(horizontal = 6.dp).fadeEnd(),
-                        style = TextStyle(color = if (index == 0) Palette.textBright else Palette.textBody, fontSize = 15.sp, fontWeight = if (index == 0) FontWeight.Medium else FontWeight.Normal, textAlign = TextAlign.Center),
-                        maxLines = 1,
-                        softWrap = false,
+                        TextStyle(color = if (index == 0) Palette.textBright else Palette.textBody, fontSize = 15.sp, fontWeight = if (index == 0) FontWeight.Medium else FontWeight.Normal),
                     )
                 }
             }
@@ -98,6 +108,41 @@ fun Toolbar(state: KeyboardState, onSuggestion: (String) -> Unit) {
                     .padding(horizontal = 12.dp, vertical = 6.dp),
             ) {
                 BasicText("Clear", style = TextStyle(color = Palette.textBody, fontSize = 13.sp, fontWeight = FontWeight.Medium))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScalingWord(word: String, modifier: Modifier, style: TextStyle) {
+    val shown = remember { arrayOf("") }
+    val kept = shown[0].commonPrefixWith(word).length
+    SideEffect { shown[0] = word }
+    Row(
+        modifier.layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
+            layout(constraints.maxWidth, placeable.height) { placeable.place(((constraints.maxWidth - placeable.width) / 2).coerceAtLeast(0), 0) }
+        },
+    ) {
+        word.forEachIndexed { index, character ->
+            key(word.substring(0, index + 1)) {
+                val progress = remember { Animatable(if (index < kept) 1f else 0f) }
+                LaunchedEffect(Unit) {
+                    delay((index - kept).coerceAtLeast(0) * CHARACTER_STAGGER)
+                    progress.animateTo(1f, tween(CHARACTER_RISE, easing = FastOutSlowInEasing))
+                }
+                BasicText(
+                    character.toString(),
+                    Modifier.graphicsLayer {
+                        val value = progress.value
+                        scaleX = CHARACTER_SCALE_FROM + (1f - CHARACTER_SCALE_FROM) * value
+                        scaleY = scaleX
+                        alpha = value
+                    },
+                    style = style,
+                    maxLines = 1,
+                    softWrap = false,
+                )
             }
         }
     }

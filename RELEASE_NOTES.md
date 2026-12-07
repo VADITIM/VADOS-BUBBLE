@@ -1,3 +1,7 @@
+# 0.15.6
+
+- **Suggestions scale in:** each character of a new suggestion fades and grows in, one after another; letters a suggestion keeps from the one before stay still.
+
 # 0.15.5
 
 - **Smarter next words:** suggestions now know which words usually follow the last one or two you typed, learned from millions of German and English sentences (Tatoeba, Leipzig Corpora Collection). Suggestions appear at the start of a sentence too, and what you type teaches it the same way.
