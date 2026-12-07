@@ -808,7 +808,7 @@ The matrix is `Orb` in `home/Orb.kt`: a 420-dot Fibonacci sphere drawn per frame
 `points.forEach` loop, driven by `isThinking` and `isShown` from `SearchPanel` (`home/Search.kt`).
 Q1 and Q2 share its state input. Q2–Q4 share the per-dot draw loop.
 
-- [ ] **Q1!. ⚑ State label under the matrix in the symbol typewriter.** Built 0.11.0; 0.11.4 moves the label above the orb in Clash Semibold. Unverified. Under the orb, show the
+- [ ] **Q1!. ⚑ State label under the matrix in the symbol typewriter.** Built 0.11.0; 0.11.4 moves the label above the orb in Clash Semibold; the label now un-types as the orb leaves instead of staying until it vanished. Unverified. Under the orb, show the
       state (Starting, Thinking, Executing Command, Checking, Browsing). It types in through
       `ScrambleText` (`bubble/Type.kt`). On a change, the old label un-types from its end
       (`isAway`, `isAwayFromEnd = true`) before the new one types, as `Placeholder` in `Search.kt`
@@ -839,7 +839,7 @@ Q1 and Q2 share its state input. Q2–Q4 share the per-dot draw loop.
       `point.seed`. **Shared:** `chatFrame` / `chatCut` also drive the card height, the drag
       `travel` and Q18's empty height, so build Q18 against the new frame. `Search.kt`
       (`chatFrame`, `chatCut`, the orb `Box` layout), `Orb.kt`. Contracts: motion. Opus.
-- [ ] **Q4. ⚑ Leave: each dot pushed out, then pulled into the centre, outermost ring first.**
+- [ ] **Q4. ⚑ Leave: each dot pushed out, then pulled into the centre, outermost ring first.** Built 0.11.3 (ring = the enter's `middle`); lengthened from 720 to 1100 ms, so each dot's own leave runs ~500 ms. Unverified.
       Today the whole surface swells by `LEAVE_SWELL` and falls in together (`leaveReach`). The
       new leave applies `leaveReach` per dot, with a start delay by ring, from the outermost
       inwards. It mirrors the enter, which already staggers by `middle` with `ENTER_SPREAD`.

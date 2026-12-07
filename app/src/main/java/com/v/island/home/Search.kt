@@ -715,7 +715,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
                 },
             ) {
                 Orb(accent, orbState, isChatShown, { panelTop.floatValue - heldOrbTop[0] }, Modifier.fillMaxSize())
-                OrbLabel(orbState, Modifier.align(Alignment.TopCenter).layout { measurable, constraints ->
+                OrbLabel(orbState, isChatShown, Modifier.align(Alignment.TopCenter).layout { measurable, constraints ->
                     val placeable = measurable.measure(constraints)
                     layout(placeable.width, placeable.height) { placeable.place(0, -placeable.height) }
                 })
@@ -784,7 +784,7 @@ private fun Placeholder(isAsking: Boolean, isHidden: Boolean) {
 }
 
 @Composable
-private fun OrbLabel(orbState: OrbState, modifier: Modifier) {
+private fun OrbLabel(orbState: OrbState, isShown: Boolean, modifier: Modifier) {
     var shown by remember { mutableStateOf(orbState.label) }
     var isAway by remember { mutableStateOf(false) }
     LaunchedEffect(orbState) {
@@ -794,7 +794,7 @@ private fun OrbLabel(orbState: OrbState, modifier: Modifier) {
         shown = orbState.label
         isAway = false
     }
-    ScrambleText(shown, type(0.6f, Palette.textMuted, Faces.clashSemibold), 0, modifier.fillMaxWidth(), alignment = Alignment.CenterHorizontally, isAway = isAway || shown.isEmpty(), isAwayFromEnd = true)
+    ScrambleText(shown, type(0.6f, Palette.textMuted, Faces.clashSemibold), 0, modifier.fillMaxWidth(), alignment = Alignment.CenterHorizontally, isAway = isAway || shown.isEmpty() || !isShown, isAwayFromEnd = true)
 }
 
 @Composable
