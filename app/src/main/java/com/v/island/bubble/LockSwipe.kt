@@ -20,7 +20,12 @@ import com.v.island.vas.Haptic
 import com.v.island.vas.Haptics
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.flow.first
 import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.sqrt
 
 class NowWound(val draw: Offset, val scale: Float, val fold: Float, val face: Float, val thrown: Offset?)
 
@@ -75,6 +80,9 @@ class LockSwipe {
     fun faceRise(share: Float): Float = travel.coerceAtLeast(0f) * FOLLOW * share + bounce * BOUNCE_RISE
 
     val drive: Float get() = progress + beyond * PAST_DRIVE
+
+    /* How much of its way to Main a card is drawn by the pull: it keeps growing with every dp the finger travels but never arrives while held, so the card is never pinned at a set size. */
+    val reach: Float get() = CARD_REACH * (1f - exp(-travel.coerceAtLeast(0f) / CARD_REACH_SPAN))
 
     private val lift: Float get() {
         val reach = travel.coerceAtLeast(0f)
@@ -201,20 +209,62 @@ class LockSwipe {
         const val HOLD_EASE_AFTER = 600
         const val TENSION_MILLISECONDS = 400
         const val TENSION_HELD = 0.55f
-        const val CARDS_LIFT = 1.4f
-        const val CARDS_SHRINK = 0.2f
+        const val CARD_REACH = 0.85f
+        const val CARD_REACH_SPAN = 180f
+        const val CARD_STIFFNESS = 420f
+        const val CARD_DAMPING = 0.72f
+        const val CARD_LAG_REACH = 260f
+        const val CARD_FLOOR = 0.2f
+        const val CARD_STRETCH = 0.1f
+        const val CARD_STRETCH_SPEED = 1600f
+        const val CARD_LONGEST_STEP = 0.032f
+        const val CARD_RESTING = 0.3f
         const val SLOP = 14f
     }
 }
 
-/* The cards dimmed away under the pull, so nothing was left to merge into Main on the unlock; they rise and shrink toward Main with the pull and never fade. */
-fun Modifier.lockCardsPulled(): Modifier = graphicsLayer {
-    val swipe = Island.lockSwipe
-    val scale = 1f - swipe.drive * LockSwipe.CARDS_SHRINK + swipe.bounce * LockSwipe.BOUNCE_SCALE
+/* The cards rose and shrank as one box by a fixed share of the pull, so a held pull left them big and far from Main until the release played a canned leave; each card is a spring chasing the point the pull draws it to, lagging by its distance from Main, and shrinks by how close it has really come. */
+@Stable
+class CardPull {
+    var rise by mutableFloatStateOf(0f)
+        private set
+    var stretch by mutableFloatStateOf(0f)
+        private set
+    private var velocity = 0f
+    private var distance = 0f
+
+    val scale: Float get() = 1f - (1f - LockSwipe.CARD_FLOOR) * if (distance > 0f) (rise / distance).coerceIn(0f, 1f) else 0f
+
+    suspend fun follow(restDistance: () -> Float) {
+        val swipe = Island.lockSwipe
+        var last = withFrameNanos { it }
+        while (true) {
+            if (swipe.travel <= 0f && (!Island.isCovered || abs(rise) < LockSwipe.CARD_RESTING && abs(velocity) < LockSwipe.CARD_RESTING)) {
+                rise = 0f
+                velocity = 0f
+                stretch = 0f
+                snapshotFlow { swipe.travel }.first { it > 0f }
+                last = withFrameNanos { it }
+            }
+            val now = withFrameNanos { it }
+            val step = ((now - last) / 1_000_000_000f).coerceAtMost(LockSwipe.CARD_LONGEST_STEP)
+            last = now
+            if (rise == 0f) distance = restDistance().coerceAtLeast(0f)
+            val target = distance * swipe.reach + swipe.bounce * LockSwipe.BOUNCE_RISE
+            val stiffness = LockSwipe.CARD_STIFFNESS / (1f + distance / LockSwipe.CARD_LAG_REACH)
+            velocity += (stiffness * (target - rise) - 2f * LockSwipe.CARD_DAMPING * sqrt(stiffness) * velocity) * step
+            rise += velocity * step
+            stretch = (velocity / LockSwipe.CARD_STRETCH_SPEED).coerceIn(-1f, 1f)
+        }
+    }
+}
+
+fun androidx.compose.ui.graphics.GraphicsLayerScope.cardPulled(pull: CardPull) {
+    val stretched = pull.stretch * LockSwipe.CARD_STRETCH
     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
-    translationY = -swipe.rise(LockSwipe.CARDS_LIFT) * density
-    scaleX = scale
-    scaleY = scale
+    translationY = -pull.rise * density
+    scaleX = pull.scale * (1f - stretched / 2f)
+    scaleY = pull.scale * (1f + stretched)
 }
 
 fun Modifier.lockLifted(share: Float): Modifier = graphicsLayer {

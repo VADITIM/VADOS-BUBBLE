@@ -1,3 +1,8 @@
+# 0.12.12
+
+- **Procedural unlock pull:** the lock screen's cards no longer rise and shrink as one block by a fixed amount. Each card is its own spring drawn toward Main by the pull: it keeps closing in and shrinking for as long as the finger moves, the far cards trail the near ones, a fast pull stretches them, and the snap's kick bounces each one on its own.
+- **Motion principle:** motion is simulated from state, gesture and physics rather than played; recorded in the motion rules for every animation that follows.
+
 # 0.12.11
 
 - **Unlock animation plays:** home resumed a moment before the keyguard reported itself gone, so the unlock was dropped whenever the unlock broadcast came first; it now plays on every unlock onto home.

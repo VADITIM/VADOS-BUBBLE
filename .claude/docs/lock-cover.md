@@ -193,8 +193,13 @@ list) is read by the stage ahead of every element. `travel` is the finger's rise
   the trail) is kept; when the cover goes `NowBubble.leave` takes the drawn-back pill as it stands
   (`takeNow`, fold and faded readings included), skips its own wind-up, bows its path the way the finger threw and flies home in 440 to
   300 ms by the throw's speed.
-- **Cards:** rise at `CARDS_LIFT` (1.4) of `lift` and shrink toward their top centre by
-  `drive x CARDS_SHRINK` (0.2) (`lockCardsPulled`); past the snap their content fades with `beyond` while the silhouettes stay, and on the unlock they home into
+- **Cards:** each card is its own spring (`CardPull`, stepped every frame) chasing a point the pull
+  draws toward Main's centre: `LockSwipe.reach` = `CARD_REACH` (0.85) × (1 − e^(−travel / `CARD_REACH_SPAN` 180dp))
+  of its rest distance, so it keeps closing in for as long as the finger moves and never arrives while held.
+  Stiffness `CARD_STIFFNESS` (420) falls with distance over `CARD_LAG_REACH` (260dp), so the far cards trail
+  the near ones like a chain; damping 0.72. Each shrinks toward its top centre by how much of its own way it
+  has really come, to `CARD_FLOOR` (0.2) at Main, and stretches along its speed by up to `CARD_STRETCH` (10 %).
+  The snap's kick lands on every card's target, so they bounce as springs rather than as one box. Past the snap their content fades with `beyond` while the silhouettes stay, and on the unlock they home into
   Main from there as the Now pill does.
 - **Reader pill:** rises at 1.0 of `lift`, shrinks by `drive x 6 %`, fades with `beyond`.
 

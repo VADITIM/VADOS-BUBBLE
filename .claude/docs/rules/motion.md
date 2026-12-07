@@ -7,6 +7,10 @@ paths:
 
 Every rule here exists because the interface is standing on a phone's status bar, next to a camera cutout, and has to read as one physical thing rather than as several boxes changing size. Motion is the whole product — a state that appears correctly but arrives wrongly is a bug.
 
+## Motion is simulated, not played
+
+A motion is a system reacting to its state, not a clip. Anything a finger drives is a function of where the finger is, how fast it moves and where each element stands **right now**, every frame — never a fixed share of the gesture applied to a group, and never a canned leave that only starts on release. Each element is its own physical body (a spring chasing a target the gesture sets) so it inherits the gesture's speed, lags by its own distance or mass, and arrives wherever the release finds it; the release only changes the target. What an element looks like (size, stretch, fade) is read off its own simulated state, such as how far it has really come, not off the raw gesture. The lock cards under the unlock pull (`CardPull` in `LockSwipe.kt`) are the reference: they shrank by a fixed 20 % of the pull as one box and stood big under a held pull; each is now a spring drawn toward Main that shrinks by its own progress there. New motion is built this way, and old motion is moved to it as it is touched.
+
 ## Motion is additive
 
 An interaction never cancels what is already moving. It adds to it: a hold landing on a bubble that is mid-drag layers its scale onto the drag rather than replacing the drag's transform, and the bubble ends up doing both at once because both are true at once. This is the difference between a system that feels alive and one that feels like a set of boxes taking turns.

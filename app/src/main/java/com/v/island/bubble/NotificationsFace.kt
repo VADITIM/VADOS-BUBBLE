@@ -176,7 +176,6 @@ fun NotificationsMenu(bubble: MainBubble) {
         Modifier
             .offset { IntOffset((left * Island.density).roundToInt(), (top.value * Island.density).roundToInt()) }
             .size(frame.width.dp, frame.height.dp)
-            .lockCardsPulled()
             .graphicsLayer { alpha = if (isOpen) 1f else 1f - leaving.value }
             .pointerInput(bubble) {
                 awaitEachGesture {
@@ -561,6 +560,9 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     }
     val snap = remember { Animatable(0f) }
     fun offset() = if (isDragging) held + snap.value * trashSide else drag.value
+    val pull = remember { CardPull() }
+    var cardHeight by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) { pull.follow { baseTop + cardHeight / 2f - Island.appearance.grab - Island.appearance.compactHeight / 2f } }
     Box(
         Modifier.fillMaxWidth()
             .layout { measurable, constraints ->
@@ -570,7 +572,11 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 val floor = if (depth in 1..STACK_LAYERS && out < 1f) (STACK_PEEK + CLUSTER_SEAM) * density else 0f
                 layout(placeable.width, maxOf(placeable.height * (1f - collapse.value) * out, floor).roundToInt()) { placeable.place(0, 0) }
             }
-            .onGloballyPositioned { baseTop = it.positionInRoot().y / Island.density }
+            .onGloballyPositioned {
+                baseTop = it.positionInRoot().y / Island.density
+                cardHeight = it.size.height / Island.density
+            }
+            .graphicsLayer { cardPulled(pull) }
             .graphicsLayer {
                 val focus = Island.lockFocus
                 val entering = 1f - rise.value
