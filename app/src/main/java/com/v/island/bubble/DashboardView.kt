@@ -1341,7 +1341,7 @@ private fun Level(
                     val tall = LEVELS_TALL * density
                     val from = down.position.y + top() * density
                     val start = dashboard.levelShare(name)
-                    var sent = Dashboard.valueAt(name, start).roundToInt()
+                    var sent = Dashboard.valueAt(name, start)
                     var isAtEnd = start <= 0f || start >= 100f
                     var isDraggingNow = false
                     val solo = Island.scope.launch {
@@ -1365,8 +1365,8 @@ private fun Level(
                         val isAtEndNow = position <= 0f || position >= 100f
                         if (isAtEndNow && !isAtEnd) Haptics.play(Haptic.Release)
                         isAtEnd = isAtEndNow
-                        val value = Dashboard.valueAt(name, position).roundToInt()
-                        if (abs(value - sent) < LEVEL_STEP && value != 0 && value != 100) continue
+                        val value = Dashboard.valueAt(name, position)
+                        if (abs(value - sent) < LEVEL_STEP && value != 0f && value != 100f) continue
                         sent = value
                         Island.actions.setLevel(name, value, false)
                     }
@@ -1738,7 +1738,8 @@ private const val LEVELS_INSET = 14f
 private const val LEVEL_SPLIT = 10f
 private const val CALL_GROW = (LEVELS_TALL - LEVEL_SPLIT) / 2f * 0.2f
 private const val LEVEL_SLOP = 8f
-private const val LEVEL_STEP = 1
+/* A drag spoke in whole percent, and a whole percent is one and a half of the volume's 150 fine steps, so a step of the bar skipped steps of the sound; a quarter percent is finer than any level's own step. */
+private const val LEVEL_STEP = 0.25f
 private const val DIVIDER_ROOM = 34f
 private const val DIVIDER_SHIFT = -18f
 private const val DIVIDER_SHARE = 0.46f

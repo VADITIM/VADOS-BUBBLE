@@ -55,7 +55,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         private val LANDSCAPE_REGIONS = setOf(Region.Dashboard, Region.Clock, Region.Status)
         private const val TOGGLE_SETTLE_MILLIS = 2_500L
         private const val TOGGLE_RECHECK_MILLIS = 400L
-        private const val LEVEL_SETTLE_SLACK = 3
+        private const val LEVEL_SETTLE_SLACK = 3f
         /* Mirrors the liquid layer's MAXIMUM_BLOBS: one blur pane per blob it can draw. */
         private const val BLUR_PANES = 16
         const val PANEL_BROADCAST = "com.v.island.TOGGLE_STATUS_PANEL"
@@ -318,10 +318,10 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
     /* A level shares nothing with the toggles' worker: a drag begun as the Dashboard opens would otherwise wait behind the panel's whole read-back. */
     private val levelsWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val togglesQueued = java.util.concurrent.atomic.AtomicInteger(0)
-    private val levelTargets = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    private val levelTargets = java.util.concurrent.ConcurrentHashMap<String, Float>()
     /* A switch or level just asked for reads back at what it was a moment ago, so what was asked is held over the read until the phone agrees or the settle runs out. */
     private val toggleIntents = java.util.concurrent.ConcurrentHashMap<String, Pair<Boolean, Long>>()
-    private val levelIntents = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, Long>>()
+    private val levelIntents = java.util.concurrent.ConcurrentHashMap<String, Pair<Float, Long>>()
 
     private val paneSync = Choreographer.FrameCallback {
         isPaneSyncQueued = false
@@ -831,7 +831,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         else queueToggleWork { SystemToggles.set(name, isOn) }
     }
 
-    override fun setLevel(name: String, percent: Int, isFinal: Boolean) {
+    override fun setLevel(name: String, percent: Float, isFinal: Boolean) {
         levelIntents[name] = percent to (android.os.SystemClock.uptimeMillis() + TOGGLE_SETTLE_MILLIS)
         if (isFinal) {
             levelTargets.remove(name)
@@ -868,12 +868,12 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         }
         for ((name, intent) in levelIntents) {
             val (wanted, deadline) = intent
-            val answer = if (state.has(name)) state.optInt(name) else wanted
+            val answer = if (state.has(name)) state.optDouble(name).toFloat() else wanted
             if (kotlin.math.abs(answer - wanted) <= LEVEL_SETTLE_SLACK || now > deadline) {
                 levelIntents.remove(name)
                 continue
             }
-            state.put(name, wanted)
+            state.put(name, wanted.toDouble())
             isWaiting = true
         }
         val toggles = Payloads.toggles(state)

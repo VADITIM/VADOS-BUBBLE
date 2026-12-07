@@ -207,8 +207,8 @@ class Dashboard {
 
     fun settleLevel(name: String) {
         val position = draggedLevels[name] ?: return
-        val value = valueAt(name, position).roundToInt()
-        toggles = toggles.copy(levels = toggles.levels + (name to value))
+        val value = valueAt(name, position)
+        toggles = toggles.copy(levels = toggles.levels + (name to value.roundToInt()))
         draggedLevels.remove(name)
         Island.actions.setLevel(name, value, true)
     }

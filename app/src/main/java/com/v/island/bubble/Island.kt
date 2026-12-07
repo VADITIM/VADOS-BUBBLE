@@ -27,7 +27,7 @@ interface HostActions {
     fun openConnectionSettings(kind: String)
     fun requestToggles()
     fun setToggle(name: String, isOn: Boolean)
-    fun setLevel(name: String, percent: Int, isFinal: Boolean)
+    fun setLevel(name: String, percent: Float, isFinal: Boolean)
     fun requestVitals()
     fun requestWeather()
     fun readBatteryExact(): Double

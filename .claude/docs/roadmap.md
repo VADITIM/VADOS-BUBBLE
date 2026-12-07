@@ -1154,16 +1154,21 @@ share `MediaControl.select()`.
       dump after a day, against a fresh install. `BubbleService.kt`, `Island.kt`, `Stage.kt`,
       `MainActivity.kt`, `HomeActivity.kt`, `AndroidManifest.xml`. Contracts: window, blur
       (panes), state. Opus.
-- [ ] **Q41. The Dashboard volume slider steps by 1.** Reported: it moves by 10. **Cause,
-      probable:** the read and the write disagree on the scale. `SystemToggles.volumeOf` reads
-      `cmd media_session volume --stream 3 --get` and sets `volumeTop` from its range. The write
-      (`"volume"`) resets `volumeTop = audio.getStreamMaxVolume(STREAM_MUSIC)` and calls
-      `setStreamVolume`. If the shell reports Samsung's fine range (0–150) while `AudioManager`
-      sets 15 coarse steps, every set lands 10 fine steps apart. Log both ranges on the phone,
-      then write on the same scale the read uses. Touches V2's knee (`Dashboard.valueAt` /
-      `positionOf`, `volumeIndex`), still unticked, so walk both together. `SystemToggles.kt`,
-      `Dashboard.kt`. Contracts: mirrored constant (one volume scale for the read and the
-      write). Sonnet.
+- [ ] **Q41. The Dashboard volume slider steps by 1.** Built on the Q·F branch, unverified. Reported:
+      it moves by 10. **Cause, measured on the phone (2026-12-07):** the guess that the read and
+      the write disagreed was wrong; both were on the media stream's 15 public steps (`cmd
+      media_session` says `[0..15]`, `getStreamMaxVolume` says 15). One UI's own slider moves on
+      150 fine steps under them (`dumpsys audio`: `speaker: 3`, `remote_submix: 15h`), so
+      one public step is ten of the phone's. **Fix:** `SystemToggles` reads and writes the fine
+      scale through Samsung's `AudioManager.semGetFineVolume(stream)` /
+      `semSetFineVolume(stream, index, flags)` by reflection (top = 15 × 10), and the level travels
+      as a `Float` percent end to end (`Island.Actions.setLevel`, `BubbleService` intents,
+      `DashboardView`'s drag with `LEVEL_STEP = 0.25`), since a whole percent is 1.5 fine steps
+      and would still skip every third. The volume read moved out of the Shizuku shell into the
+      process. V2's knee (`Dashboard.valueAt` / `positionOf`) is unchanged and still to walk
+      together with this. `SystemToggles.kt`, `Dashboard.kt`, `DashboardView.kt`, `Island.kt`,
+      `BubbleService.kt`, `Search.kt` (one `toFloat()`). Contracts: mirrored constant (one volume
+      scale, 150, for the read and the write). Sonnet.
 
 ## Content marking
 
