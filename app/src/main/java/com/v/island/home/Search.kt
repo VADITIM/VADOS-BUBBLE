@@ -413,10 +413,8 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
         val first = found.firstOrNull()
         when {
             isChatting -> ask(query)
-            query.trimEnd().endsWith("?") && assistant.status != AssistantStatus.Off -> ask(query)
             first != null -> openFound(first, null)
             query.isBlank() -> Unit
-            assistant.status != AssistantStatus.Off -> ask(query)
             else -> {
                 perform(context, state, view, AssistantAction.Web(query.trim()))
                 close()

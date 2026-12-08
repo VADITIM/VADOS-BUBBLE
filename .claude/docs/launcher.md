@@ -49,7 +49,7 @@ app → VADOS Home); nothing in the app asks for the role.
 | Now pill | everything | the Dashboard's and the lock screen's: tap expands it, sideways turns its tabs or skips, down is play/pause, hold opens the app. Expanded, the corner apps pop out; tap home or pull to close |
 | Search | pull up on empty space (closes at 44%), pull down on the field or the chat card, tap on empty space, back | the field shrinks back into the Now pill; the found row keeps its open width and folds away with it, as the chat does. A pull down counts only when it starts inside the field's box (`HomeState.pillBounds`); a scrolling chat keeps its own drag |
 | Search | hold a found app | lifts it (`Payload.Found`). Released without moving: a menu with Delete (uninstall) and Find, which closes search, then opens the drawer on the app's page where, once the drawer has arrived (`MARK_DELAY`), a soft square fades in behind it and it wiggles (`Mark`, `WIGGLE_SWINGS` × ±`WIGGLE_ANGLE` 9°); both clear after `MARK_HOLD` (1.4 s) or when the drawer shuts (`markedKey`). Carried past `MENU_TRAVEL`: search closes and the app drops on home like one from the drawer; the search panel stays composed (invisible) until the drop so the lift survives |
-| Search | Enter | opens the leftmost found item; with nothing found, asks Gemma (AI services on) or searches the web. There is no list above the field any more (Q34): a model not on the phone shows its download at the top of the chat (`ModelStatus`) |
+| Search | Enter | opens the leftmost found item; with nothing found, searches the web; only in AI mode does Enter ask the model. There is no list above the field any more (Q34): a model not on the phone shows its download at the top of the chat (`ModelStatus`) |
 | Search | typing | every slot of the found row whose item changed pops in at once, each icon from its own random turn (12–40°, either way); a slot that kept its item stays still. A changed name scrambles out from its end and types the new one in with symbols, at three times the usual scramble pace (`FoundLabel`, `LABEL_PACE`) |
 | Search | APPS / FILES left of the × | shows only apps or only files in the found row; tapping the lit one shows everything again |
 | Icon | dropped on the middle of another icon or a folder | makes a folder, or adds to it |
@@ -208,14 +208,14 @@ arrive at staggered moments and settle with a slight bounce. The chat's top edge
 `CHAT_REPEL_RANGE` (4 dp) of it they are pushed back (`CHAT_REPEL`), and one that reaches it bounces off at half its
 speed towards it (`CHAT_BOUNCE`). Once the chat starts closing the orb is held where it stood and leaves from there
 rather than following the collapsing chat down. Its leave is never behind the close: it stands at least as far gone as `chatLeave(search)` has pulled the chat away, so a close that ends first takes the orb fully away with it, and reopening mid-close brings it back along the same path. Shown again while it was still leaving, it plays its leave backwards from where it stands instead of entering afresh; only an orb that had fully gone enters from nothing. The search glyph switches by hand between search and
-the chat (AI mode, `isChatting`), which a `?` question turns on by itself; in AI mode it is a ring of accent dots
+the chat (AI mode, `isChatting`); in AI mode it is a ring of accent dots
 and the placeholder holds on Ask. A pull or tap closing search lands on a slightly under-damped spring
 (`SNAP_DAMPING` 0.6), so the pill snaps back with a small bounce. The placeholder, centred on the pill, turns through Search, Launch, Ask in the symbol typewriter (`ScrambleText`): each word scrambles back out from its last letter (`isAwayFromEnd`) before the next types in; in AI mode it holds on Ask. Once the field holds text the placeholder scrambles out from its end the same way (it stays composed under the text rather than vanishing), and types back in when the field empties. In AI mode a send button (accent circle, up arrow) grows in at the far right while the field holds text, pushing the mic left; it submits like Go. The mic hands the field to the system's
 speech recogniser. As soon as there is a query, the field grows a row of up to five found items: a quick
 action, a calculation, apps, then files. The leftmost carries an accent ring, because Enter opens it.
 
-**The AI runs only on demand**: Enter with nothing found, Enter on a query ending in `?` (whatever was
-found), or Ask on the card. Nothing is asked by itself while typing any more.
+**The AI runs only in AI mode**: Enter asks it only while chatting (or Ask on the card). Outside AI mode,
+Enter opens the leftmost found item, and with nothing found searches the web, `?` or not. Nothing is asked by itself while typing.
 
 **An asked question opens a chat and docks the field**: the field grows upwards into the chat (`ChatBody`,
 up to `ANSWER_HEIGHT` 320 dp, scrolling past it and pinned to its newest line) and moves down to sit

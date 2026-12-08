@@ -23,9 +23,9 @@ object Prediction {
     private const val SENTENCE_START = "<s>"
 
     private const val ROW_PITCH = 1.45f
-    private const val SPREAD_ACROSS = 0.42f
-    private const val SPREAD_DOWN = 0.48f
-    private const val SPATIAL_CEILING = 6f
+    private const val SPREAD_ACROSS = 0.5f
+    private const val SPREAD_DOWN = 0.45f
+    private const val SPATIAL_CEILING = 7f
     private const val AIM_RATE = 0.04f
     private const val AIM_LIMIT = 0.35f
     private const val AIM_REACH = 0.75f
@@ -33,10 +33,14 @@ object Prediction {
     private const val MISSED_LETTER = 3.6f
     private const val EXTRA_LETTER = 3.6f
     private const val SWAPPED_LETTERS = 3f
-    private const val DOUBLED_LETTER = 1.6f
+    private const val DOUBLED_LETTER = 1f
+    private const val SPELLED_OUT = 0.5f
+    private val spelledOut = mapOf('ä' to "ae", 'ö' to "oe", 'ü' to "ue", 'ß' to "ss")
     private const val MISSED_APOSTROPHE = 0.4f
     private const val ACCENT = 0.8f
     private const val EDITS_FROM = 3
+    private const val CORRECTED_COMPLETION = 0.8f
+    private const val CORRECTION_FREE = 0.4f
     private const val SEARCH_STEPS = 150_000
 
     private const val WEIGHT_OCTAVE = 16.0
@@ -167,7 +171,8 @@ object Prediction {
         Search(ownWords, key, costs, budget, visit).walk(0, ownWords.size, 0, 0, 0f, MATCHED)
         val scores = HashMap<String, Float>(candidates.size)
         candidates.forEach { (word, candidate) ->
-            scores[word] = ln(model.chance(word, candidate.unigram)) - candidate.cost + (if (word in stay) STAY else 0f)
+            val completion = if (candidate.cost > CORRECTION_FREE) (word.length - candidate.depth) * CORRECTED_COMPLETION else 0f
+            scores[word] = ln(model.chance(word, candidate.unigram)) - candidate.cost - completion + (if (word in stay) STAY else 0f)
         }
         val best = scores.values.maxOrNull() ?: return Guess(emptyList(), emptyMap())
         val letters = HashMap<Char, Float>()
@@ -182,42 +187,51 @@ object Prediction {
 
     private class Search(val all: Array<Entry>, val typed: String, val costs: Array<Map<Char, Float>>, val budget: Float, val visit: (Entry, Float, Int) -> Unit) {
         private val isEditing = typed.length >= EDITS_FROM
+        private val editLimit = if (typed.length < 5) 1 else 2
         private var steps = 0
 
-        fun walk(low: Int, high: Int, depth: Int, position: Int, cost: Float, last: Int) {
+        fun walk(low: Int, high: Int, depth: Int, position: Int, cost: Float, last: Int, edits: Int = 0) {
             if (low >= high || steps > SEARCH_STEPS) return
             steps++
             if (position == typed.length) {
+                if (last == EXTRA) {
+                    var index = low
+                    while (index < high && all[index].key.length == depth) visit(all[index++], cost, depth)
+                    return
+                }
                 steps += high - low
                 for (index in low until high) visit(all[index], cost, depth)
                 return
             }
-            if (isEditing && last != MISSED) {
+            val canEdit = isEditing && edits < editLimit
+            if (canEdit && last != MISSED) {
                 val extra = if (position > 0 && typed[position] == typed[position - 1]) DOUBLED_LETTER else EXTRA_LETTER
-                if (cost + extra <= budget) walk(low, high, depth, position + 1, cost + extra, EXTRA)
+                if (cost + extra <= budget) walk(low, high, depth, position + 1, cost + extra, EXTRA, edits + 1)
             }
             var start = low
             while (start < high && all[start].key.length <= depth) start++
             while (start < high) {
                 val character = all[start].key[depth]
                 val end = firstFrom(all, depth, character + 1, start, high)
-                step(start, end, depth, position, cost, last, character)
+                step(start, end, depth, position, cost, last, edits, character)
                 start = end
             }
         }
 
-        private fun step(low: Int, high: Int, depth: Int, position: Int, cost: Float, last: Int, character: Char) {
-            spatialCost(costs[position], character)?.let { if (cost + it <= budget) walk(low, high, depth + 1, position + 1, cost + it, MATCHED) }
+        private fun step(low: Int, high: Int, depth: Int, position: Int, cost: Float, last: Int, edits: Int, character: Char) {
+            val canEdit = isEditing && edits < editLimit
+            spatialCost(costs[position], character)?.let { if (cost + it <= budget) walk(low, high, depth + 1, position + 1, cost + it, MATCHED, edits) }
             val missed = when {
                 character == '\'' && position > 0 -> MISSED_APOSTROPHE
-                !isEditing || last == EXTRA -> null
+                !canEdit || last == EXTRA -> null
                 depth > 0 && all[low].key[depth - 1] == character -> DOUBLED_LETTER
                 else -> MISSED_LETTER
             }
-            if (missed != null && cost + missed <= budget) walk(low, high, depth + 1, position, cost + missed, MISSED)
-            if (isEditing && position + 1 < typed.length && character == typed[position + 1] && character != typed[position] && cost + SWAPPED_LETTERS <= budget) {
+            if (missed != null && cost + missed <= budget) walk(low, high, depth + 1, position, cost + missed, MISSED, if (character == ''') edits else edits + 1)
+            if (spelledOut[character]?.let { typed.startsWith(it, position) } == true && cost + SPELLED_OUT <= budget) walk(low, high, depth + 1, position + 2, cost + SPELLED_OUT, MATCHED, edits)
+            if (canEdit && position + 1 < typed.length && character == typed[position + 1] && character != typed[position] && cost + SWAPPED_LETTERS <= budget) {
                 val from = firstFrom(all, depth + 1, typed[position], low, high)
-                walk(from, firstFrom(all, depth + 1, typed[position] + 1, from, high), depth + 2, position + 2, cost + SWAPPED_LETTERS, MATCHED)
+                walk(from, firstFrom(all, depth + 1, typed[position] + 1, from, high), depth + 2, position + 2, cost + SWAPPED_LETTERS, MATCHED, edits + 1)
             }
         }
     }
@@ -363,7 +377,7 @@ object Prediction {
         val distances = centres.mapValues { (letter, point) ->
             val aim = aims[letter]
             val across = (x - point[0] - (aim?.get(0) ?: 0f)) / SPREAD_ACROSS
-            val down = (y - point[1] - (aim?.get(1) ?: 0f)) * rowPitch / SPREAD_DOWN
+            val down = (y - point[1] - (aim?.get(1) ?: 0f)) / SPREAD_DOWN
             (across * across + down * down) / 2
         }
         val nearest = distances.values.min()

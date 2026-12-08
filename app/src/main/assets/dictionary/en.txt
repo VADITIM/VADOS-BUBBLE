@@ -59998,3 +59998,4 @@ hailstorm	60
 halfpence	60
 hallucinate	60
 hallucinates	60
+lol	110

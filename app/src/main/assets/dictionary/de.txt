@@ -59998,3 +59998,10 @@ ausklingenden	70
 ausrechnen	70
 ausscheidenden	70
 ausufernde	70
+Hallo	125
+tschüss	100
+tschüs	85
+moin	90
+servus	85
+gehts	95
+okay	110
