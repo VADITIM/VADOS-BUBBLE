@@ -83,7 +83,7 @@ private fun BarScrim() {
     if (shown.value <= 0f) return
     Box(
         Modifier.fillMaxWidth()
-            .height((maxOf(Island.appearance.grab + Island.appearance.compactHeight, Island.appearance.sideTop + Island.appearance.sideHeight) + BAR_SCRIM_FADE).dp)
+            .height(((maxOf(Island.appearance.grab + Island.appearance.compactHeight, Island.appearance.sideTop + Island.appearance.sideHeight) + BAR_SCRIM_FADE) * BAR_SCRIM_REACH).dp)
             .graphicsLayer { alpha = shown.value }
             .background(Brush.verticalGradient(0f to Color.Black.copy(alpha = BAR_SCRIM_ALPHA), 0.55f to Color.Black.copy(alpha = BAR_SCRIM_ALPHA * 0.6f), 1f to Color.Transparent)),
     )
@@ -92,3 +92,5 @@ private fun BarScrim() {
 // A white scrim over a light page left white-on-white glyphs unreadable; the scrim is always black and dark enough to carry white ink.
 private const val BAR_SCRIM_ALPHA = 0.6f
 private const val BAR_SCRIM_FADE = 24f
+// The scrim reached too far down the screen; it covers four fifths of the bar's height and fade.
+private const val BAR_SCRIM_REACH = 0.8f

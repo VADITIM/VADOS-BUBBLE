@@ -659,10 +659,10 @@ fun SystemPill(bubble: MainBubble) {
                 }
                 SideEffect {
                     Island.glass[entry.key] = glass@{
-                        if (!isShown || reveal.value < 1f) return@glass null
-                        val card = bubble.systemBounds[entry.key] ?: return@glass null
+                        if (!isShown || reveal.value < 1f) return@glass emptyList()
+                        val card = bubble.systemBounds[entry.key] ?: return@glass emptyList()
                         val density = Island.density
-                        BlobShape(Rect(card.left * density, card.top * density, card.right * density, card.bottom * density), SYSTEM_OUTER * density, Color.Transparent, 1f - leave.value)
+                        listOf(BlobShape(Rect(card.left * density, card.top * density, card.right * density, card.bottom * density), SYSTEM_OUTER * density, Color.Transparent, 1f - leave.value))
                     }
                 }
                 val isRevealed by remember { androidx.compose.runtime.derivedStateOf { reveal.value >= 1f } }

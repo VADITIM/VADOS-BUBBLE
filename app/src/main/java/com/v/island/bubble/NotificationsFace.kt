@@ -537,21 +537,20 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     SideEffect {
         Island.glass[group.id] = glass@{
             /* Every pane re-blurred the screen behind it each frame its card moved under the unlock pull, which made the pull lag; the cards drop their blur while pulled. */
-            if (!isGlassed || pull.rise > 0f) return@glass null
+            if (!isGlassed || pull.rise > 0f) return@glass emptyList()
             val density = Island.density
             val out = unfolded()
+            val corner = ROW_CORNER.value * density * steppedBack(group.id)
             // A row being pulled in or out dropped its card's blur and fill for the whole pull, so a cluster pulled shut went transparent on the first frame; the blur follows the growing slice the row draws instead.
             if (out < 1f) {
-                val box = bubble.rowBounds[group.id] ?: return@glass null
+                val box = bubble.rowBounds[group.id] ?: return@glass emptyList()
                 val inset = (1f - out) * minOf(depth, STACK_LAYERS) * STACK_INSET
                 val slice = Rect((box.left + inset) * density, box.top * density, (box.right - inset) * density, box.bottom * density)
-                if (slice.height <= 0f || slice.width <= 0f) return@glass null
-                val clipped = clipGlass(bubble, slice, group.id) ?: return@glass null
-                return@glass BlobShape(clipped, minOf(ROW_CORNER.value * density * steppedBack(group.id), clipped.height / 2f), Color.Transparent, rise.value.coerceIn(0f, 1f) * (1f - leave.value) * (STACK_SHARE + (1f - STACK_SHARE) * out) * (1f - swapped()) * focused(glassShown(clipped.height / density)))
+                if (slice.height <= 0f || slice.width <= 0f) return@glass emptyList()
+                return@glass glassPieces(bubble, slice, group.id, corner, rise.value.coerceIn(0f, 1f) * (1f - leave.value) * (STACK_SHARE + (1f - STACK_SHARE) * out) * (1f - swapped()), ::focused)
             }
-            val bounds = card[0] ?: return@glass null
-            val clipped = clipGlass(bubble, bounds, group.id) ?: return@glass null
-            BlobShape(clipped, minOf(ROW_CORNER.value * density * steppedBack(group.id), clipped.height / 2f), Color.Transparent, rise.value.coerceIn(0f, 1f) * (1f - leave.value) * (1f - collapse.value) * (1f - swapped()) * focused(glassShown(clipped.height / density)))
+            val bounds = card[0] ?: return@glass emptyList()
+            glassPieces(bubble, bounds, group.id, corner, rise.value.coerceIn(0f, 1f) * (1f - leave.value) * (1f - collapse.value) * (1f - swapped()), ::focused)
         }
     }
     androidx.compose.runtime.DisposableEffect(group.id) {
@@ -1063,6 +1062,7 @@ private const val END_BOUNCE_STIFFNESS = 260f
 private const val END_BOUNCE_STAGGER = 25L
 
 private const val LOCK_EDGE_FADE = 48f
+private const val GLASS_STRIPS = 3
 private const val LOCK_EDGE_GAP = 6f
 
 /* The lock cover's cards wore a white frost of their own and read as a different kind of pill; they take the fill every other pill takes. */
@@ -1089,7 +1089,46 @@ private fun heightFade(centre: Float): Float {
     return top * foot
 }
 
-/* A blur pane cannot fade, so one reaching into a fade band stood there sharp while the card over it faded and the card read as not fading at all; the pane ends where either fade begins and only thins out once less than its corners is left. */
+/* A blur pane cannot fade, and one that ended where a fade began drew a hard line across the card crossing it; through each fade the pane is cut into strips whose blur thins with the fade, square where they meet and rounded only at the card's own ends. */
+private fun glassPieces(bubble: MainBubble, rect: Rect, id: String, corner: Float, opacity: Float, shown: (Float) -> Float): List<BlobShape> {
+    val density = Island.density
+    val isHeld = Island.lockFocus.cardId == id && Island.lockFocus.progress > 0f
+    if (!Island.isCovered || isHeld) {
+        val clipped = clipGlass(bubble, rect, id) ?: return emptyList()
+        return listOf(BlobShape(clipped, minOf(corner, clipped.height / 2f), Color.Transparent, opacity * shown(glassShown(clipped.height / density))))
+    }
+    val top = rect.top / density
+    val bottom = rect.bottom / density
+    val fadeGone = lockFadeGone()
+    val clearTop = lockClearTop()
+    val foot = MainBubble.LOCK_FLOOR
+    val edges = (0..GLASS_STRIPS).flatMap { index ->
+        val share = index / GLASS_STRIPS.toFloat()
+        listOf(fadeGone + (clearTop - fadeGone) * share, foot + MainBubble.LOCK_FOOT_FADE * share)
+    }
+    val cuts = (listOf(top, bottom) + edges.filter { it > top && it < bottom }).sorted()
+    val pieces = ArrayList<BlobShape>()
+    for (index in 0 until cuts.size - 1) {
+        val from = cuts[index]
+        val to = cuts[index + 1]
+        if (to - from < 0.5f) continue
+        val alpha = opacity * shown(heightFade((from + to) / 2f))
+        if (alpha <= 0.01f) continue
+        val isTop = index == 0
+        val isBottom = index == cuts.size - 2
+        if (isTop && isBottom) {
+            pieces += BlobShape(rect, minOf(corner, rect.height / 2f), Color.Transparent, alpha)
+            continue
+        }
+        val cap = minOf(corner * 2f, rect.height)
+        if (isTop) pieces += BlobShape(Rect(rect.left, rect.top, rect.right, rect.top + cap), cap / 2f, Color.Transparent, alpha)
+        if (isBottom) pieces += BlobShape(Rect(rect.left, rect.bottom - cap, rect.right, rect.bottom), cap / 2f, Color.Transparent, alpha)
+        val square = Rect(rect.left, if (isTop) rect.top + cap / 2f else from * density, rect.right, if (isBottom) rect.bottom - cap / 2f else to * density)
+        if (square.height > 0.5f) pieces += BlobShape(square, 0f, Color.Transparent, alpha)
+    }
+    return pieces
+}
+
 private fun clipGlass(bubble: MainBubble, rect: Rect, id: String): Rect? {
     val density = Island.density
     val isHeld = Island.lockFocus.cardId == id && Island.lockFocus.progress > 0f

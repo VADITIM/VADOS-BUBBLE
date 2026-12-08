@@ -1,3 +1,8 @@
+# 0.18.3
+
+- **Softer edge on lock-screen notifications:** a card's blur no longer stops in a hard line where it starts fading; the blur thins in steps across the fade.
+- **Shorter shade under the status bar:** the dark band at the top reaches 20 % less far down.
+
 # 0.18.2
 
 - **Text shortcuts:** Keyboard › Typing › Text shortcuts takes a shortcut and the text it stands for. Type the shortcut and press space and it is replaced (mfg → Mit freundlichen Grüßen); Backspace straight after brings the shortcut back.

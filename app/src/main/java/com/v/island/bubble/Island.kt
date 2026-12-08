@@ -116,7 +116,7 @@ object Island {
     val regions = mutableStateMapOf<Region, Rect>()
     val liquid = Liquid()
     var onBlobsDrawn: () -> Unit = {}
-    val glass = HashMap<String, () -> BlobShape?>()
+    val glass = HashMap<String, () -> List<BlobShape>>()
     var onDashboardLeft: () -> Unit = {}
 
     lateinit var actions: HostActions

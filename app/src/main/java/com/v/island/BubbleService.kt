@@ -55,7 +55,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         private const val TOGGLE_RECHECK_MILLIS = 400L
         private const val LEVEL_SETTLE_SLACK = 3f
         /* Mirrors the liquid layer's MAXIMUM_BLOBS: one blur pane per blob it can draw. */
-        private const val BLUR_PANES = 16
+        private const val BLUR_PANES = 24
         const val PANEL_BROADCAST = "com.v.island.TOGGLE_STATUS_PANEL"
         const val NOTIFICATIONS_BROADCAST = "com.v.island.TOGGLE_NOTIFICATIONS"
         // Mirrors the broadcast tools/dashboard-layout/server.js sends over adb.
@@ -698,7 +698,8 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
     private fun syncPanes() {
         if (isHidden()) return
         syncScrim()
-        val shapes: List<BlobShape> = Island.liquid.shapes() + Island.glass.values.mapNotNull { it() }.filter { it.opacity > 0.01f && it.rect.width > 0.5f && it.rect.height > 0.5f }
+        // The fades cut a card's glass into strips, which can ask for more panes than there are; the thinnest blurs are the ones left without.
+        val shapes: List<BlobShape> = Island.liquid.shapes() + Island.glass.values.flatMap { it() }.filter { it.opacity > 0.01f && it.rect.width > 0.5f && it.rect.height > 0.5f }.sortedByDescending { it.opacity }
         val radius = Island.appearance.blurRadius
         blurPanes.forEachIndexed { index, pane ->
             val shape = shapes.getOrNull(index)
