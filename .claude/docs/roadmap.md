@@ -1279,6 +1279,97 @@ window. Design and traps in `architecture.md` § The keyboard. One item per sess
 - [ ] **K14. The close pull follows the finger.** Built in 0.15.7, unverified. The pull moves the keyboard's own view (`panel.translationY`), so the touch read in its coordinates lost whatever the keyboard had already moved and the keyboard trailed the finger by about half. `KeyboardState.panelShift` records the shift applied, and both the close pull and the two-finger pull add it back to their travel; one `panelHome` job returns the keyboard, so neither gesture's return fights the other's. `Keyboard.kt`, `KeyboardService.kt`. Contracts: touch. Opus.
 - [ ] **K15. Auto capitalisation and function key widths in Settings.** Built in 0.15.8, unverified. Settings → Keyboard → Typing → Auto capitalisation (`KEYBOARD_AUTO_CAPITALISE`, on by default) gates the caps-mode shift in `refresh`; off, shift only changes by hand. Keys gains Shift, Backspace, Space, Symbols key and Enter widths (`KEYBOARD_*_WIDTH`, in tenths of a letter key; defaults 2.0, 2.0, 6.0, 1.5, 1.5), read by `KeyLook.weightOf`, which the rows, the pop-ups and the touch boxes all measure with, so what is drawn and what is hit stay the same. Both apply from the next time the keyboard opens. `Keyboard.kt`, `KeyboardService.kt`, `Preferences.kt`, `panel.html`. Contracts: mirrored constants (the preference keys). Opus.
 
+## Phase T — the typing engine (2026-12-08)
+
+What the big keyboards do, and what ours still lacks. Gboard decodes with a lexicon, an n-gram
+model and a Gaussian spatial model, searched as one beam over omissions, insertions,
+transpositions and an optional space ([FST decoding](https://arxiv.org/abs/1704.03987)); it
+personalises key centres and spreads, backing off to the general model until a user has given
+enough taps ([spatial personalization](https://arxiv.org/abs/2209.11311)); it measures itself
+by replaying simulated typing and counting word errors, not by perplexity
+([Remulation](https://research.google.com/pubs/archive/43272.pdf)). The iPhone grows the likely
+key's touch area but anchors every key's own centre so a key can always be hit
+([key-target resizing](https://www.microsoft.com/en-us/research/publication/usability-guided-key-target-resizing-for-soft-keyboards)),
+shows the typed word in quotes beside the correction, marks an autocorrected word and lets a
+tap on it bring the original back. Failed autocorrection is the largest source of typing
+frustration ([Alharbi & Stuerzlinger, GI 2022](https://graphicsinterface.org/proceedings/gi2022/gi2022-16)),
+so a correction must be sure, visible and one tap from undone.
+
+Ours (K4, 0.16.2) already has the Gaussian touch model with learned aims, the trie search with
+edits, the mixed n-gram model, autocorrect on space with Backspace undo, tap-to-replace and
+key growth (K11). The order below is the stable one: measure first, so every later change is
+judged by numbers on the PC before it reaches the phone. One item per session.
+
+- [ ] **T1. A typing bench on the PC.** Turn the scratch harness that checked 0.16.2 into
+      `tools/typing-bench/`: compile `Prediction.kt` and `Keys.kt` with the Gradle cache's
+      Kotlin compiler against stub `Context` and `org.json`, replay held-out sentences (Leipzig,
+      never the ones the tables were built from) as simulated taps — Gaussian noise around each
+      key, plus omitted, doubled, swapped and space-adjacent slips at measured rates — and
+      report word error rate after autocorrect, wrong autocorrections per 100 words, top-3
+      suggestion hit rate, keystroke savings, and the 50th and 99th percentile guess time. A
+      run writes one line per version to `tools/typing-bench/results.md`, so a change that
+      makes it worse is seen before install. Needs `Prediction` free of Android: the
+      `Context` reads move to `KeyboardService` (assets and the learned file handed in as
+      streams). This is the one test harness in the project and needs the user's yes, since
+      `code-quality.md` says there is none. Contracts: none on the phone. Opus.
+- [ ] **T2. Sure corrections only.** Replace the 1-nat margin with a calibrated decision:
+      autocorrect when P(correction) / P(typed as it stands) clears a threshold tuned on T1 for
+      at most 1 wrong autocorrection per 200 words. Never correct: a capitalised word
+      mid-sentence (a name), anything holding `@`, `/`, `.` inside, digits, URLs, an all-caps
+      word, or a word the user reverted once (`refused` pairs in `learned.json`, never
+      corrected again). Fields with `TYPE_TEXT_VARIATION_URI`, `EMAIL_ADDRESS` or `FILTER`
+      suggest but never correct. `Prediction.kt`, `KeyboardService.kt`. Opus.
+- [ ] **T3. The correction is visible and one tap from undone.** While a correction is about
+      to happen, the strip shows the typed word in quotes as the last slot (tapping it keeps it
+      and remembers it, like the Backspace undo), and the correction in the first, brighter
+      slot. After a correction the corrected word is held as a composing region
+      (`setComposingRegion`) for `CORRECTED_MARK` 1.5 s so the app underlines it; a tap on it
+      within the session offers the original first, then the alternatives (a per-field list
+      of committed corrections with their positions, dropped when the text moves). The
+      suggestion tap and the Backspace undo share one `revert`. `KeyboardService.kt`,
+      `Clipboard.kt`. Contracts: keyboard look. Opus.
+- [ ] **T4. Space slips.** The decoder treats space as optional and as a tap: an unknown run
+      ("thisis", "ichbin") is split into the most likely words by the n-gram model, and a
+      tap on c/v/b/n between two known word halves ("thisbis") is read as a space. German
+      compounds the lists lack ("Donaudampfschiff") count as known when they split into two
+      or three known nouns with an optional linking s, so they are neither flagged by the
+      wrong-word jump nor autocorrected ([compounding](https://arxiv.org/abs/2201.06469)).
+      `Prediction.kt`. Measured on T1 before and after. Opus.
+- [ ] **T5. The previous word is still open.** When the word after a correction makes the
+      corrected one unlikely ("in the **form** of" after "fomr"), the engine re-scores the
+      last two words together and may swap the previous correction once, never a word the
+      user typed exactly or picked. Gboard's decoder does this through its beam; ours keeps
+      the last committed correction and its alternatives. `Prediction.kt`,
+      `KeyboardService.kt`. Opus.
+- [ ] **T6. Anchored key growth and personal spreads.** K11's growth gets an anchor: a touch
+      inside the inner 60 % of a drawn key is always that key, however likely its neighbour.
+      The touch model learns a spread per key as well as an aim (running variance, backing off
+      to the general spread until a key has 50 taps), and taps are weighted by how fast they
+      came (a tap under 120 ms after the last is noisier). Aims and spreads are shown nowhere
+      and reset with the learned words. `Keyboard.kt`, `Prediction.kt`. Contracts: touch.
+      Opus.
+- [ ] **T7. Punctuation and spacing that need no thought.** A period, comma, ? or ! right
+      after a picked suggestion or an autocorrect replaces the space that came with it and
+      puts it after ("word ." → "word. "); two spaces make ". " at the end of a word; a space
+      before a closing bracket or quote is pulled in; the shift state follows. Undone by one
+      Backspace like a correction. `KeyboardService.kt`. Sonnet.
+- [ ] **T8. The user stays in charge of what it learned.** A long press on a suggestion asks
+      to forget it (it leaves `learned.json` and is never suggested again unless typed twice
+      more); a word is learned only after `KNOWN_COUNT` uses and never from a password,
+      `NO_PERSONALIZED_LEARNING`, URL or email field, nor from pasted text. Settings → Keyboard
+      gains Clear learned words. `Prediction.kt`, `Clipboard.kt`, `KeyboardService.kt`,
+      `Preferences.kt`, `panel.html`. Sonnet.
+- [ ] **T9. Fast on every key.** The first letter still scores ~14 000 entries (30 ms on the
+      PC). Keep the previous key's candidate set and only re-score it when a letter is added;
+      store the word lists as one binary file (sorted keys, frequencies, a trie index)
+      written by a tool next to `word-sequences`, loaded without parsing. Target from T1:
+      99th percentile under 8 ms on the phone, logged once per field to `IslandBubble`.
+      `Prediction.kt`, `tools/`. Opus.
+
+A neural model stays out until T1 shows the n-gram model is what limits the word error rate;
+then the step is a small on-device LSTM rescoring the top 20 candidates, never generating
+text ([neural search space](https://arxiv.org/abs/2410.15575)).
+
 ## Content marking
 
 Added 2026-08-28.
