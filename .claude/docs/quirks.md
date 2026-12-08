@@ -2,6 +2,10 @@
 
 Traps, written as the symptom someone will arrive with. Most platform workarounds are recorded in `decisions.md` and `architecture.md`.
 
+## Samsung's call chip and DND icon in the status bar (2026-12-08)
+
+SystemUI draws its own call pill beside the clock and a Do Not Disturb icon, doubling what the bubble shows. Both are switched off by secure settings the app holds `WRITE_SECURE_SETTINGS` for: `quickstar_indicator_hide_ongoing_chip=1` (Good Lock QuickStar's "hide ongoing chip", honoured without QuickStar) and the slots `zen` and `dnd` in `icon_blacklist`. `StatusBarPolicy.hideSamsungChips` writes them on every `BubbleService` start, adding to the blacklist rather than replacing it, since it also holds the user's own hidden icons.
+
 ## `cmd package compile -m speed` reports Success and the app stays at `verify` (2026-12-07)
 
 ART compiles a debuggable app to `verify` whatever filter is asked for, and a debuggable app saves no JIT profile, so background dexopt never compiles it either: `dumpsys package dexopt` showed `status=verify` two days after an install. Every start of the overlay ran interpreted until the JIT caught up. The debug build is built with `isDebuggable = false` since Q40 for that reason, which also means `run-as com.v.island` no longer works: `tools/dashboard-layout` reads the layout and the shift preferences from `/sdcard/Android/data/com.v.island/files/layout.json` instead, written on its `DUMP_LAYOUT` broadcast. A build installed over one that was debuggable installs normally; only `run-as` is gone.

@@ -1,5 +1,8 @@
 package com.v.island
 
+import android.content.ContentResolver
+import android.provider.Settings
+
 
 
 
@@ -40,5 +43,12 @@ object StatusBarPolicy {
         
         
         ShizukuShell.run("settings put global $SETTING ${if (isHidden) IMMERSIVE else "null*"}")
+    }
+
+    fun hideSamsungChips(resolver: ContentResolver) {
+        Settings.Secure.putInt(resolver, "quickstar_indicator_hide_ongoing_chip", 1)
+        val hidden = Settings.Secure.getString(resolver, "icon_blacklist").orEmpty().split(",").filter { it.isNotBlank() }
+        val missing = listOf("zen", "dnd").filter { it !in hidden }
+        if (missing.isNotEmpty()) Settings.Secure.putString(resolver, "icon_blacklist", (hidden + missing).joinToString(","))
     }
 }

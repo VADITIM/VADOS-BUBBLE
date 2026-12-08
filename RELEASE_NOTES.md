@@ -1,3 +1,7 @@
+# 0.18.4
+
+- **No Samsung call pill or Do Not Disturb icon in the status bar:** the app hides SystemUI's call chip beside the clock and the DND icon every time it starts, so the bubble is the only thing showing them.
+
 # 0.18.3
 
 - **Softer edge on lock-screen notifications:** a card's blur no longer stops in a hard line where it starts fading; the blur thins in steps across the fade.

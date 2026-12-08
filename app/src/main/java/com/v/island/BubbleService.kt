@@ -377,6 +377,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         super.onServiceConnected()
         if (instance != null) return
         AppStyles.learnFrom(this)
+        runCatching { StatusBarPolicy.hideSamsungChips(contentResolver) }
         Haptics.attach(this)
         Tuning.attach(this)
         preferences = Preferences.of(this)
