@@ -1,124 +1,310 @@
 <!doctype html>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Dynamic Bubble</title>
 <link rel="stylesheet" href="dna.css">
 <style>
   @font-face { font-family: "Turnaround"; src: url('fonts/Turnaround.ttf') format('truetype'); }
-  
+
   html { font-size: 16px; }
-  :root { --nav-reserve-bottom: 5.5rem; }
+  :root {
+    --inset-top-safe: max(env(safe-area-inset-top), var(--inset-top, 0px));
+    --inset-bottom-safe: max(env(safe-area-inset-bottom), var(--inset-bottom, 0px));
+    --ease-glide: cubic-bezier(0.3, 1.25, 0.4, 1);
+    --ease-settle: cubic-bezier(0.2, 0.9, 0.3, 1);
+    --card-radius: 1.25rem;
+  }
 
   body {
     height: 100dvh;
     overflow: hidden;
   }
 
-  
+  .topbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    padding: calc(var(--inset-top-safe) + 0.5rem) 0.85rem 0.35rem;
+    background: var(--ground);
+    border-radius: 0;
+  }
+  .topbar::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    height: 1.4rem;
+    background: linear-gradient(var(--ground), transparent);
+    border-radius: 0;
+    pointer-events: none;
+  }
+
+  .tabs {
+    position: relative;
+    display: flex;
+    gap: 0.25rem;
+    padding: 0.3rem;
+    background: var(--panel-solid);
+    border: 1px solid var(--border);
+    border-radius: 1.15rem;
+    corner-shape: squircle;
+  }
+  .tab-marker {
+    position: absolute;
+    top: 0.3rem;
+    bottom: 0.3rem;
+    left: 0;
+    width: 0;
+    background: color-mix(in srgb, var(--section-color) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--section-color) 45%, transparent);
+    border-radius: 0.85rem;
+    corner-shape: squircle;
+    pointer-events: none;
+    transition: transform 0.44s var(--ease-glide), width 0.44s var(--ease-glide), background-color 0.3s ease, border-color 0.3s ease;
+  }
+  .tab {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 2.75rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 0.3rem;
+    overflow: hidden;
+    background: transparent;
+    border-color: transparent;
+    color: var(--text-icon);
+    font-size: 0.6rem;
+    letter-spacing: 0.06em;
+    transition: flex-grow 0.44s var(--ease-glide), color 0.25s ease, transform 0.26s var(--ease-enter);
+    animation: chip-enter 0.42s var(--ease-enter) var(--chip-at, 0s) backwards;
+  }
+  .tab:active { transform: scale(0.94); border-color: transparent; }
+  .tab[aria-current="true"] { flex-grow: 3.6; color: var(--section-color); }
+  .tab svg {
+    flex: none;
+    width: 1.15rem;
+    height: 1.15rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .tab-label {
+    white-space: nowrap;
+    overflow: hidden;
+    max-width: 0;
+    margin-left: 0;
+    opacity: 0;
+    transition: max-width 0.44s var(--ease-glide), margin-left 0.44s var(--ease-glide), opacity 0.16s ease;
+  }
+  .tab[aria-current="true"] .tab-label {
+    max-width: 6.5rem;
+    margin-left: 0.4rem;
+    opacity: 1;
+    transition: max-width 0.44s var(--ease-glide), margin-left 0.44s var(--ease-glide), opacity 0.3s ease 0.12s;
+  }
+
+  .subnav {
+    position: relative;
+    display: flex;
+    gap: 0.1rem;
+    margin: 0.4rem -0.85rem 0;
+    padding: 0 0.85rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-radius: 0;
+    mask-image: linear-gradient(to right, transparent, #000 0.85rem, #000 calc(100% - 0.85rem), transparent);
+  }
+  .subnav::-webkit-scrollbar { display: none; }
+  .subnav button {
+    flex: none;
+    min-height: 2.5rem;
+    padding: 0 0.8rem;
+    background: transparent;
+    border-color: transparent;
+    color: var(--text-icon);
+    font-size: 0.58rem;
+    letter-spacing: 0.16em;
+    transition: color 0.25s ease, transform 0.26s var(--ease-enter);
+    animation: chip-enter 0.38s var(--ease-enter) var(--chip-at, 0s) backwards;
+  }
+  .subnav button:active { transform: scale(0.94); border-color: transparent; color: var(--text-bright); }
+  .subnav button[aria-current="true"] { color: var(--text-bright); }
+  .subnav-marker {
+    position: absolute;
+    left: 0;
+    bottom: 0.3rem;
+    width: 0;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--section-color);
+    pointer-events: none;
+    transition: transform 0.38s var(--ease-glide), width 0.38s var(--ease-glide), background-color 0.3s ease;
+  }
+  @keyframes chip-enter {
+    from { opacity: 0; transform: translateY(-0.4rem) scale(0.9); }
+  }
 
   .screen {
     position: absolute;
     inset: 0;
-    padding: 1.5rem 1.25rem var(--nav-reserve-bottom);
-    padding-top: calc(1.5rem + 10px + env(safe-area-inset-top));
+    padding: calc(var(--topbar-height, 8rem) + 0.9rem) 1rem calc(var(--inset-bottom-safe) + 3rem);
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: none;
     visibility: hidden;
     touch-action: pan-y;
+    border-radius: 0;
   }
   .screen::-webkit-scrollbar { display: none; }
   .screen.active, .screen.leaving { visibility: visible; }
-
-  
-
-  .slice {
-    position: fixed;
-    top: 0;
-    bottom: 0;
-    width: 60%;
-    left: -10%;
-    background: var(--section-color);
-    opacity: 0.06;
-    clip-path: polygon(0 0, 100% 0, 62% 100%, 0 100%);
-    pointer-events: none;
-    
-
-    --slice-hidden: -115%;
-  }
-  .slice.front {
-    opacity: 0.04;
-    clip-path: polygon(0 0, 78% 0, 40% 100%, 0 100%);
-  }
-  
-
-  .screen[data-side="right"] .slice {
-    left: auto;
-    right: -10%;
-    clip-path: polygon(0 0, 100% 0, 100% 100%, 38% 100%);
-    --slice-hidden: 115%;
-  }
-  .screen[data-side="right"] .slice.front {
-    clip-path: polygon(22% 0, 100% 0, 100% 100%, 60% 100%);
-  }
-  .screen.active .slice { animation: slice-enter 0.5s var(--ease-enter) 0.06s both; }
-  .screen.active .slice.front { animation-delay: 0.12s; }
-  .screen.leaving .slice { animation: slice-leave 0.22s var(--ease-leave) both; }
-  @keyframes slice-enter { from { transform: translateX(var(--slice-hidden)); } to { transform: translateX(0); } }
-  @keyframes slice-leave { from { transform: translateX(0); } to { transform: translateX(var(--slice-hidden)); } }
+  .screen.leaving { animation: screen-leave 0.16s var(--ease-leave) both; }
+  @keyframes screen-leave { to { opacity: 0; transform: translateY(0.5rem); } }
 
   h1 {
     font-family: "Wosker", "Audiowide", sans-serif;
-    font-size: clamp(1.75rem, 9vw, 3rem);
+    font-size: clamp(1.6rem, 8vw, 2.4rem);
     line-height: 1.1;
     letter-spacing: 0.02em;
     color: var(--text-bright);
-    margin: 0 0 0.25rem;
+    margin: 0 0 0.2rem 0.25rem;
     text-transform: uppercase;
   }
   .kicker {
+    display: block;
+    margin: 0 0 1.7rem 0.3rem;
     font-size: 0.63rem;
     letter-spacing: 0.19rem;
     text-transform: uppercase;
     color: var(--text-label);
+  }
+
+  .group {
     margin-bottom: 2rem;
+    scroll-margin-top: calc(var(--topbar-height, 8rem) + 0.6rem);
+    border-radius: 0;
+  }
+  .group.deferred {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 16rem;
+  }
+  .group-title {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin: 0 0.3rem 0.65rem;
+    font-family: "Audiowide", sans-serif;
+    font-size: 0.74rem;
+    font-weight: 400;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--text-bright);
+  }
+  .group-title::before {
+    content: "";
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 0.14rem;
+    background: var(--section-color);
+    transition: background-color 0.3s ease;
+  }
+  .card {
+    position: relative;
+    background: var(--panel-solid);
+    border: 1px solid var(--border);
+    border-radius: var(--card-radius);
+    corner-shape: squircle;
+    overflow: clip;
+  }
+  .card + .card { margin-top: 0.65rem; }
+  .card > * { border-radius: 0; }
+  .card > * + * { border-top: 1px solid var(--border); }
+  .card > .card-label + * { border-top: 0; }
+  .card-label {
     display: block;
+    padding: 0.85rem 1rem 0.15rem;
+    font-size: 0.56rem;
+    letter-spacing: 0.22rem;
+    text-transform: uppercase;
+    color: var(--text-label);
   }
 
-  .module {
-    padding: 2.75rem 0.8rem 1.4rem;
-    margin: 0 -1.25rem 1.5rem;
+  .screen.active .stagger {
+    animation: item-enter 0.46s var(--ease-enter) var(--enter-at, 0.05s) backwards;
   }
-
-  
+  .screen.active .stagger-surface {
+    animation: surface-enter 0.3s ease-out var(--enter-at, 0.05s) backwards;
+  }
+  /* The enter dropped frames because every staggered element on the screen was composited at once, including the several viewports nobody can see yet, and their positional delay ran well past a second so they were still arriving after the user had scrolled down to them. Anything starting below the fold is left at its settled state instead. */
+  .screen.active .settled { animation: none; }
+  @keyframes item-enter {
+    from { opacity: 0; transform: translateY(0.7rem) scale(0.97); }
+  }
+  @keyframes surface-enter {
+    from { opacity: 0; }
+  }
 
   .row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 0.6rem;
-    padding: 0.55rem 0;
+    min-height: 3.25rem;
+    padding: 0.55rem 1rem;
   }
-
   .row-name {
-    font-size: 0.8rem;
+    font-size: 0.72rem;
+    line-height: 1.35;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--text-body);
   }
-  
-
-
   .row.depends .row-name::before {
     content: "*";
     color: var(--section-color);
     margin-right: 0.45rem;
   }
+  .toggle-row { cursor: pointer; }
 
-  .divider {
-    height: 1px;
-    background: var(--border);
-    margin: 0.85rem 0;
+  .switch {
+    position: relative;
+    flex: none;
+    width: 3rem;
+    height: 1.75rem;
+    padding: 0;
+    border-radius: 999px;
+    corner-shape: round;
+    background: var(--sunken-deep);
+    border: 1px solid var(--border-control);
+    transition: background-color 0.24s ease, border-color 0.24s ease, transform 0.26s var(--ease-enter);
   }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: calc(1.75rem - 8px);
+    height: calc(1.75rem - 8px);
+    border-radius: 50%;
+    corner-shape: round;
+    background: var(--text-icon);
+    transition: translate 0.36s var(--ease-enter), background-color 0.24s ease;
+  }
+  .switch[aria-checked="true"] {
+    background: color-mix(in srgb, var(--section-color) 22%, var(--sunken-deep));
+    border-color: var(--section-color);
+  }
+  .switch[aria-checked="true"]::after {
+    translate: 1.25rem 0;
+    background: var(--section-color);
+  }
+  .toggle-row:active .switch { transform: scale(0.94); }
 
   .status {
     display: flex;
@@ -152,8 +338,6 @@
     border: 1px solid var(--border-control);
     border-radius: var(--squircle);
     padding: 0.55rem 0.8rem;
-    
-
     /* Press and release both ran on --ease-leave, an ease-in: the button answered the finger late and let go of it with no landing. The press is immediate and the release is the family's overshoot. */
     transition: transform 0.26s var(--ease-enter), border-color 0.2s ease, color 0.2s ease;
   }
@@ -178,16 +362,13 @@
     padding: 0.2rem 0.35rem;
   }
   button.quiet:active { color: var(--section-color); border-color: transparent; }
-  button.step { font-size: 0.8rem; padding: 0.1rem 0.4rem; letter-spacing: 0; }
-
-  
-
 
   .grant {
     display: flex;
     align-items: center;
     gap: 0.5rem;
     min-width: 8.5rem;
+    min-height: 2.5rem;
     justify-content: flex-end;
     font-family: "Mono", monospace;
     font-size: 0.63rem;
@@ -216,9 +397,6 @@
   }
   .grant.blocked { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 35%, var(--border-control)); }
   .grant.blocked::before { background: var(--danger); }
-  
-
-
   .grant::after {
     content: "";
     position: absolute;
@@ -236,13 +414,13 @@
     100% { transform: scale(1); }
   }
 
-  
-
-
+  .card-actions {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.85rem 1rem;
+  }
+  .card-actions button { width: 100%; min-height: 2.9rem; }
   button.pronounced {
-    width: 100%;
-    margin-top: 0.2rem;
-    padding: 0.8rem;
     color: var(--ground);
     background: var(--section-color);
     border-color: var(--section-color);
@@ -251,10 +429,6 @@
   }
   button.pronounced:active { color: var(--ground); transform: scale(0.98); }
   button.pronounced.running { background: var(--danger); border-color: var(--danger); }
-
-  
-
-
 
   .choices {
     position: relative;
@@ -280,6 +454,7 @@
   }
   .choices button {
     position: relative;
+    min-height: 2.5rem;
     background: transparent;
     border-color: transparent;
     color: var(--text-icon);
@@ -290,262 +465,215 @@
   .choices button[aria-pressed="true"] { color: var(--section-color); }
   .choices button:active { transform: none; }
 
-  .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; margin-top: 0.9rem; }
-  .actions .wide { grid-column: 1 / -1; }
-
-  
-
-
-
-  .field-stack {
+  .actions {
     display: grid;
-    grid-template-columns: 1fr;
-    gap: 0.45rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    padding: 0.85rem 1rem;
   }
+  .actions .wide { grid-column: 1 / -1; }
+  .actions button { min-height: 2.75rem; }
 
   .field {
     display: flex;
     flex-direction: column;
     min-width: 0;
-    padding: 0.5rem 0.6rem 0.55rem;
-    border: 1px solid var(--border);
-    border-radius: 18px;
-    corner-shape: squircle;
-    background: var(--sunken);
+    padding: 0.85rem 1rem;
   }
   .field-head {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 0.4rem;
-    font-size: 0.6rem;
-    letter-spacing: 0.14rem;
+    margin-bottom: 0.55rem;
+    font-size: 0.66rem;
+    letter-spacing: 0.12rem;
     text-transform: uppercase;
-
-    color: var(--section-color);
-    margin-bottom: 0.3rem;
+    color: var(--text-body);
   }
+  .field-head:only-child { margin-bottom: 0; }
   .field-head .value {
-    color: var(--text-bright);
-    letter-spacing: 0.1rem;
+    color: var(--text-muted);
+    letter-spacing: 0.06rem;
     font-variant-numeric: tabular-nums;
   }
-  
-
-  .field-buttons {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    align-items: center;
-    gap: 0.4rem;
-    margin-top: 0.4rem;
-  }
-  .field-buttons .step-row {
-    grid-column: 2;
-    justify-self: center;
-    display: flex;
-    gap: 0.4rem;
-  }
-  .field-buttons .reset-mini {
-    grid-column: 3;
-    justify-self: end;
-  }
-
-
-  .field-buttons .step-row button {
-    min-width: 2.3rem;
-    padding: 0.38rem 0.5rem;
-    border-radius: 14px;
-    corner-shape: squircle;
-    font-size: 0.62rem;
-    letter-spacing: 0.06em;
-  }
-  .field-buttons .reset-mini {
-    padding: 0.2rem 0.35rem;
-    font-size: 0.56rem;
-    letter-spacing: 0.1rem;
-  }
-
-
-
-
-
-
-  .slider {
-    touch-action: pan-y;
-    display: flex;
-    align-items: center;
-    padding: 0.35rem 0;
-    height: 1.6rem;
-    cursor: ew-resize;
-  }
-  .slider-track {
-    position: relative;
-    width: 100%;
-    height: 100%;
-    overflow: hidden;
-    border-radius: 999px;
-    corner-shape: round;
-    background: var(--sunken-deep);
-    border: 2px solid var(--border-control);
-  }
-  .slider-fill {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    background: var(--section-color);
-  }
-  .slider-track { transition: border-color 0.2s ease, translate 0.42s var(--ease-enter); }
-  .slider.dragging .slider-track {
-    border-color: color-mix(in srgb, var(--section-color) 65%, var(--border-control));
-    transition: border-color 0.2s ease;
-  }
-  .slider:not(.dragging) .slider-fill {
-    transition: width 0.18s ease-out;
-  }
-
-  .slider-row {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0.5rem;
-  }
-  .slider-row > button {
-    min-width: 2.2rem;
-    padding: 0.34rem 0.5rem;
-    border-radius: 14px;
-    corner-shape: squircle;
-    font-size: 0.72rem;
-    letter-spacing: 0;
-  }
   .field-head.has-reset { grid-template-columns: minmax(0, 1fr) auto auto; }
-  .field-head .reset-mini {
-    margin: -0.25rem -0.3rem -0.25rem 0;
+  .field-head .reset-mini { margin: -0.25rem -0.3rem -0.25rem 0; }
+  .reset-mini {
     padding: 0.2rem 0.35rem;
     font-size: 0.56rem;
     letter-spacing: 0.1rem;
+    transition: opacity 0.2s ease, color 0.2s ease;
   }
-  .reset-mini { transition: opacity 0.2s ease, color 0.2s ease; }
   .reset-mini.at-default { opacity: 0; pointer-events: none; }
-  .field.nested {
-    padding: 0.5rem 0 0;
-    border: 0;
-    background: transparent;
-  }
-
-  .field-section {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    margin: 0.9rem 0.15rem 0.1rem;
-    font-size: 0.56rem;
-    letter-spacing: 0.22rem;
-    text-transform: uppercase;
-    color: var(--text-label);
-  }
-  .field-section::after {
-    content: "";
-    flex: 1;
-    height: 1px;
-    border-radius: 0;
-    background: var(--border);
-  }
-
-  .group-nav {
-    position: fixed;
-    left: 0.92rem;
-    right: 0.92rem;
-    bottom: calc(1rem + env(safe-area-inset-bottom) + 3.5rem);
-    display: flex;
-    gap: 0.35rem;
-    padding: 0.35rem;
-    border: 1px solid var(--border);
-    border-radius: var(--squircle);
-    background: var(--panel-solid);
-    overflow-x: auto;
-    scrollbar-width: none;
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    transition: opacity 0.2s ease;
-  }
-  .group-nav::-webkit-scrollbar { display: none; }
-  .group-nav.visible {
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
-  }
-  .group-nav button {
-    flex: none;
-    background: transparent;
-    border-color: transparent;
-    color: var(--text-icon);
-    font-size: 0.6rem;
-    padding: 0.42rem 0.6rem;
-  }
-  .group-nav button[aria-current="true"] {
-    color: var(--section-color);
-    border-color: color-mix(in srgb, var(--section-color) 30%, var(--border));
-  }
 
   .note {
-    font-size: 0.7rem;
-    line-height: 1.5;
+    margin: 0;
+    padding: 0.85rem 1rem;
+    font-size: 0.68rem;
+    line-height: 1.55;
     color: var(--text-muted);
-    margin-top: 0.9rem;
   }
 
-  
-
-  nav {
-    position: fixed;
-    
-    left: 0.92rem;
-    right: 0.92rem;
-    bottom: calc(1rem + env(safe-area-inset-bottom));
+  .arc-grid {
     display: grid;
-    grid-auto-flow: column;
-    gap: 0.6rem;
-    padding: 0.4rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    padding: 0.75rem;
+  }
+  .arc-grid.nested { padding: 0.2rem 0 0.4rem; }
+  .arc-grid > .arc-tile:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc(50% - 0.25rem);
+  }
+  .arc-tile {
+    container-type: inline-size;
+    --u: calc(100cqw / 120);
+    min-width: 0;
+    padding: 0.6rem 0.7rem 0.6rem;
+    background: var(--sunken);
     border: 1px solid var(--border);
-    border-radius: var(--squircle);
-    background: var(--panel-solid);
+    border-radius: 1rem;
+    corner-shape: squircle;
   }
-  nav button {
-    background: transparent;
-    border-color: transparent;
+  .arc-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 0.3rem;
+    min-height: 1.6rem;
+    margin-bottom: 0.4rem;
+  }
+  .arc-name {
+    padding-top: 0.15rem;
+    font-size: 0.56rem;
+    line-height: 1.35;
+    letter-spacing: 0.12rem;
+    text-transform: uppercase;
+    color: var(--text-body);
+    overflow-wrap: anywhere;
+  }
+  .arc-head .reset-mini { margin: -0.1rem -0.35rem 0 0; }
+  .arc {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 120 / 66;
+  }
+  .arc svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .arc-track, .arc-fill {
+    fill: none;
+    stroke-width: 10;
+    stroke-linecap: round;
+  }
+  .arc-track { stroke: var(--sunken-deep); }
+  .arc-fill {
+    stroke: var(--section-color);
+    transition: stroke-dasharray 0.32s var(--ease-settle), stroke 0.3s ease;
+  }
+  .arc-default, .arc-thumb {
+    transform-box: view-box;
+    transform-origin: 60px 60px;
+  }
+  .arc-default { fill: var(--text-faint); }
+  .arc-thumb {
+    fill: var(--text-bright);
+    stroke: var(--sunken);
+    stroke-width: 3;
+    transition: transform 0.32s var(--ease-settle), r 0.22s var(--ease-enter);
+  }
+  .arc.held .arc-thumb { r: 9; }
+  .arc.dragging .arc-fill { transition: stroke 0.3s ease; }
+  .arc.dragging .arc-thumb { transition: r 0.22s var(--ease-enter); }
+  /* The arc's own box spans its whole bowl, so a drag claimed there took every scroll that started on a slider. Only the band around the stroke claims the finger; the bowl and everything outside the band still scroll. */
+  .arc-ring {
+    position: absolute;
+    left: calc(-4 * var(--u));
+    top: calc(-4 * var(--u));
+    width: calc(128 * var(--u));
+    height: calc(128 * var(--u));
+    border-radius: 50%;
+    corner-shape: round;
+    clip-path: inset(0 0 calc(56 * var(--u)) 0);
+    touch-action: none;
+  }
+  .arc-hole {
+    position: absolute;
+    left: calc(24 * var(--u));
+    top: calc(24 * var(--u));
+    width: calc(72 * var(--u));
+    height: calc(72 * var(--u));
+    border-radius: 50%;
+    corner-shape: round;
+    clip-path: inset(0 0 calc(28 * var(--u)) 0);
+    touch-action: pan-y;
+  }
+  .arc-scale {
+    position: relative;
+    z-index: 1;
+    height: 2.2rem;
+    margin-top: -1.15rem;
+  }
+  .arc-bound {
+    position: absolute;
+    bottom: 0;
+    translate: -50% 0;
+    font-size: 0.6rem;
+    line-height: 1;
     color: var(--text-icon);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
-  nav button[aria-current="true"] {
-    color: var(--section-color);
-    border-color: color-mix(in srgb, var(--section-color) 30%, var(--border));
+  .arc-bound.low { left: calc(10 * var(--u)); }
+  .arc-bound.high { left: calc(110 * var(--u)); }
+  .arc-entry {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    translate: -50% 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15rem;
+    min-width: 3.4rem;
+    max-width: calc(66 * var(--u));
+    height: 1.9rem;
+    padding: 0 0.45rem;
+    background: var(--sunken-deep);
+    border: 1px solid var(--border-control);
+    border-radius: 0.7rem;
+    corner-shape: squircle;
+    transition: border-color 0.2s ease;
   }
-
-  
-
-  .screen.active .stagger {
-    animation: panel-enter 0.34s var(--ease-enter) var(--enter-at, 0.06s) both;
-    transform-origin: center center;
+  .arc-entry:focus-within { border-color: var(--section-color); }
+  .arc-input {
+    field-sizing: content;
+    min-width: 1ch;
+    max-width: 100%;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    outline: none;
+    font: 0.82rem "Mono", monospace;
+    color: var(--text-bright);
+    caret-color: var(--section-color);
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    user-select: text;
   }
-  /* The enter dropped frames because every staggered element on the screen was composited at once, including the several viewports of scroll strips nobody can see yet, and their positional delay ran well past a second so they were still arriving after the user had scrolled down to them. Anything starting below the fold is left at its settled state instead. */
-  .screen.active .stagger.settled { animation: none; }
-  /* The whole screen rasterizes on the frame it becomes visible, and Settings is several viewports of chips and sliders. A module out of view is skipped until it is scrolled to; the class is added a frame after the build so the strips have already centred themselves on their current chip while they still had layout. */
-  .module.deferred {
-    content-visibility: auto;
-    contain-intrinsic-size: auto 12rem;
+  .arc-unit {
+    font-size: 0.55rem;
+    color: var(--text-muted);
+    white-space: nowrap;
   }
-  .screen.leaving .stagger {
-    animation: panel-leave 0.16s var(--ease-leave) both;
-    transform-origin: center center;
-  }
-  @keyframes panel-enter {
-    from { opacity: 0; transform: scale(0.92); }
-    to   { opacity: 1; transform: scale(1); }
-  }
-  @keyframes panel-leave {
-    from { opacity: 1; transform: scale(1); }
-    to   { opacity: 0; transform: scale(0.97); }
-  }
+  .arc-unit:empty { display: none; }
 </style>
 
 <style>
@@ -705,6 +833,7 @@
     text-transform: uppercase;
   }
   .field > div + .swipe-strip { margin-top: 0.35rem; }
+  .field-head + .swipe-strip { margin-top: -0.2rem; }
 
   .connection-grid {
     position: relative;
@@ -741,10 +870,9 @@
   }
   .field > div > .swipe-strip .swipe-chip { padding: 0.4rem 0.75rem; font-size: 0.78rem; }
 
-  .module[data-group="Keyboard"] { overflow: clip; }
   .key-preview {
     position: sticky;
-    top: calc(env(safe-area-inset-top) + 0.6rem);
+    top: calc(var(--topbar-height, 8rem) + 0.4rem);
     z-index: 2;
   }
   .key-stage {
@@ -846,15 +974,7 @@
     background: var(--text-icon);
   }
 
-  .tune-group {
-    display: block;
-    margin: 0.5rem 0 1rem;
-    font-size: 0.63rem;
-    letter-spacing: 0.19rem;
-    text-transform: uppercase;
-    color: var(--section-color);
-  }
-  .tune-holder { margin-top: 0.9rem; }
+  .tune-holder { padding: 1rem 0 0.6rem; }
   .tune-stage {
     position: relative;
     height: 44vh;
@@ -868,7 +988,8 @@
     gap: 0.4rem;
     overflow-x: auto;
     scrollbar-width: none;
-    padding: 0.2rem 0 0.1rem;
+    margin: 0 -1rem;
+    padding: 0.1rem 1rem;
   }
   .ease-row::-webkit-scrollbar { display: none; }
   .ease-chip {
@@ -876,6 +997,7 @@
     display: flex;
     align-items: center;
     gap: 0.4rem;
+    min-height: 2.5rem;
     padding: 0.4rem 0.7rem;
     border-radius: 14px;
     corner-shape: squircle;
@@ -889,197 +1011,135 @@
     border-color: var(--section-color);
     color: var(--ground);
   }
-  .tune-reset { display: block; margin: 0.9rem auto 0; }
-  .tune-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.45rem;
-  }
-  .tune-tile {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto auto 1fr auto;
-    column-gap: 0.4rem;
-    min-height: 7.2rem;
-    padding: 0.55rem 0.45rem 0.5rem 0.6rem;
-    border: 1px solid var(--border);
-    border-radius: 18px;
-    corner-shape: squircle;
-    background: var(--sunken);
-  }
-  .tune-tile .tune-name {
-    grid-column: 1;
-    font-size: 0.5rem;
-    line-height: 1.35;
-    letter-spacing: 0.1rem;
-    text-transform: uppercase;
-    color: var(--section-color);
-    overflow-wrap: anywhere;
-  }
-  .tune-tile .value {
-    grid-column: 1;
-    margin-top: 0.2rem;
-    font-size: 0.82rem;
-    color: var(--text-bright);
-    font-variant-numeric: tabular-nums;
-  }
-  .tune-tile .reset-mini {
-    grid-column: 1;
-    justify-self: start;
-    align-self: end;
-    padding: 0.2rem 0.3rem;
-    font-size: 0.5rem;
-    letter-spacing: 0.08rem;
-  }
-  .tune-tile .step-row {
-    grid-column: 1;
-    display: flex;
-    gap: 0.25rem;
-    margin-top: 0.3rem;
-  }
-  .tune-tile .step-row button {
-    flex: 1;
-    min-width: 0;
-    padding: 0.3rem 0;
-    border-radius: 12px;
-    corner-shape: squircle;
-    font-size: 0.72rem;
-  }
-  .tune-tile .slider {
-    grid-column: 2;
-    grid-row: 1 / -1;
-    width: 0.85rem;
-    height: auto;
-    padding: 0;
-  }
-  .slider.vertical { touch-action: none; cursor: ns-resize; }
-  .slider.vertical .slider-fill { top: auto; right: 0; }
-  .slider.vertical:not(.dragging) .slider-fill { transition: height 0.18s ease-out; }
-  .tune-eases {
-    margin-top: 0.45rem;
-  }
-  .tune-eases .ease-row {
-    padding: 0.3rem;
-    border: 1px solid var(--border);
-    border-radius: 18px;
-    corner-shape: squircle;
-    background: var(--sunken);
-  }
-
+  .tune-reset { justify-self: center; width: auto !important; min-height: 2.5rem !important; }
 </style>
 
-<section class="screen" data-screen="system" data-accent="#0040ff" data-side="left">
-  <div class="slice"></div>
-  <div class="slice front"></div>
+<header class="topbar">
+  <nav class="tabs" aria-label="Sections">
+    <span class="tab-marker"></span>
+    <button class="tab" data-goto="system" aria-label="System">
+      <svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span class="tab-label">System</span>
+    </button>
+    <button class="tab" data-goto="general" aria-label="General">
+      <svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="tab-label">General</span>
+    </button>
+    <button class="tab" data-goto="dashboard" aria-label="Dashboard">
+      <svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg><span class="tab-label">Dashboard</span>
+    </button>
+    <button class="tab" data-goto="keyboard" aria-label="Keyboard">
+      <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/></svg><span class="tab-label">Keyboard</span>
+    </button>
+    <button class="tab" data-goto="motion" aria-label="Motion">
+      <svg viewBox="0 0 24 24"><path d="M4 19C11 19 10 5 20 5"/><circle cx="20" cy="5" r="1.2"/></svg><span class="tab-label">Motion</span>
+    </button>
+    <button class="tab" data-goto="debug" aria-label="Debug">
+      <svg viewBox="0 0 24 24"><rect x="8" y="7" width="8" height="12" rx="4"/><path d="M12 11v8M4 13h4M16 13h4M5 8l3 2M19 8l-3 2M5 19l3-2M19 19l-3-2M10 5L9 3M14 5l1-2"/></svg><span class="tab-label">Debug</span>
+    </button>
+  </nav>
+  <div class="subnav" aria-label="Groups"><span class="subnav-marker"></span></div>
+</header>
 
+<section class="screen" data-screen="system" data-accent="#0040ff">
   <h1 class="stagger"><span class="reveal"><span class="reveal-text">System</span><span class="reveal-bar"></span></span></h1>
   <span class="kicker stagger">Access and service</span>
 
-  <section class="module stagger">
-    <span class="module-label">Access</span>
-    <div class="row">
-      <span class="row-name">Shizuku</span>
-      <button class="grant" id="status-shizuku" onclick="Panel.requestShizuku()">checking</button>
+  <section class="group" data-title="Access">
+    <h2 class="group-title stagger">Access</h2>
+    <div class="card stagger-surface">
+      <div class="row stagger">
+        <span class="row-name">Shizuku</span>
+        <button class="grant" id="status-shizuku" onclick="Panel.requestShizuku()">checking</button>
+      </div>
+      <div class="row stagger">
+        <span class="row-name">Accessibility</span>
+        <button class="grant" id="status-accessibility" onclick="Panel.requestAccessibility()">checking</button>
+      </div>
+      <div class="row stagger">
+        <span class="row-name">Notifications</span>
+        <button class="grant" id="status-post" onclick="Panel.requestPostNotifications()">checking</button>
+      </div>
+      <div class="row stagger">
+        <span class="row-name">Notification access</span>
+        <button class="grant" id="status-listener" onclick="Panel.requestNotificationAccess()">checking</button>
+      </div>
+      <div class="row stagger">
+        <span class="row-name">All files</span>
+        <button class="grant" id="status-files" onclick="Panel.requestAllFiles()">checking</button>
+      </div>
+      <div class="row stagger">
+        <span class="row-name">Shizuku revive</span>
+        <button class="grant" id="status-wireless-adb" onclick="Panel.pairWirelessAdb()">checking</button>
+      </div>
     </div>
-    <div class="row">
-      <span class="row-name">Accessibility</span>
-      <button class="grant" id="status-accessibility" onclick="Panel.requestAccessibility()">checking</button>
+    <div class="card stagger-surface">
+      <span class="card-label stagger">Through Shizuku</span>
+      <div class="row depends stagger">
+        <span class="row-name">Status bar</span>
+        <button class="grant" id="status-statusbar" onclick="Panel.toggleStatusBar()">checking</button>
+      </div>
+      <p class="note stagger">* Shizuku's shell UID, so it reads "no access" until Shizuku is connected. Every access above grants itself from here once Shizuku is; without it a press opens the system page instead.</p>
     </div>
-    <div class="row">
-      <span class="row-name">Notifications</span>
-      <button class="grant" id="status-post" onclick="Panel.requestPostNotifications()">checking</button>
+  </section>
+
+  <section class="group" data-title="Service">
+    <h2 class="group-title stagger">Service</h2>
+    <div class="card stagger-surface">
+      <div class="card-actions stagger">
+        <button class="pronounced" id="service-toggle" onclick="Panel.toggleBubbles()">Force stop the bubbles</button>
+      </div>
+      <div class="card-actions stagger">
+        <button onclick="Panel.openApplicationInfo()">Open app info</button>
+      </div>
     </div>
-    <div class="row">
-      <span class="row-name">Notification access</span>
-      <button class="grant" id="status-listener" onclick="Panel.requestNotificationAccess()">checking</button>
-    </div>
-    <div class="row">
-      <span class="row-name">All files</span>
-      <button class="grant" id="status-files" onclick="Panel.requestAllFiles()">checking</button>
-    </div>
-
-    <div class="row">
-      <span class="row-name">Shizuku revive</span>
-      <button class="grant" id="status-wireless-adb" onclick="Panel.pairWirelessAdb()">checking</button>
-    </div>
-
-    <div class="divider"></div>
-
-    <div class="row depends">
-      <span class="row-name">Status bar</span>
-      <button class="grant" id="status-statusbar" onclick="Panel.toggleStatusBar()">checking</button>
-    </div>
-
-    <div class="divider"></div>
-
-    
-
-
-
-    <button class="pronounced" id="service-toggle" onclick="Panel.toggleBubbles()">Force stop the bubbles</button>
-    <button class="pronounced" onclick="Panel.openApplicationInfo()">Open app info</button>
-    <p class="note">* Shizuku's shell UID, so it reads "no access" until Shizuku is connected. Everything above it grants itself from here once Shizuku is; without it a press opens the system page instead.</p>
   </section>
 </section>
 
-<section class="screen" data-screen="dashboard" data-accent="#5bfd5b" data-side="right">
-  <div class="slice"></div>
-  <div class="slice front"></div>
-
-  <h1 class="stagger"><span class="reveal"><span class="reveal-text">Dynamic Bubble</span><span class="reveal-bar"></span></span></h1>
-  <span class="kicker stagger">Appearance</span>
-
-  <div id="fields"></div>
-
+<section class="screen" data-screen="general" data-accent="#5bfd5b">
+  <h1 class="stagger"><span class="reveal"><span class="reveal-text">General</span><span class="reveal-bar"></span></span></h1>
+  <span class="kicker stagger">Colour, bubbles and behaviour</span>
+  <div id="fields-general"></div>
 </section>
 
-<section class="screen" data-screen="motion" data-accent="#ff4a12" data-side="right">
-  <div class="slice"></div>
-  <div class="slice front"></div>
+<section class="screen" data-screen="dashboard" data-accent="#5bfd5b">
+  <h1 class="stagger"><span class="reveal"><span class="reveal-text">Dashboard</span><span class="reveal-bar"></span></span></h1>
+  <span class="kicker stagger">The panel under the bar</span>
+  <div id="fields-dashboard"></div>
+</section>
 
-  <h1 class="stagger"><span class="reveal"><span class="reveal-text">Animations</span><span class="reveal-bar"></span></span></h1>
+<section class="screen" data-screen="keyboard" data-accent="#b26bff">
+  <h1 class="stagger"><span class="reveal"><span class="reveal-text">Keyboard</span><span class="reveal-bar"></span></span></h1>
+  <span class="kicker stagger">Typing, keys and feel</span>
+  <div id="fields-keyboard"></div>
+</section>
+
+<section class="screen" data-screen="motion" data-accent="#ff4a12">
+  <h1 class="stagger"><span class="reveal"><span class="reveal-text">Motion</span><span class="reveal-bar"></span></span></h1>
   <span class="kicker stagger">Tap a preview to replay it</span>
-
   <div id="tuning"></div>
 </section>
 
-<section class="screen" data-screen="debug" data-accent="#ffb020" data-side="right">
-  <div class="slice"></div>
-  <div class="slice front"></div>
-
+<section class="screen" data-screen="debug" data-accent="#ffb020">
   <h1 class="stagger"><span class="reveal"><span class="reveal-text">Debug</span><span class="reveal-bar"></span></span></h1>
   <span class="kicker stagger">Bubble and fake traffic</span>
 
-  <section class="module stagger">
-    <span class="module-label">Bubble</span>
-    <div class="row">
-      <span class="row-name">Service</span>
-      <span class="status" id="status-service">checking</span>
-    </div>
-    <div class="actions">
-      <button class="wide" onclick="Panel.testNotification()">Send test notification</button>
-      <button class="wide" onclick="Panel.sendDebugNotifications()">Send 5 random notifications</button>
-      <button class="wide" onclick="Panel.simulateDarkAlert()">Simulate always-on alert</button>
+  <section class="group" data-title="Bubble">
+    <h2 class="group-title stagger">Bubble</h2>
+    <div class="card stagger-surface">
+      <div class="row stagger">
+        <span class="row-name">Service</span>
+        <span class="status" id="status-service">checking</span>
+      </div>
+      <div class="actions">
+        <button class="wide stagger" onclick="Panel.testNotification()">Send test notification</button>
+        <button class="wide stagger" onclick="Panel.sendDebugNotifications()">Send 5 random notifications</button>
+        <button class="wide stagger" onclick="Panel.simulateDarkAlert()">Simulate always-on alert</button>
+      </div>
     </div>
   </section>
 
-
-  
-
   <div id="states"></div>
-
-  <div id="debug-fields"></div>
-
+  <div id="fields-debug"></div>
 </section>
-
-<nav>
-  <button data-goto="system">System</button>
-  <button data-goto="dashboard">Settings</button>
-  <button data-goto="motion">Animations</button>
-  <button data-goto="debug">Debug</button>
-</nav>
-
-<div id="group-nav" class="group-nav"></div>
 
 <script>
   // Mirrors FONT_STACKS in js/bridge.js — the index a preference holds has to mean the same face in both places.
@@ -1149,116 +1209,92 @@
 
   const SLIDER_DETENTS = 30;
   const SLIDER_DETENT_SPLIT = 20;
-  const SLIDER_STRETCH = 8;
-  const STEP_REPEAT_DELAY = 380;
-  const STEP_REPEAT_FIRST = 110;
-  const STEP_REPEAT_FASTEST = 40;
 
-  const keyWidth = tenths => (tenths / 10).toFixed(1) + (tenths === 10 ? ' key' : ' keys');
+  const STAGGER_FIRST = 0.05;
+  const STAGGER_STEP = 0.035;
+  const STAGGER_LAST = 0.6;
+  const ARC_PATH = 'M10 60 A50 50 0 0 1 110 60';
+
+  const ICON_SIZE = { min: 50, max: 200, step: 5, unit: '%' };
+  const KEY_WIDTH = { scale: 10, unit: 'keys' };
   const FIELDS = [
-    { group: 'Colour', key: 'accentColor', name: 'Accent', colorWheel: true, onColor: paintAccent },
+    { screen: 'general', group: 'Colour', key: 'accentColor', name: 'Accent', colorWheel: true, onColor: paintAccent },
 
     // Mirrors MAIN_* and SIDE_* in Preferences.kt: Main and the Clock and Status pills are placed by their own keys.
-    { group: 'Main', key: 'verticalOffsetDp', name: 'Y-Position', min: 0, max: 200 },
-    { group: 'Main', key: 'widthDp',          name: 'Width',      min: 0, max: 400 },
-    { group: 'Main', key: 'heightDp',         name: 'Height',     min: 0, max: 120 },
-    { group: 'Main', key: 'modWidthDp',       name: 'Mod width',  min: 0, max: 300 },
+    { screen: 'general', group: 'Main', section: 'Position and size', key: 'verticalOffsetDp', name: 'Y-Position', min: 0, max: 200, unit: 'dp' },
+    { screen: 'general', group: 'Main', section: 'Position and size', key: 'widthDp', name: 'Width', min: 0, max: 400, unit: 'dp' },
+    { screen: 'general', group: 'Main', section: 'Position and size', key: 'heightDp', name: 'Height', min: 0, max: 120, unit: 'dp' },
+    { screen: 'general', group: 'Main', section: 'Position and size', key: 'modWidthDp', name: 'Mod width', min: 0, max: 300, unit: 'dp' },
+    { screen: 'general', group: 'Main', section: 'Type', key: 'fontMain', sizeKey: 'fontSizeMain', name: 'Main', fontFamily: true },
+    { screen: 'general', group: 'Main', section: 'Type', key: 'fontSatellite', sizeKey: 'fontSizeSatellite', name: 'Mod', fontFamily: true },
 
-    { group: 'Clock and Status', key: 'sideVerticalOffsetDp', name: 'Y-Position',    min: 0, max: 200 },
-    { group: 'Clock and Status', key: 'sideWidthDp',          name: 'Minimum width', min: 0, max: 200 },
-    { group: 'Clock and Status', key: 'sideHeightDp',         name: 'Height',        min: 0, max: 120 },
-
-    { group: 'Behaviour', key: 'blurRadius',      name: 'Bubble-Blur',   min: 0, max: 60 },
-    { group: 'Behaviour', key: 'backgroundAlpha', name: 'Alpha',         min: 0, max: 100 },
-    { group: 'Behaviour', key: 'scrimBlurRadius', name: 'Dashboard-Blur', min: 0, max: 150 },
-
-    { group: 'Alerts', key: 'notificationIdentity', name: 'App identity', min: 0, max: 2,
-      labels: ['Icon', 'Name', 'Both'] },
-    { group: 'Alerts', key: 'alertDwellTenths', name: 'Alert stands for', min: 5, max: 200, step: 5,
-      read: tenths => (tenths / 10).toFixed(1) + 's' },
-    { group: 'Alerts', key: 'lockNotes', name: 'Lock screen notifications', min: 0, max: 1,
-      labels: ['Off', 'On'] },
-
-    { group: 'Connections', key: 'connections', name: 'Dashboard connections', connections: true },
-
-    { group: 'Other', key: 'quickDividers', name: 'Dashboard dividers', min: 0, max: 1,
-      labels: ['Off', 'On'] },
-    { group: 'Other', key: 'sidePills', name: 'Clock and status pills', min: 0, max: 1,
-      labels: ['Off', 'On'] },
-    { group: 'Other', key: 'sidePillsSize', name: 'Clock and status size without pills', min: 80, max: 160, step: 5,
-      read: size => size + '%' },
-    { group: 'Other', key: 'statusBatteryWhite', name: 'Status battery colour', min: 0, max: 1,
+    { screen: 'general', group: 'Clock and Status', section: 'Position and size', key: 'sideVerticalOffsetDp', name: 'Y-Position', min: 0, max: 200, unit: 'dp' },
+    { screen: 'general', group: 'Clock and Status', section: 'Position and size', key: 'sideWidthDp', name: 'Minimum width', min: 0, max: 200, unit: 'dp' },
+    { screen: 'general', group: 'Clock and Status', section: 'Position and size', key: 'sideHeightDp', name: 'Height', min: 0, max: 120, unit: 'dp' },
+    { screen: 'general', group: 'Clock and Status', section: 'Pills', key: 'sidePills', name: 'Clock and status pills', toggle: true },
+    { screen: 'general', group: 'Clock and Status', section: 'Pills', key: 'sidePillsSize', name: 'Size without pills', min: 80, max: 160, step: 5, unit: '%' },
+    { screen: 'general', group: 'Clock and Status', section: 'Pills', key: 'statusBatteryWhite', name: 'Status battery colour', min: 0, max: 1,
       labels: ['Colour', 'White'] },
-
     // Mirrors DATE_FORMATS in js/clock.js, in the same order, each written as it reads on 28 September 2026.
-    { group: 'Clock', key: 'dateFormat', name: 'Date format', min: 0, max: 14, strip: true,
+    { screen: 'general', group: 'Clock and Status', section: 'Clock', key: 'dateFormat', name: 'Date format', min: 0, max: 14, strip: true,
       labels: ['Mo, 28.9.', '28.9.', '28.09.', '28.09.26', '28.09.2026', '28/09/26', '28/09/2026', '28-09-26', '28-09-2026',
         '28 Sep', '28 Sep 2026', '28. September 2026', 'Mo, 28.09.26', 'Mo 28 Sep', 'Montag, 28.9.'] },
-    { group: 'Clock', key: 'lockClockToPill', name: 'Lock clock into pill (experimental)', min: 0, max: 1,
-      labels: ['Off', 'On'] },
-
-    { group: 'AI', key: 'aiServices', name: 'AI services (Gemma 4 E4B, in search only)', min: 0, max: 1,
-      labels: ['Off', 'On'] },
-
-    { group: 'Keyboard', key: 'keyboardEnabled', name: 'VAD/OS Keyboard', min: 0, max: 1,
-      labels: ['Off', 'On'] },
-    // Mirrors KEYBOARD_AUTO_CAPITALISE and the KEYBOARD_*_WIDTH keys in Preferences.kt: widths in tenths of a letter key.
-    { group: 'Keyboard', section: 'Typing', key: 'keyboardAutoCapitalise', name: 'Auto capitalisation', min: 0, max: 1,
-      labels: ['Off', 'On'] },
-    { group: 'Keyboard', section: 'Typing', learnedWords: true },
-    // Mirrors the KEYBOARD_VIBRATION keys in Preferences.kt and FeelFor in keyboard/KeyFeel.kt: one vibration and strength per kind of touch.
-    { group: 'Keyboard', section: 'Vibration', key: 'keyboardVibration', strengthKey: 'keyboardVibrationStrength', name: 'Keys', vibration: true },
-    { group: 'Keyboard', section: 'Vibration', key: 'keyboardVibrationSpace', strengthKey: 'keyboardVibrationSpaceStrength', name: 'Space and cursor', vibration: true },
-    { group: 'Keyboard', section: 'Vibration', key: 'keyboardVibrationFunction', strengthKey: 'keyboardVibrationFunctionStrength', name: 'Function keys', vibration: true },
-    { group: 'Keyboard', section: 'Vibration', key: 'keyboardVibrationSwipe', strengthKey: 'keyboardVibrationSwipeStrength', name: 'Swipe down', vibration: true },
-    { group: 'Keyboard', section: 'Vibration', key: 'keyboardVibrationTwoFingers', strengthKey: 'keyboardVibrationTwoFingersStrength', name: 'Two-finger copy and paste', vibration: true },
-    { group: 'Keyboard', section: 'Keys', name: 'Second characters', alternates: true },
-    { group: 'Keyboard', section: 'Keys', keyPreview: true },
-    { group: 'Keyboard', section: 'Keys', key: 'keyboardKeyHeight', name: 'Key height', min: 34, max: 64,
-      read: height => height + 'dp' },
-    { group: 'Keyboard', section: 'Keys', key: 'keyboardShiftWidth', name: 'Shift width', min: 10, max: 40, read: keyWidth },
-    { group: 'Keyboard', section: 'Keys', key: 'keyboardBackspaceWidth', name: 'Backspace width', min: 10, max: 40, read: keyWidth },
-    { group: 'Keyboard', section: 'Keys', key: 'keyboardSpaceWidth', name: 'Space width', min: 30, max: 90, read: keyWidth },
-    { group: 'Keyboard', section: 'Keys', key: 'keyboardSwitchWidth', name: 'Symbols key width', min: 10, max: 40, read: keyWidth },
-    { group: 'Keyboard', section: 'Keys', key: 'keyboardEnterWidth', name: 'Enter width', min: 10, max: 40, read: keyWidth },
-    { group: 'Keyboard', section: 'Colours', key: 'keyboardKeyColor', alphaKey: 'keyboardKeyAlpha', name: 'Keys', colorWheel: true },
-    { group: 'Keyboard', section: 'Colours', key: 'keyboardCharacterColor', name: 'Characters', colorWheel: true },
-    { group: 'Keyboard', section: 'Colours', key: 'keyboardAlternateColor', name: 'Second characters', colorWheel: true },
-    { group: 'Keyboard', section: 'Colours', key: 'keyboardOutlineColor', alphaKey: 'keyboardOutlineAlpha', name: 'Tap outline', colorWheel: true },
-
-    { group: 'Font Settings', key: 'fontClock', sizeKey: 'fontSizeClock', name: 'Clock', fontFamily: true },
-    { group: 'Font Settings', key: 'fontMain', sizeKey: 'fontSizeMain', name: 'Main', fontFamily: true },
-    { group: 'Font Settings', key: 'fontSatellite', sizeKey: 'fontSizeSatellite', name: 'Mod', fontFamily: true },
-    { group: 'Font Settings', key: 'fontStatus', sizeKey: 'fontSizeStatus', name: 'Status', fontFamily: true },
-    { group: 'Font Settings', key: 'fontOverlay', sizeKey: 'fontSizeOverlay', name: 'Overlay', fontFamily: true },
-    { group: 'Font Settings', key: 'fontBattery', sizeKey: 'fontSizeBattery', name: 'Battery', fontFamily: true },
-    { group: 'Font Settings', key: 'fontStats', sizeKey: 'fontSizeStats', name: 'Stats Bubble', fontFamily: true },
-    { group: 'Font Settings', key: 'fontConnectors', sizeKey: 'fontSizeConnectors', name: 'Connector Bubbles', fontFamily: true },
-    { group: 'Font Settings', key: 'fontNotificationHeading', sizeKey: 'fontSizeNotificationHeading', name: 'Notification Heading', fontFamily: true },
-    { group: 'Font Settings', key: 'fontNotificationContent', sizeKey: 'fontSizeNotificationContent', name: 'Notification Content', fontFamily: true },
-
+    { screen: 'general', group: 'Clock and Status', section: 'Clock', key: 'lockClockToPill', name: 'Lock clock into pill (experimental)', toggle: true },
+    { screen: 'general', group: 'Clock and Status', section: 'Type', key: 'fontClock', sizeKey: 'fontSizeClock', name: 'Clock', fontFamily: true },
+    { screen: 'general', group: 'Clock and Status', section: 'Type', key: 'fontStatus', sizeKey: 'fontSizeStatus', name: 'Status', fontFamily: true },
     // Mirrors StatusIcon in StatusBubble.kt: one size per icon the status bubble draws.
-    { group: 'Status Icons', key: 'iconSizeUsb', name: 'USB', min: 50, max: 200, step: 5,
-      read: size => size + '%' },
-    { group: 'Status Icons', key: 'iconSizeHotspot', name: 'Hotspot', min: 50, max: 200, step: 5,
-      read: size => size + '%' },
-    { group: 'Status Icons', key: 'iconSizeBluetooth', name: 'Bluetooth', min: 50, max: 200, step: 5,
-      read: size => size + '%' },
-    { group: 'Status Icons', key: 'iconSizeZen', name: 'Focus mode', min: 50, max: 200, step: 5,
-      read: size => size + '%' },
-    { group: 'Status Icons', key: 'iconSizeWifi', name: 'Wifi', min: 50, max: 200, step: 5,
-      read: size => size + '%' },
-    { group: 'Status Icons', key: 'iconSizeEthernet', name: 'Ethernet', min: 50, max: 200, step: 5,
-      read: size => size + '%' },
-    { group: 'Status Icons', key: 'iconSizeMobile', name: 'Mobile data', min: 50, max: 200, step: 5,
-      read: size => size + '%' },
-    { group: 'Status Icons', key: 'iconSizeBattery', name: 'Battery', min: 50, max: 200, step: 5,
-      read: size => size + '%' },
+    { screen: 'general', group: 'Clock and Status', section: 'Status icons', key: 'iconSizeUsb', name: 'USB', ...ICON_SIZE },
+    { screen: 'general', group: 'Clock and Status', section: 'Status icons', key: 'iconSizeHotspot', name: 'Hotspot', ...ICON_SIZE },
+    { screen: 'general', group: 'Clock and Status', section: 'Status icons', key: 'iconSizeBluetooth', name: 'Bluetooth', ...ICON_SIZE },
+    { screen: 'general', group: 'Clock and Status', section: 'Status icons', key: 'iconSizeZen', name: 'Focus mode', ...ICON_SIZE },
+    { screen: 'general', group: 'Clock and Status', section: 'Status icons', key: 'iconSizeWifi', name: 'Wifi', ...ICON_SIZE },
+    { screen: 'general', group: 'Clock and Status', section: 'Status icons', key: 'iconSizeEthernet', name: 'Ethernet', ...ICON_SIZE },
+    { screen: 'general', group: 'Clock and Status', section: 'Status icons', key: 'iconSizeMobile', name: 'Mobile data', ...ICON_SIZE },
+    { screen: 'general', group: 'Clock and Status', section: 'Status icons', key: 'iconSizeBattery', name: 'Battery', ...ICON_SIZE },
 
-    { group: 'Zones', screen: 'debug', key: 'alertZoneShown', name: 'Alert pull zone', min: 0, max: 1,
-      labels: ['Hidden', 'Shown'] },
-    { group: 'Zones', screen: 'debug', key: 'callSliderShown', name: 'Call slider', min: 0, max: 1,
-      labels: ['Hidden', 'Shown'] },
+    { screen: 'general', group: 'Behaviour', section: 'Glass', key: 'blurRadius', name: 'Bubble blur', min: 0, max: 60 },
+    { screen: 'general', group: 'Behaviour', section: 'Glass', key: 'backgroundAlpha', name: 'Alpha', min: 0, max: 100, unit: '%' },
+    { screen: 'general', group: 'Behaviour', section: 'Alerts', key: 'notificationIdentity', name: 'App identity', min: 0, max: 2,
+      labels: ['Icon', 'Name', 'Both'] },
+    { screen: 'general', group: 'Behaviour', section: 'Alerts', key: 'lockNotes', name: 'Lock screen notifications', toggle: true },
+    { screen: 'general', group: 'Behaviour', section: 'Alerts', key: 'alertDwellTenths', name: 'Alert stands for', min: 5, max: 200, step: 5, scale: 10, unit: 's' },
+    { screen: 'general', group: 'Behaviour', section: 'Alert type', key: 'fontOverlay', sizeKey: 'fontSizeOverlay', name: 'Overlay', fontFamily: true },
+    { screen: 'general', group: 'Behaviour', section: 'Alert type', key: 'fontNotificationHeading', sizeKey: 'fontSizeNotificationHeading', name: 'Notification heading', fontFamily: true },
+    { screen: 'general', group: 'Behaviour', section: 'Alert type', key: 'fontNotificationContent', sizeKey: 'fontSizeNotificationContent', name: 'Notification content', fontFamily: true },
+    { screen: 'general', group: 'Behaviour', section: 'Search', key: 'aiServices', name: 'AI services (Gemma 4 E4B, in search only)', toggle: true },
+
+    { screen: 'dashboard', group: 'Backdrop', key: 'scrimBlurRadius', name: 'Blur', min: 0, max: 150 },
+    { screen: 'dashboard', group: 'Backdrop', key: 'quickDividers', name: 'Dividers', toggle: true },
+    { screen: 'dashboard', group: 'Connections', key: 'connections', name: 'Connections', connections: true },
+    { screen: 'dashboard', group: 'Type', key: 'fontBattery', sizeKey: 'fontSizeBattery', name: 'Battery', fontFamily: true },
+    { screen: 'dashboard', group: 'Type', key: 'fontStats', sizeKey: 'fontSizeStats', name: 'Stats bubble', fontFamily: true },
+    { screen: 'dashboard', group: 'Type', key: 'fontConnectors', sizeKey: 'fontSizeConnectors', name: 'Connector bubbles', fontFamily: true },
+
+    { screen: 'keyboard', group: 'Typing', key: 'keyboardEnabled', name: 'VAD/OS Keyboard', toggle: true },
+    // Mirrors KEYBOARD_AUTO_CAPITALISE and the KEYBOARD_*_WIDTH keys in Preferences.kt: widths in tenths of a letter key.
+    { screen: 'keyboard', group: 'Typing', key: 'keyboardAutoCapitalise', name: 'Auto capitalisation', toggle: true },
+    { screen: 'keyboard', group: 'Typing', learnedWords: true },
+    // Mirrors the KEYBOARD_VIBRATION keys in Preferences.kt and FeelFor in keyboard/KeyFeel.kt: one vibration and strength per kind of touch.
+    { screen: 'keyboard', group: 'Vibration', key: 'keyboardVibration', strengthKey: 'keyboardVibrationStrength', name: 'Keys', vibration: true },
+    { screen: 'keyboard', group: 'Vibration', key: 'keyboardVibrationSpace', strengthKey: 'keyboardVibrationSpaceStrength', name: 'Space and cursor', vibration: true },
+    { screen: 'keyboard', group: 'Vibration', key: 'keyboardVibrationFunction', strengthKey: 'keyboardVibrationFunctionStrength', name: 'Function keys', vibration: true },
+    { screen: 'keyboard', group: 'Vibration', key: 'keyboardVibrationSwipe', strengthKey: 'keyboardVibrationSwipeStrength', name: 'Swipe down', vibration: true },
+    { screen: 'keyboard', group: 'Vibration', key: 'keyboardVibrationTwoFingers', strengthKey: 'keyboardVibrationTwoFingersStrength', name: 'Two-finger copy and paste', vibration: true },
+    { screen: 'keyboard', group: 'Keys', name: 'Second characters', alternates: true },
+    { screen: 'keyboard', group: 'Keys', keyPreview: true },
+    { screen: 'keyboard', group: 'Keys', section: 'Sizes', key: 'keyboardKeyHeight', name: 'Key height', min: 34, max: 64, unit: 'dp' },
+    { screen: 'keyboard', group: 'Keys', section: 'Sizes', key: 'keyboardShiftWidth', name: 'Shift width', min: 10, max: 40, ...KEY_WIDTH },
+    { screen: 'keyboard', group: 'Keys', section: 'Sizes', key: 'keyboardBackspaceWidth', name: 'Backspace width', min: 10, max: 40, ...KEY_WIDTH },
+    { screen: 'keyboard', group: 'Keys', section: 'Sizes', key: 'keyboardSpaceWidth', name: 'Space width', min: 30, max: 90, ...KEY_WIDTH },
+    { screen: 'keyboard', group: 'Keys', section: 'Sizes', key: 'keyboardSwitchWidth', name: 'Symbols key width', min: 10, max: 40, ...KEY_WIDTH },
+    { screen: 'keyboard', group: 'Keys', section: 'Sizes', key: 'keyboardEnterWidth', name: 'Enter width', min: 10, max: 40, ...KEY_WIDTH },
+    { screen: 'keyboard', group: 'Colours', key: 'keyboardKeyColor', alphaKey: 'keyboardKeyAlpha', name: 'Keys', colorWheel: true },
+    { screen: 'keyboard', group: 'Colours', key: 'keyboardCharacterColor', name: 'Characters', colorWheel: true },
+    { screen: 'keyboard', group: 'Colours', key: 'keyboardAlternateColor', name: 'Second characters', colorWheel: true },
+    { screen: 'keyboard', group: 'Colours', key: 'keyboardOutlineColor', alphaKey: 'keyboardOutlineAlpha', name: 'Tap outline', colorWheel: true },
+
+    { screen: 'debug', group: 'Zones', key: 'alertZoneShown', name: 'Alert pull zone', toggle: true },
+    { screen: 'debug', group: 'Zones', key: 'callSliderShown', name: 'Call slider', toggle: true },
   ];
 
   const STATES = [
@@ -1274,153 +1310,157 @@
     ] },
   ];
 
-  const LEAVE_DURATION = 170;
+  const LEAVE_DURATION = 160;
   const screens = [...document.querySelectorAll('.screen')];
   let activeIndex = 0;
   let isChanging = false;
 
-  
+  function element(tag, className, text) {
+    const made = document.createElement(tag);
+    if (className) made.className = className;
+    if (text !== undefined) made.textContent = text;
+    return made;
+  }
 
-  
+  function makeGroup(root, title) {
+    const group = element('section', 'group');
+    group.dataset.title = title;
+    group.append(element('h2', 'group-title stagger', title));
+    root.appendChild(group);
+    return group;
+  }
 
-  // The drag-only slider every numeric field wears: dragged along its track, stepped by the buttons beside it, reset by the one at the end.
-  function buildSlider(field, startValue, defaultValue, onChange) {
-    const slider = document.createElement("div");
-    slider.className = "slider";
-    const track = document.createElement("div");
-    track.className = "slider-track";
-    const fill = document.createElement("div");
-    fill.className = "slider-fill";
-    track.append(fill);
-    slider.append(track);
+  function makeCard(group, label) {
+    const card = element('div', 'card stagger-surface');
+    if (label) card.append(element('span', 'card-label stagger', label));
+    group.appendChild(card);
+    return card;
+  }
 
-    const buttons = document.createElement("div");
-    buttons.className = "field-buttons";
-    const stepRow = document.createElement("div");
-    stepRow.className = "step-row";
-    const down = document.createElement("button");
-    down.textContent = "−";
-    const up = document.createElement("button");
-    up.textContent = "+";
-    stepRow.append(down, up);
-    const reset = document.createElement("button");
-    reset.className = "quiet reset-mini";
-    reset.textContent = "Reset";
-    buttons.append(stepRow, reset);
+  // A half-circle dial every numeric field wears: dragged along its band, typed into the entry under its bowl, reset from its corner.
+  function buildArc(field, startValue, defaultValue, onChange) {
+    const tile = element('div', 'arc-tile');
+    const head = element('div', 'arc-head');
+    const reset = element('button', 'quiet reset-mini', 'Reset');
+    head.append(element('span', 'arc-name', field.name || ''), reset);
 
-    let current = field.min;
-    const factor = 10 ** (field.decimals || 0);
+    const arc = element('div', 'arc');
+    arc.innerHTML = `<svg viewBox="0 0 120 66"><path class="arc-track" d="${ARC_PATH}"/><path class="arc-fill" pathLength="100" d="${ARC_PATH}"/><circle class="arc-default" cx="10" cy="60" r="2"/><circle class="arc-thumb" cx="10" cy="60" r="7"/></svg>`;
+    const ring = element('div', 'arc-ring');
+    arc.append(ring, element('div', 'arc-hole'));
+    const fill = arc.querySelector('.arc-fill');
+    const thumb = arc.querySelector('.arc-thumb');
+    const defaultMark = arc.querySelector('.arc-default');
+
+    const scale = field.scale || 1;
+    const decimals = field.decimals || 0;
+    const shownDecimals = scale > 1 ? 1 : decimals;
+    const factor = 10 ** decimals;
     const step = field.step || 1 / factor;
     const span = field.max - field.min;
     const detent = span / step <= SLIDER_DETENTS ? step : span / SLIDER_DETENT_SPLIT;
+    const format = value => (value / scale).toFixed(shownDecimals);
+
+    const scaleRow = element('div', 'arc-scale');
+    const entry = element('label', 'arc-entry');
+    const input = element('input', 'arc-input');
+    input.inputMode = 'decimal';
+    input.spellcheck = false;
+    input.setAttribute('aria-label', field.name || 'Value');
+    entry.append(input, element('span', 'arc-unit', field.unit || ''));
+    scaleRow.append(element('span', 'arc-bound low', format(field.min)), entry, element('span', 'arc-bound high', format(field.max)));
+
+    const shareOf = value => span ? (value - field.min) / span : 0;
     const detentOf = value => Math.round((value - field.min) / detent);
     const clamp = to => Math.min(field.max, Math.max(field.min, Math.round(to * factor) / factor));
+    const snap = to => clamp(field.min + Math.round((to - field.min) / step) * step);
+    defaultMark.style.transform = `rotate(${shareOf(defaultValue) * 180}deg)`;
+
+    let current = field.min;
     const apply = written => {
       current = clamp(Number(written));
-      fill.style[field.isVertical ? "height" : "width"] = ((current - field.min) / span * 100) + "%";
-      if (!field.keepReset) reset.classList.toggle("at-default", current === defaultValue);
+      const share = shareOf(current);
+      fill.style.strokeDasharray = `${share * 100} 100`;
+      thumb.style.transform = `rotate(${share * 180}deg)`;
+      if (document.activeElement !== input) input.value = format(current);
+      if (!field.keepReset) reset.classList.toggle('at-default', current === defaultValue);
       onChange(current);
     };
-
     apply(startValue);
 
-    if (field.isVertical) slider.classList.add("vertical");
-    const length = () => field.isVertical ? track.clientHeight : track.clientWidth;
-    const stretch = pixels => { track.style.translate = field.isVertical ? `0 ${-pixels}px` : `${pixels}px 0`; };
-    let from = null;
-    slider.addEventListener("pointerdown", event => {
-      from = { x: field.isVertical ? -event.clientY : event.clientX, value: current, armed: false, detent: detentOf(current) };
-    });
-    slider.addEventListener("pointermove", event => {
-      if (!from) return;
-      const travelled = (field.isVertical ? -event.clientY : event.clientX) - from.x;
-      if (!from.armed) {
-        if (Math.abs(travelled) < 8) return;
-        from.armed = true;
-        slider.classList.add("dragging");
-        slider.setPointerCapture(event.pointerId);
-        Panel.triggerHaptic();
-      }
-      const wanted = from.value + travelled / length() * span;
+    const shareAt = event => {
+      const box = arc.getBoundingClientRect();
+      const unit = box.width / 120;
+      const x = event.clientX - (box.left + 60 * unit);
+      const y = box.top + 60 * unit - event.clientY;
+      let angle = Math.atan2(y, x);
+      if (angle < 0) angle = x < 0 ? Math.PI : 0;
+      return 1 - angle / Math.PI;
+    };
+    let drag = null;
+    const track = event => {
       const before = current;
-      apply(wanted);
-      const beyond = wanted < field.min ? wanted - field.min : wanted > field.max ? wanted - field.max : 0;
-      stretch(Math.sign(beyond) * Math.min(SLIDER_STRETCH, Math.abs(beyond) / span * length() * 0.2));
+      apply(snap(field.min + shareAt(event) * span));
       if (current === before) return;
       const detentNow = detentOf(current);
       if (current === defaultValue || current === field.min || current === field.max) Panel.triggerHaptic();
-      else if (detentNow !== from.detent) Panel.tickHaptic();
-      from.detent = detentNow;
+      else if (detentNow !== drag.detent) Panel.tickHaptic();
+      drag.detent = detentNow;
+    };
+    ring.addEventListener('pointerdown', event => {
+      ring.setPointerCapture(event.pointerId);
+      drag = { x: event.clientX, y: event.clientY, isMoving: false, detent: detentOf(current) };
+      arc.classList.add('held');
+      Panel.triggerHaptic();
+      track(event);
+    });
+    ring.addEventListener('pointermove', event => {
+      if (!drag) return;
+      if (!drag.isMoving) {
+        if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 3) return;
+        drag.isMoving = true;
+        arc.classList.add('dragging');
+      }
+      track(event);
     });
     const release = () => {
-      if (from && from.armed) {
+      if (!drag) return;
+      drag = null;
+      arc.classList.remove('held', 'dragging');
+      Panel.tickHaptic();
+      field.onSettle?.();
+    };
+    ring.addEventListener('pointerup', release);
+    ring.addEventListener('pointercancel', release);
+
+    input.addEventListener('focus', () => input.select());
+    input.addEventListener('keydown', event => { if (event.key === 'Enter') input.blur(); });
+    input.addEventListener('change', () => {
+      const typed = Number(input.value.replace(',', '.'));
+      if (input.value.trim() !== '' && Number.isFinite(typed)) {
+        apply(snap(typed * scale));
         Panel.triggerHaptic();
         field.onSettle?.();
       }
-      from = null;
-      stretch(0);
-      slider.classList.remove("dragging");
-    };
-    slider.addEventListener("pointerup", release);
-    slider.addEventListener("pointercancel", release);
+      input.value = format(current);
+    });
+    input.addEventListener('blur', () => { input.value = format(current); });
 
-    holdToStep(down, -1);
-    holdToStep(up, 1);
-    reset.addEventListener("click", () => { apply(defaultValue); Panel.triggerHaptic(); field.onSettle?.(); });
+    reset.addEventListener('click', () => { apply(defaultValue); Panel.triggerHaptic(); field.onSettle?.(); });
 
-    function holdToStep(button, direction) {
-      let timer = null;
-      let hasRepeated = false;
-      const stop = () => clearTimeout(timer);
-      const repeat = (delay, next) => {
-        timer = setTimeout(() => {
-          hasRepeated = true;
-          apply(current + direction * step);
-          Panel.tickHaptic();
-          repeat(next, Math.max(STEP_REPEAT_FASTEST, next * 0.85));
-        }, delay);
-      };
-      button.addEventListener("pointerdown", () => {
-        hasRepeated = false;
-        stop();
-        repeat(STEP_REPEAT_DELAY, STEP_REPEAT_FIRST);
-      });
-      button.addEventListener("pointerup", stop);
-      button.addEventListener("pointercancel", stop);
-      button.addEventListener("pointerleave", stop);
-      button.addEventListener("click", () => {
-        if (!hasRepeated) {
-          apply(current + direction * step);
-          Panel.triggerHaptic();
-        }
-        hasRepeated = false;
-        field.onSettle?.();
-      });
-    }
-
-    return { slider, buttons, apply };
+    tile.append(head, arc, scaleRow);
+    return { element: tile, apply, reset };
   }
 
   function buildSliderField(field, startValue, defaultValue, onChange) {
-    const wrapper = document.createElement('div');
-    wrapper.className = 'field';
-    const head = document.createElement('div');
-    head.className = 'field-head has-reset';
-    const name = document.createElement('span');
-    name.textContent = field.name;
-    const value = document.createElement('span');
-    value.className = 'value';
-    const control = buildSlider(field, startValue, defaultValue, current => {
-      value.textContent = field.read ? field.read(current) : current;
-      onChange(current);
-    });
-    const [down, up] = control.buttons.querySelectorAll('.step-row button');
-    const row = document.createElement('div');
-    row.className = 'slider-row';
-    row.append(down, control.slider, up);
-    head.append(name, value, control.buttons.querySelector('.reset-mini'));
-    wrapper.append(head, row);
-    return { wrapper, apply: control.apply };
+    const control = buildArc(field, startValue, defaultValue, onChange);
+    return { wrapper: control.element, apply: control.apply };
+  }
+
+  function arcGridOf(container) {
+    const last = container.lastElementChild;
+    if (last && last.classList.contains('arc-grid')) return last;
+    return container.appendChild(element('div', 'arc-grid'));
   }
 
   const preferenceValues = {};
@@ -1518,83 +1558,63 @@
   }
 
   function buildFields(preferences, defaults, connections, keyboardKeys, keyboardAlternates) {
-    const modules = new Map();
-    const sections = new Map();
-    for (const field of FIELDS) {
-      const root = document.getElementById(field.screen === 'debug' ? 'debug-fields' : 'fields');
-      let container = modules.get(field.group);
-      if (!container) {
-        const module = document.createElement('section');
-        module.className = 'module stagger';
-        module.dataset.group = field.group;
-        const label = document.createElement('span');
-        label.className = 'module-label';
-        label.textContent = field.group;
-        container = document.createElement('div');
-        container.className = 'field-stack';
-        module.append(label, container);
-        root.appendChild(module);
-        modules.set(field.group, container);
+    const groups = new Map();
+    const cardFor = field => {
+      const groupKey = field.screen + '/' + field.group;
+      let group = groups.get(groupKey);
+      if (!group) {
+        group = { element: makeGroup(document.getElementById('fields-' + field.screen), field.group), cards: new Map() };
+        groups.set(groupKey, group);
       }
-      if (field.section && sections.get(field.group) !== field.section) {
-        sections.set(field.group, field.section);
-        const heading = document.createElement('div');
-        heading.className = 'field-section';
-        heading.textContent = field.section;
-        container.appendChild(heading);
+      const sectionKey = field.section || '';
+      let card = group.cards.get(sectionKey);
+      if (!card) {
+        card = makeCard(group.element, field.section);
+        group.cards.set(sectionKey, card);
       }
-      if (field.connections) {
-        buildConnections(container, field, connections);
-        continue;
-      }
-      if (field.colorWheel) {
-        buildColorWheel(container, field, preferences, defaults);
-        continue;
-      }
-      if (field.vibration) {
-        buildVibrationChoice(container, field, preferences, defaults);
-        continue;
-      }
-      if (field.alternates) {
-        buildAlternates(container, field, keyboardKeys, keyboardAlternates);
-        continue;
-      }
-      if (field.keyPreview) {
-        buildKeyPreview(container, defaults);
-        continue;
-      }
-      if (field.learnedWords) {
-        buildLearnedWords(container);
-        continue;
-      }
-      if (field.fontFamily) {
-        buildFontChoice(container, field, preferences, defaults);
-        continue;
-      }
-      if (field.strip) {
-        buildStripChoice(container, field, preferences, defaults);
-        continue;
-      }
-      if (field.labels) {
-        buildChoice(container, field, preferences, defaults);
-        continue;
-      }
+      return card;
+    };
 
-      const control = buildSliderField(field, preferences[field.key], defaults[field.key], current => setPreference(field.key, current));
-      container.appendChild(control.wrapper);
+    for (const field of FIELDS) {
+      const container = cardFor(field);
+      const existing = new Set(container.children);
+      if (field.connections) buildConnections(container, field, connections);
+      else if (field.colorWheel) buildColorWheel(container, field, preferences, defaults);
+      else if (field.vibration) buildVibrationChoice(container, field, preferences, defaults);
+      else if (field.alternates) buildAlternates(container, field, keyboardKeys, keyboardAlternates);
+      else if (field.keyPreview) buildKeyPreview(container, defaults);
+      else if (field.learnedWords) buildLearnedWords(container);
+      else if (field.fontFamily) buildFontChoice(container, field, preferences, defaults);
+      else if (field.strip) buildStripChoice(container, field, preferences, defaults);
+      else if (field.toggle) buildToggle(container, field, preferences);
+      else if (field.labels) buildChoice(container, field, preferences, defaults);
+      else {
+        const control = buildArc(field, preferences[field.key], defaults[field.key], current => setPreference(field.key, current));
+        control.element.classList.add('stagger');
+        arcGridOf(container).appendChild(control.element);
+      }
+      for (const child of container.children) {
+        if (!existing.has(child) && !child.classList.contains('arc-grid')) child.classList.add('stagger');
+      }
     }
   }
 
-  
-
-
-
-
-
-
-
-
-
+  function buildToggle(container, field, preferences) {
+    const row = element('div', 'row toggle-row');
+    const toggle = element('button', 'switch');
+    toggle.setAttribute('role', 'switch');
+    toggle.setAttribute('aria-label', field.name);
+    let isOn = preferences[field.key] === 1;
+    toggle.setAttribute('aria-checked', String(isOn));
+    row.addEventListener('click', () => {
+      isOn = !isOn;
+      toggle.setAttribute('aria-checked', String(isOn));
+      setPreference(field.key, isOn ? 1 : 0);
+      Panel.triggerHaptic();
+    });
+    row.append(element('span', 'row-name', field.name), toggle);
+    container.appendChild(row);
+  }
 
   function buildChoice(container, field, preferences, defaults) {
     const wrapper = document.createElement('div');
@@ -1779,12 +1799,12 @@
     );
     showVariants(startFamily, faceIndex);
 
-    const sizeControl = buildSlider(FONT_SIZE_RANGE, sizePercent, defaults[field.sizeKey], percent => {
+    const sizeControl = buildArc({ ...FONT_SIZE_RANGE, name: 'Size', unit: '%' }, sizePercent, defaults[field.sizeKey], percent => {
       sizePercent = percent;
       paintValue();
       setPreference(field.sizeKey, percent);
     });
-    sizeControl.buttons.querySelector('.reset-mini').addEventListener('click', () => {
+    sizeControl.reset.addEventListener('click', () => {
       const defaultIndex = defaults[field.key];
       const defaultFamily = familyOfIndex(defaultIndex);
       familyControl.jumpTo(defaultFamily);
@@ -1798,7 +1818,9 @@
     }));
 
     paintValue();
-    inner.append(familyControl.strip, variantHolder, sizeControl.slider, sizeControl.buttons);
+    const sizeGrid = element('div', 'arc-grid nested');
+    sizeGrid.append(sizeControl.element);
+    inner.append(familyControl.strip, variantHolder, sizeGrid);
     wrapper.append(head, body);
     container.appendChild(wrapper);
   }
@@ -1831,7 +1853,7 @@
   }
 
   function paintAccent(hex) {
-    const screen = document.querySelector('.screen[data-screen="dashboard"]');
+    const screen = document.querySelector('.screen[data-screen="general"]');
     screen.dataset.accent = hex;
     if (screen.classList.contains('active')) document.documentElement.style.setProperty('--section-color', hex);
   }
@@ -1899,7 +1921,7 @@
       setPreference(field.key, parseInt(hex.slice(1), 16));
     };
 
-    const brightness = buildSliderField({ name: 'Brightness', min: 0, max: 100, read: percent => percent + '%' },
+    const brightness = buildSliderField({ name: 'Brightness', min: 0, max: 100, unit: '%' },
       Math.round(hsv.value * 100), Math.round(hsvFromHex(defaultHex).value * 100), percent => {
         if (isSyncing) return;
         hsv = { ...hsv, value: percent / 100 };
@@ -1910,7 +1932,7 @@
       brightness.apply(Math.round(hsv.value * 100));
       isSyncing = false;
     };
-    const opacity = field.alphaKey ? buildSliderField({ name: 'Opacity', min: 0, max: 100, read: percent => percent + '%' },
+    const opacity = field.alphaKey ? buildSliderField({ name: 'Opacity', min: 0, max: 100, unit: '%' },
       alpha, defaultAlpha, percent => {
         alpha = percent;
         paintSwatch(hexFromHsv(hsv));
@@ -1968,12 +1990,10 @@
     const body = document.createElement('div');
     body.className = 'color-body';
     const inner = document.createElement('div');
-    brightness.wrapper.classList.add('nested');
-    inner.append(wheel, brightness.wrapper);
-    if (opacity) {
-      opacity.wrapper.classList.add('nested');
-      inner.appendChild(opacity.wrapper);
-    }
+    const tiles = element('div', 'arc-grid nested');
+    tiles.append(brightness.wrapper);
+    if (opacity) tiles.append(opacity.wrapper);
+    inner.append(wheel, tiles);
     body.appendChild(inner);
     const toggle = () => toggleExpand(container, wrapper);
     swatch.addEventListener('click', toggle);
@@ -2003,19 +2023,20 @@
       paintValue();
       setPreference(field.key, index);
     }, null, index => Panel.previewKeyFeel(index, strength));
-    const strengthControl = buildSliderField({ name: 'Strength', min: 10, max: 100, step: 10, read: percent => percent + '%',
+    const strengthControl = buildSliderField({ name: 'Strength', min: 10, max: 100, step: 10, unit: '%',
       onSettle: () => Panel.previewKeyFeel(feel, strength) },
       strength, defaults[field.strengthKey], percent => {
         strength = percent;
         paintValue();
         setPreference(field.strengthKey, percent);
       });
-    strengthControl.wrapper.classList.add('nested');
 
     const body = document.createElement('div');
     body.className = 'expand-body';
     const inner = document.createElement('div');
-    inner.append(feelControl.strip, strengthControl.wrapper);
+    const strengthGrid = element('div', 'arc-grid nested');
+    strengthGrid.append(strengthControl.wrapper);
+    inner.append(feelControl.strip, strengthGrid);
     body.appendChild(inner);
     head.addEventListener('click', () => toggleExpand(container, wrapper, feelControl.centre));
 
@@ -2285,103 +2306,142 @@
     serviceToggle.classList.toggle('running', state.serviceRunning);
   };
 
-
-  
   function buildStates() {
-    const root = document.getElementById('states');
-    for (const { group, states } of STATES) {
-      const module = document.createElement('section');
-      module.className = 'module stagger';
-      const label = document.createElement('span');
-      label.className = 'module-label';
-      label.textContent = group;
-      const actions = document.createElement('div');
-      actions.className = 'actions';
+    const group = makeGroup(document.getElementById('states'), 'States');
+    for (const { group: title, states } of STATES) {
+      const card = makeCard(group, title);
+      const actions = element('div', 'actions');
       for (const [name, text, isWide] of states) {
-        const button = document.createElement('button');
-        button.textContent = text;
-        if (isWide) button.className = 'wide';
+        const button = element('button', 'stagger' + (isWide ? ' wide' : ''), text);
         button.addEventListener('click', () => Panel.stage(name));
         actions.appendChild(button);
       }
-      module.append(label, actions);
-      root.appendChild(module);
+      card.appendChild(actions);
     }
   }
 
-
-  
-
-
-
-
-  
-  
-
-  
-  
   function applyPositionalStagger(screen) {
     // Reading a box and writing a delay in the same loop forced a fresh layout of the entire screen once per staggered element, on the one frame that screen was already paying to rasterize itself. Every box is read first, then every delay written.
-    const elements = [...screen.querySelectorAll('.stagger')];
-    const boxes = elements.map(element => element.getBoundingClientRect());
+    const elements = [...screen.querySelectorAll('.stagger, .stagger-surface')];
+    const boxes = elements.map(item => item.getBoundingClientRect());
     const fold = window.innerHeight;
-    elements.forEach((element, index) => {
-      const box = boxes[index];
-      const isBelowFold = box.top >= fold;
-      element.classList.toggle('settled', isBelowFold);
-      if (isBelowFold) {
-        element.style.willChange = '';
-        return;
+    const shown = [];
+    elements.forEach((item, index) => {
+      const isBelowFold = boxes[index].top >= fold;
+      item.classList.toggle('settled', isBelowFold);
+      item.style.willChange = '';
+      if (!isBelowFold) shown.push(index);
+    });
+    const views = shown.filter(index => elements[index].classList.contains('stagger'))
+      .sort((first, second) => (boxes[first].top - boxes[second].top) || (boxes[first].left - boxes[second].left));
+    const delays = new Map();
+    views.forEach((index, order) => delays.set(elements[index], Math.min(STAGGER_LAST, STAGGER_FIRST + order * STAGGER_STEP)));
+    for (const index of shown) {
+      const item = elements[index];
+      let delay = delays.get(item);
+      if (delay === undefined) {
+        const inside = [...item.querySelectorAll('.stagger')].map(view => delays.get(view)).filter(value => value !== undefined);
+        delay = inside.length ? Math.max(0, Math.min(...inside) - 0.03) : STAGGER_FIRST;
       }
-      const delay = 0.06 + (box.top / fold) * 0.28 + (box.left / window.innerWidth) * 0.1;
-      element.style.setProperty('--enter-at', delay.toFixed(2) + 's');
-      element.style.setProperty('--reveal-delay', (delay + 0.1).toFixed(2) + 's');
+      item.style.setProperty('--enter-at', delay.toFixed(3) + 's');
+      item.style.setProperty('--reveal-delay', (delay + 0.1).toFixed(3) + 's');
       // Promoting before the delay elapses keeps the layer allocation out of the animation's own first frame, and it is handed back at the end so the screen is not left sitting on a pile of layers while it is scrolled.
-      element.style.willChange = 'transform, opacity';
-      element.addEventListener('animationend', function release(event) {
-        if (event.target !== element) return;
-        element.style.willChange = '';
-        element.removeEventListener('animationend', release);
+      item.style.willChange = 'transform, opacity';
+      item.addEventListener('animationend', function release(event) {
+        if (event.target !== item) return;
+        item.style.willChange = '';
+        item.removeEventListener('animationend', release);
       });
+    }
+  }
+
+  const tabBar = document.querySelector('.tabs');
+  const tabMarker = tabBar.querySelector('.tab-marker');
+  const tabs = [...tabBar.querySelectorAll('.tab')];
+  const subnav = document.querySelector('.subnav');
+  const subnavMarker = subnav.querySelector('.subnav-marker');
+  // Mirrors the flex-grow of .tab[aria-current="true"]: the marker is laid where the tabs will have finished growing, so both ride the same curve.
+  const TAB_GROW = 3.6;
+
+  function layoutTabs() {
+    tabs.forEach((tab, index) => tab.setAttribute('aria-current', String(index === activeIndex)));
+    const style = getComputedStyle(tabBar);
+    const padding = parseFloat(style.paddingLeft);
+    const gap = parseFloat(style.columnGap) || 0;
+    const tabStyle = getComputedStyle(tabs[0]);
+    const frame = parseFloat(tabStyle.paddingLeft) + parseFloat(tabStyle.paddingRight) + parseFloat(tabStyle.borderLeftWidth) + parseFloat(tabStyle.borderRightWidth);
+    const grows = tabs.map((tab, index) => index === activeIndex ? TAB_GROW : 1);
+    const unit = (tabBar.clientWidth - padding * 2 - gap * (tabs.length - 1) - frame * tabs.length) / grows.reduce((sum, grow) => sum + grow, 0);
+    const widthOf = index => frame + grows[index] * unit;
+    let left = padding;
+    for (let index = 0; index < activeIndex; index++) left += widthOf(index) + gap;
+    tabMarker.style.width = widthOf(activeIndex) + 'px';
+    tabMarker.style.transform = `translateX(${left}px)`;
+  }
+
+  let groupChips = [];
+  let currentGroup = -1;
+  let spyHold = false;
+
+  function markGroup(index) {
+    if (index === currentGroup || !groupChips[index]) return;
+    currentGroup = index;
+    groupChips.forEach((chip, chipIndex) => chip.setAttribute('aria-current', String(chipIndex === index)));
+    const chip = groupChips[index];
+    const inset = parseFloat(getComputedStyle(chip).paddingLeft);
+    subnavMarker.style.width = chip.offsetWidth - inset * 2 + 'px';
+    subnavMarker.style.transform = `translateX(${chip.offsetLeft + inset}px)`;
+    subnav.scrollTo({ left: chip.offsetLeft - (subnav.clientWidth - chip.offsetWidth) / 2, behavior: 'smooth' });
+  }
+
+  function buildSubnav(screen) {
+    for (const chip of groupChips) chip.remove();
+    currentGroup = -1;
+    const groups = [...screen.querySelectorAll('.group')];
+    groupChips = groups.map((group, index) => {
+      const chip = element('button', '', group.dataset.title);
+      chip.style.setProperty('--chip-at', (0.04 + index * 0.035).toFixed(3) + 's');
+      chip.addEventListener('click', () => {
+        spyHold = true;
+        markGroup(index);
+        group.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        Panel.triggerHaptic();
+      });
+      subnav.appendChild(chip);
+      return chip;
+    });
+    subnav.scrollLeft = 0;
+    markGroup(0);
+  }
+
+  function spyGroups(screen) {
+    if (spyHold || screen !== screens[activeIndex]) return;
+    const groups = [...screen.querySelectorAll('.group')];
+    if (!groups.length) return;
+    const line = document.querySelector('.topbar').getBoundingClientRect().bottom + 48;
+    let index = 0;
+    groups.forEach((group, groupIndex) => { if (group.getBoundingClientRect().top <= line) index = groupIndex; });
+    if (screen.scrollTop + screen.clientHeight >= screen.scrollHeight - 2) index = groups.length - 1;
+    markGroup(index);
+  }
+
+  for (const screen of screens) {
+    let isQueued = false;
+    screen.addEventListener('scroll', () => {
+      if (isQueued) return;
+      isQueued = true;
+      requestAnimationFrame(() => {
+        isQueued = false;
+        spyGroups(screen);
+      });
+    }, { passive: true });
+    screen.addEventListener('touchstart', () => { spyHold = false; }, { passive: true });
+    screen.addEventListener('scrollend', () => {
+      spyHold = false;
+      spyGroups(screen);
     });
   }
 
-  let activeGroup = 'All';
-  function applyGroupFilter() {
-    for (const module of document.querySelectorAll('#fields .module')) {
-      module.hidden = activeGroup !== 'All' && module.dataset.group !== activeGroup;
-    }
-  }
-  function buildGroupNav() {
-    const groupNav = document.getElementById('group-nav');
-    const groups = ['All', ...new Set(
-      FIELDS.filter(field => field.screen !== 'debug').map(field => field.group)
-    )];
-    for (const group of groups) {
-      const button = document.createElement('button');
-      button.textContent = group;
-      button.dataset.group = group;
-      button.setAttribute('aria-current', String(group === activeGroup));
-      button.addEventListener('click', () => {
-        activeGroup = group;
-        for (const other of groupNav.querySelectorAll('button')) {
-          other.setAttribute('aria-current', String(other.dataset.group === group));
-        }
-        applyGroupFilter();
-        Panel.triggerHaptic();
-      });
-      groupNav.appendChild(button);
-    }
-  }
-
-  function paintNav() {
-    for (const button of document.querySelectorAll('nav button')) {
-      const isCurrent = button.dataset.goto === screens[activeIndex].dataset.screen;
-      button.setAttribute('aria-current', String(isCurrent));
-    }
-  }
-
-  
   function changeScreen(nextIndex) {
     if (isChanging || nextIndex === activeIndex) return;
     if (nextIndex < 0 || nextIndex >= screens.length) return;
@@ -2389,38 +2449,47 @@
 
     const leaving = screens[activeIndex];
     const entering = screens[nextIndex];
+    activeIndex = nextIndex;
+    spyHold = false;
+    document.documentElement.style.setProperty('--section-color', entering.dataset.accent);
+    layoutTabs();
+    buildSubnav(entering);
+    Panel.triggerHaptic();
     leaving.classList.remove('active');
     leaving.classList.add('leaving');
 
     setTimeout(() => {
       leaving.classList.remove('leaving');
-      activeIndex = nextIndex;
-      
-      
-      document.documentElement.style.setProperty('--section-color', entering.dataset.accent);
       entering.classList.add('active');
-      document.getElementById('group-nav').classList.toggle('visible', entering.dataset.screen === 'dashboard');
-      
-      
       entering.scrollTop = 0;
       requestAnimationFrame(() => { entering.scrollTop = 0; });
       applyPositionalStagger(entering);
-      paintNav();
-      Panel.triggerHaptic();
       isChanging = false;
     }, LEAVE_DURATION);
   }
 
-  for (const button of document.querySelectorAll('nav button')) {
-    button.addEventListener('click', () => {
-      changeScreen(screens.findIndex(screen => screen.dataset.screen === button.dataset.goto));
-    });
-  }
+  tabs.forEach((tab, index) => {
+    tab.style.setProperty('--chip-at', (0.05 + index * 0.04).toFixed(2) + 's');
+    tab.addEventListener('click', () => changeScreen(screens.findIndex(screen => screen.dataset.screen === tab.dataset.goto)));
+  });
 
-  
-  
-  
+  new ResizeObserver(([entry]) => {
+    document.documentElement.style.setProperty('--topbar-height', entry.target.getBoundingClientRect().height + 'px');
+  }).observe(document.querySelector('.topbar'));
+
+  window.addEventListener('resize', () => {
+    tabMarker.style.transition = 'none';
+    layoutTabs();
+    requestAnimationFrame(() => { tabMarker.style.transition = ''; });
+  });
+
+  window.onInsets = (top, bottom) => {
+    document.documentElement.style.setProperty('--inset-top', top + 'px');
+    document.documentElement.style.setProperty('--inset-bottom', bottom + 'px');
+  };
+
   document.addEventListener('keydown', event => {
+    if (event.target instanceof HTMLInputElement) return;
     const digit = Number(event.key);
     if (Number.isInteger(digit) && digit >= 1 && digit <= screens.length) {
       changeScreen(digit - 1);
@@ -2429,9 +2498,6 @@
     if (event.key === 'ArrowRight') changeScreen(activeIndex + 1);
     if (event.key === 'ArrowLeft') changeScreen(activeIndex - 1);
   });
-
-  
-
 
   // Mirrors Tuning.kt: every number and curve here is the one the animation itself runs on, read and written through Panel.
   const TUNING = JSON.parse(Panel.readTuning());
@@ -3028,57 +3094,35 @@
     const root = document.getElementById('tuning');
     let group = null;
     TUNING.sections.forEach((section, sectionIndex) => {
-      if (section.group !== group) {
-        group = section.group;
-        const heading = document.createElement('span');
-        heading.className = 'tune-group stagger';
-        heading.textContent = group;
-        root.appendChild(heading);
-      }
-      const module = document.createElement('section');
-      module.className = 'module stagger';
-      const label = document.createElement('span');
-      label.className = 'module-label';
-      label.textContent = section.title;
+      if (!group || group.dataset.title !== section.group) group = makeGroup(root, section.group);
+      const card = makeCard(group, section.title);
       const entry = buildStage(section);
-      const stack = document.createElement('div');
-      const grid = document.createElement('div');
-      grid.className = 'tune-grid';
-      stack.appendChild(grid);
-      const curves = document.createElement('div');
+      const holder = element('div', 'tune-holder stagger');
+      holder.append(entry.stage);
+      card.appendChild(holder);
       const appliers = [];
-      for (const knob of section.knobs) {
-        const wrapper = document.createElement('div');
-        wrapper.className = 'tune-tile';
-        const name = document.createElement('span');
-        name.className = 'tune-name';
-        name.textContent = knob.label;
-        const value = document.createElement('span');
-        value.className = 'value';
-        const field = { min: knob.low, max: knob.high, decimals: knob.decimals, isVertical: true, onSettle: entry.replay };
-        const control = buildSlider(field, knob.value, knob.default, current => {
-          value.textContent = current.toFixed(knob.decimals);
-          if (Math.abs(tune[knob.key] - current) < 0.5 / 10 ** knob.decimals) return;
-          tune[knob.key] = current;
-          Panel.setTuning(knob.key, current);
-        });
-        appliers.push(() => control.apply(knob.default));
-        wrapper.append(name, value, control.buttons.querySelector('.reset-mini'), control.buttons.querySelector('.step-row'), control.slider);
-        grid.appendChild(wrapper);
+      if (section.knobs.length) {
+        const grid = element('div', 'arc-grid');
+        for (const knob of section.knobs) {
+          const field = { name: knob.label, min: knob.low, max: knob.high, decimals: knob.decimals, onSettle: entry.replay };
+          const control = buildArc(field, knob.value, knob.default, current => {
+            if (Math.abs(tune[knob.key] - current) < 0.5 / 10 ** knob.decimals) return;
+            tune[knob.key] = current;
+            Panel.setTuning(knob.key, current);
+          });
+          control.element.classList.add('stagger');
+          appliers.push(() => control.apply(knob.default));
+          grid.appendChild(control.element);
+        }
+        card.appendChild(grid);
       }
       for (const ease of section.eases) {
-        const wrapper = document.createElement('div');
-        wrapper.className = 'tune-eases';
-        const head = document.createElement('div');
-        head.className = 'field-head';
-        const name = document.createElement('span');
-        name.textContent = ease.label;
-        head.append(name);
-        const row = document.createElement('div');
-        row.className = 'ease-row';
+        const wrapper = element('div', 'field tune-eases stagger');
+        const head = element('div', 'field-head');
+        head.append(element('span', '', ease.label));
+        const row = element('div', 'ease-row');
         const chips = TUNING.eases.map((choice, index) => {
-          const chip = document.createElement('button');
-          chip.className = 'ease-chip';
+          const chip = element('button', 'ease-chip');
           chip.innerHTML = easeGlyph(choice.curve) + '<span></span>';
           chip.lastChild.textContent = choice.label;
           chip.addEventListener('click', () => {
@@ -3097,44 +3141,37 @@
         chips.forEach((chip, at) => chip.setAttribute('aria-current', String(at === ease.index)));
         appliers.push(() => choose(ease.default));
         wrapper.append(head, row);
-        curves.appendChild(wrapper);
+        card.appendChild(wrapper);
       }
-      const reset = document.createElement('button');
-      reset.className = 'quiet tune-reset';
-      reset.textContent = 'Reset ' + section.title;
+      const resetRow = element('div', 'card-actions stagger');
+      const reset = element('button', 'quiet tune-reset', 'Reset ' + section.title);
       reset.addEventListener('click', () => {
         Panel.resetTuning(sectionIndex);
         appliers.forEach(apply => apply());
         entry.replay();
         Panel.triggerHaptic();
       });
-      const holder = document.createElement('div');
-      holder.className = 'tune-holder';
-      holder.append(entry.stage);
-      module.append(label, stack, holder, curves, reset);
-      root.appendChild(module);
+      resetRow.appendChild(reset);
+      card.appendChild(resetRow);
     });
     requestAnimationFrame(animateStages);
   }
 
   const initialState = JSON.parse(Panel.readState());
   Object.assign(preferenceValues, initialState.preferences);
+  const [insetTop, insetBottom] = Panel.readInsets().split(',').map(Number);
+  window.onInsets(insetTop, insetBottom);
   buildFields(initialState.preferences, initialState.defaults, initialState.connections, initialState.keyboardKeys, initialState.keyboardAlternates);
-  buildGroupNav();
-  applyGroupFilter();
   buildStates();
   buildTuning();
   document.fonts.load('90px Turnaround');
   window.onStateChanged(initialState);
   document.documentElement.style.setProperty('--section-color', screens[0].dataset.accent);
+  layoutTabs();
+  buildSubnav(screens[0]);
   screens[0].classList.add('active');
   applyPositionalStagger(screens[0]);
-  paintNav();
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    for (const module of document.querySelectorAll('.module')) module.classList.add('deferred');
+    for (const group of document.querySelectorAll('.group')) group.classList.add('deferred');
   }));
-
-  
-  
-  
 </script>

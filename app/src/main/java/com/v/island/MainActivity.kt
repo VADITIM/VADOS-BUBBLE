@@ -13,6 +13,7 @@ import android.os.VibrationEffect
 import android.os.VibratorManager
 import android.provider.Settings
 import android.webkit.JavascriptInterface
+import android.view.WindowInsets
 import android.webkit.WebView
 import com.v.island.bubble.Island
 import com.v.island.bubble.NowBubble
@@ -38,6 +39,8 @@ class MainActivity : Activity() {
 
     private val preferences by lazy { Preferences.of(this) }
     private lateinit var webView: WebView
+    private var insetTop = 0f
+    private var insetBottom = 0f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,6 +62,15 @@ class MainActivity : Activity() {
             loadUrl("file:///android_asset/panel.html")
         }
         setContentView(webView)
+        // The navigation moved to the top, where targetSdk 36's edge-to-edge puts it under the status bar, and env(safe-area-inset-*) is not guaranteed to reach a WebView, so the bars' real sizes are handed to the page.
+        webView.setOnApplyWindowInsetsListener { view, insets ->
+            val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            val density = resources.displayMetrics.density
+            insetTop = bars.top / density
+            insetBottom = bars.bottom / density
+            webView.evaluateJavascript("window.onInsets?.($insetTop, $insetBottom)", null)
+            view.onApplyWindowInsets(insets)
+        }
 
     }
 
@@ -199,6 +211,9 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun readState(): String = state().toString()
+
+        @JavascriptInterface
+        fun readInsets(): String = "$insetTop,$insetBottom"
 
         
 

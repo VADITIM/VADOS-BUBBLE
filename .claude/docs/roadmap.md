@@ -1368,6 +1368,10 @@ A neural model stays out until T1 shows the n-gram model is what limits the word
 then the step is a small on-device LSTM rescoring the top 20 candidates, never generating
 text ([neural search space](https://arxiv.org/abs/2410.15575)).
 
+## Phase S — Settings (2026-12-08)
+
+- [ ] **S1. Settings rework.** Asked 2026-12-08: a more dynamic navigation at the top, no background slices, view-by-view staggered entrances, Settings split into General (Colour, Main, Clock and Status, Behaviour) and Dashboard, a grouped layout, half-circle sliders with min and max under them and an entry between. *Built in 0.18.0, unverified on the phone:* six screens (Keyboard and Motion got their own, since neither belongs to General or Dashboard); icon tabs at the top where the current one grows to show its name under a gliding marker, a group row below that jumps and follows the scroll; titled groups of hairline-divided cards; switches for on/off settings; every number a dial (`buildArc`) dragged along its band or typed in; fonts and status icons sit with the bubble they style, alerts and AI search under Behaviour. `MainActivity` hands the page the status and navigation bar heights (`Panel.readInsets`, `window.onInsets`) so the top navigation clears the status bar. `panel.html`, `MainActivity.kt`. Contracts: mirrored constants (`TAB_GROW` ↔ the active tab's `flex-grow`), none of the preference keys changed. Opus.
+
 ## Content marking
 
 Added 2026-08-28.

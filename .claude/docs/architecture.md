@@ -107,7 +107,7 @@ Touch is the one thing that travels the other way. A touch-proxy window has no c
 
 ## The control panel
 
-`panel.html` is three screens and stays one file — it has no imports and nothing to gain from the
+`panel.html` is six screens and stays one file — it has no imports and nothing to gain from the
 module split `pill.html` needed. Three rules decide its shape and are the ones to keep:
 
 - **A module is one kind of thing, never one page of things.** Both the settings and the debug
@@ -117,10 +117,18 @@ module split `pill.html` needed. Three rules decide its shape and are the ones t
   one module called after the screen is the thing this replaced. A group may name a `screen` other
   than its own and be built there instead — the colour channels are the one that does, because they
   are a debug control wearing a settings control's shape.
+- **Grouped, not stacked.** Each `FIELDS` entry names its `screen`, its `group` (a titled block,
+  and a chip in the group row under the navigation) and optionally a `section` (a card inside the
+  group, labelled in its corner). Rows in a card are divided by hairlines; numbers in a card share a
+  two-column grid of dials.
 - **A setting with named answers is buttons, never a slider.** A slider makes the reader translate
   a position back into a word, and where there are two answers a position means nothing at all — so
-  a field carrying `labels` is built as one button per answer with a marker sliding between them,
-  and only a genuine number gets the drag-only slider beside it.
+  a field carrying `labels` is built as one button per answer with a marker sliding between them, an
+  on/off answer (`toggle`) is a switch on its row, and only a genuine number gets a dial: a half
+  circle (`buildArc`) with its minimum at the left foot and its maximum at the right, both written
+  under it, and an entry between them that takes a typed value. Only the band around the stroke
+  claims the finger, so a scroll that starts in the bowl or beside it still scrolls. `scale` and
+  `unit` say how a stored number reads (tenths shown as seconds or keys).
 - **On the System screen the state and the control are one button.** A row saying "blocked" beside
   a button saying "Grant" is two words for one fact; the button wears the state, the press changes
   it, and the change is announced by the same accent bar that writes every heading — a grant with a

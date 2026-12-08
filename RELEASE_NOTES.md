@@ -1,3 +1,11 @@
+# 0.18.0
+
+- **Settings, reorganised:** the old Settings tab is now General (colour, Main, Clock and Status, behaviour) and Dashboard (everything the Dashboard draws); Keyboard and Motion have their own tabs. Fonts and status icon sizes sit with the bubble they style.
+- **Navigation at the top:** icon tabs where the open one grows to show its name, with a row of the screen's groups under it that jumps to a group and follows as you scroll.
+- **Grouped layout:** titled groups of cards, on/off settings as switches.
+- **Half-circle sliders:** drag along the arc, or type a value into the field between the minimum on the left and the maximum on the right.
+- **Calmer entrances:** the background slices are gone; a screen arrives row by row instead of as one block.
+
 # 0.17.2
 
 - **Cursor slide clicks per word:** sliding on space now gives one soft click each time the cursor reaches a word, not one per character, and nothing over spaces. It is off when the Space and cursor vibration is off.

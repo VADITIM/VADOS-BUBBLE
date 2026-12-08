@@ -94,14 +94,20 @@ The interface follows V/AS — VADOS APPLICATION SYSTEMS, cloned into `.claude/s
 hairline-bordered translucent panels, monospaced uppercase micro-labels, one terminal-green accent
 inherited from the root, and motion that arrives slowly and diagonally and leaves fast.
 
-The panel is three screens — Settings (terminal green), Debug (amber) and System (electric blue) —
-changed only by the bottom nav buttons or the number row, never by a swipe: full-width sliders own
-the horizontal stroke. Debug carries the bubble status and a short set of staged states (`DebugStage`):
+The panel is six screens — System (electric blue), General (the accent), Dashboard (terminal green),
+Keyboard (violet), Motion (orange) and Debug (amber) — changed only by the navigation at the top or
+the number row, never by a swipe: the dials own the stroke. The navigation is icons, and the current
+screen's tab grows to carry its name with a marker gliding under it; below it a row names the groups
+of the screen, jumps to one on a tap and follows the scroll. Settings was split in two: General holds
+Colour, Main, Clock and Status and Behaviour; Dashboard holds everything the Dashboard draws (its blur
+and dividers, connections, the battery, stats and connector faces). Debug carries the bubble status and a short set of staged states (`DebugStage`):
 Idle drops the staged mods, Clear empties everything the bubble can show (mods, trip, torch, Alert,
 menu, unread count, lock), Reset clears and then republishes what the phone really has, and Add mod /
 Remove mod step the bubble through one to four live mods. The per-app replay buttons, the touch trace,
 the colour channels and the walk-through are gone.
-Each screen owns its accent and its own diagonal slices, which slide in from the side it belongs to.
+Each screen owns its accent. The diagonal background slices are gone; a screen arrives view by view —
+every row, dial and heading staggered by where it stands, its card fading in under it — never as one
+container scaling in.
 
 Every surface is a WebView so the identity is one implementation, not several:
 
