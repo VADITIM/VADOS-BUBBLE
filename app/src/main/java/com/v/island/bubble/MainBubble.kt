@@ -1000,9 +1000,9 @@ class MainBubble {
 
     fun fitNotifications() {
         val grownTop = appearance.grab + GROWN_PAD
-        /* Opening a lock card's actions grew the cards up off the Now pill and moved the whole view with every frame of the row's growth, and closing them dropped it back; while a card is open or settling the top stays and the cards grow down to lockFoot, and only up once they reach it. */
+        /* Opening a lock card's actions grew the cards up off the Now pill and moved the whole view with every frame of the row's growth, and closing them dropped it back; while a card is open or settling the top stays and the cards grow down to the sensor, and only up once they reach it. */
         val isHeld = Island.isCovered && (isCoverHeld || expandedGroup != null)
-        val tall = if (isHeld) lockFoot() else floor()
+        val tall = if (isHeld) LOCK_FLOOR else floor()
         val below = if (Island.isCovered) 0f else CLEAR_GAP + CLEAR_SIZE + SYSTEM_FOOT + systemOffset()
         val list = if (notificationsList >= 0f) notificationsList else groups.sumOf { group -> rowHeight(group).toDouble() }.toFloat()
         val wanted = if (groups.isEmpty()) NOTIFICATIONS_EMPTY else list + 20f
@@ -1039,10 +1039,8 @@ class MainBubble {
     fun clearTop() = if (Island.isCovered) floor() else floor() - CLEAR_SIZE - SYSTEM_FOOT
 
     /* The lock screen's cards stood at the foot of the menu's box under the date, like the Notifications menu opened over the keyguard; they stand on their own, stacked up from the Now pill and moved by it. */
-    private fun floor() = if (Island.isCovered) min(LOCK_FLOOR, Island.now.lockTop()) - LOCK_GAP else Island.screenHeight
-
-    /* The lock cards ran on down past the Now pill and were cut around it; nothing of them stands lower than LOCK_FOOT_GAP above it. */
-    fun lockFoot() = Island.now.lockTop() - LOCK_FOOT_GAP
+    /* The cards stood on the Now pill, so they never had the room down to the sensor and could not pass behind the pill; they stand on the sensor and the pill is drawn over them. */
+    private fun floor() = if (Island.isCovered) LOCK_FLOOR - LOCK_GAP else Island.screenHeight
 
     fun listCeiling() = if (Island.isCovered) LOCK_CEILING else NOTIFICATIONS_TOP
 
@@ -1757,7 +1755,7 @@ class MainBubble {
         /* Mirrors LockCover's sensor hole (30.87 mm up, 15 mm square, 416 ppi, 3 px a dp): on the lock cover the cards end over the fingerprint sensor. */
         const val LOCK_FLOOR = 566f
         const val LOCK_GAP = 10f
-        const val LOCK_FOOT_GAP = 18f
+        const val LOCK_FOOT_FADE = 64f
         const val COVER_HOLD_MARGIN = 40L
         /* The cards were held under the date line and read as a box; they reach the top of the screen, fading as they rise, behind the clock. */
         const val LOCK_CEILING = 0f

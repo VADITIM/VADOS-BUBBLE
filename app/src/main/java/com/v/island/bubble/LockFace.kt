@@ -122,8 +122,7 @@ fun LockFace() {
         }
     }
 
-    val nowTop = Island.now.lockTop()
-    LaunchedEffect(nowTop, lockClock) { if (Island.isCovered && bubble.size == Size.Notifications) bubble.fitNotifications() }
+    LaunchedEffect(lockClock) { if (Island.isCovered && bubble.size == Size.Notifications) bubble.fitNotifications() }
 
     LaunchedEffect(isCovered) {
         if (isCovered) return@LaunchedEffect

@@ -2,9 +2,9 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
-## 0.16: Prediction engine (0.16.0 – 0.16.2)
+## 0.16: Prediction engine (0.16.0 – 0.16.3)
 
-- **Prediction engine:** a noisy-channel engine without a neural model: Gaussian touch model on real tap positions with learned per-letter aim, a trie search with missed, extra, doubled and swapped letters, apostrophes and accents, and a language model mixing the sentence tables, the user's own word, pair and triple counts with decay, a cache of the field's words and learned word associations (0.16.0); search Enter outside AI mode goes to the web instead of the model (0.16.1); diagonal slips, umlaut spellings, autocorrect on space with Backspace undo, replacements for a tapped word that jump on to the next misspelled one, and dividers between suggestions (0.16.2).
+- **Prediction engine:** a noisy-channel engine without a neural model: Gaussian touch model on real tap positions with learned per-letter aim, a trie search with missed, extra, doubled and swapped letters, apostrophes and accents, and a language model mixing the sentence tables, the user's own word, pair and triple counts with decay, a cache of the field's words and learned word associations (0.16.0); search Enter outside AI mode goes to the web instead of the model (0.16.1); diagonal slips, umlaut spellings, autocorrect on space with Backspace undo, replacements for a tapped word that jump on to the next misspelled one, and dividers between suggestions (0.16.2); lock screen cards held between the clock and the sensor, fading past either edge behind the clock and the Now pill instead of wrapping the clock, and their fade mask no longer left stale after a wake (0.16.3).
 
 ## 0.15: Keyboard gestures and looks (0.15.0 – 0.15.11)
 

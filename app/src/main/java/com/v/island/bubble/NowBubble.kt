@@ -202,8 +202,6 @@ class NowBubble {
 
     fun appMorphCorner(share: Float): Float = restRadius + (SCREEN_RADIUS - restRadius) * share.coerceIn(0f, 1f)
 
-    fun lockTop(): Float = lockBottom(isLockOpen) - if (isLockOpen) HEIGHT else COMPACT_HEIGHT
-
     val restShift: Float get() = if (stand.isInPanel) Island.appearance.shift(DashboardGroup.Now).x else 0f
 
     /* Folding into the leading glyph made a tab change pinch the pill towards its left end; a tab change folds it towards its middle, the flights still by the glyph. */

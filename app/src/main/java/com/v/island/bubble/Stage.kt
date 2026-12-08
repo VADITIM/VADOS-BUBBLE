@@ -46,11 +46,11 @@ fun IslandStage() {
             ClockView(Island.clock)
             StatusView(Island.status)
             if (!isLandscape) {
-                /* The clock stood over the lock cards, so a card scrolled up to it slid under the figures; the cards pass over the clock. */
-                LockFace()
                 SystemPill(Island.bubble)
                 ClearButton(Island.bubble)
                 MainBubbleView(Island.bubble)
+                /* The lock cards were drawn over the clock and wrapped around its figures; they fade out behind it. */
+                LockFace()
                 NotificationsMenu(Island.bubble)
                 UnlockPill()
                 AlertCard(Island.bubble)

@@ -1,3 +1,8 @@
+# 0.16.3
+
+- **Lock screen notifications between the clock and the sensor:** the cards no longer wrap around the clock. They sit in the room from the clock down to the fingerprint sensor and fade out as soon as they pass either edge, drawn behind the clock and the Now pill.
+- **No more faded cards after waking:** the cards at the top and bottom of the lock screen list sometimes stayed faded after the screen came on until it was turned off and on again; the fade now follows the list.
+
 # 0.16.2
 
 - **Bigger typos caught:** "wbats" → what's, "nixht" → nicht, "firl" → girl; ae, oe, ue and ss spell ä, ö, ü and ß ("schoen" → schön).
