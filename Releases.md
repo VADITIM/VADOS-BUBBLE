@@ -2,9 +2,9 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
-## 0.18: Settings rework (0.18.0)
+## 0.18: Settings rework (0.18.0 – 0.18.1)
 
-- **Settings rework:** General and Dashboard split out of Settings, with Keyboard and Motion as their own screens; navigation at the top with growing icon tabs and a group row that jumps and follows the scroll; titled groups of hairline-divided cards and switches; every number a half-circle dial with its minimum and maximum under it and a typed entry between; the background slices replaced by a row-by-row staggered entrance (0.18.0).
+- **Settings rework:** General and Dashboard split out of Settings, with Keyboard and Motion as their own screens; navigation at the top with growing icon tabs and a group row that jumps and follows the scroll; titled groups of hairline-divided cards and switches; every number a half-circle dial with its minimum and maximum under it and a typed entry between; the background slices replaced by a row-by-row staggered entrance (0.18.0); − and + back under every dial, and only the thumb drags so a swipe across a dial scrolls instead of setting it (0.18.1).
 
 ## 0.17: Typing engine (0.17.0 – 0.17.2)
 

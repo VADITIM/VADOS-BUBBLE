@@ -126,8 +126,10 @@ module split `pill.html` needed. Three rules decide its shape and are the ones t
   a field carrying `labels` is built as one button per answer with a marker sliding between them, an
   on/off answer (`toggle`) is a switch on its row, and only a genuine number gets a dial: a half
   circle (`buildArc`) with its minimum at the left foot and its maximum at the right, both written
-  under it, and an entry between them that takes a typed value. Only the band around the stroke
-  claims the finger, so a scroll that starts in the bowl or beside it still scrolls. `scale` and
+  under it, an entry between them that takes a typed value, and − and + under that (held, they
+  repeat faster). Only the thumb's grip drags, relative to where it was taken; the band beside it
+  moves the value on a clean tap alone, so a swipe that crosses a dial scrolls the page instead of
+  setting it. `scale` and
   `unit` say how a stored number reads (tenths shown as seconds or keys).
 - **On the System screen the state and the control are one button.** A row saying "blocked" beside
   a button saying "Grant" is two words for one fact; the button wears the state, the press changes

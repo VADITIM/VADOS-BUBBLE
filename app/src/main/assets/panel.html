@@ -592,7 +592,6 @@
   .arc.held .arc-thumb { r: 9; }
   .arc.dragging .arc-fill { transition: stroke 0.3s ease; }
   .arc.dragging .arc-thumb { transition: r 0.22s var(--ease-enter); }
-  /* The arc's own box spans its whole bowl, so a drag claimed there took every scroll that started on a slider. Only the band around the stroke claims the finger; the bowl and everything outside the band still scroll. */
   .arc-ring {
     position: absolute;
     left: calc(-4 * var(--u));
@@ -602,6 +601,28 @@
     border-radius: 50%;
     corner-shape: round;
     clip-path: inset(0 0 calc(56 * var(--u)) 0);
+    touch-action: pan-y;
+  }
+  .arc-spin {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: calc(120 * var(--u));
+    height: calc(120 * var(--u));
+    pointer-events: none;
+    transition: transform 0.32s var(--ease-settle);
+  }
+  .arc.dragging .arc-spin { transition: none; }
+  .arc-grip {
+    position: absolute;
+    left: calc(10 * var(--u));
+    top: calc(60 * var(--u));
+    width: 2.75rem;
+    height: 2.75rem;
+    translate: -50% -50%;
+    border-radius: 50%;
+    corner-shape: round;
+    pointer-events: auto;
     touch-action: none;
   }
   .arc-hole {
@@ -674,6 +695,22 @@
     white-space: nowrap;
   }
   .arc-unit:empty { display: none; }
+  .arc-steps {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.35rem;
+    margin-top: 0.55rem;
+  }
+  .arc-steps button {
+    min-height: 2.5rem;
+    padding: 0;
+    font-size: 1rem;
+    letter-spacing: 0;
+    border-radius: 0.75rem;
+    corner-shape: squircle;
+    background: var(--sunken-deep);
+  }
+  .arc-steps button:disabled { opacity: 0.38; }
 </style>
 
 <style>
@@ -1209,6 +1246,9 @@
 
   const SLIDER_DETENTS = 30;
   const SLIDER_DETENT_SPLIT = 20;
+  const STEP_REPEAT_DELAY = 380;
+  const STEP_REPEAT_FIRST = 110;
+  const STEP_REPEAT_FASTEST = 40;
 
   const STAGGER_FIRST = 0.05;
   const STAGGER_STEP = 0.035;
@@ -1347,7 +1387,10 @@
     const arc = element('div', 'arc');
     arc.innerHTML = `<svg viewBox="0 0 120 66"><path class="arc-track" d="${ARC_PATH}"/><path class="arc-fill" pathLength="100" d="${ARC_PATH}"/><circle class="arc-default" cx="10" cy="60" r="2"/><circle class="arc-thumb" cx="10" cy="60" r="7"/></svg>`;
     const ring = element('div', 'arc-ring');
-    arc.append(ring, element('div', 'arc-hole'));
+    const spin = element('div', 'arc-spin');
+    const grip = element('div', 'arc-grip');
+    spin.appendChild(grip);
+    arc.append(ring, element('div', 'arc-hole'), spin);
     const fill = arc.querySelector('.arc-fill');
     const thumb = arc.querySelector('.arc-thumb');
     const defaultMark = arc.querySelector('.arc-default');
@@ -1370,6 +1413,13 @@
     entry.append(input, element('span', 'arc-unit', field.unit || ''));
     scaleRow.append(element('span', 'arc-bound low', format(field.min)), entry, element('span', 'arc-bound high', format(field.max)));
 
+    const steps = element('div', 'arc-steps');
+    const down = element('button', '', '−');
+    const up = element('button', '', '+');
+    down.setAttribute('aria-label', 'Less');
+    up.setAttribute('aria-label', 'More');
+    steps.append(down, up);
+
     const shareOf = value => span ? (value - field.min) / span : 0;
     const detentOf = value => Math.round((value - field.min) / detent);
     const clamp = to => Math.min(field.max, Math.max(field.min, Math.round(to * factor) / factor));
@@ -1382,8 +1432,11 @@
       const share = shareOf(current);
       fill.style.strokeDasharray = `${share * 100} 100`;
       thumb.style.transform = `rotate(${share * 180}deg)`;
+      spin.style.transform = `rotate(${share * 180}deg)`;
       if (document.activeElement !== input) input.value = format(current);
       if (!field.keepReset) reset.classList.toggle('at-default', current === defaultValue);
+      down.disabled = current <= field.min;
+      up.disabled = current >= field.max;
       onChange(current);
     };
     apply(startValue);
@@ -1397,31 +1450,27 @@
       if (angle < 0) angle = x < 0 ? Math.PI : 0;
       return 1 - angle / Math.PI;
     };
-    let drag = null;
-    const track = event => {
-      const before = current;
-      apply(snap(field.min + shareAt(event) * span));
-      if (current === before) return;
+    const feel = (before, detentBefore) => {
+      if (current === before) return detentBefore;
       const detentNow = detentOf(current);
       if (current === defaultValue || current === field.min || current === field.max) Panel.triggerHaptic();
-      else if (detentNow !== drag.detent) Panel.tickHaptic();
-      drag.detent = detentNow;
+      else if (detentNow !== detentBefore) Panel.tickHaptic();
+      return detentNow;
     };
-    ring.addEventListener('pointerdown', event => {
-      ring.setPointerCapture(event.pointerId);
-      drag = { x: event.clientX, y: event.clientY, isMoving: false, detent: detentOf(current) };
-      arc.classList.add('held');
+
+    // A swipe that crossed a dial on its way to scroll the page set it wherever the finger first landed. Only the thumb's grip drags, from where it was taken rather than where it was touched, and the band beside it moves the value on a clean tap alone, so a scroll that starts on the band scrolls and is cancelled before it can write.
+    let drag = null;
+    grip.addEventListener('pointerdown', event => {
+      grip.setPointerCapture(event.pointerId);
+      drag = { offset: shareAt(event) - shareOf(current), detent: detentOf(current) };
+      arc.classList.add('held', 'dragging');
       Panel.triggerHaptic();
-      track(event);
     });
-    ring.addEventListener('pointermove', event => {
+    grip.addEventListener('pointermove', event => {
       if (!drag) return;
-      if (!drag.isMoving) {
-        if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 3) return;
-        drag.isMoving = true;
-        arc.classList.add('dragging');
-      }
-      track(event);
+      const before = current;
+      apply(snap(field.min + Math.min(1, Math.max(0, shareAt(event) - drag.offset)) * span));
+      drag.detent = feel(before, drag.detent);
     });
     const release = () => {
       if (!drag) return;
@@ -1430,8 +1479,55 @@
       Panel.tickHaptic();
       field.onSettle?.();
     };
-    ring.addEventListener('pointerup', release);
-    ring.addEventListener('pointercancel', release);
+    grip.addEventListener('pointerup', release);
+    grip.addEventListener('pointercancel', release);
+
+    let tap = null;
+    ring.addEventListener('pointerdown', event => { tap = { x: event.clientX, y: event.clientY, time: event.timeStamp }; });
+    ring.addEventListener('pointermove', event => {
+      if (tap && Math.hypot(event.clientX - tap.x, event.clientY - tap.y) > 8) tap = null;
+    });
+    ring.addEventListener('pointercancel', () => { tap = null; });
+    ring.addEventListener('pointerup', event => {
+      if (!tap || event.timeStamp - tap.time > 500) return;
+      tap = null;
+      apply(snap(field.min + shareAt(event) * span));
+      Panel.triggerHaptic();
+      field.onSettle?.();
+    });
+
+    const holdToStep = (button, direction) => {
+      let timer = null;
+      let hasRepeated = false;
+      const stop = () => clearTimeout(timer);
+      const repeat = (delay, next) => {
+        timer = setTimeout(() => {
+          hasRepeated = true;
+          const before = current;
+          apply(snap(current + direction * step));
+          if (current !== before) Panel.tickHaptic();
+          repeat(next, Math.max(STEP_REPEAT_FASTEST, next * 0.85));
+        }, delay);
+      };
+      button.addEventListener('pointerdown', () => {
+        hasRepeated = false;
+        stop();
+        repeat(STEP_REPEAT_DELAY, STEP_REPEAT_FIRST);
+      });
+      button.addEventListener('pointerup', stop);
+      button.addEventListener('pointercancel', stop);
+      button.addEventListener('pointerleave', stop);
+      button.addEventListener('click', () => {
+        if (!hasRepeated) {
+          apply(snap(current + direction * step));
+          Panel.triggerHaptic();
+        }
+        hasRepeated = false;
+        field.onSettle?.();
+      });
+    };
+    holdToStep(down, -1);
+    holdToStep(up, 1);
 
     input.addEventListener('focus', () => input.select());
     input.addEventListener('keydown', event => { if (event.key === 'Enter') input.blur(); });
@@ -1448,7 +1544,7 @@
 
     reset.addEventListener('click', () => { apply(defaultValue); Panel.triggerHaptic(); field.onSettle?.(); });
 
-    tile.append(head, arc, scaleRow);
+    tile.append(head, arc, scaleRow, steps);
     return { element: tile, apply, reset };
   }
 

@@ -1,3 +1,8 @@
+# 0.18.1
+
+- **− and + are back** under every slider, and repeat faster while held.
+- **No more accidental changes:** a slider only moves when you drag its knob or tap its arc; a swipe across it scrolls the page instead.
+
 # 0.18.0
 
 - **Settings, reorganised:** the old Settings tab is now General (colour, Main, Clock and Status, behaviour) and Dashboard (everything the Dashboard draws); Keyboard and Motion have their own tabs. Fonts and status icon sizes sit with the bubble they style.
