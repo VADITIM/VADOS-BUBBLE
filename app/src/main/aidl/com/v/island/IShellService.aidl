@@ -6,4 +6,5 @@ interface IShellService {
     boolean setBrightness(float brightness, boolean isFinal);
     void listenToVoice(boolean isOn);
     float voiceLevel();
+    void hideCallChip();
 }

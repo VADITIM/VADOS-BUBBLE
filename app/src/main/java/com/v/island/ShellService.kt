@@ -269,7 +269,20 @@ class ShellService() : IShellService.Stub() {
     private fun brightnessMethod(name: String) = displayManager.javaClass
         .getMethod(name, Int::class.javaPrimitiveType, Float::class.javaPrimitiveType)
 
+    /* Samsung's call chip beside the clock has no setting and shows for any ongoing call notification; the status bar's own ongoing-call disable flag hides it, which needs STATUS_BAR, and holds for as long as this process keeps the token alive. */
+    private val callChipToken = android.os.Binder()
+
+    override fun hideCallChip() {
+        val statusBar = Class.forName("com.android.internal.statusbar.IStatusBarService\$Stub")
+            .getMethod("asInterface", android.os.IBinder::class.java)
+            .invoke(null, SystemServiceHelper.getSystemService(STATUS_BAR_SERVICE))!!
+        statusBar.javaClass.getMethod("disable", Int::class.javaPrimitiveType, android.os.IBinder::class.java, String::class.java)
+            .invoke(statusBar, DISABLE_ONGOING_CALL_CHIP, callChipToken, SHELL_PACKAGE)
+    }
+
     private companion object {
+        const val STATUS_BAR_SERVICE = "statusbar"
+        const val DISABLE_ONGOING_CALL_CHIP = 0x04000000
         const val DISPLAY_SERVICE = "display"
         const val DEFAULT_DISPLAY = 0
         const val SEM_WIFI_SERVICE = "sem_wifi"

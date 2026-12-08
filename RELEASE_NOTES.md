@@ -1,3 +1,7 @@
+# 0.18.5
+
+- **Samsung's call pill is hidden for real:** 0.18.4 flipped a QuickStar switch that turned out to cover a different chip; the call pill around the clock is now switched off through the status bar itself, while Shizuku is running.
+
 # 0.18.4
 
 - **No Samsung call pill or Do Not Disturb icon in the status bar:** the app hides SystemUI's call chip beside the clock and the DND icon every time it starts, so the bubble is the only thing showing them.

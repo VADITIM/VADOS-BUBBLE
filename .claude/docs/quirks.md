@@ -4,7 +4,7 @@ Traps, written as the symptom someone will arrive with. Most platform workaround
 
 ## Samsung's call chip and DND icon in the status bar (2026-12-08)
 
-SystemUI draws its own call pill beside the clock and a Do Not Disturb icon, doubling what the bubble shows. Both are switched off by secure settings the app holds `WRITE_SECURE_SETTINGS` for: `quickstar_indicator_hide_ongoing_chip=1` (Good Lock QuickStar's "hide ongoing chip", honoured without QuickStar) and the slots `zen` and `dnd` in `icon_blacklist`. `StatusBarPolicy.hideSamsungChips` writes them on every `BubbleService` start, adding to the blacklist rather than replacing it, since it also holds the user's own hidden icons.
+SystemUI draws its own call pill around the clock and a Do Not Disturb icon, doubling what the bubble shows. The DND icon is the slot `zen` (and `dnd`) in the secure `icon_blacklist`, which `StatusBarPolicy.hideDoNotDisturbIcon` adds on every `BubbleService` start; it adds rather than replaces, since the list also holds the user's own hidden icons. The call chip has no setting: `SamsungOngoingCallController.hasOngoingCall` shows it for any ongoing call notification while the call app is not in front. `quickstar_indicator_hide_ongoing_chip` looks like its switch but is not: it only hides the "ongoing activity" chip, and is inverted (0 hides, anything above 0 shows; 0.18.4 wrote 1). What hides the call chip is the status bar's ongoing-call disable flag (`0x04000000`), which needs `STATUS_BAR`: the Shizuku `ShellService` sends it in `hideCallChip` with a token of its own, and the flag lasts as long as that process does, so `ShizukuShell` sends it again on every bind.
 
 ## `cmd package compile -m speed` reports Success and the app stays at `verify` (2026-12-07)
 

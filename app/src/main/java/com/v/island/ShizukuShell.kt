@@ -17,6 +17,7 @@ object ShizukuShell {
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             service = IShellService.Stub.asInterface(binder)
+            runCatching { service?.hideCallChip() }
             val waiting = ArrayList(waiters)
             waiters.clear()
             waiting.forEach { Thread(it).start() }
@@ -68,7 +69,7 @@ object ShizukuShell {
             .daemon(false)
             .processNameSuffix("shell")
             // Shizuku keeps a running user service of the same version alive across a reinstall, and a stale one has no setHotspot to answer — so the version moves whenever the service changes, not only when IShellService gains a method.
-            .version(12)
+            .version(13)
         runCatching { Shizuku.bindUserService(arguments, connection) }
     }
 
