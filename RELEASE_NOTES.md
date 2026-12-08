@@ -1,3 +1,7 @@
+# 0.16.5
+
+- **Fingerprint slides like the swipe:** a fingerprint unlock faded the lock wallpaper out instead of sliding it away, because home or the app showed up a moment before the phone reported itself unlocked and was taken for a call over the lock screen. Both now play the same slide.
+
 # 0.16.4
 
 - **Fingerprint unlock slides once, cleanly:** the home copy now rises slower when nothing was pulled, the lock wallpaper no longer comes back whole once the slide ends, and the cover waits until Samsung's own lock screen has gone, so its wallpaper no longer flashes up and fades a second time.
