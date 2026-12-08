@@ -1361,6 +1361,9 @@ judged by numbers on the PC before it reaches the phone. One item per session.
       99th percentile under 8 ms on the phone, logged once per field to `IslandBubble`.
       `Prediction.kt`, `tools/`. Opus. *Built in 0.17.0, unverified on the phone:* a cached child index for trie nodes over 16 words, flat cost tables instead of boxed maps and a linear top 8 instead of sorting every candidate: p50 1.6–1.8 ms, p99 7.7–9.6 ms on the PC between runs. The binary word list was not built: attach takes 0.44 s on the PC on the prediction thread; the phone logs both to `IslandBubble`.
 
+- [ ] **T10. Grammar in the suggestions.** Asked 2026-12-08: how words are formed and the tense in use. *Built in 0.17.2, unverified on the phone:* `Grammar.kt` gives participles, infinitives, past forms and subject agreement small bonuses from the sentence; regular German verb forms and noun compounds are built when the list lacks them. Bench unchanged (9.1 % word errors, 0.5 wrong corrections per 100 words). `Prediction.kt`, `Grammar.kt`. Opus.
+- [ ] **T11. The cursor slide clicks per word, softly; Backspace does not stop the next correction.** Asked 2026-12-08. *Built in 0.17.2, unverified on the phone:* one soft tick when the cursor reaches a word, none per character or over spaces; Backspace after an autocorrection no longer keeps the word, so space corrects it again. `Keyboard.kt`, `KeyboardService.kt`. Sonnet.
+
 A neural model stays out until T1 shows the n-gram model is what limits the word error rate;
 then the step is a small on-device LSTM rescoring the top 20 candidates, never generating
 text ([neural search space](https://arxiv.org/abs/2410.15575)).

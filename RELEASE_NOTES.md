@@ -1,3 +1,10 @@
+# 0.17.2
+
+- **Cursor slide clicks per word:** sliding on space now gives one soft click each time the cursor reaches a word, not one per character, and nothing over spaces. It is off when the Space and cursor vibration is off.
+- **Backspace, then space, corrects again:** Backspace after an autocorrection still brings your word back, but space corrects it again. To keep your word, tap it in quotes in the bar.
+- **Suggestions follow your grammar:** after habe, ist or have the suggestions lean to participles (gelesen, finished), after kann, will, werde or zu to infinitives, after will, to or did away from -ed and -ing, and when your text is in the past tense, to past forms. After ich, du, er, wir or ihr the verb form that fits comes first, and a regular verb missing from the word list is built for it (du kochst).
+- **German compounds are built:** when no listed word fits, a noun plus the start of another is completed into one word (Liebesbri → Liebesbrief).
+
 # 0.17.1
 
 - **Fingerprint unlocks like the swipe:** holding the sensor swiped Samsung's lock screen away behind the cover, so Samsung played its own exit and its lock wallpaper faded out after the slide. The hold now unlocks the same way the swipe does, and Samsung's lock screen disappears at once under the slide.

@@ -58,6 +58,8 @@ class KeyboardService : InputMethodService(), KeyboardActions {
     private var lastCorrection: Committed? = null
     private var revertible: Committed? = null
     private val guessTimes = ArrayList<Long>()
+    private var slideText = ""
+    private var slidePosition = 0
 
     override fun onCreate() {
         super.onCreate()
@@ -371,7 +373,6 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         taps.clear()
         taps.addAll(undo.taps)
         corrections.removeAll { it.typed == undo.typed && it.word + " " == undo.committed }
-        keep(undo.typed)
         return true
     }
 
@@ -430,15 +431,27 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         if (count == 0) sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) else connection.deleteSurroundingText(count, 0)
     }
 
-    override fun onMoveCursor(steps: Int, isSelecting: Boolean) {
-        val connection = currentInputConnection ?: return
+    // The cursor's neighbours were read after each arrow key, but the key lands in the app later, so the reads trailed the cursor; the slide now walks its own copy of the text taken when it starts.
+    override fun onMoveCursor(steps: Int, isSelecting: Boolean, isStart: Boolean): Boolean {
+        val connection = currentInputConnection ?: return false
         unmark(connection)
         taps.clear()
         undo = null
         lastCorrection = null
+        if (isStart) {
+            val before = connection.getTextBeforeCursor(SLIDE_REACH, 0)?.toString().orEmpty()
+            slideText = before + connection.getTextAfterCursor(SLIDE_REACH, 0)?.toString().orEmpty()
+            slidePosition = before.length
+        }
         val isLeft = steps < 0
         val code = if (isLeft) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+        var isWordPassed = false
         repeat(abs(steps)) {
+            val next = slidePosition + if (isLeft) -1 else 1
+            if (next < 0 || next > slideText.length) return isWordPassed
+            slidePosition = next
+            val isEdge = if (isLeft) isSlideWord(next) && !isSlideWord(next - 1) else isSlideWord(next - 1) && !isSlideWord(next)
+            if (isEdge) isWordPassed = true
             if (isSelecting) {
                 val shift = KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
                 sendKey(connection, KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.ACTION_DOWN, shift)
@@ -447,11 +460,12 @@ class KeyboardService : InputMethodService(), KeyboardActions {
                 sendKey(connection, KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.ACTION_UP, 0)
                 return@repeat
             }
-            val neighbour = if (isLeft) connection.getTextBeforeCursor(1, 0) else connection.getTextAfterCursor(1, 0)
-            if (neighbour.isNullOrEmpty()) return
             sendDownUpKeyEvents(code)
         }
+        return isWordPassed
     }
+
+    private fun isSlideWord(index: Int) = slideText.getOrNull(index)?.let { it.isLetterOrDigit() || it == '\'' } == true
 
     private fun sendKey(connection: InputConnection, code: Int, action: Int, meta: Int) {
         val now = SystemClock.uptimeMillis()
@@ -569,6 +583,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         const val KEPT_CORRECTIONS = 20
         const val CORRECTED_MARK = 1500L
         const val HURRIED_TAP = 120L
+        const val SLIDE_REACH = 5000
         const val LOG_TAG = "IslandBubble"
         // Mirrors LIMIT in Prediction.kt: the strip's slots.
         const val SUGGESTIONS = 3

@@ -12,5 +12,5 @@ compiler="$(jar org.jetbrains.kotlin/kotlin-compiler-embeddable "kotlin-compiler
 keyboard="$root/app/src/main/java/com/v/island/keyboard"
 out="$(path "$here/build")"
 "$java" -cp "$compiler" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -nowarn -cp "$stdlib" -d "$out" \
-    "$(path "$here/Bench.kt")" "$(path "$here/Json.kt")" "$(path "$keyboard/Prediction.kt")" "$(path "$keyboard/Keys.kt")"
+    "$(path "$here/Bench.kt")" "$(path "$here/Json.kt")" "$(path "$keyboard/Prediction.kt")" "$(path "$keyboard/Grammar.kt")" "$(path "$keyboard/Keys.kt")"
 "$java" -Xss64m -cp "$out;$stdlib" BenchKt "$(path "$root")" "$@"

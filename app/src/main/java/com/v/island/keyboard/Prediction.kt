@@ -76,6 +76,16 @@ object Prediction {
     private val inflections = listOf("", "e", "st", "t", "est", "et", "en", "n", "te", "ten", "test")
     private val separablePrefixes = listOf("zurück", "zusammen", "weiter", "heraus", "herein", "hinaus", "hinein", "vorbei", "nach", "fest", "fort", "her", "hin", "los", "mit", "vor", "weg", "auf", "aus", "ein", "ab", "an", "bei", "zu")
     private const val RECONSIDER_MARGIN = 2f
+    private const val FORMED = 0.3f
+    private const val FORMED_FROM = 2
+    private const val FORMED_FROM_INFINITIVE = 5
+    private const val COMPOUND = 2f
+    private const val COMPOUND_FROM_TYPED = 5
+    private const val COMPOUND_TAIL = 2
+    private const val COMPOUND_SCAN = 3000
+    private const val COMPOUND_FREQUENCY = 90
+    private const val RECENT_TEXT = 400
+    private const val RECENT_WORDS = 40
 
     private const val WEIGHT_OCTAVE = 16.0
     private const val DISCOUNT = 0.75f
@@ -169,7 +179,7 @@ object Prediction {
         val key = typed.lowercase()
         val stay = if (key.length == lastTyped.length + 1 && key.startsWith(lastTyped)) lastWords else emptySet()
         lastTyped = key
-        val guess = if (key.isEmpty()) following(model, wordContext.isSentenceStart) else matching(key, typed, taps, text, wordContext, model, stay, isReplacing, isCorrecting)
+        val guess = if (key.isEmpty()) following(model, wordContext.isSentenceStart) else matching(key, typed, taps, text, wordContext, model, grammarOf(text), stay, isReplacing, isCorrecting)
         lastWords = guess.words.map { it.lowercase() }.toSet()
         return guess
     }
@@ -194,7 +204,13 @@ object Prediction {
         return Guess(words, normalised(letters))
     }
 
-    private fun matching(key: String, typed: String, taps: List<Tap>, text: String, wordContext: WordContext, model: Model, stay: Set<String>, isReplacing: Boolean, isCorrecting: Boolean): Guess {
+    private fun grammarOf(text: String): Grammar {
+        val words = wordPattern.findAll(text.takeLast(RECENT_TEXT).replace('’', '\'').lowercase()).map { it.value }.toList()
+        val sentence = wordPattern.findAll(text.substring(text.indexOfLast { it in SENTENCE_ENDS } + 1).replace('’', '\'').lowercase()).map { it.value }.toList()
+        return Grammar.of(sentence, words.takeLast(RECENT_WORDS))
+    }
+
+    private fun matching(key: String, typed: String, taps: List<Tap>, text: String, wordContext: WordContext, model: Model, grammar: Grammar, stay: Set<String>, isReplacing: Boolean, isCorrecting: Boolean): Guess {
         val costs = spatialCosts(key, aligned(key, taps))
         val budget = when {
             key.length < 2 -> 1.5f
@@ -223,10 +239,12 @@ object Prediction {
         candidates.forEach { (word, candidate) ->
             if (isForgetting && word in forgotten) return@forEach
             val completion = if (candidate.cost > CORRECTION_FREE) (word.length - candidate.depth) * CORRECTED_COMPLETION else 0f
-            val score = ln(model.chance(word, candidate.unigram)) - candidate.cost - completion + (if (word in stay) STAY else 0f)
+            val score = ln(model.chance(word, candidate.unigram)) - candidate.cost - completion + (if (word in stay) STAY else 0f) + grammar.bonusOf(word, candidate.spelling)
             options.add(Option(word, candidate.spelling, score, word.length - candidate.depth))
         }
         options.addAll(splitsOf(key, text, model))
+        grammar.subject?.let { subject -> options.addAll(formsOf(key, subject, candidates, model, grammar)) }
+        if (share > -LANGUAGE_DECIDED) options.addAll(compoundsOf(key, candidates, model))
         if (options.isEmpty()) return Guess(emptyList(), emptyMap())
         val best = options.maxOf { it.score }
         val weights = FloatArray(COST_TABLE)
@@ -318,6 +336,53 @@ object Prediction {
             if (key[index] in SPACE_NEIGHBOURS && index + 3 <= key.length) consider(left, key.substring(index + 1), SPACE_SLIP)
         }
         return splits.values.sortedByDescending { it.score }.take(SPLITS)
+    }
+
+    private fun formsOf(key: String, subject: String, candidates: Map<String, Candidate>, model: Model, grammar: Grammar): List<Option> {
+        if (key.length < FORMED_FROM) return emptyList()
+        val formed = ArrayList<Option>()
+        candidates.forEach { (word, candidate) ->
+            if (word.length < FORMED_FROM_INFINITIVE || !word.endsWith("en") || word.endsWith("ern") || word.endsWith("eln") || candidate.unigram[0] <= 0f || !candidate.spelling.first().isLowerCase()) return@forEach
+            val stem = word.dropLast(2)
+            val form = stem + (Grammar.endingFor(subject, stem) ?: return@forEach)
+            if (form == word || !form.startsWith(key) || candidates.containsKey(form)) return@forEach
+            if (subject != "ich" && subject != "ihr" && !isGermanWord(stem + "te") && !isGermanWord("ge" + stem + "t")) return@forEach
+            formed.add(Option(form, form, ln(model.chance(word, candidate.unigram)) - FORMED + grammar.bonusOf(form, form), form.length - key.length))
+        }
+        return formed
+    }
+
+    private fun compoundsOf(key: String, candidates: Map<String, Candidate>, model: Model): List<Option> {
+        if (key.length < COMPOUND_FROM_TYPED) return emptyList()
+        val built = HashMap<String, Option>()
+        val all = entries
+        if (candidates.keys.any { it.startsWith(key) }) return emptyList()
+        for (index in COMPOUND_PART..key.length - COMPOUND_TAIL) {
+            val head = key.substring(0, index)
+            val rest = key.substring(index)
+            for (link in linkingLetters) {
+                val noun = head.dropLast(link.length)
+                if (!head.endsWith(link) || noun.length < COMPOUND_PART || !(isNoun(noun) || (noun.length > COMPOUND_PART && isGermanWord(noun))) || frequencyOf(noun) < COMPOUND_FREQUENCY) continue
+                val headChance = ln(model.chance(noun, dictionaryUnigram(noun)))
+                val tails = ArrayList<Entry>()
+                var mass = 0f
+                var position = lowerBound(all, rest)
+                var scanned = 0
+                while (position < all.size && scanned++ < COMPOUND_SCAN && all[position].key.startsWith(rest)) {
+                    val tail = all[position++]
+                    if (tail.language != 0 || tail.key.length <= COMPOUND_PART || tail.frequency < COMPOUND_FREQUENCY || !tail.word.first().isUpperCase()) continue
+                    mass += tail.unigram
+                    tails.add(tail)
+                }
+                tails.maxByOrNull { it.unigram }?.let { tail ->
+                    val word = head + tail.key
+                    if (candidates.containsKey(word)) return@let
+                    val score = headChance + ln(tail.unigram / mass) - COMPOUND
+                    if ((built[word]?.score ?: Float.NEGATIVE_INFINITY) < score) built[word] = Option(word, spellingOf(noun) + link + tail.key, score, word.length - key.length)
+                }
+            }
+        }
+        return built.values.sortedByDescending { it.score }.take(1)
     }
 
     fun reconsider(before: String, alternatives: List<Scored>, next: String): String? {
@@ -584,7 +649,7 @@ object Prediction {
         val kept = JSONArray()
         refused.forEach { kept.put(it) }
         val text = JSONObject().put("clock", clock).put("words", words).put("pairs", following).put("near", linked).put("aims", aimed)
-            .put("refused", kept).put("forgotten", JSONObject(forgotten as Map<*, *>)).toString()
+            .put("kept", kept).put("forgotten", JSONObject(forgotten as Map<*, *>)).toString()
         thread(name = "learned") { file.writeText(text) }
     }
 
@@ -699,6 +764,14 @@ object Prediction {
             if (linkingLetters.any { link -> head.endsWith(link) && head.length - link.length >= COMPOUND_PART && isNoun(head.dropLast(link.length)) }) return true
         }
         return false
+    }
+
+    private fun frequencyOf(key: String): Int {
+        val all = entries
+        var index = lowerBound(all, key)
+        var highest = 0
+        while (index < all.size && all[index].key == key) highest = maxOf(highest, all[index++].frequency)
+        return highest
     }
 
     private fun isNoun(key: String): Boolean {
@@ -874,7 +947,7 @@ object Prediction {
                 }
             }
         }
-        json.optJSONArray("refused")?.let { kept -> for (index in 0 until kept.length()) refused.add(kept.getString(index)) }
+        json.optJSONArray("kept")?.let { kept -> for (index in 0 until kept.length()) refused.add(kept.getString(index)) }
         json.optJSONObject("forgotten")?.let { words -> words.keys().forEach { forgotten[it] = words.getInt(it) } }
     }
 

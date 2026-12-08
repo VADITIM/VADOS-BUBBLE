@@ -106,6 +106,9 @@ const val CURSOR_STEP = 10
 const val CLOSE_DISTANCE = 72
 const val KEY_GROW = 14
 const val KEY_ANCHOR = 0.6f
+const val WORD_CLICK = 0.35f
+
+private val wordClick = KeyFeel.SoftTick.effect(WORD_CLICK)!!
 const val KEY_REACH = 24
 const val POPUP_RISE = 48
 const val POPUP_WIDEN = 6
@@ -119,7 +122,7 @@ interface KeyboardActions {
     fun onKey(key: Key)
     fun onLetterTap(tap: Tap)
     fun onDeleteWord()
-    fun onMoveCursor(steps: Int, isSelecting: Boolean)
+    fun onMoveCursor(steps: Int, isSelecting: Boolean, isStart: Boolean): Boolean
     fun onPaste(clip: Clip)
     fun onTwoFingerSwipe(isDown: Boolean)
     fun onSuggestion(word: String)
@@ -171,6 +174,11 @@ class KeyboardState {
     fun playFeel(feelFor: FeelFor) {
         val effect = feels.getOrNull(feelFor.ordinal) ?: return
         vibrations.execute { Haptics.play(effect) }
+    }
+
+    fun playWordClick() {
+        if (feels.getOrNull(FeelFor.Space.ordinal) == null) return
+        vibrations.execute { Haptics.play(wordClick) }
     }
 }
 
@@ -490,6 +498,7 @@ private class Touch(val key: Key, val origin: Offset) {
     var isArmed = false
     var isShiftedByHold = false
     var isCursor = false
+    var hasSlid = false
     var isSelecting = false
     var cursorFrom = 0f
     var repeat: Job? = null
@@ -583,8 +592,9 @@ private class KeyTouches(private val state: KeyboardState, private val actions: 
         if (steps == 0) return
         touch.cursorFrom += steps * cursorStep
         if (state.isShiftHeld) state.isShiftUsed = true
-        actions.onMoveCursor(steps, touch.isSelecting || state.isShiftHeld)
-        state.playFeel(FeelFor.Space)
+        val isStart = !touch.hasSlid
+        touch.hasSlid = true
+        if (actions.onMoveCursor(steps, touch.isSelecting || state.isShiftHeld, isStart)) state.playWordClick()
     }
 
     private fun end(id: PointerId, touch: Touch) {
