@@ -110,7 +110,7 @@ fun LockFace() {
     }
 
     LaunchedEffect(isShown, Island.unread) {
-        if (!isShown || Island.unread <= 0) return@LaunchedEffect
+        if (!isShown || Island.unread <= 0 || Island.appearance.isLockPills) return@LaunchedEffect
         delay(MENU_DELAY + if (Island.media != null) NOW_LEAD else 0L)
         repeat(MENU_ATTEMPTS) {
             if (bubble.size == Size.Notifications) {

@@ -51,6 +51,7 @@ fun IslandStage() {
                 MainBubbleView(Island.bubble)
                 /* The lock cards were drawn over the clock and wrapped around its figures; they fade out behind it. */
                 LockFace()
+                LockPills()
                 NotificationsMenu(Island.bubble)
                 UnlockPill()
                 AlertCard(Island.bubble)

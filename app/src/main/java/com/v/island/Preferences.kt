@@ -73,6 +73,7 @@ object Preferences {
     // Mirrors DATE_FORMATS in js/clock.js and the Date format labels in panel.html: an index into that list, which is written once on the page's side.
     const val DATE_FORMAT = "dateFormat"
     const val LOCK_CLOCK_TO_PILL = "lockClockToPill"
+    const val LOCK_PILLS = "lockPills"
 
     const val AI_SERVICES = "aiServices"
 
@@ -206,6 +207,7 @@ object Preferences {
         CALL_SLIDER_SHOWN to 0,
         DATE_FORMAT to 0,
         LOCK_CLOCK_TO_PILL to 1,
+        LOCK_PILLS to 0,
         AI_SERVICES to 0,
         KEYBOARD_VIBRATION to 1,
         KEYBOARD_VIBRATION_STRENGTH to 70,

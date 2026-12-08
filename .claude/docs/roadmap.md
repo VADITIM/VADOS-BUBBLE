@@ -737,6 +737,10 @@ Open questions are at the end of `lock-cover.md`.
       Connections grid (tap hides, drag moves). Contracts: mirrored constant (the three lists),
       the push-to-close gesture (`isConnectionTouch`). Model: Opus.
 
+### L·p — Lock-screen notifications as pills (2026-12-09)
+
+- [ ] **L·p1. Notification pills mode.** Asked 2026-12-09: a toggle that shows lock notifications in the Now pill's shape — icon left, sender right with a smaller content preview under it, ~20 % larger than the small Now pill, the app's colour along the bottom like the Now pill's edge wave; a tap expands one like the Now pill and pushes the others aside, the expanded pill has the whole content, a swipe down on it shows actions. *Built in 0.19.0, unverified on the phone.* `bubble/LockPills.kt` (new), `Stage.kt`, `LockSwipe.kt` (`lockPillBounds` never starts the unlock), `LockFace.kt` (the card menu is not opened in this mode), `Appearance.kt`, `Preferences.kt` (`lockPills`), `panel.html`. Contracts: mirrored constant (`PILL_WIDTH`/`PILL_HEIGHT` are `NowBubble.COMPACT_*` × 1.2), blur (each pill lends its box to a pane through `Island.glass`), motion (grow on `NowBubble.GROW` / `Curves.grow`). Opus.
+
 ## Phase H — the launcher (2026-12-02)
 
 VADOS Home: a home screen, app drawer and pull-down search in the V/AS look, in the same APK as the

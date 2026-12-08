@@ -2,6 +2,10 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
+## 0.19: Lock-screen notification pills (0.19.0)
+
+- **Lock-screen notifications as pills** (a Behaviour › Alerts toggle, off by default): Now-pill-shaped notifications a fifth larger than the small Now pill, icon left, sender and a content preview right, the app's colour along the bottom edge; a tap grows one to full width with the whole content and pushes the others aside, a swipe down on it shows Open, its actions and Dismiss (0.19.0).
+
 ## 0.18: Settings rework (0.18.0 – 0.18.5)
 
 - **Settings rework:** General and Dashboard split out of Settings, with Keyboard and Motion as their own screens; navigation at the top with growing icon tabs and a group row that jumps and follows the scroll; titled groups of hairline-divided cards and switches; every number a half-circle dial with its minimum and maximum under it and a typed entry between; the background slices replaced by a row-by-row staggered entrance (0.18.0); − and + back under every dial, and only the thumb drags so a swipe across a dial scrolls instead of setting it (0.18.1); text shortcuts, keyboard transparency, the space slide moving the cursor up and down a line, and vibration strength in 1 % steps (0.18.2); lock-screen cards blur out in steps across their fades instead of ending in a hard line, and the bar scrim reaches 20 % less far (0.18.3); Samsung's status-bar Do Not Disturb icon hidden by the app on every start (0.18.4) and its call chip through the status bar's disable flag over Shizuku (0.18.5).
