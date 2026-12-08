@@ -1,3 +1,7 @@
+# 0.17.1
+
+- **Fingerprint unlocks like the swipe:** holding the sensor swiped Samsung's lock screen away behind the cover, so Samsung played its own exit and its lock wallpaper faded out after the slide. The hold now unlocks the same way the swipe does, and Samsung's lock screen disappears at once under the slide.
+
 # 0.17.0
 
 - **Autocorrect you can trust:** it only replaces a word when the fix clearly wins. It never touches a word you typed right, a name in the middle of a sentence, an address, a word after a digit, @, slash or dot, or anything in a web address, email or search field. A word you once took back is never corrected again. On the typing bench this halved the wrong corrections and cut the words left wrong from 11 % to 9 %.

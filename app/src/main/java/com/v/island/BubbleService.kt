@@ -45,13 +45,8 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         private const val SYSTEM_WAKE_MILLIS = 1_500L
         private const val DARK_BRIGHTNESS = 0.07f
         private const val TAP_MILLIS = 40L
-        private const val SWIPE_FROM = 0.72f
-        private const val SWIPE_TO = 0.3f
-        private const val SWIPE_MILLIS = 220L
-        private const val SWIPE_AFTER = 60L
         private const val ROTATION_SETTLE = 600L
         private const val SNAPSHOT_SETTLE_MILLIS = 500L
-        private const val OCCLUDE_GRACE_MILLIS = 250L
         private const val SNAPSHOT_EVERY_MILLIS = 2_000L
         /* The keyguard locks a moment after the screen goes off, and nothing is broadcast when it does. */
         private val LOCK_RECHECKS = listOf(300L, 1_000L, 3_000L)
@@ -317,7 +312,6 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
     private var outsideReportedAt = -1L
     private var isUserPresent = false
     private var isSnapshotQueued = false
-    private var occludedSince = 0L
     private val snapshotLoop = Runnable { snapshotApp() }
     private var screenOnAt = 0L
     private val appliedLayouts = HashMap<View, WindowManager.LayoutParams>()
@@ -784,16 +778,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         if (!::cover.isInitialized) return
         /* The lock screen drew over the always-on alert; the cover waits for the dark to end, so the alert is read alone and the lock screen enters fresh after it. */
         /* The keyguard still read as locked for a moment after a fingerprint unlock, so the cover came back over home and slid out a second time, its home wallpaper copy showing again; once it has left for an unlock it stays away until the screen goes off. */
-        /* A fingerprint brings home or the app up a few frames before the keyguard reads as unlocked, so the cover took it for a call over the keyguard and faded out instead of sliding as the swipe does; an occluding window only counts once it has stood for OCCLUDE_GRACE_MILLIS. */
-        val now = android.os.SystemClock.uptimeMillis()
-        val isOccludedNow = isOccluded()
-        if (!isOccludedNow) occludedSince = 0L
-        else if (occludedSince == 0L) {
-            occludedSince = now
-            stage.postDelayed({ reportLock() }, OCCLUDE_GRACE_MILLIS)
-        }
-        val isOccludedSettled = isOccludedNow && now - occludedSince >= OCCLUDE_GRACE_MILLIS
-        val isShown = Island.isLocked && !isEscaped && !Island.isScreenDark && !cover.hasUnlocked && !isOccludedSettled
+        val isShown = Island.isLocked && !isEscaped && !Island.isScreenDark && !cover.hasUnlocked && !isOccluded()
         if (isShown && !cover.isShown && frontPackage() == packageName) cover.keepAppShot(null)
         cover.show(isShown)
         Island.isCovered = isShown
@@ -1030,32 +1015,6 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         isEscaped = true
         applyCover()
         startActivity(Intent(this, UnlockActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
-    }
-
-    /* With extended unlock trusting the phone the sensor reads nothing, so the held pill swipes the keyguard itself once the cover has stood aside; a refused gesture falls back to asking for the dismissal. */
-    override fun swipeUnlock() {
-        cover.isUnlocking = true
-        isEscaped = true
-        applyCover()
-        stage.postDelayed({
-            val height = screenHeight().toFloat()
-            val path = android.graphics.Path().apply {
-                moveTo(screenWidth() / 2f, height * SWIPE_FROM)
-                lineTo(screenWidth() / 2f, height * SWIPE_TO)
-            }
-            val stroke = android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, SWIPE_MILLIS)
-            val fallback = { if (getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked) unlock() }
-            val isSent = runCatching {
-                dispatchGesture(
-                    android.accessibilityservice.GestureDescription.Builder().addStroke(stroke).build(),
-                    object : GestureResultCallback() {
-                        override fun onCancelled(description: android.accessibilityservice.GestureDescription?) = fallback()
-                    },
-                    null,
-                )
-            }.getOrDefault(false)
-            if (!isSent) fallback()
-        }, SWIPE_AFTER)
     }
 }
 

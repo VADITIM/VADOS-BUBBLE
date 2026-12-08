@@ -45,7 +45,6 @@ interface HostActions {
     fun passTap(x: Float, y: Float)
     fun sleepScreen()
     fun unlock()
-    fun swipeUnlock()
 }
 
 object Island {
