@@ -44,6 +44,10 @@ class KeyboardService : InputMethodService(), KeyboardActions {
     private var generation = 0
     private val taps = ArrayList<Tap>()
     private var pendingTap: Tap? = null
+    private var cursor = 0
+    private var isReplacingWord = false
+    private var correction: Correction? = null
+    private var undo: Undo? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -121,6 +125,9 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         state.shift = ShiftState.Off
         state.isClipboardOpen = false
         taps.clear()
+        cursor = info.initialSelStart
+        correction = null
+        undo = null
         val variation = info.inputType and InputType.TYPE_MASK_VARIATION
         val isSecret = variation == InputType.TYPE_TEXT_VARIATION_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
         isPredicting = inputClass == InputType.TYPE_CLASS_TEXT && !isSecret && (info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) == 0
@@ -141,6 +148,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
 
     override fun onUpdateSelection(oldSelectionStart: Int, oldSelectionEnd: Int, newSelectionStart: Int, newSelectionEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelectionStart, oldSelectionEnd, newSelectionStart, newSelectionEnd, candidatesStart, candidatesEnd)
+        cursor = newSelectionStart
         val isSuggesting = newSelectionStart == newSelectionEnd
         if (!isSuggesting) {
             state.suggestions = emptyList()
@@ -160,7 +168,10 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         val typedTaps = taps.toList()
         worker.execute {
             val capsMode = if (isAutoShifting) connection.getCursorCapsMode(inputType) else 0
-            val guess = if (isGuessing) readWords(connection, length = CONTEXT_BEHIND)?.let { Prediction.guess(it.typed, it.before, typedTaps) } else null
+            val words = if (isGuessing) readWords(connection, length = CONTEXT_BEHIND) else null
+            val rest = if (words != null) connection.getTextAfterCursor(WORDS_BEHIND, 0)?.toString().orEmpty().takeWhile(::isWordCharacter) else ""
+            val isTyping = rest.isEmpty() && words != null && isTypedByTaps(words.typed, typedTaps)
+            val guess = words?.let { Prediction.guess(it.typed + rest, it.before + rest, typedTaps, !isTyping) }
             main.post {
                 if (ticket != generation) return@post
                 if (isAutoShifting && state.shift == shiftBefore) {
@@ -170,6 +181,8 @@ class KeyboardService : InputMethodService(), KeyboardActions {
                 if (isGuessing) {
                     state.suggestions = guess?.words.orEmpty()
                     state.nextLetters = guess?.nextLetters.orEmpty()
+                    isReplacingWord = guess != null && !isTyping
+                    correction = if (words != null) guess?.correction?.let { Correction(words.typed, it) } else null
                 }
             }
         }
@@ -177,6 +190,8 @@ class KeyboardService : InputMethodService(), KeyboardActions {
 
     override fun onKey(key: Key) {
         val connection = currentInputConnection ?: return
+        val lastUndo = undo
+        undo = null
         when (key) {
             is Key.Character -> {
                 val text = cased(key.text, state.isShifted)
@@ -189,11 +204,15 @@ class KeyboardService : InputMethodService(), KeyboardActions {
                 if (state.shift == ShiftState.Once) state.shift = ShiftState.Off
             }
             Key.Space -> {
-                learnTypedWord(connection, " ")
+                if (!autocorrect(connection)) {
+                    learnTypedWord(connection, " ")
+                    connection.commitText(" ", 1)
+                }
                 taps.clear()
-                connection.commitText(" ", 1)
+                correction = null
             }
             Key.Backspace -> {
+                if (lastUndo != null && revert(connection, lastUndo)) return
                 taps.removeLastOrNull()
                 sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
             }
@@ -221,6 +240,49 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         }
     }
 
+    private fun autocorrect(connection: InputConnection): Boolean {
+        val pending = correction ?: return false
+        val words = readWords(connection) ?: return false
+        if (words.typed != pending.typed || !isTypedByTaps(words.typed, taps)) return false
+        val committed = pending.word + " "
+        val typedTaps = taps.toList()
+        connection.beginBatchEdit()
+        connection.deleteSurroundingText(words.typed.length, 0)
+        connection.commitText(committed, 1)
+        connection.endBatchEdit()
+        undo = Undo(committed, words.typed, typedTaps)
+        if (isLearning) worker.execute { Prediction.learn(words.before.dropLast(words.typed.length), pending.word, words.typed, typedTaps) }
+        return true
+    }
+
+    private fun revert(connection: InputConnection, undo: Undo): Boolean {
+        val before = connection.getTextBeforeCursor(undo.committed.length, 0)?.toString() ?: return false
+        if (before != undo.committed) return false
+        connection.beginBatchEdit()
+        connection.deleteSurroundingText(undo.committed.length, 0)
+        connection.commitText(undo.typed, 1)
+        connection.endBatchEdit()
+        taps.clear()
+        taps.addAll(undo.taps)
+        if (isLearning) worker.execute { Prediction.keep(undo.typed) }
+        return true
+    }
+
+    private fun isTypedByTaps(typed: String, typedTaps: List<Tap>): Boolean {
+        val offset = typedTaps.size - typed.length
+        return offset >= 0 && typed.indices.all { typedTaps[offset + it].character == typed[it].lowercaseChar() }
+    }
+
+    private fun jumpToWrongWord(connection: InputConnection, from: Int, text: String) {
+        val wrong = wordPattern.findAll(text).firstOrNull { match ->
+            val word = match.value
+            val isBesideDigit = text.getOrNull(match.range.first - 1)?.isDigit() == true || text.getOrNull(match.range.last + 1)?.isDigit() == true
+            word.length > 1 && !isBesideDigit && !word.all { it.isUpperCase() } && !Prediction.isKnown(word)
+        } ?: return
+        val target = from + wrong.range.last + 1
+        connection.setSelection(target, target)
+    }
+
     override fun onLetterTap(tap: Tap) {
         pendingTap = tap
     }
@@ -228,6 +290,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
     override fun onDeleteWord() {
         val connection = currentInputConnection ?: return
         taps.clear()
+        undo = null
         if (!connection.getSelectedText(0).isNullOrEmpty()) {
             sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
             return
@@ -249,6 +312,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
     override fun onMoveCursor(steps: Int, isSelecting: Boolean) {
         val connection = currentInputConnection ?: return
         taps.clear()
+        undo = null
         val isLeft = steps < 0
         val code = if (isLeft) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
         repeat(abs(steps)) {
@@ -278,6 +342,8 @@ class KeyboardService : InputMethodService(), KeyboardActions {
     override fun onClose() = requestHideSelf(0)
 
     private class Words(val typed: String, val before: String)
+    private class Correction(val typed: String, val word: String)
+    private class Undo(val committed: String, val typed: String, val taps: List<Tap>)
 
     private fun readWords(connection: InputConnection, separator: String = "", length: Int = WORDS_BEHIND): Words? {
         val before = connection.getTextBeforeCursor(length, 0)?.toString()?.removeSuffix(separator) ?: return null
@@ -298,7 +364,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
     override fun onSuggestion(word: String) {
         val connection = currentInputConnection ?: return
         val words = readWords(connection) ?: return
-        val after = connection.getTextAfterCursor(WORDS_BEHIND, 0)?.toString().orEmpty()
+        val after = connection.getTextAfterCursor(WRONG_WORD_REACH, 0)?.toString().orEmpty()
         val rest = after.takeWhile(::isWordCharacter)
         val trailingSpace = if (after.getOrNull(rest.length) == ' ') 1 else 0
         connection.beginBatchEdit()
@@ -307,6 +373,12 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         connection.endBatchEdit()
         val typedTaps = taps.toList()
         taps.clear()
+        correction = null
+        if (isReplacingWord) {
+            val from = cursor - words.typed.length + word.length + 1
+            val remaining = after.drop(rest.length + trailingSpace)
+            worker.execute { jumpToWrongWord(connection, from, remaining) }
+        }
         if (isLearning) worker.execute { Prediction.learn(words.before.dropLast(words.typed.length), word, words.typed, typedTaps) }
         if (state.shift == ShiftState.Once) state.shift = ShiftState.Off
     }
@@ -347,5 +419,8 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         const val SHIFT_LOCK_WINDOW = 300L
         const val WORDS_BEHIND = 160
         const val CONTEXT_BEHIND = 1000
+        const val WRONG_WORD_REACH = 4000
+        // Mirrors Prediction's word pattern, so a word the service jumps to is the word the engine reads.
+        val wordPattern = Regex("\\p{L}+(?:'\\p{L}+)*")
     }
 }

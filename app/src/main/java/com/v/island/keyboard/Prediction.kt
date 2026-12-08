@@ -41,6 +41,8 @@ object Prediction {
     private const val EDITS_FROM = 3
     private const val CORRECTED_COMPLETION = 0.8f
     private const val CORRECTION_FREE = 0.4f
+    private const val CORRECTION_MARGIN = 1f
+    private const val KNOWN_COUNT = 2f
     private const val SEARCH_STEPS = 150_000
 
     private const val WEIGHT_OCTAVE = 16.0
@@ -65,7 +67,7 @@ object Prediction {
     private const val MISSED = 1
     private const val EXTRA = 2
 
-    class Guess(val words: List<String>, val nextLetters: Map<Char, Float>)
+    class Guess(val words: List<String>, val nextLetters: Map<Char, Float>, val correction: String? = null)
     private class Entry(val key: String, val word: String, val frequency: Int, val unigram: Float, val language: Int)
     private class Learned(var spelling: String, var count: Float, var seen: Long, var language: Int)
     private class WordContext(val pair: String, val triple: String?, val isSentenceStart: Boolean)
@@ -113,7 +115,7 @@ object Prediction {
         sequences = LANGUAGES.map { name -> application.assets.open("dictionary/$name.next.txt").bufferedReader().readLines().toTypedArray() }
     }
 
-    fun guess(typed: String, before: String, taps: List<Tap>): Guess {
+    fun guess(typed: String, before: String, taps: List<Tap>, isReplacing: Boolean): Guess {
         val text = before.dropLast(typed.length)
         share = languageShare(text)
         val wordContext = contextOf(text)
@@ -121,7 +123,7 @@ object Prediction {
         val key = typed.lowercase()
         val stay = if (key.length == lastTyped.length + 1 && key.startsWith(lastTyped)) lastWords else emptySet()
         lastTyped = key
-        val guess = if (key.isEmpty()) following(model, wordContext.isSentenceStart) else matching(key, typed, taps, model, stay)
+        val guess = if (key.isEmpty()) following(model, wordContext.isSentenceStart) else matching(key, typed, taps, model, stay, isReplacing)
         lastWords = guess.words.map { it.lowercase() }.toSet()
         return guess
     }
@@ -145,7 +147,7 @@ object Prediction {
         return Guess(words, normalised(letters))
     }
 
-    private fun matching(key: String, typed: String, taps: List<Tap>, model: Model, stay: Set<String>): Guess {
+    private fun matching(key: String, typed: String, taps: List<Tap>, model: Model, stay: Set<String>, isReplacing: Boolean): Guess {
         val costs = spatialCosts(key, aligned(key, taps))
         val budget = when {
             key.length < 2 -> 1.5f
@@ -179,10 +181,13 @@ object Prediction {
         candidates.forEach { (word, candidate) ->
             if (word.length > candidate.depth) letters.merge(word[candidate.depth], exp((scores.getValue(word) - best) / NEXT_LETTER_TEMPERATURE), Float::plus)
         }
-        val words = scores.entries.sortedByDescending { it.value }
-            .map { (word) -> cased(learned[word]?.spelling ?: candidates.getValue(word).spelling, typed) }
-            .distinct().take(LIMIT)
-        return Guess(words, normalised(letters))
+        if (isReplacing) scores.remove(key)
+        val ranked = scores.entries.sortedByDescending { it.value }
+        val words = ranked.map { (word) -> cased(learned[word]?.spelling ?: candidates.getValue(word).spelling, typed) }.distinct().take(LIMIT)
+        val top = ranked.firstOrNull()
+        val isSure = top != null && (ranked.size < 2 || top.value - ranked[1].value >= CORRECTION_MARGIN) && top.key.length - candidates.getValue(top.key).depth <= 1
+        val correction = if (!isReplacing && isSure && key.length >= 2 && !isKnown(key)) words.first() else null
+        return Guess(words, normalised(letters), correction)
     }
 
     private class Search(val all: Array<Entry>, val typed: String, val costs: Array<Map<Char, Float>>, val budget: Float, val visit: (Entry, Float, Int) -> Unit) {
@@ -227,7 +232,7 @@ object Prediction {
                 depth > 0 && all[low].key[depth - 1] == character -> DOUBLED_LETTER
                 else -> MISSED_LETTER
             }
-            if (missed != null && cost + missed <= budget) walk(low, high, depth + 1, position, cost + missed, MISSED, if (character == ''') edits else edits + 1)
+            if (missed != null && cost + missed <= budget) walk(low, high, depth + 1, position, cost + missed, MISSED, if (character == '\'') edits else edits + 1)
             if (spelledOut[character]?.let { typed.startsWith(it, position) } == true && cost + SPELLED_OUT <= budget) walk(low, high, depth + 1, position + 2, cost + SPELLED_OUT, MATCHED, edits)
             if (canEdit && position + 1 < typed.length && character == typed[position + 1] && character != typed[position] && cost + SWAPPED_LETTERS <= budget) {
                 val from = firstFrom(all, depth + 1, typed[position], low, high)
@@ -310,6 +315,18 @@ object Prediction {
         wordContext.triple?.let { pairs.getOrPut(it) { HashMap() }.merge(key, 1, Int::plus) }
         learnNear(text, key)
         learnAim(key, typed.lowercase(), taps)
+        isChanged = true
+    }
+
+    fun keep(word: String) {
+        val key = word.lowercase()
+        val entry = learned.getOrPut(key) {
+            isLearnedSorted = false
+            Learned(word, 0f, clock, -1)
+        }
+        entry.count = maxOf(decayed(entry), KNOWN_COUNT)
+        entry.seen = clock
+        learnedTotal = -1f
         isChanged = true
     }
 
@@ -411,6 +428,13 @@ object Prediction {
         val word = learned[key] ?: return 0f
         val total = learnedTotal()
         return if (total > 0f) decayed(word) / total else 0f
+    }
+
+    fun isKnown(word: String): Boolean {
+        val key = word.lowercase()
+        if ((learned[key]?.let(::decayed) ?: 0f) >= KNOWN_COUNT) return true
+        val index = lowerBound(entries, key)
+        return entries.getOrNull(index)?.key == key
     }
 
     private fun isContent(key: String): Boolean {

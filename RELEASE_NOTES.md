@@ -1,3 +1,10 @@
+# 0.16.2
+
+- **Bigger typos caught:** "wbats" → what's, "nixht" → nicht, "firl" → girl; ae, oe, ue and ss spell ä, ö, ü and ß ("schoen" → schön).
+- **Autocorrect:** a word neither dictionary knows is replaced on space when one correction clearly wins; Backspace right after brings your word back and remembers it.
+- **Fix a word by tapping it:** put the cursor in or after a word and the bar offers replacements; picking one jumps to the next misspelled word.
+- **Dividers** between the suggestions.
+
 # 0.16.1
 
 - **Search asks the web, not the AI:** Enter in the search field opens the first found item, and with nothing found searches the web, even for a question ending in ?. The AI answers only in AI mode.

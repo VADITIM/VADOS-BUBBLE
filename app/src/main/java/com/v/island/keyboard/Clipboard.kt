@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -60,12 +61,15 @@ import com.v.island.vas.Palette
 
 const val TOOLBAR_HEIGHT = 36
 const val CLIP_HEIGHT = 64
+const val DIVIDER_WIDTH = 1
+const val DIVIDER_HEIGHT = 14
 
 private const val CHARACTER_STAGGER = 18L
 private const val CHARACTER_RISE = 160
 private const val CHARACTER_SCALE_FROM = 0.6f
 
 private val clipFill = Color(0x17FFFFFF)
+private val dividerColour = Color(0x2EFFFFFF)
 private val clipHeld = Color(0x33FFFFFF)
 
 @Composable
@@ -74,6 +78,7 @@ fun Toolbar(state: KeyboardState, onSuggestion: (String) -> Unit) {
         ToolButton(state) { state.isClipboardOpen = !state.isClipboardOpen }
         Row(Modifier.weight(1f).fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
             if (!state.isClipboardOpen) state.suggestions.forEachIndexed { index, word ->
+                if (index > 0) Box(Modifier.width(DIVIDER_WIDTH.dp).height(DIVIDER_HEIGHT.dp).background(dividerColour))
                 Box(
                     Modifier
                         .weight(1f)
