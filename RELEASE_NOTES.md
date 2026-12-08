@@ -1,3 +1,7 @@
+# 0.16.0
+
+- **A real prediction engine, no AI model:** suggestions now weigh where your finger actually landed on each key, catch missed, extra, doubled and swapped letters ("teh" → the, "im" → I'm, "cafe" → café), and rank words by a proper language model that mixes the German and English sentence tables, your own words and word sequences, words already in the text, and words you tend to write together. It learns how you miss keys and adjusts to it. German nouns keep their capital.
+
 # 0.15.11
 
 - **Fingerprint unlock goes once:** after a fingerprint unlock the lock screen could come back for a moment and slide out again, showing the home wallpaper copy a second time; it now leaves once and stays away until the screen goes off.

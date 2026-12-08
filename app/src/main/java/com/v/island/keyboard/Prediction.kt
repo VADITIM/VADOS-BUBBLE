@@ -1,33 +1,20 @@
 package com.v.island.keyboard
 
 import android.content.Context
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.text.Normalizer
 import kotlin.concurrent.thread
-import kotlin.math.hypot
+import kotlin.math.exp
+import kotlin.math.ln
 import kotlin.math.pow
+
+class Tap(val character: Char, val offsetX: Float, val offsetY: Float, val rowPitch: Float)
 
 object Prediction {
     private const val LIMIT = 3
     private const val LEARNED_FILE = "learned.json"
-    private const val LEARNED_BASE = 120
-    private const val WORD_BONUS = 40
-    private const val PAIR_BONUS = 80
-    private const val STAY_BONUS = 60
-    private const val CORRECTION_PENALTY = 45f
-    private const val ROW_PITCH = 1.45f
-    private const val NEIGHBOUR_REACH = 1.9f
-    private const val ONE_CORRECTION = 1.9f
-    private const val TWO_CORRECTIONS = 3.8f
-    private const val LONG_WORD = 5
-    private const val WEIGHT_OCTAVE = 16.0
-    private const val WEIGHT_CEILING = 600
-    private const val LANGUAGE_WEIGHT = 36
-    private const val LANGUAGE_DECIDED = 0.3f
-    private const val CONTEXT_WORDS = 12
-    private const val FREQUENCY_FLOOR = 70
-    private const val SEQUENCE_WEIGHT = 120
-    private const val TRIPLE_SHARE = 0.6f
     private val LANGUAGES = listOf("de", "en")
     private val wordBreak = Regex("[^\\p{L}']+")
     // Mirrors tools/word-sequences/build.py: the word pattern, the sentence ends, the sentence-start token and the "context<TAB>total<TAB>word count ..." lines sorted by context.
@@ -35,17 +22,73 @@ object Prediction {
     private const val SENTENCE_ENDS = ".!?\n"
     private const val SENTENCE_START = "<s>"
 
+    private const val ROW_PITCH = 1.45f
+    private const val SPREAD_ACROSS = 0.42f
+    private const val SPREAD_DOWN = 0.48f
+    private const val SPATIAL_CEILING = 6f
+    private const val AIM_RATE = 0.04f
+    private const val AIM_LIMIT = 0.35f
+    private const val AIM_REACH = 0.75f
+
+    private const val MISSED_LETTER = 3.6f
+    private const val EXTRA_LETTER = 3.6f
+    private const val SWAPPED_LETTERS = 3f
+    private const val DOUBLED_LETTER = 1.6f
+    private const val MISSED_APOSTROPHE = 0.4f
+    private const val ACCENT = 0.8f
+    private const val EDITS_FROM = 3
+    private const val SEARCH_STEPS = 150_000
+
+    private const val WEIGHT_OCTAVE = 16.0
+    private const val DISCOUNT = 0.75f
+    private const val UNSEEN = 1e-8f
+    private const val USER_SHARE = 0.45f
+    private const val USER_RAMP = 400f
+    private const val HALF_LIFE = 20_000.0
+    private const val CACHE_SHARE = 0.05f
+    private const val CACHE_FADE = 0.97f
+    private const val NEAR_SHARE = 0.07f
+    private const val NEAR_WINDOW = 12
+    private const val NEAR_KEEP = 40
+    private const val NEAR_FOLLOWERS = 8
+    private const val FUNCTION_WORD = 190
+    private const val STAY = 0.6f
+    private const val NEXT_LETTER_TEMPERATURE = 2f
+    private const val LANGUAGE_DECIDED = 0.3f
+    private const val CONTEXT_WORDS = 12
+
+    private const val MATCHED = 0
+    private const val MISSED = 1
+    private const val EXTRA = 2
+
     class Guess(val words: List<String>, val nextLetters: Map<Char, Float>)
-    private class Entry(val key: String, val word: String, val frequency: Int, val language: Int)
-    private class Learned(var spelling: String, var count: Int, var language: Int)
-    private class Neighbour(val character: Char, val distance: Float)
+    private class Entry(val key: String, val word: String, val frequency: Int, val unigram: Float, val language: Int)
+    private class Learned(var spelling: String, var count: Float, var seen: Long, var language: Int)
     private class WordContext(val pair: String, val triple: String?, val isSentenceStart: Boolean)
+    private class Followers(val chances: Map<String, Float>, val rest: Float)
+
+    private class Candidate {
+        var spelling = ""
+        var spellingWeight = -1f
+        var cost = Float.MAX_VALUE
+        var depth = 0
+        val unigram = FloatArray(2)
+    }
 
     @Volatile private var entries: Array<Entry> = emptyArray()
     private var sequences: List<Array<String>> = emptyList()
+    private var firstLetters: List<Map<Char, Float>> = emptyList()
     private val learned = HashMap<String, Learned>()
+    private var learnedEntries: Array<Entry> = emptyArray()
+    private var isLearnedSorted = true
+    private var learnedTotal = -1f
+    private var clock = 0L
     private val pairs = HashMap<String, HashMap<String, Int>>()
-    private val neighbours = neighboursOf(layouts.getValue(Layer.Letters))
+    private val near = HashMap<String, HashMap<String, Int>>()
+    private val aims = HashMap<Char, FloatArray>()
+    private val centres = centresOf(layouts.getValue(Layer.Letters))
+    private val baseLetters = HashMap<Char, Char?>()
+    private var rowPitch = ROW_PITCH
     private var context: Context? = null
     private var isChanged = false
     private var lastTyped = ""
@@ -58,81 +101,234 @@ object Prediction {
         this.context = application
         loadLearned(application)
         entries = loadDictionary(application)
+        firstLetters = LANGUAGES.indices.map { language ->
+            val letters = HashMap<Char, Float>()
+            entries.forEach { if (it.language == language) letters.merge(it.key.first(), it.unigram, Float::plus) }
+            letters
+        }
         sequences = LANGUAGES.map { name -> application.assets.open("dictionary/$name.next.txt").bufferedReader().readLines().toTypedArray() }
     }
 
-    fun guess(typed: String, before: String): Guess {
+    fun guess(typed: String, before: String, taps: List<Tap>): Guess {
         val text = before.dropLast(typed.length)
         share = languageShare(text)
-        val context = contextOf(text)
-        val pairCounts = HashMap<String, Int>()
-        pairs[context.pair]?.forEach { (word, count) -> pairCounts.merge(word, count, Int::plus) }
-        context.triple?.let { pairs[it] }?.forEach { (word, count) -> pairCounts.merge(word, count, Int::plus) }
-        val chances = sequenceChances(context)
+        val wordContext = contextOf(text)
+        val model = modelOf(text, wordContext)
         val key = typed.lowercase()
         val stay = if (key.length == lastTyped.length + 1 && key.startsWith(lastTyped)) lastWords else emptySet()
         lastTyped = key
-        val guess = if (key.isEmpty()) following(pairCounts, chances, context.isSentenceStart) else matching(key, typed, pairCounts, chances, stay)
+        val guess = if (key.isEmpty()) following(model, wordContext.isSentenceStart) else matching(key, typed, taps, model, stay)
         lastWords = guess.words.map { it.lowercase() }.toSet()
         return guess
     }
 
-    private fun following(pairCounts: Map<String, Int>, chances: Map<String, Float>, isSentenceStart: Boolean): Guess {
-        val scores = HashMap<String, Int>()
-        for (word in chances.keys + pairCounts.keys) scores[word] = sequenceBonus(chances[word]) + (pairCounts[word] ?: 0) * PAIR_BONUS
-        val ranked = scores.entries.sortedByDescending { it.value }
-        val letters = HashMap<Char, Double>()
-        ranked.forEach { (word, score) -> letters.merge(word.first(), 2.0.pow(score.coerceAtMost(WEIGHT_CEILING) / WEIGHT_OCTAVE), Double::plus) }
-        val words = ranked.take(LIMIT).map { (word) ->
-            val spelling = learned[word]?.spelling ?: dictionarySpelling(word)
+    private fun following(model: Model, isSentenceStart: Boolean): Guess {
+        val keys = HashSet<String>()
+        model.baseTriple.forEach { it?.chances?.keys?.let(keys::addAll) }
+        model.basePair.forEach { it?.chances?.keys?.let(keys::addAll) }
+        model.userTriple?.keys?.let(keys::addAll)
+        model.userPair?.keys?.let(keys::addAll)
+        model.near.entries.sortedByDescending { it.value }.take(NEAR_FOLLOWERS).forEach { keys.add(it.key) }
+        val chances = keys.associateWith { model.chance(it, dictionaryUnigram(it)) }
+        val letters = HashMap<Char, Float>()
+        chances.forEach { (word, chance) -> letters.merge(word.first(), chance, Float::plus) }
+        val rest = (1f - chances.values.sum()).coerceAtLeast(0f)
+        firstLetters.forEachIndexed { language, distribution -> distribution.forEach { (letter, chance) -> letters.merge(letter, rest * model.languageWeights[language] * chance, Float::plus) } }
+        val words = chances.entries.sortedByDescending { it.value }.take(LIMIT).map { (word) ->
+            val spelling = spellingOf(word)
             if (isSentenceStart) spelling.replaceFirstChar { it.uppercase() } else spelling
         }
         return Guess(words, normalised(letters))
     }
 
-    private fun matching(key: String, typed: String, pairCounts: Map<String, Int>, chances: Map<String, Float>, stay: Set<String>): Guess {
+    private fun matching(key: String, typed: String, taps: List<Tap>, model: Model, stay: Set<String>): Guess {
+        val costs = spatialCosts(key, aligned(key, taps))
         val budget = when {
-            key.length < 2 -> 0f
-            key.length < LONG_WORD -> ONE_CORRECTION
-            else -> TWO_CORRECTIONS
+            key.length < 2 -> 1.5f
+            key.length < 4 -> 4.5f
+            key.length < 6 -> 7f
+            else -> 9.5f
         }
-        val scores = HashMap<String, Int>()
-        val matched = HashSet<String>()
-        val letters = HashMap<Char, Double>()
-        fun take(candidate: String, word: String, base: Int, cost: Float, language: Int) {
-            val score = base + languageBonus(language) + (learned[candidate]?.count ?: 0) * WORD_BONUS + (pairCounts[candidate] ?: 0) * PAIR_BONUS + sequenceBonus(chances[candidate]) +
-                (if (candidate in stay) STAY_BONUS else 0) - (cost * CORRECTION_PENALTY).toInt()
-            if (score > (scores[word] ?: Int.MIN_VALUE)) scores[word] = score
-            if (candidate.length > key.length) letters.merge(candidate[key.length], 2.0.pow(score.coerceAtMost(WEIGHT_CEILING) / WEIGHT_OCTAVE), Double::plus)
-        }
-        val all = entries
-        search(all, key, 0, 0, all.size, 0f, budget) { low, high, cost ->
-            for (index in low until high) {
-                val entry = all[index]
-                take(entry.key, entry.word, entry.frequency, cost, entry.language)
-                matched.add(entry.key)
+        val candidates = HashMap<String, Candidate>()
+        val visit = { entry: Entry, cost: Float, depth: Int ->
+            val candidate = candidates.getOrPut(entry.key) { Candidate() }
+            if (cost < candidate.cost) {
+                candidate.cost = cost
+                candidate.depth = depth
+            }
+            if (entry.language >= 0) candidate.unigram[entry.language] = entry.unigram
+            if (entry.unigram > candidate.spellingWeight) {
+                candidate.spelling = entry.word
+                candidate.spellingWeight = entry.unigram
             }
         }
-        for ((learnedKey, word) in learned) {
-            if (learnedKey in matched) continue
-            val cost = correctionCost(learnedKey, key) ?: continue
-            if (cost <= budget) take(learnedKey, word.spelling, LEARNED_BASE, cost, word.language)
+        Search(entries, key, costs, budget, visit).walk(0, entries.size, 0, 0, 0f, MATCHED)
+        val ownWords = sortedLearned()
+        Search(ownWords, key, costs, budget, visit).walk(0, ownWords.size, 0, 0, 0f, MATCHED)
+        val scores = HashMap<String, Float>(candidates.size)
+        candidates.forEach { (word, candidate) ->
+            scores[word] = ln(model.chance(word, candidate.unigram)) - candidate.cost + (if (word in stay) STAY else 0f)
         }
-        val words = scores.entries.sortedByDescending { it.value }.map { cased(it.key, typed) }.distinct().take(LIMIT)
+        val best = scores.values.maxOrNull() ?: return Guess(emptyList(), emptyMap())
+        val letters = HashMap<Char, Float>()
+        candidates.forEach { (word, candidate) ->
+            if (word.length > candidate.depth) letters.merge(word[candidate.depth], exp((scores.getValue(word) - best) / NEXT_LETTER_TEMPERATURE), Float::plus)
+        }
+        val words = scores.entries.sortedByDescending { it.value }
+            .map { (word) -> cased(learned[word]?.spelling ?: candidates.getValue(word).spelling, typed) }
+            .distinct().take(LIMIT)
         return Guess(words, normalised(letters))
     }
 
-    fun learn(text: String, word: String) {
+    private class Search(val all: Array<Entry>, val typed: String, val costs: Array<Map<Char, Float>>, val budget: Float, val visit: (Entry, Float, Int) -> Unit) {
+        private val isEditing = typed.length >= EDITS_FROM
+        private var steps = 0
+
+        fun walk(low: Int, high: Int, depth: Int, position: Int, cost: Float, last: Int) {
+            if (low >= high || steps > SEARCH_STEPS) return
+            steps++
+            if (position == typed.length) {
+                steps += high - low
+                for (index in low until high) visit(all[index], cost, depth)
+                return
+            }
+            if (isEditing && last != MISSED) {
+                val extra = if (position > 0 && typed[position] == typed[position - 1]) DOUBLED_LETTER else EXTRA_LETTER
+                if (cost + extra <= budget) walk(low, high, depth, position + 1, cost + extra, EXTRA)
+            }
+            var start = low
+            while (start < high && all[start].key.length <= depth) start++
+            while (start < high) {
+                val character = all[start].key[depth]
+                val end = firstFrom(all, depth, character + 1, start, high)
+                step(start, end, depth, position, cost, last, character)
+                start = end
+            }
+        }
+
+        private fun step(low: Int, high: Int, depth: Int, position: Int, cost: Float, last: Int, character: Char) {
+            spatialCost(costs[position], character)?.let { if (cost + it <= budget) walk(low, high, depth + 1, position + 1, cost + it, MATCHED) }
+            val missed = when {
+                character == '\'' && position > 0 -> MISSED_APOSTROPHE
+                !isEditing || last == EXTRA -> null
+                depth > 0 && all[low].key[depth - 1] == character -> DOUBLED_LETTER
+                else -> MISSED_LETTER
+            }
+            if (missed != null && cost + missed <= budget) walk(low, high, depth + 1, position, cost + missed, MISSED)
+            if (isEditing && position + 1 < typed.length && character == typed[position + 1] && character != typed[position] && cost + SWAPPED_LETTERS <= budget) {
+                val from = firstFrom(all, depth + 1, typed[position], low, high)
+                walk(from, firstFrom(all, depth + 1, typed[position] + 1, from, high), depth + 2, position + 2, cost + SWAPPED_LETTERS, MATCHED)
+            }
+        }
+    }
+
+    private class Model(
+        val languageWeights: FloatArray,
+        val baseTriple: Array<Followers?>,
+        val basePair: Array<Followers?>,
+        val userTriple: Map<String, Int>?,
+        val userPair: Map<String, Int>?,
+        val cache: Map<String, Float>,
+        val near: Map<String, Float>,
+        val userShare: Float,
+    ) {
+        private val cacheShare = if (cache.isEmpty()) 0f else CACHE_SHARE
+        private val nearShare = if (near.isEmpty()) 0f else NEAR_SHARE
+        private val baseShare = 1f - userShare - cacheShare - nearShare
+
+        fun chance(key: String, unigram: FloatArray): Float {
+            var base = 0f
+            for (language in languageWeights.indices) {
+                val single = unigram[language].coerceAtLeast(UNSEEN)
+                val pair = basePair[language]?.let { (it.chances[key] ?: 0f) + it.rest * single } ?: single
+                val triple = baseTriple[language]?.let { (it.chances[key] ?: 0f) + it.rest * pair } ?: pair
+                base += languageWeights[language] * triple
+            }
+            val user = wittenBell(userTriple, key, wittenBell(userPair, key, learnedChance(key)))
+            return baseShare * base + userShare * user + cacheShare * (cache[key] ?: 0f) + nearShare * (near[key] ?: 0f)
+        }
+
+        private fun wittenBell(counts: Map<String, Int>?, key: String, lower: Float): Float {
+            if (counts.isNullOrEmpty()) return lower
+            val total = counts.values.sum()
+            return ((counts[key] ?: 0) + counts.size * lower) / (total + counts.size)
+        }
+    }
+
+    private fun modelOf(text: String, wordContext: WordContext): Model {
+        val languageWeights = floatArrayOf((1 + share) / 2, (1 - share) / 2)
+        val baseTriple = Array(LANGUAGES.size) { language -> wordContext.triple?.let { followersOf(sequences[language], it) } }
+        val basePair = Array(LANGUAGES.size) { language -> followersOf(sequences[language], wordContext.pair) }
+        val words = wordPattern.findAll(text.replace('’', '\'').lowercase()).map { it.value }.toList()
+        val cache = HashMap<String, Float>()
+        var weight = 1f
+        for (word in words.asReversed()) {
+            if (word.length >= 3) cache.merge(word, weight, Float::plus)
+            weight *= CACHE_FADE
+        }
+        val cacheTotal = cache.values.sum()
+        cache.replaceAll { _, value -> value / cacheTotal }
+        val nearChances = HashMap<String, Float>()
+        val linked = words.filter(::isContent).takeLast(NEAR_WINDOW).distinct().mapNotNull { near[it] }
+        linked.forEach { links ->
+            val total = links.values.sum().toFloat()
+            links.forEach { (word, count) -> nearChances.merge(word, count / total / linked.size, Float::plus) }
+        }
+        val total = learnedTotal()
+        return Model(languageWeights, baseTriple, basePair, wordContext.triple?.let { pairs[it] }, pairs[wordContext.pair], cache, nearChances, USER_SHARE * total / (total + USER_RAMP))
+    }
+
+    fun learn(text: String, word: String, typed: String, taps: List<Tap>) {
         if (word.length < 2) return
-        val context = contextOf(text)
+        clock++
+        val wordContext = contextOf(text)
         val key = word.lowercase()
-        val entry = learned.getOrPut(key) { Learned(word, 0, -1) }
-        entry.count++
+        val entry = learned.getOrPut(key) {
+            isLearnedSorted = false
+            Learned(word, 0f, clock, -1)
+        }
+        entry.count = decayed(entry) + 1f
+        entry.seen = clock
+        learnedTotal = -1f
         if (share >= LANGUAGE_DECIDED) entry.language = 0 else if (share <= -LANGUAGE_DECIDED) entry.language = 1
-        if (!context.isSentenceStart || word.first().isLowerCase()) entry.spelling = word
-        pairs.getOrPut(context.pair) { HashMap() }.merge(key, 1, Int::plus)
-        context.triple?.let { pairs.getOrPut(it) { HashMap() }.merge(key, 1, Int::plus) }
+        if (!wordContext.isSentenceStart || word.first().isLowerCase()) entry.spelling = word
+        pairs.getOrPut(wordContext.pair) { HashMap() }.merge(key, 1, Int::plus)
+        wordContext.triple?.let { pairs.getOrPut(it) { HashMap() }.merge(key, 1, Int::plus) }
+        learnNear(text, key)
+        learnAim(key, typed.lowercase(), taps)
         isChanged = true
+    }
+
+    private fun learnNear(text: String, key: String) {
+        if (!isContent(key)) return
+        val around = wordPattern.findAll(text.replace('’', '\'').lowercase()).map { it.value }.filter(::isContent).toList().takeLast(NEAR_WINDOW).distinct()
+        for (other in around) {
+            if (other == key) continue
+            link(other, key)
+            link(key, other)
+        }
+    }
+
+    private fun link(from: String, to: String) {
+        val links = near.getOrPut(from) { HashMap() }
+        links.merge(to, 1, Int::plus)
+        if (links.size > NEAR_KEEP) links.remove(links.minBy { it.value }.key)
+    }
+
+    private fun learnAim(key: String, typed: String, taps: List<Tap>) {
+        if (typed.length != key.length) return
+        val aligned = aligned(typed, taps)
+        key.forEachIndexed { index, intended ->
+            val tap = aligned[index] ?: return@forEachIndexed
+            val touched = centres[tap.character] ?: return@forEachIndexed
+            val target = centres[intended] ?: return@forEachIndexed
+            val offsetX = touched[0] + tap.offsetX - target[0]
+            val offsetY = touched[1] + tap.offsetY - target[1]
+            if (offsetX * offsetX + (offsetY * rowPitch).pow(2) > AIM_REACH * AIM_REACH) return@forEachIndexed
+            val aim = aims.getOrPut(intended) { FloatArray(2) }
+            aim[0] = (aim[0] + AIM_RATE * (offsetX - aim[0])).coerceIn(-AIM_LIMIT, AIM_LIMIT)
+            aim[1] = (aim[1] + AIM_RATE * (offsetY - aim[1])).coerceIn(-AIM_LIMIT, AIM_LIMIT)
+        }
     }
 
     fun save() {
@@ -140,15 +336,105 @@ object Prediction {
         if (!isChanged) return
         isChanged = false
         val words = JSONObject()
-        learned.forEach { (key, word) -> words.put(key, JSONObject().put("spelling", word.spelling).put("count", word.count).put("language", word.language)) }
+        learned.forEach { (key, word) -> words.put(key, JSONObject().put("spelling", word.spelling).put("count", word.count.toDouble()).put("seen", word.seen).put("language", word.language)) }
         val following = JSONObject()
         pairs.forEach { (previous, counts) -> following.put(previous, JSONObject(counts as Map<*, *>)) }
-        val text = JSONObject().put("words", words).put("pairs", following).toString()
+        val linked = JSONObject()
+        near.forEach { (word, links) -> linked.put(word, JSONObject(links as Map<*, *>)) }
+        val aimed = JSONObject()
+        aims.forEach { (letter, aim) -> aimed.put(letter.toString(), JSONArray().put(aim[0].toDouble()).put(aim[1].toDouble())) }
+        val text = JSONObject().put("clock", clock).put("words", words).put("pairs", following).put("near", linked).put("aims", aimed).toString()
         thread(name = "learned") { File(context.filesDir, LEARNED_FILE).writeText(text) }
     }
 
+    private fun aligned(typed: String, taps: List<Tap>): Array<Tap?> {
+        val offset = taps.size - typed.length
+        val isAligned = offset >= 0 && typed.indices.all { taps[offset + it].character == typed[it] }
+        return Array(typed.length) { if (isAligned) taps[offset + it] else null }
+    }
+
+    private fun spatialCosts(typed: String, taps: Array<Tap?>): Array<Map<Char, Float>> = Array(typed.length) { position ->
+        val character = typed[position]
+        val centre = centres[character] ?: return@Array mapOf(character to 0f)
+        val tap = taps[position]
+        if (tap != null && tap.rowPitch > 0f) rowPitch = tap.rowPitch
+        val x = centre[0] + (tap?.offsetX ?: 0f)
+        val y = centre[1] + (tap?.offsetY ?: 0f)
+        val distances = centres.mapValues { (letter, point) ->
+            val aim = aims[letter]
+            val across = (x - point[0] - (aim?.get(0) ?: 0f)) / SPREAD_ACROSS
+            val down = (y - point[1] - (aim?.get(1) ?: 0f)) * rowPitch / SPREAD_DOWN
+            (across * across + down * down) / 2
+        }
+        val nearest = distances.values.min()
+        distances.mapValues { it.value - nearest }.filterValues { it <= SPATIAL_CEILING }
+    }
+
+    private fun spatialCost(costs: Map<Char, Float>, character: Char): Float? {
+        costs[character]?.let { return it }
+        val base = baseLetters.getOrPut(character) {
+            if (character == 'ß') 's' else Normalizer.normalize(character.toString(), Normalizer.Form.NFD).first().takeIf { it != character }
+        } ?: return null
+        return costs[base]?.plus(ACCENT)
+    }
+
+    private fun sortedLearned(): Array<Entry> {
+        if (!isLearnedSorted) {
+            learnedEntries = learned.map { (key, word) -> Entry(key, word.spelling, 0, 0f, -1) }.sortedBy { it.key }.toTypedArray()
+            isLearnedSorted = true
+        }
+        return learnedEntries
+    }
+
+    private fun decayed(word: Learned) = (word.count * 0.5.pow((clock - word.seen) / HALF_LIFE)).toFloat()
+
+    private fun learnedTotal(): Float {
+        if (learnedTotal < 0f) learnedTotal = learned.values.sumOf { decayed(it).toDouble() }.toFloat()
+        return learnedTotal
+    }
+
+    private fun learnedChance(key: String): Float {
+        val word = learned[key] ?: return 0f
+        val total = learnedTotal()
+        return if (total > 0f) decayed(word) / total else 0f
+    }
+
+    private fun isContent(key: String): Boolean {
+        if (key.length < 3) return false
+        val all = entries
+        var index = lowerBound(all, key)
+        while (index < all.size && all[index].key == key) {
+            if (all[index].frequency >= FUNCTION_WORD) return false
+            index++
+        }
+        return true
+    }
+
+    private fun dictionaryUnigram(key: String): FloatArray {
+        val unigram = FloatArray(LANGUAGES.size)
+        val all = entries
+        var index = lowerBound(all, key)
+        while (index < all.size && all[index].key == key) {
+            unigram[all[index].language] = all[index].unigram
+            index++
+        }
+        return unigram
+    }
+
+    private fun spellingOf(key: String): String {
+        learned[key]?.let { return it.spelling }
+        val all = entries
+        var index = lowerBound(all, key)
+        var best: Entry? = null
+        while (index < all.size && all[index].key == key) {
+            if (best == null || all[index].unigram > best.unigram) best = all[index]
+            index++
+        }
+        return best?.word ?: key
+    }
+
     private fun contextOf(text: String): WordContext {
-        val sentence = text.substring(text.indexOfLast { it in SENTENCE_ENDS } + 1).replace('\u2019', '\'').lowercase()
+        val sentence = text.substring(text.indexOfLast { it in SENTENCE_ENDS } + 1).replace('’', '\'').lowercase()
         val words = wordPattern.findAll(sentence).map { it.value }.toList()
         return when (words.size) {
             0 -> WordContext(SENTENCE_START, null, true)
@@ -157,19 +443,7 @@ object Prediction {
         }
     }
 
-    private fun sequenceChances(context: WordContext): Map<String, Float> {
-        val chances = HashMap<String, Float>()
-        sequences.forEachIndexed { language, lines ->
-            val weight = if (language == 0) (1 + share) / 2 else (1 - share) / 2
-            val triple = context.triple?.let { followersOf(lines, it) }
-            val pairShare = if (triple == null) 1f else 1 - TRIPLE_SHARE
-            followersOf(lines, context.pair)?.forEach { (word, chance) -> chances.merge(word, weight * pairShare * chance, Float::plus) }
-            triple?.forEach { (word, chance) -> chances.merge(word, weight * TRIPLE_SHARE * chance, Float::plus) }
-        }
-        return chances
-    }
-
-    private fun followersOf(lines: Array<String>, context: String): List<Pair<String, Float>>? {
+    private fun followersOf(lines: Array<String>, context: String): Followers? {
         val prefix = context + "\t"
         var start = 0
         var end = lines.size
@@ -180,43 +454,23 @@ object Prediction {
         val line = lines.getOrNull(start)?.takeIf { it.startsWith(prefix) } ?: return null
         val parts = line.split('\t')
         val total = parts[1].toFloat()
-        return parts[2].split(' ').chunked(2).map { (word, count) -> word to count.toFloat() / total }
-    }
-
-    private fun sequenceBonus(chance: Float?): Int {
-        if (chance == null || chance <= 0f) return 0
-        return (SEQUENCE_WEIGHT + WEIGHT_OCTAVE * kotlin.math.log2(chance.toDouble())).toInt().coerceAtLeast(0)
-    }
-
-    private fun dictionarySpelling(key: String): String {
-        val all = entries
-        val index = lowerBound(all, key)
-        return all.getOrNull(index)?.takeIf { it.key == key }?.word ?: key
-    }
-
-    private fun languageBonus(language: Int) = when (language) {
-        0 -> (share * LANGUAGE_WEIGHT).toInt()
-        1 -> (-share * LANGUAGE_WEIGHT).toInt()
-        else -> 0
+        val chances = parts[2].split(' ').chunked(2).associate { (word, count) -> word to (count.toFloat() - DISCOUNT) / total }
+        return Followers(chances, (1f - chances.values.sum()).coerceIn(0f, 1f))
     }
 
     private fun languageShare(text: String): Float {
-        val all = entries
         var votes = 0f
         var count = 0
         for (word in text.split(wordBreak).filter { it.length > 1 }.takeLast(CONTEXT_WORDS)) {
             val key = word.lowercase()
-            val evidence = FloatArray(LANGUAGES.size)
-            var index = lowerBound(all, key)
-            while (index < all.size && all[index].key == key) {
-                val entry = all[index]
-                evidence[entry.language] += 2.0.pow((entry.frequency - FREQUENCY_FLOOR) / WEIGHT_OCTAVE).toFloat()
-                index++
-            }
-            learned[key]?.language?.takeIf { it >= 0 }?.let { evidence[it] += 1f }
+            val evidence = dictionaryUnigram(key)
             val total = evidence[0] + evidence[1]
-            if (total == 0f) continue
-            votes += (evidence[0] - evidence[1]) / total
+            if (total > 0f) votes += (evidence[0] - evidence[1]) / total
+            else when (learned[key]?.language) {
+                0 -> votes += 1f
+                1 -> votes -= 1f
+                else -> continue
+            }
             count++
         }
         return votes / (count + 1)
@@ -232,35 +486,6 @@ object Prediction {
         return start
     }
 
-    private fun cased(word: String, typed: String) = when {
-        typed.length > 1 && typed.all { it.isUpperCase() } -> word.uppercase()
-        typed.first().isUpperCase() -> word.replaceFirstChar { it.uppercase() }
-        else -> word
-    }
-
-    private fun normalised(letters: Map<Char, Double>): Map<Char, Float> {
-        val top = letters.filterKeys { it.isLetter() }.values.maxOrNull() ?: return emptyMap()
-        return letters.filterKeys { it.isLetter() }.mapValues { (it.value / top).toFloat() }
-    }
-
-    private fun search(all: Array<Entry>, key: String, position: Int, low: Int, high: Int, cost: Float, budget: Float, visit: (Int, Int, Float) -> Unit) {
-        if (low >= high) return
-        if (position == key.length) {
-            visit(low, high, cost)
-            return
-        }
-        val typed = key[position]
-        descend(all, key, position, low, high, typed, cost, budget, visit)
-        neighbours[typed]?.forEach {
-            if (cost + it.distance <= budget) descend(all, key, position, low, high, it.character, cost + it.distance, budget, visit)
-        }
-    }
-
-    private fun descend(all: Array<Entry>, key: String, position: Int, low: Int, high: Int, character: Char, cost: Float, budget: Float, visit: (Int, Int, Float) -> Unit) {
-        val from = firstFrom(all, position, character, low, high)
-        search(all, key, position + 1, from, firstFrom(all, position, character + 1, from, high), cost, budget, visit)
-    }
-
     private fun firstFrom(all: Array<Entry>, position: Int, character: Char, low: Int, high: Int): Int {
         var start = low
         var end = high
@@ -272,44 +497,41 @@ object Prediction {
         return start
     }
 
-    private fun correctionCost(candidate: String, typed: String): Float? {
-        if (candidate.length < typed.length) return null
-        var cost = 0f
-        for (index in typed.indices) {
-            val wanted = typed[index]
-            val actual = candidate[index]
-            if (wanted != actual) cost += neighbours[wanted]?.firstOrNull { it.character == actual }?.distance ?: return null
-        }
-        return cost
+    private fun cased(spelling: String, typed: String) = when {
+        typed.length > 1 && typed.all { it.isUpperCase() } -> spelling.uppercase()
+        typed.first().isUpperCase() -> spelling.replaceFirstChar { it.uppercase() }
+        else -> spelling
     }
 
-    private fun neighboursOf(rows: List<List<Key>>): Map<Char, List<Neighbour>> {
+    private fun normalised(letters: Map<Char, Float>): Map<Char, Float> {
+        val top = letters.filterKeys { it.isLetter() }.values.maxOrNull()?.takeIf { it > 0f } ?: return emptyMap()
+        return letters.filterKeys { it.isLetter() }.mapValues { it.value / top }
+    }
+
+    private fun centresOf(rows: List<List<Key>>): Map<Char, FloatArray> {
         val centres = HashMap<Char, FloatArray>()
         rows.forEachIndexed { rowIndex, row ->
             var left = 0f
             row.forEach { key ->
                 val letter = (key as? Key.Character)?.text?.singleOrNull()?.takeIf { it.isLetter() }
-                if (letter != null) centres[letter] = floatArrayOf(left + key.weight / 2, rowIndex * ROW_PITCH)
+                if (letter != null) centres[letter] = floatArrayOf(left + key.weight / 2, rowIndex.toFloat())
                 left += key.weight
             }
         }
-        return centres.mapValues { (letter, centre) ->
-            centres.mapNotNull { (other, point) ->
-                val distance = hypot(centre[0] - point[0], centre[1] - point[1])
-                if (other == letter || distance > NEIGHBOUR_REACH) null else Neighbour(other, distance)
-            }
-        }
+        return centres
     }
 
     private fun loadDictionary(context: Context): Array<Entry> {
         val loaded = ArrayList<Entry>()
         LANGUAGES.forEachIndexed { language, name ->
-            context.assets.open("dictionary/$name.txt").bufferedReader().useLines { lines ->
-                lines.forEach { line ->
+            val lines = context.assets.open("dictionary/$name.txt").bufferedReader().useLines { lines ->
+                lines.mapNotNull { line ->
                     val tab = line.indexOf('\t')
-                    if (tab > 0) loaded.add(Entry(line.substring(0, tab).lowercase(), line.substring(0, tab), line.substring(tab + 1).trim().toInt(), language))
-                }
+                    if (tab > 0) line.substring(0, tab) to line.substring(tab + 1).trim().toInt() else null
+                }.toList()
             }
+            val total = lines.sumOf { 2.0.pow(it.second / WEIGHT_OCTAVE) }
+            lines.forEach { (word, frequency) -> loaded.add(Entry(word.lowercase(), word, frequency, (2.0.pow(frequency / WEIGHT_OCTAVE) / total).toFloat(), language)) }
         }
         loaded.sortBy { it.key }
         return loaded.toTypedArray()
@@ -319,15 +541,29 @@ object Prediction {
         val file = File(context.filesDir, LEARNED_FILE)
         if (!file.exists()) return
         val json = runCatching { JSONObject(file.readText()) }.getOrNull() ?: return
-        val words = json.optJSONObject("words") ?: return
-        words.keys().forEach { key ->
-            val word = words.getJSONObject(key)
-            learned[key] = Learned(word.getString("spelling"), word.getInt("count"), word.optInt("language", -1))
+        clock = json.optLong("clock", 0L)
+        json.optJSONObject("words")?.let { words ->
+            words.keys().forEach { key ->
+                val word = words.getJSONObject(key)
+                learned[key] = Learned(word.getString("spelling"), word.getDouble("count").toFloat(), word.optLong("seen", clock), word.optInt("language", -1))
+            }
         }
-        val following = json.optJSONObject("pairs") ?: return
-        following.keys().forEach { previous ->
-            val counts = following.getJSONObject(previous)
-            pairs[previous] = HashMap<String, Int>().apply { counts.keys().forEach { put(it, counts.getInt(it)) } }
+        isLearnedSorted = false
+        readCounts(json.optJSONObject("pairs"), pairs)
+        readCounts(json.optJSONObject("near"), near)
+        json.optJSONObject("aims")?.let { aimed ->
+            aimed.keys().forEach { letter ->
+                val aim = aimed.getJSONArray(letter)
+                aims[letter.first()] = floatArrayOf(aim.getDouble(0).toFloat(), aim.getDouble(1).toFloat())
+            }
+        }
+    }
+
+    private fun readCounts(json: JSONObject?, into: HashMap<String, HashMap<String, Int>>) {
+        json ?: return
+        json.keys().forEach { from ->
+            val counts = json.getJSONObject(from)
+            into[from] = HashMap<String, Int>().apply { counts.keys().forEach { put(it, counts.getInt(it)) } }
         }
     }
 }

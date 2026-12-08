@@ -116,6 +116,7 @@ private val popupBase = Color(0xFF1E1E1E)
 
 interface KeyboardActions {
     fun onKey(key: Key)
+    fun onLetterTap(tap: Tap)
     fun onDeleteWord()
     fun onMoveCursor(steps: Int, isSelecting: Boolean)
     fun onPaste(clip: Clip)
@@ -488,6 +489,7 @@ private class Touch(val key: Key, val origin: Offset) {
     var isSelecting = false
     var cursorFrom = 0f
     var repeat: Job? = null
+    var tap: Tap? = null
 }
 
 private class KeyTouches(private val state: KeyboardState, private val actions: KeyboardActions, private val scope: CoroutineScope, density: Density) {
@@ -532,6 +534,7 @@ private class KeyTouches(private val state: KeyboardState, private val actions: 
         if (state.isClipboardOpen) return
         val key = keyAt(position, size) ?: return
         val touch = Touch(key, position)
+        if (key is Key.Character) touch.tap = tapOf(key, position, size)
         touches[id] = touch
         state.pressOf(key).isPressed = true
         state.playFeel(key.feelFor)
@@ -594,6 +597,7 @@ private class KeyTouches(private val state: KeyboardState, private val actions: 
             key is Key.Character -> {
                 if (touch.isArmed) state.playFeel(FeelFor.Swipe)
                 val text = if (touch.isArmed) state.alternateOf(key) ?: key.text else key.text
+                if (!touch.isArmed) touch.tap?.let(actions::onLetterTap)
                 actions.onKey(Key.Character(if (touch.isShiftedByHold) cased(text, true) else text))
             }
             key != Key.Backspace -> actions.onKey(key)
@@ -645,6 +649,19 @@ private class KeyTouches(private val state: KeyboardState, private val actions: 
             }
         }
         return best
+    }
+
+    private fun tapOf(key: Key.Character, position: Offset, size: IntSize): Tap? {
+        val letter = key.text.singleOrNull()?.takeIf { it.isLetter() } ?: return null
+        val keyHeight = state.look.keyHeight * pixelsPerDp
+        var tap: Tap? = null
+        forEachBox(layouts.getValue(state.layer), size.width - padding * 2, keyHeight) { box, left, top, right, bottom ->
+            if (box !== key) return@forEachBox
+            val across = right - left + gap
+            val down = keyHeight + gap
+            tap = Tap(letter, (position.x - (left + right) / 2) / across, (position.y - (top + bottom) / 2) / down, down / across)
+        }
+        return tap
     }
 
     private inline fun forEachBox(rows: List<List<Key>>, width: Float, keyHeight: Float, visit: (key: Key, left: Float, top: Float, right: Float, bottom: Float) -> Unit) {

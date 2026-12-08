@@ -42,6 +42,8 @@ class KeyboardService : InputMethodService(), KeyboardActions {
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "keyboard-prediction") }
     private val main = Handler(Looper.getMainLooper())
     private var generation = 0
+    private val taps = ArrayList<Tap>()
+    private var pendingTap: Tap? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -118,6 +120,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         state.layer = if (inputClass == InputType.TYPE_CLASS_NUMBER || inputClass == InputType.TYPE_CLASS_PHONE) Layer.Symbols else Layer.Letters
         state.shift = ShiftState.Off
         state.isClipboardOpen = false
+        taps.clear()
         val variation = info.inputType and InputType.TYPE_MASK_VARIATION
         val isSecret = variation == InputType.TYPE_TEXT_VARIATION_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
         isPredicting = inputClass == InputType.TYPE_CLASS_TEXT && !isSecret && (info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) == 0
@@ -154,9 +157,10 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         val isAutoShifting = isAutoCapitalising && shiftBefore != ShiftState.Locked && state.layer == Layer.Letters
         val inputType = currentInputEditorInfo.inputType
         val isGuessing = isSuggesting && isPredicting
+        val typedTaps = taps.toList()
         worker.execute {
             val capsMode = if (isAutoShifting) connection.getCursorCapsMode(inputType) else 0
-            val guess = if (isGuessing) readWords(connection)?.let { Prediction.guess(it.typed, it.before) } else null
+            val guess = if (isGuessing) readWords(connection, length = CONTEXT_BEHIND)?.let { Prediction.guess(it.typed, it.before, typedTaps) } else null
             main.post {
                 if (ticket != generation) return@post
                 if (isAutoShifting && state.shift == shiftBefore) {
@@ -176,17 +180,26 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         when (key) {
             is Key.Character -> {
                 val text = cased(key.text, state.isShifted)
+                val tap = pendingTap
+                pendingTap = null
                 if (!key.text.all { it.isLetter() }) learnTypedWord(connection, text)
+                if (text.length == 1 && isWordCharacter(text[0])) taps.add(tap?.takeIf { it.character == text[0].lowercaseChar() } ?: Tap(text[0].lowercaseChar(), 0f, 0f, 0f))
+                else taps.clear()
                 connection.commitText(text, 1)
                 if (state.shift == ShiftState.Once) state.shift = ShiftState.Off
             }
             Key.Space -> {
                 learnTypedWord(connection, " ")
+                taps.clear()
                 connection.commitText(" ", 1)
             }
-            Key.Backspace -> sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+            Key.Backspace -> {
+                taps.removeLastOrNull()
+                sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+            }
             Key.Enter -> {
                 learnTypedWord(connection, "\n")
+                taps.clear()
                 sendKeyChar('\n')
             }
             Key.Shift -> {
@@ -208,8 +221,13 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         }
     }
 
+    override fun onLetterTap(tap: Tap) {
+        pendingTap = tap
+    }
+
     override fun onDeleteWord() {
         val connection = currentInputConnection ?: return
+        taps.clear()
         if (!connection.getSelectedText(0).isNullOrEmpty()) {
             sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
             return
@@ -230,6 +248,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
 
     override fun onMoveCursor(steps: Int, isSelecting: Boolean) {
         val connection = currentInputConnection ?: return
+        taps.clear()
         val isLeft = steps < 0
         val code = if (isLeft) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
         repeat(abs(steps)) {
@@ -260,8 +279,8 @@ class KeyboardService : InputMethodService(), KeyboardActions {
 
     private class Words(val typed: String, val before: String)
 
-    private fun readWords(connection: InputConnection, separator: String = ""): Words? {
-        val before = connection.getTextBeforeCursor(WORDS_BEHIND, 0)?.toString()?.removeSuffix(separator) ?: return null
+    private fun readWords(connection: InputConnection, separator: String = "", length: Int = WORDS_BEHIND): Words? {
+        val before = connection.getTextBeforeCursor(length, 0)?.toString()?.removeSuffix(separator) ?: return null
         return Words(before.takeLastWhile(::isWordCharacter), before)
     }
 
@@ -269,9 +288,10 @@ class KeyboardService : InputMethodService(), KeyboardActions {
 
     private fun learnTypedWord(connection: InputConnection, separator: String) {
         if (!isLearning) return
+        val typedTaps = taps.toList()
         worker.execute {
             val words = readWords(connection, separator) ?: return@execute
-            Prediction.learn(words.before.dropLast(words.typed.length), words.typed)
+            Prediction.learn(words.before.dropLast(words.typed.length), words.typed, words.typed, typedTaps)
         }
     }
 
@@ -285,7 +305,9 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         connection.deleteSurroundingText(words.typed.length, rest.length + trailingSpace)
         connection.commitText("$word ", 1)
         connection.endBatchEdit()
-        if (isLearning) worker.execute { Prediction.learn(words.before.dropLast(words.typed.length), word) }
+        val typedTaps = taps.toList()
+        taps.clear()
+        if (isLearning) worker.execute { Prediction.learn(words.before.dropLast(words.typed.length), word, words.typed, typedTaps) }
         if (state.shift == ShiftState.Once) state.shift = ShiftState.Off
     }
 
@@ -324,5 +346,6 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         const val BLUR_RADIUS = 30
         const val SHIFT_LOCK_WINDOW = 300L
         const val WORDS_BEHIND = 160
+        const val CONTEXT_BEHIND = 1000
     }
 }
