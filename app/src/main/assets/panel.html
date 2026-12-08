@@ -1205,6 +1205,7 @@
     // Mirrors KEYBOARD_AUTO_CAPITALISE and the KEYBOARD_*_WIDTH keys in Preferences.kt: widths in tenths of a letter key.
     { group: 'Keyboard', section: 'Typing', key: 'keyboardAutoCapitalise', name: 'Auto capitalisation', min: 0, max: 1,
       labels: ['Off', 'On'] },
+    { group: 'Keyboard', section: 'Typing', learnedWords: true },
     // Mirrors the KEYBOARD_VIBRATION keys in Preferences.kt and FeelFor in keyboard/KeyFeel.kt: one vibration and strength per kind of touch.
     { group: 'Keyboard', section: 'Vibration', key: 'keyboardVibration', strengthKey: 'keyboardVibrationStrength', name: 'Keys', vibration: true },
     { group: 'Keyboard', section: 'Vibration', key: 'keyboardVibrationSpace', strengthKey: 'keyboardVibrationSpaceStrength', name: 'Space and cursor', vibration: true },
@@ -1560,6 +1561,10 @@
       }
       if (field.keyPreview) {
         buildKeyPreview(container, defaults);
+        continue;
+      }
+      if (field.learnedWords) {
+        buildLearnedWords(container);
         continue;
       }
       if (field.fontFamily) {
@@ -2115,6 +2120,37 @@
 
     paint();
     wrapper.append(head, body);
+    container.appendChild(wrapper);
+  }
+
+  function buildLearnedWords(container) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'field';
+    const head = document.createElement('div');
+    head.className = 'field-head has-reset';
+    const name = document.createElement('span');
+    name.textContent = 'Learned words';
+    const hint = document.createElement('span');
+    hint.className = 'value';
+    hint.textContent = 'words, aim and spread';
+    const clear = document.createElement('button');
+    clear.className = 'quiet reset-mini';
+    clear.textContent = 'Clear';
+    let isAsking = false;
+    clear.addEventListener('click', () => {
+      Panel.triggerHaptic();
+      if (!isAsking) {
+        isAsking = true;
+        clear.textContent = 'Clear all?';
+        return;
+      }
+      Panel.clearLearnedWords();
+      isAsking = false;
+      clear.textContent = 'Clear';
+      hint.textContent = 'cleared';
+    });
+    head.append(name, hint, clear);
+    wrapper.appendChild(head);
     container.appendChild(wrapper);
   }
 

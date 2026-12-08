@@ -105,6 +105,7 @@ const val CURSOR_ARM = 14
 const val CURSOR_STEP = 10
 const val CLOSE_DISTANCE = 72
 const val KEY_GROW = 14
+const val KEY_ANCHOR = 0.6f
 const val KEY_REACH = 24
 const val POPUP_RISE = 48
 const val POPUP_WIDEN = 6
@@ -122,6 +123,7 @@ interface KeyboardActions {
     fun onPaste(clip: Clip)
     fun onTwoFingerSwipe(isDown: Boolean)
     fun onSuggestion(word: String)
+    fun onForget(word: String)
     fun onPanelShift(pixels: Float)
     fun onClose()
 }
@@ -139,6 +141,8 @@ class KeyboardState {
     var isShiftUsed = false
     var isClipboardOpen by mutableStateOf(false)
     var suggestions by mutableStateOf(emptyList<String>())
+    var keptWord by mutableStateOf<String?>(null)
+    var forgetting by mutableStateOf<String?>(null)
     var nextLetters: Map<Char, Float> = emptyMap()
     var isTwoFingers = false
     var twoFingerPull by mutableFloatStateOf(0f)
@@ -215,7 +219,7 @@ fun Keyboard(state: KeyboardState, actions: KeyboardActions) {
             .pointerInput(Unit) { detectKeyTouches(state, actions, scope) },
     ) {
         Column(Modifier.fillMaxWidth().padding(PANEL_PADDING.dp), verticalArrangement = Arrangement.spacedBy(KEY_GAP.dp)) {
-            Toolbar(state, actions::onSuggestion)
+            Toolbar(state, actions::onSuggestion, actions::onForget)
             val rows = layouts.getValue(state.layer)
             val keyHeight = state.look.keyHeight
             if (state.isClipboardOpen) ClipboardPanel(state, rows.size * keyHeight + (rows.size - 1) * KEY_GAP, actions::onPaste)
@@ -632,11 +636,14 @@ private class KeyTouches(private val state: KeyboardState, private val actions: 
         val width = size.width - padding * 2
         val letters = if (state.layer == Layer.Letters) state.nextLetters else emptyMap()
         var inside: Key? = null
+        var isAnchored = false
         forEachBox(rows, width, keyHeight) { key, left, top, right, bottom ->
-            if (position.x in left..right && position.y in top..bottom) inside = key
+            if (position.x !in left..right || position.y !in top..bottom) return@forEachBox
+            inside = key
+            isAnchored = abs(position.x - (left + right) / 2) <= (right - left) * KEY_ANCHOR / 2 && abs(position.y - (top + bottom) / 2) <= (bottom - top) * KEY_ANCHOR / 2
         }
         val touched = inside
-        if (touched != null && touched !is Key.Character) return touched
+        if (touched != null && (touched !is Key.Character || isAnchored)) return touched
         var best: Key? = null
         var bestScore = reach
         forEachBox(rows, width, keyHeight) { key, left, top, right, bottom ->

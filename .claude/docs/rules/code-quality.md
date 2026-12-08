@@ -23,4 +23,4 @@ Numbers that two files have to agree on (a pill width, a grab margin, a duration
 
 ## Checks
 
-There are no tests and no test harness — the check is the phone. Build, install over wifi, and say plainly what was verified on the device and what was not. Never report an animation as working when only the build succeeded.
+There are no tests and one harness: `tools/typing-bench/` replays simulated typing through `Prediction.kt` on the PC and scores word errors, wrong autocorrections and speed. Every change to the prediction engine is run through it before install and adds a line to its `results.md`. Everything else has no harness — the check is the phone. Build, install over wifi, and say plainly what was verified on the device and what was not. Never report an animation as working when only the build succeeded.

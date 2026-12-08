@@ -1,3 +1,13 @@
+# 0.17.0
+
+- **Autocorrect you can trust:** it only replaces a word when the fix clearly wins. It never touches a word you typed right, a name in the middle of a sentence, an address, a word after a digit, @, slash or dot, or anything in a web address, email or search field. A word you once took back is never corrected again. On the typing bench this halved the wrong corrections and cut the words left wrong from 11 % to 9 %.
+- **You see what it will do:** while a correction is waiting, the bar shows it first and your own word in quotes last; tap the quoted word to keep it. A corrected word is underlined for a moment, and tapping it later offers your original first.
+- **Missed spaces:** "thisis" → this is, and a c, v, b or n hit instead of space ("Ichvwollte") → Ich wollte. German compounds, separable verbs and verb forms the word list lacks (Fitnessstudio, nachschauen, nimmst) count as words.
+- **The previous word stays open:** if the next word shows a correction was wrong, the correction is swapped once.
+- **Keys you can always hit:** a tap in the inner 60 % of a key is that key, however much the likely next letter has grown. The engine learns how widely you tap each key, not just where, and trusts quick taps a little less.
+- **You decide what it learns:** hold a suggestion and tap Forget to remove it. A new word is only suggested after you typed it twice, and nothing is learned from pasted text or address fields. Settings → Keyboard → Learned words → Clear wipes everything learned.
+- **Faster:** the slowest guesses take a third as long (26 → 8–10 ms on the PC).
+
 # 0.16.5
 
 - **Fingerprint slides like the swipe:** a fingerprint unlock faded the lock wallpaper out instead of sliding it away, because home or the app showed up a moment before the phone reported itself unlocked and was taken for a call over the lock screen. Both now play the same slide.

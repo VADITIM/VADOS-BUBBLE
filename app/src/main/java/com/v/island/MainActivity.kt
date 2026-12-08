@@ -19,6 +19,7 @@ import com.v.island.bubble.NowBubble
 import com.v.island.keyboard.Key
 import com.v.island.keyboard.KeyFeel
 import com.v.island.keyboard.Layer
+import com.v.island.keyboard.Prediction
 import com.v.island.keyboard.layouts
 import com.v.island.keyboard.KeyboardSwitch
 import com.v.island.home.Gemma
@@ -378,6 +379,9 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun setKeyboardAlternates(json: String) = preferences.edit().putString(Preferences.KEYBOARD_ALTERNATES, json).apply()
+
+        @JavascriptInterface
+        fun clearLearnedWords() = Prediction.clear(java.io.File(filesDir, Prediction.LEARNED_FILE))
 
         
         @JavascriptInterface

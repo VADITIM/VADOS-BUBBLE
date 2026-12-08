@@ -1275,7 +1275,7 @@ window. Design and traps in `architecture.md` § The keyboard. One item per sess
 - [ ] **K10. Pull down to close.** Built in 0.15.0, unverified. A press on the panel's top edge (its padding and the toolbar, `PANEL_PADDING + TOOLBAR_HEIGHT`) that moves down past the touch slop, more down than sideways, drags the panel down with the finger (`panel.translationY`, set by the service); let go past `CLOSE_DISTANCE` 72 dp and the keyboard hides (`requestHideSelf`), short of it the panel springs back. Crossing the distance either way plays the Swipe down feel; a tap on a suggestion or the clipboard button is untouched until the finger moves. `Keyboard.kt`, `KeyboardService.kt`. Contracts: window, touch. Opus.
 - [ ] **K11. The predicted key grows.** Built in 0.15.0, unverified. Key touches are hit-tested once on the panel (`detectKeyTouches` → `KeyTouches.keyAt`) instead of by each key: a touch inside a function key is that key; anywhere else the nearest key within `KEY_REACH` 24 dp wins, a letter's distance shortened by its next-letter weight (K4) × `KEY_GROW` 14 dp, so the likeliest next letter takes up to 8 dp of each neighbour past the 6 dp gap, and a touch in a gap or the padding still lands on a key. Only the touch area grows; nothing is drawn bigger; function keys are never taken. `Keyboard.kt`, `Prediction.kt`, `KeyboardService.kt`. Contracts: touch. Opus.
 - [ ] **K12. A pressed key pops up above itself.** ! Round two (0.15.4): a cancelled gesture (two fingers, the close pull) left keys pressed and their pop-ups showing, because `cancelAll` released each key while the touches were still listed; the list is emptied first. Vibrations are played from a `keyboard-vibration` thread so the blocking vibrator call no longer delays the press frame. Built in 0.15.2, unverified. Every pressed character key shows a bigger copy of itself (`KeyPopups` over the rows): `POPUP_WIDEN` 6 dp wider each side, rising `POPUP_RISE` 48 dp above the key (the top row reaches into the toolbar, exactly its 36 dp plus the padding and gap), solid over `popupBase` with the tap outline, the character at 32sp; it shows the second character once the swipe down is armed. Fades in over 40 ms and out over 120 ms; it draws only, so touches still go to the keys. `Keyboard.kt`. Contracts: keyboard look. Opus.
-- [ ] **K13. Suggestions scale in character by character.** Built in 0.15.6, unverified. `ScalingWord` draws each suggestion as one text per character, keyed by the word up to that character, so letters a slot keeps from its previous word stay put and only new ones animate: alpha 0→1 and scale `CHARACTER_SCALE_FROM` 0.6→1 over `CHARACTER_RISE` 160 ms, each new character `CHARACTER_STAGGER` 18 ms after the one before. A word wider than its slot starts at the left edge and fades out at the end. `Clipboard.kt`. Contracts: keyboard look. Opus.
+- [ ] **K13. Suggestions scale in character by character.** Built in 0.15.6, unverified. `ScalingWord` draws each suggestion as one text per character, keyed by the word up to that character, so letters a slot keeps from its previous word stay put and only new ones animate: alpha 0→1 and scale `CHARACTER_SCALE_FROM` 0.6→1 over `CHARACTER_RISE` 160 ms, each new character `CHARACTER_STAGGER` 18 ms after the one before. A word wider than its slot starts at the left edge and fades out at the end. `Clipboard.kt`. Contracts: keyboard look. Opus. *Built in 0.17.0, unverified on the phone.*
 - [ ] **K14. The close pull follows the finger.** Built in 0.15.7, unverified. The pull moves the keyboard's own view (`panel.translationY`), so the touch read in its coordinates lost whatever the keyboard had already moved and the keyboard trailed the finger by about half. `KeyboardState.panelShift` records the shift applied, and both the close pull and the two-finger pull add it back to their travel; one `panelHome` job returns the keyboard, so neither gesture's return fights the other's. `Keyboard.kt`, `KeyboardService.kt`. Contracts: touch. Opus.
 - [ ] **K15. Auto capitalisation and function key widths in Settings.** Built in 0.15.8, unverified. Settings → Keyboard → Typing → Auto capitalisation (`KEYBOARD_AUTO_CAPITALISE`, on by default) gates the caps-mode shift in `refresh`; off, shift only changes by hand. Keys gains Shift, Backspace, Space, Symbols key and Enter widths (`KEYBOARD_*_WIDTH`, in tenths of a letter key; defaults 2.0, 2.0, 6.0, 1.5, 1.5), read by `KeyLook.weightOf`, which the rows, the pop-ups and the touch boxes all measure with, so what is drawn and what is hit stay the same. Both apply from the next time the keyboard opens. `Keyboard.kt`, `KeyboardService.kt`, `Preferences.kt`, `panel.html`. Contracts: mirrored constants (the preference keys). Opus.
 
@@ -1311,14 +1311,14 @@ judged by numbers on the PC before it reaches the phone. One item per session.
       makes it worse is seen before install. Needs `Prediction` free of Android: the
       `Context` reads move to `KeyboardService` (assets and the learned file handed in as
       streams). This is the one test harness in the project and needs the user's yes, since
-      `code-quality.md` says there is none. Contracts: none on the phone. Opus.
+      `code-quality.md` says there is none. Contracts: none on the phone. Opus. *Built in 0.17.0, unverified on the phone:* 200 sentences written for the bench (never in the tables), Gaussian noise 0.2 key widths across and 0.17 rows down, 1 % missed, 0.5 % doubled and swapped letters, 1.5 % missed spaces, 1 % c/v/b/n for space. Before Phase T: 11.0 % word errors from 18.4 % typos, 1.6 wrong corrections per 100 words, 3 right words broken, p99 26 ms.
 - [ ] **T2. Sure corrections only.** Replace the 1-nat margin with a calibrated decision:
       autocorrect when P(correction) / P(typed as it stands) clears a threshold tuned on T1 for
       at most 1 wrong autocorrection per 200 words. Never correct: a capitalised word
       mid-sentence (a name), anything holding `@`, `/`, `.` inside, digits, URLs, an all-caps
       word, or a word the user reverted once (`refused` pairs in `learned.json`, never
       corrected again). Fields with `TYPE_TEXT_VARIATION_URI`, `EMAIL_ADDRESS` or `FILTER`
-      suggest but never correct. `Prediction.kt`, `KeyboardService.kt`. Opus.
+      suggest but never correct. `Prediction.kt`, `KeyboardService.kt`. Opus. *Built in 0.17.0, unverified on the phone:* tuned to 1.5 nats over the second and over −16 nats for the typed word; 0.5 wrong per 100 words, none broken. Known words are corrected only to a spelling variant of themselves (im → I'm). A capital mid-sentence counts as a noun, not a name, in German context, since the list holds nominalised verbs only in lower case.
 - [ ] **T3. The correction is visible and one tap from undone.** While a correction is about
       to happen, the strip shows the typed word in quotes as the last slot (tapping it keeps it
       and remembers it, like the Backspace undo), and the correction in the first, brighter
@@ -1334,37 +1334,32 @@ judged by numbers on the PC before it reaches the phone. One item per session.
       compounds the lists lack ("Donaudampfschiff") count as known when they split into two
       or three known nouns with an optional linking s, so they are neither flagged by the
       wrong-word jump nor autocorrected ([compounding](https://arxiv.org/abs/2201.06469)).
-      `Prediction.kt`. Measured on T1 before and after. Opus.
+      `Prediction.kt`. Measured on T1 before and after. Opus. *Built in 0.17.0, unverified on the phone:* separable verbs and regular German verb forms of a listed word count as known too, because the list lacks most second-person and imperative forms and corrected them away.
 - [ ] **T5. The previous word is still open.** When the word after a correction makes the
       corrected one unlikely ("in the **form** of" after "fomr"), the engine re-scores the
       last two words together and may swap the previous correction once, never a word the
       user typed exactly or picked. Gboard's decoder does this through its beam; ours keeps
       the last committed correction and its alternatives. `Prediction.kt`,
-      `KeyboardService.kt`. Opus.
+      `KeyboardService.kt`. Opus. *Built in 0.17.0, unverified on the phone:* 2 nats over the kept correction; on the bench 5 swaps, 4 right.
 - [ ] **T6. Anchored key growth and personal spreads.** K11's growth gets an anchor: a touch
       inside the inner 60 % of a drawn key is always that key, however likely its neighbour.
       The touch model learns a spread per key as well as an aim (running variance, backing off
       to the general spread until a key has 50 taps), and taps are weighted by how fast they
       came (a tap under 120 ms after the last is noisier). Aims and spreads are shown nowhere
       and reset with the learned words. `Keyboard.kt`, `Prediction.kt`. Contracts: touch.
-      Opus.
-- [ ] **T7. Punctuation and spacing that need no thought.** A period, comma, ? or ! right
-      after a picked suggestion or an autocorrect replaces the space that came with it and
-      puts it after ("word ." → "word. "); two spaces make ". " at the end of a word; a space
-      before a closing bracket or quote is pulled in; the shift state follows. Undone by one
-      Backspace like a correction. `KeyboardService.kt`. Sonnet.
+      Opus. *Built in 0.17.0, unverified on the phone:* the personal spread scales the general one by the measured spread over a typical 0.2 key widths, kept between 0.7 and 1.5 times.
 - [ ] **T8. The user stays in charge of what it learned.** A long press on a suggestion asks
       to forget it (it leaves `learned.json` and is never suggested again unless typed twice
       more); a word is learned only after `KNOWN_COUNT` uses and never from a password,
       `NO_PERSONALIZED_LEARNING`, URL or email field, nor from pasted text. Settings → Keyboard
       gains Clear learned words. `Prediction.kt`, `Clipboard.kt`, `KeyboardService.kt`,
-      `Preferences.kt`, `panel.html`. Sonnet.
+      `Preferences.kt`, `panel.html`. Sonnet. *Built in 0.17.0, unverified on the phone:* the long press turns the slot into Forget, a tap on it forgets; the setting is Settings → Keyboard → Typing → Learned words, which needs no preference.
 - [ ] **T9. Fast on every key.** The first letter still scores ~14 000 entries (30 ms on the
       PC). Keep the previous key's candidate set and only re-score it when a letter is added;
       store the word lists as one binary file (sorted keys, frequencies, a trie index)
       written by a tool next to `word-sequences`, loaded without parsing. Target from T1:
       99th percentile under 8 ms on the phone, logged once per field to `IslandBubble`.
-      `Prediction.kt`, `tools/`. Opus.
+      `Prediction.kt`, `tools/`. Opus. *Built in 0.17.0, unverified on the phone:* a cached child index for trie nodes over 16 words, flat cost tables instead of boxed maps and a linear top 8 instead of sorting every candidate: p50 1.6–1.8 ms, p99 7.7–9.6 ms on the PC between runs. The binary word list was not built: attach takes 0.44 s on the PC on the prediction thread; the phone logs both to `IslandBubble`.
 
 A neural model stays out until T1 shows the n-gram model is what limits the word error rate;
 then the step is a small on-device LSTM rescoring the top 20 candidates, never generating

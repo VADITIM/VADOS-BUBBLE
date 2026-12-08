@@ -63,6 +63,7 @@ const val TOOLBAR_HEIGHT = 36
 const val CLIP_HEIGHT = 64
 const val DIVIDER_WIDTH = 1
 const val DIVIDER_HEIGHT = 14
+const val FORGET_LABEL = "Forget"
 
 private const val CHARACTER_STAGGER = 18L
 private const val CHARACTER_RISE = 160
@@ -73,29 +74,44 @@ private val dividerColour = Color(0x2EFFFFFF)
 private val clipHeld = Color(0x33FFFFFF)
 
 @Composable
-fun Toolbar(state: KeyboardState, onSuggestion: (String) -> Unit) {
+fun Toolbar(state: KeyboardState, onSuggestion: (String) -> Unit, onForget: (String) -> Unit) {
     Row(Modifier.fillMaxWidth().height(TOOLBAR_HEIGHT.dp), verticalAlignment = Alignment.CenterVertically) {
         ToolButton(state) { state.isClipboardOpen = !state.isClipboardOpen }
         Row(Modifier.weight(1f).fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
-            if (!state.isClipboardOpen) state.suggestions.forEachIndexed { index, word ->
+            val kept = state.keptWord
+            val words = if (kept != null) state.suggestions + kept else state.suggestions
+            if (!state.isClipboardOpen) words.forEachIndexed { index, word ->
+                val isKept = kept != null && index == words.lastIndex
+                val isForgetting = !isKept && word == state.forgetting
                 if (index > 0) Box(Modifier.width(DIVIDER_WIDTH.dp).height(DIVIDER_HEIGHT.dp).background(dividerColour))
                 Box(
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(10.dp))
-                        .pointerInput(word) {
-                            detectTapGestures {
-                                state.playFeel(FeelFor.Keys)
-                                onSuggestion(word)
-                            }
+                        .pointerInput(word, isKept, isForgetting) {
+                            detectTapGestures(
+                                onLongPress = {
+                                    if (isKept) return@detectTapGestures
+                                    state.playFeel(FeelFor.FunctionKeys)
+                                    state.forgetting = word
+                                },
+                                onTap = {
+                                    state.playFeel(FeelFor.Keys)
+                                    if (isForgetting) onForget(word) else onSuggestion(word)
+                                },
+                            )
                         },
                     contentAlignment = Alignment.Center,
                 ) {
                     ScalingWord(
-                        word,
+                        when {
+                            isForgetting -> FORGET_LABEL
+                            isKept -> "“$word”"
+                            else -> word
+                        },
                         Modifier.fillMaxWidth().padding(horizontal = 6.dp).fadeEnd(),
-                        TextStyle(color = if (index == 0) Palette.textBright else Palette.textBody, fontSize = 15.sp, fontWeight = if (index == 0) FontWeight.Medium else FontWeight.Normal),
+                        TextStyle(color = if (index == 0 || isForgetting) Palette.textBright else Palette.textBody, fontSize = 15.sp, fontWeight = if (index == 0) FontWeight.Medium else FontWeight.Normal),
                     )
                 }
             }

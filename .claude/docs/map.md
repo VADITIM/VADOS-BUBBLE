@@ -8,6 +8,8 @@ Where everything is. To change X, look in Y.
 | `app/src/main/java/com/v/island/keyboard/` | The system keyboard: `KeyboardService` (window, insets, blur, key handling), `Keyboard` (the Compose panel), `Keys` (layouts) — Phase K |
 | `app/src/main/java/com/v/island/home/` | The launcher: `HomeActivity`, the grid, drawer, folders and settings (`HomeScreen`, `HomeState`, `Layout`, `Lift`), the Now dock (`NowDock`), widgets, search, calculator and the on-device assistant |
 | `app/src/main/assets/` | The interface: `dna.css` (tokens), `pill.html` (every bubble), `panel.html` (control panel), `fonts/` |
+| `tools/word-sequences/` | Builds the keyboard's next-word tables from Tatoeba and Leipzig sentences |
+| `tools/typing-bench/` | The prediction engine's bench: simulated sloppy typing over held-out sentences, scored per version in `results.md` |
 | `app/build.gradle.kts` | The build, and the version (`versionName`) |
 | `build-install.ps1`, `grant.ps1` | Windows build-and-install, and first-install permission grants |
 | `design/icon.html` | The app icon source |
