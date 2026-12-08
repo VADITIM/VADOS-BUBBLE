@@ -143,8 +143,10 @@ class LockCover(
         Island.now.isUnlockHeld = true
         Island.now.home?.holdUnlock()
         val ease = Ease.entries[Tuning.lockEase.index]
+        /* A fingerprint slid the edge the whole height in the time a released pull slides the rest of it, so the home copy was barely seen; an unpulled exit takes longer. */
+        val stretch = if (rise > 0f) 1f else UNPULLED_EXIT_STRETCH
         exit = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = Tuning.lockExit.whole.toLong()
+            duration = (Tuning.lockExit.whole * stretch).toLong()
             interpolator = PathInterpolator(ease.x1, ease.y1, ease.x2, ease.y2)
             addUpdateListener {
                 leave = it.animatedValue as Float
@@ -161,11 +163,13 @@ class LockCover(
         }
     }
 
-    /* A fingerprint unlock took the cover away before home had come up, so the keyguard's own lock wallpaper showed through for a moment; the cover stays until the keyguard has gone (user present). */
+    /* The stand-in went the frame the edge passed the top, while after a fingerprint the keyguard was still fading its own lock wallpaper out underneath, which showed through and faded a second time; the stand-in stays until the user is present and the keyguard's window has gone. */
     private fun leaveWhenHomePlays(deadline: Long) {
         if (isShown) return
         applySlice()
-        if (!isUserPresent && android.os.SystemClock.uptimeMillis() < deadline) return view.postOnAnimation { leaveWhenHomePlays(deadline) }
+        val isKeyguardGone = isUserPresent && !isKeyguardDrawn
+        if (!isKeyguardGone && android.os.SystemClock.uptimeMillis() < deadline) return view.postOnAnimation { leaveWhenHomePlays(deadline) }
+        releaseHome()
         view.postOnAnimation {
             if (isShown || exit != null) return@postOnAnimation
             view.visibility = View.GONE
@@ -237,8 +241,13 @@ class LockCover(
     private var frameAt = 0L
     private var isStepping = false
     private var homeBlur = -1f
-    private var isHomeUp = false
     private var lockBlur = -1f
+    private var wasSliced = false
+    private var wallpaperStandIn: Drawable? = null
+    private var isShowingApp = false
+    var isKeyguardDrawn = true
+    var appShot: Bitmap? = null
+        private set
 
     fun setPull(pulled: Float) {
         val now = android.os.SystemClock.uptimeMillis()
@@ -277,20 +286,18 @@ class LockCover(
     private fun applySlice() {
         val height = sheet.height.toFloat()
         val shown = rise.coerceAtLeast(0f)
-        val isSliced = shown > 0f || exit != null
+        /* Once the slide had ended a fingerprint's slice was taken for unsliced, so the lock wallpaper came back whole over the screen until the cover went; a slice that has left stays sliced. */
+        val isSliced = shown > 0f || exit != null || leave > 0f
+        if (isSliced && !wasSliced) chooseStandIn()
+        wasSliced = isSliced
         val pulled = 1f - kotlin.math.exp(-shown / (height * BLUR_REACH).coerceAtLeast(1f))
         val crossed = pulled + (1f - pulled) * leave
         /* A released pull and a fingerprint slid the lock wallpaper up and away, where the pull had drawn home's wallpaper rising over it; the slice's edge carries on rising to the top over a still lock wallpaper instead. */
         sheetBottom = (height - shown).coerceAtLeast(0f) * (1f - leave)
-        /* The stand-in waited on home's unlock, which on some unlocks came a second or two after the lock wallpaper had already gone, and it covered home's unlock the whole time; it goes the frame the edge passes the top, and only then does home's unlock play. */
-        if (exit != null && sheetBottom < 1f && !isHomeUp) {
-            isHomeUp = true
-            releaseHome()
-        }
-        home.visibility = if (isSliced && !isHomeUp) View.VISIBLE else View.INVISIBLE
+        home.visibility = if (isSliced) View.VISIBLE else View.INVISIBLE
         /* The stand-in stood at home's content scale and faded out, while home's real wallpaper starts at the system zoom and blur of its own unlock, so the two drew at different scales where one handed over to the other; the stand-in follows home's wallpaper exactly and is simply taken away. */
         val left = Island.now.home?.takeIf { it.isUnlocking }?.unlockLeft ?: 1f
-        val scale = 1f + (WALLPAPER_MAX_SCALE - 1f) * Tuning.unlockZoom.value * left
+        val scale = if (isShowingApp) 1f else 1f + (WALLPAPER_MAX_SCALE - 1f) * Tuning.unlockZoom.value * left
         home.scaleX = scale
         home.scaleY = scale
         /* The stand-in went from blurred to home's sharp wallpaper in one frame as it left; its blur clears as the edge rises and is gone as it passes the top. */
@@ -308,6 +315,19 @@ class LockCover(
         return stepped
     }
 
+    /* Unlocking into an app slid home's wallpaper in under the lock wallpaper and then cut to the app; the app's last screenshot stands in for it, though only once the keyguard no longer asks for a credential, so a pull on a locked phone never shows what was open. */
+    private fun chooseStandIn() {
+        val shot = appShot?.takeIf { !it.isRecycled && !context.getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked }
+        isShowingApp = shot != null
+        home.setImageDrawable(shot?.let { BitmapDrawable(context.resources, it) } ?: wallpaperStandIn)
+    }
+
+    fun keepAppShot(shot: Bitmap?) {
+        val old = appShot
+        appShot = shot
+        if (old != null && old !== shot && !isShowingApp) old.recycle()
+    }
+
     private fun releaseHome() {
         if (!Island.now.isUnlockHeld) return
         Island.now.isUnlockHeld = false
@@ -315,12 +335,13 @@ class LockCover(
 
     private fun settleSlice() {
         releaseHome()
-        isHomeUp = false
         leave = 0f
         rise = 0f
         riseVelocity = 0f
         speed = 0f
         applySlice()
+        isShowingApp = false
+        home.setImageDrawable(wallpaperStandIn)
     }
 
     private val focusVeil = android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK).apply { alpha = 0 }
@@ -352,7 +373,8 @@ class LockCover(
             }.getOrNull()
             view.post {
                 image.setImageDrawable(drawable)
-                home.setImageDrawable(homeBitmap?.let { BitmapDrawable(context.resources, it) } ?: drawable)
+                wallpaperStandIn = homeBitmap?.let { BitmapDrawable(context.resources, it) } ?: drawable
+                if (!isShowingApp) home.setImageDrawable(wallpaperStandIn)
             }
         }
     }
@@ -397,6 +419,7 @@ class LockCover(
         private const val BLUR_REACH = 0.45f
         private const val BLUR_STEP = 0.5f
         private const val HOME_WAIT_MILLIS = 600L
+        private const val UNPULLED_EXIT_STRETCH = 1.6f
         /* Mirrors WindowManager's WallpaperController: a zoom-out of 1 draws the wallpaper at this scale. */
         private val WALLPAPER_MAX_SCALE = android.content.res.Resources.getSystem().let { system ->
             runCatching { system.getFloat(system.getIdentifier("config_wallpaperMaxScale", "dimen", "android")) }.getOrDefault(1.1f)

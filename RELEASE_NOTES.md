@@ -1,3 +1,8 @@
+# 0.16.4
+
+- **Fingerprint unlock slides once, cleanly:** the home copy now rises slower when nothing was pulled, the lock wallpaper no longer comes back whole once the slide ends, and the cover waits until Samsung's own lock screen has gone, so its wallpaper no longer flashes up and fades a second time.
+- **Unlocking into an app shows the app:** when an app was open behind the lock screen, it slides in under the lock wallpaper instead of the home wallpaper, from a screenshot taken every 2 s while the app is in front. On a locked phone that still asks for a fingerprint or PIN the pull keeps showing the home wallpaper, so the app's content is never shown before you unlock.
+
 # 0.16.3
 
 - **Lock screen notifications between the clock and the sensor:** the cards no longer wrap around the clock. They sit in the room from the clock down to the fingerprint sensor and fade out as soon as they pass either edge, drawn behind the clock and the Now pill.
