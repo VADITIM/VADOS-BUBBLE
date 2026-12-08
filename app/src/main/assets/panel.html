@@ -997,6 +997,23 @@
     corner-shape: squircle;
     transition: border-color 0.2s ease, color 0.2s ease;
   }
+  .shortcut-list { display: grid; gap: 6px; padding-top: 0.7rem; }
+  .shortcut-row { display: grid; grid-template-columns: 6rem 1fr auto; gap: 6px; align-items: center; }
+  .shortcut-input {
+    min-width: 0;
+    height: 2.3rem;
+    padding: 0 0.7rem;
+    font: 0.95rem system-ui, sans-serif;
+    color: var(--text-body);
+    background: var(--sunken-deep);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    corner-shape: squircle;
+    outline: none;
+    transition: border-color 0.2s ease;
+  }
+  .shortcut-input:focus { border-color: var(--section-color); }
+  .shortcut-input::placeholder { color: var(--text-muted); }
   .alternate-choice.is-none { grid-column: span 2; font-size: 0.6rem; letter-spacing: 0.12em; text-transform: uppercase; }
   .alternate-choice.is-chosen { color: var(--text-bright); border-color: var(--section-color); }
   .alternate-choice.is-default::after {
@@ -1314,6 +1331,8 @@
     // Mirrors KEYBOARD_AUTO_CAPITALISE and the KEYBOARD_*_WIDTH keys in Preferences.kt: widths in tenths of a letter key.
     { screen: 'keyboard', group: 'Typing', key: 'keyboardAutoCapitalise', name: 'Auto capitalisation', toggle: true },
     { screen: 'keyboard', group: 'Typing', learnedWords: true },
+    // Mirrors KEYBOARD_SHORTCUTS in Preferences.kt: a typed shortcut followed by space is replaced by its text in keyboard/KeyboardService.kt.
+    { screen: 'keyboard', group: 'Typing', name: 'Text shortcuts', shortcuts: true },
     // Mirrors the KEYBOARD_VIBRATION keys in Preferences.kt and FeelFor in keyboard/KeyFeel.kt: one vibration and strength per kind of touch.
     { screen: 'keyboard', group: 'Vibration', key: 'keyboardVibration', strengthKey: 'keyboardVibrationStrength', name: 'Keys', vibration: true },
     { screen: 'keyboard', group: 'Vibration', key: 'keyboardVibrationSpace', strengthKey: 'keyboardVibrationSpaceStrength', name: 'Space and cursor', vibration: true },
@@ -1332,6 +1351,8 @@
     { screen: 'keyboard', group: 'Colours', key: 'keyboardCharacterColor', name: 'Characters', colorWheel: true },
     { screen: 'keyboard', group: 'Colours', key: 'keyboardAlternateColor', name: 'Second characters', colorWheel: true },
     { screen: 'keyboard', group: 'Colours', key: 'keyboardOutlineColor', alphaKey: 'keyboardOutlineAlpha', name: 'Tap outline', colorWheel: true },
+    // Mirrors KEYBOARD_TRANSPARENCY in Preferences.kt and panelTint in keyboard/Keyboard.kt.
+    { screen: 'keyboard', group: 'Colours', key: 'keyboardTransparency', name: 'Transparency', min: 0, max: 100, unit: '%' },
 
     { screen: 'debug', group: 'Zones', key: 'alertZoneShown', name: 'Alert pull zone', toggle: true },
     { screen: 'debug', group: 'Zones', key: 'callSliderShown', name: 'Call slider', toggle: true },
@@ -1653,7 +1674,7 @@
     }
   }
 
-  function buildFields(preferences, defaults, connections, keyboardKeys, keyboardAlternates) {
+  function buildFields(preferences, defaults, connections, keyboardKeys, keyboardAlternates, keyboardShortcuts) {
     const groups = new Map();
     const cardFor = field => {
       const groupKey = field.screen + '/' + field.group;
@@ -1680,6 +1701,7 @@
       else if (field.alternates) buildAlternates(container, field, keyboardKeys, keyboardAlternates);
       else if (field.keyPreview) buildKeyPreview(container, defaults);
       else if (field.learnedWords) buildLearnedWords(container);
+      else if (field.shortcuts) buildShortcuts(container, field, keyboardShortcuts);
       else if (field.fontFamily) buildFontChoice(container, field, preferences, defaults);
       else if (field.strip) buildStripChoice(container, field, preferences, defaults);
       else if (field.toggle) buildToggle(container, field, preferences);
@@ -2119,7 +2141,7 @@
       paintValue();
       setPreference(field.key, index);
     }, null, index => Panel.previewKeyFeel(index, strength));
-    const strengthControl = buildSliderField({ name: 'Strength', min: 10, max: 100, step: 10, unit: '%',
+    const strengthControl = buildSliderField({ name: 'Strength', min: 1, max: 100, step: 1, unit: '%',
       onSettle: () => Panel.previewKeyFeel(feel, strength) },
       strength, defaults[field.strengthKey], percent => {
         strength = percent;
@@ -2240,6 +2262,66 @@
     container.appendChild(wrapper);
   }
 
+  function buildShortcuts(container, field, saved) {
+    const wrapper = element('div', 'field expand-row');
+    const head = element('button', 'field-head expand-head');
+    const value = element('span', 'value');
+    head.append(element('span', null, field.name), value);
+    const list = element('div', 'shortcut-list');
+    const rows = Object.entries(saved);
+
+    const save = () => {
+      const chosen = {};
+      for (const [shortcut, replacement] of rows) if (shortcut && replacement) chosen[shortcut] = replacement;
+      Panel.setKeyboardShortcuts(JSON.stringify(chosen));
+      const count = Object.keys(chosen).length;
+      value.textContent = count === 0 ? 'none' : `${count} shortcut${count === 1 ? '' : 's'}`;
+    };
+    const lineOf = row => {
+      const line = element('div', 'shortcut-row');
+      const inputs = ['shortcut', 'replaced by'].map((placeholder, part) => {
+        const input = element('input', 'shortcut-input');
+        input.placeholder = placeholder;
+        input.spellcheck = false;
+        input.autocapitalize = 'off';
+        input.value = row[part];
+        input.addEventListener('input', () => {
+          if (part === 0) input.value = input.value.replace(/\s/g, '');
+          row[part] = input.value;
+          save();
+          if (row === rows[rows.length - 1] && row.some(text => text)) addRow();
+        });
+        return input;
+      });
+      const remove = element('button', 'quiet reset-mini', 'Remove');
+      remove.addEventListener('click', () => {
+        if (row === rows[rows.length - 1]) return;
+        rows.splice(rows.indexOf(row), 1);
+        line.remove();
+        save();
+        Panel.triggerHaptic();
+      });
+      line.append(...inputs, remove);
+      return line;
+    };
+    const addRow = () => {
+      const row = ['', ''];
+      rows.push(row);
+      list.appendChild(lineOf(row));
+    };
+
+    const body = element('div', 'expand-body');
+    const inner = element('div');
+    inner.appendChild(list);
+    body.appendChild(inner);
+    head.addEventListener('click', () => toggleExpand(container, wrapper));
+    for (const row of rows) list.appendChild(lineOf(row));
+    addRow();
+    save();
+    wrapper.append(head, body);
+    container.appendChild(wrapper);
+  }
+
   function buildLearnedWords(container) {
     const wrapper = document.createElement('div');
     wrapper.className = 'field';
@@ -2309,6 +2391,7 @@
       const fill = rgba(values.keyboardKeyColor, values.keyboardKeyAlpha);
       const outline = rgba(values.keyboardOutlineColor, values.keyboardOutlineAlpha);
       stage.style.setProperty('--preview-height', values.keyboardKeyHeight * KEY_PREVIEW_SCALE + 'px');
+      stage.style.background = rgba(0x121212, 100 - values.keyboardTransparency);
       for (const { key, mainLabel, secondLabel, isPressed } of keys) {
         key.style.background = isPressed ? `linear-gradient(${KEY_PREVIEW_PRESS}, ${KEY_PREVIEW_PRESS}), ${fill}` : fill;
         key.style.boxShadow = isPressed ? `inset 0 0 0 ${KEY_PREVIEW_OUTLINE * KEY_PREVIEW_SCALE}px ${outline}` : 'none';
@@ -3257,7 +3340,7 @@
   Object.assign(preferenceValues, initialState.preferences);
   const [insetTop, insetBottom] = Panel.readInsets().split(',').map(Number);
   window.onInsets(insetTop, insetBottom);
-  buildFields(initialState.preferences, initialState.defaults, initialState.connections, initialState.keyboardKeys, initialState.keyboardAlternates);
+  buildFields(initialState.preferences, initialState.defaults, initialState.connections, initialState.keyboardKeys, initialState.keyboardAlternates, initialState.keyboardShortcuts || {});
   buildStates();
   buildTuning();
   document.fonts.load('90px Turnaround');

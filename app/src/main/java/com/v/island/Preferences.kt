@@ -108,6 +108,8 @@ object Preferences {
     const val KEYBOARD_SPACE_WIDTH = "keyboardSpaceWidth"
     const val KEYBOARD_SWITCH_WIDTH = "keyboardSwitchWidth"
     const val KEYBOARD_ENTER_WIDTH = "keyboardEnterWidth"
+    // Mirrors the Colours field and the key preview's background in panel.html: how much of the blur shows through the panel's tint, read by KeyLook in keyboard/Keyboard.kt.
+    const val KEYBOARD_TRANSPARENCY = "keyboardTransparency"
 
     const val FONT_CLOCK = "fontClock"
     const val FONT_MAIN = "fontMain"
@@ -233,6 +235,7 @@ object Preferences {
         KEYBOARD_SPACE_WIDTH to 60,
         KEYBOARD_SWITCH_WIDTH to 15,
         KEYBOARD_ENTER_WIDTH to 15,
+        KEYBOARD_TRANSPARENCY to 45,
 
         FONT_CLOCK to 0,
         FONT_MAIN to 0,
@@ -312,6 +315,13 @@ object Preferences {
 
     fun keyboardAlternates(preferences: SharedPreferences): Map<String, String> {
         val json = runCatching { JSONObject(preferences.getString(KEYBOARD_ALTERNATES, null) ?: "{}") }.getOrElse { JSONObject() }
+        return json.keys().asSequence().associateWith { json.getString(it) }
+    }
+
+    const val KEYBOARD_SHORTCUTS = "keyboardShortcuts"
+
+    fun keyboardShortcuts(preferences: SharedPreferences): Map<String, String> {
+        val json = runCatching { JSONObject(preferences.getString(KEYBOARD_SHORTCUTS, null) ?: "{}") }.getOrElse { JSONObject() }
         return json.keys().asSequence().associateWith { json.getString(it) }
     }
 

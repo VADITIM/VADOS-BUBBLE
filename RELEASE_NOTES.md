@@ -1,3 +1,10 @@
+# 0.18.2
+
+- **Text shortcuts:** Keyboard › Typing › Text shortcuts takes a shortcut and the text it stands for. Type the shortcut and press space and it is replaced (mfg → Mit freundlichen Grüßen); Backspace straight after brings the shortcut back.
+- **Keyboard transparency:** Keyboard › Colours › Transparency sets how much of the blur shows through the keyboard's background, 0–100 %.
+- **Cursor up and down:** sliding up or down on space moves the cursor a line at a time, with the same soft click; sideways still moves it by characters.
+- **Vibration strength in 1 % steps** instead of 10 %.
+
 # 0.18.1
 
 - **− and + are back** under every slider, and repeat faster while held.

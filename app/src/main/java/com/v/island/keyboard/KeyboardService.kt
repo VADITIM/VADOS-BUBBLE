@@ -60,6 +60,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
     private val guessTimes = ArrayList<Long>()
     private var slideText = ""
     private var slidePosition = 0
+    private var shortcuts = emptyMap<String, String>()
 
     override fun onCreate() {
         super.onCreate()
@@ -133,6 +134,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         state.feels = FeelFor.entries.map { KeyFeel.of(Preferences.get(preferences, it.feelKey)).effect(Preferences.get(preferences, it.strengthKey) / 100f) }
         state.look = KeyLook { Preferences.get(preferences, it) }
         state.alternates = Preferences.keyboardAlternates(preferences)
+        shortcuts = Preferences.keyboardShortcuts(preferences)
         isAutoCapitalising = Preferences.get(preferences, Preferences.KEYBOARD_AUTO_CAPITALISE) == 1
         panel?.translationY = 0f
         state.panelShift = 0f
@@ -254,7 +256,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
             Key.Space -> {
                 val previous = lastCorrection
                 lastCorrection = null
-                if (!autocorrect(connection)) {
+                if (!expandShortcut(connection) && !autocorrect(connection)) {
                     learnTypedWord(connection, " ")
                     connection.commitText(" ", 1)
                 }
@@ -292,6 +294,20 @@ class KeyboardService : InputMethodService(), KeyboardActions {
             }
             is Key.Gap -> Unit
         }
+    }
+
+    private fun expandShortcut(connection: InputConnection): Boolean {
+        if (!isPredicting || shortcuts.isEmpty()) return false
+        val typed = connection.getTextBeforeCursor(WORDS_BEHIND, 0)?.toString()?.takeLastWhile { !it.isWhitespace() }.orEmpty()
+        if (typed.isEmpty()) return false
+        val replacement = shortcuts[typed] ?: shortcuts.entries.firstOrNull { it.key.equals(typed, ignoreCase = true) }?.value ?: return false
+        val committed = "$replacement "
+        connection.beginBatchEdit()
+        connection.deleteSurroundingText(typed.length, 0)
+        connection.commitText(committed, 1)
+        connection.endBatchEdit()
+        undo = Undo(committed, typed, taps.toList())
+        return true
     }
 
     private fun autocorrect(connection: InputConnection): Boolean {
@@ -452,17 +468,31 @@ class KeyboardService : InputMethodService(), KeyboardActions {
             slidePosition = next
             val isEdge = if (isLeft) isSlideWord(next) && !isSlideWord(next - 1) else isSlideWord(next - 1) && !isSlideWord(next)
             if (isEdge) isWordPassed = true
-            if (isSelecting) {
-                val shift = KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
-                sendKey(connection, KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.ACTION_DOWN, shift)
-                sendKey(connection, code, KeyEvent.ACTION_DOWN, shift)
-                sendKey(connection, code, KeyEvent.ACTION_UP, shift)
-                sendKey(connection, KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.ACTION_UP, 0)
-                return@repeat
-            }
-            sendDownUpKeyEvents(code)
+            sendArrow(connection, code, isSelecting)
         }
         return isWordPassed
+    }
+
+    override fun onMoveLine(lines: Int, isSelecting: Boolean) {
+        val connection = currentInputConnection ?: return
+        unmark(connection)
+        taps.clear()
+        undo = null
+        lastCorrection = null
+        val code = if (lines < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN
+        repeat(abs(lines)) { sendArrow(connection, code, isSelecting) }
+    }
+
+    private fun sendArrow(connection: InputConnection, code: Int, isSelecting: Boolean) {
+        if (!isSelecting) {
+            sendDownUpKeyEvents(code)
+            return
+        }
+        val shift = KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+        sendKey(connection, KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.ACTION_DOWN, shift)
+        sendKey(connection, code, KeyEvent.ACTION_DOWN, shift)
+        sendKey(connection, code, KeyEvent.ACTION_UP, shift)
+        sendKey(connection, KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.ACTION_UP, 0)
     }
 
     private fun isSlideWord(index: Int) = slideText.getOrNull(index)?.let { it.isLetterOrDigit() || it == '\'' } == true

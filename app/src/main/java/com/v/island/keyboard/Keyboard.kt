@@ -103,6 +103,7 @@ const val OVERLAY_HOLD = 260L
 const val OVERLAY_FADE = 220
 const val CURSOR_ARM = 14
 const val CURSOR_STEP = 10
+const val CURSOR_LINE = 28
 const val CLOSE_DISTANCE = 72
 const val KEY_GROW = 14
 const val KEY_ANCHOR = 0.6f
@@ -113,7 +114,7 @@ const val KEY_REACH = 24
 const val POPUP_RISE = 48
 const val POPUP_WIDEN = 6
 
-private val panelTint = Color(0x8C121212)
+private val panelTint = Color(0xFF121212)
 private val panelBorder = Color(0x26FFFFFF)
 private val pressTint = Color(0x29FFFFFF)
 private val popupBase = Color(0xFF1E1E1E)
@@ -123,6 +124,7 @@ interface KeyboardActions {
     fun onLetterTap(tap: Tap)
     fun onDeleteWord()
     fun onMoveCursor(steps: Int, isSelecting: Boolean, isStart: Boolean): Boolean
+    fun onMoveLine(lines: Int, isSelecting: Boolean)
     fun onPaste(clip: Clip)
     fun onTwoFingerSwipe(isDown: Boolean)
     fun onSuggestion(word: String)
@@ -194,6 +196,7 @@ class KeyLook(read: (String) -> Int) {
     val character = colorOf(read(Preferences.KEYBOARD_CHARACTER_COLOR), 100)
     val alternate = colorOf(read(Preferences.KEYBOARD_ALTERNATE_COLOR), 100)
     val outline = colorOf(read(Preferences.KEYBOARD_OUTLINE_COLOR), read(Preferences.KEYBOARD_OUTLINE_ALPHA))
+    val panelFill = panelTint.copy(alpha = (100 - read(Preferences.KEYBOARD_TRANSPARENCY)) / 100f)
     private val shiftWeight = read(Preferences.KEYBOARD_SHIFT_WIDTH) / 10f
     private val backspaceWeight = read(Preferences.KEYBOARD_BACKSPACE_WIDTH) / 10f
     private val spaceWeight = read(Preferences.KEYBOARD_SPACE_WIDTH) / 10f
@@ -220,7 +223,7 @@ fun Keyboard(state: KeyboardState, actions: KeyboardActions) {
         Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(panelTint)
+            .background(state.look.panelFill)
             .border(1.dp, panelBorder, shape)
             .pointerInput(Unit) { detectTwoFingerPull(state, actions, scope) }
             .pointerInput(Unit) { detectClosePull(state, actions, scope) }
@@ -501,6 +504,7 @@ private class Touch(val key: Key, val origin: Offset) {
     var hasSlid = false
     var isSelecting = false
     var cursorFrom = 0f
+    var lineFrom = 0f
     var repeat: Job? = null
     var tap: Tap? = null
 }
@@ -511,6 +515,7 @@ private class KeyTouches(private val state: KeyboardState, private val actions: 
     private val swipe = SWIPE_THRESHOLD * pixelsPerDp
     private val cursorArm = CURSOR_ARM * pixelsPerDp
     private val cursorStep = CURSOR_STEP * pixelsPerDp
+    private val cursorLine = CURSOR_LINE * pixelsPerDp
     private val padding = PANEL_PADDING * pixelsPerDp
     private val gap = KEY_GAP * pixelsPerDp
     private val keysTop = (PANEL_PADDING + TOOLBAR_HEIGHT + KEY_GAP) * pixelsPerDp
@@ -566,7 +571,7 @@ private class KeyTouches(private val state: KeyboardState, private val actions: 
     private fun move(touch: Touch, position: Offset) {
         val key = touch.key
         if (key == Key.Space) {
-            moveCursor(touch, position.x)
+            moveCursor(touch, position)
             return
         }
         if (key !is Key.Character || state.alternateOf(key) == null) return
@@ -580,15 +585,24 @@ private class KeyTouches(private val state: KeyboardState, private val actions: 
         }
     }
 
-    private fun moveCursor(touch: Touch, x: Float) {
-        val travel = x - touch.origin.x
+    private fun moveCursor(touch: Touch, position: Offset) {
+        val travel = position.x - touch.origin.x
         if (!touch.isCursor) {
-            if (abs(travel) < cursorArm) return
+            if (abs(travel) < cursorArm && abs(position.y - touch.origin.y) < cursorArm) return
             touch.isCursor = true
             touch.isSelecting = state.shift == ShiftState.Once && state.isShiftByHand
             touch.cursorFrom = touch.origin.x + sign(travel) * (cursorArm - cursorStep)
+            touch.lineFrom = touch.origin.y
         }
-        val steps = ((x - touch.cursorFrom) / cursorStep).toInt()
+        val lines = ((position.y - touch.lineFrom) / cursorLine).toInt()
+        if (lines != 0) {
+            touch.lineFrom += lines * cursorLine
+            if (state.isShiftHeld) state.isShiftUsed = true
+            touch.hasSlid = false
+            actions.onMoveLine(lines, touch.isSelecting || state.isShiftHeld)
+            state.playWordClick()
+        }
+        val steps = ((position.x - touch.cursorFrom) / cursorStep).toInt()
         if (steps == 0) return
         touch.cursorFrom += steps * cursorStep
         if (state.isShiftHeld) state.isShiftUsed = true
