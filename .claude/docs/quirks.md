@@ -25,3 +25,7 @@ This happens when the panel is closed within ~400ms of letting go of the brightn
 ## `[probe]` lines in logcat
 
 These come from an instrumentation pass that was left in the source. Each console line costs a hop to the host's main thread, the thread that paces the WebView's frames. Remove probes in the same task that reads their numbers.
+
+## Home ignores swipes for about a second after leaving an app
+
+This is One UI Home's doing, not the launcher's. When an app is swiped home, One UI Home (HoneySpace) runs the go-home animation even when another app is the default home. For that whole time it turns on `recents_animation_input_consumer`, a full-screen focused window that system_server owns, and that window takes every touch. In a 2026-12-10 capture, the time from `enableInputConsumer` to `finish, toHome = true` was 930–1010 ms each time, and HomeActivity only got focus back after that. Our HomeActivity is already resumed about 0.9 s before that, and an accessibility overlay ranks above the consumer. So `HomeActivity.onResume`, when the window has no focus and the keyguard is not up, has `BubbleService.catchHome` stand a touchable catcher between the status bar and the navigation bar. The catcher hands every touch straight to home's decor view, so taps and pulls both work. It goes away once home has focus and the finger is up, or after `HOME_CATCH_MILLIS` (1.5 s). Before blaming the launcher for a dead swipe after leaving an app, check `dumpsys input` for that consumer.

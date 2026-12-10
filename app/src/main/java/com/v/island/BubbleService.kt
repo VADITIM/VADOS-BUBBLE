@@ -45,6 +45,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         private const val SYSTEM_WAKE_MILLIS = 1_500L
         private const val DARK_BRIGHTNESS = 0.07f
         private const val TAP_MILLIS = 40L
+        private const val HOME_CATCH_MILLIS = 1_500L
         private const val ROTATION_SETTLE = 600L
         private const val SNAPSHOT_SETTLE_MILLIS = 500L
         private const val SNAPSHOT_EVERY_MILLIS = 2_000L
@@ -113,6 +114,10 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
             if (Island.bubble.size == com.v.island.bubble.Size.Notifications) Island.bubble.toClosed()
             else Island.bubble.openNotifications()
         }
+
+        fun catchHome(home: View) = instance?.catchHome(home) ?: Unit
+
+        fun releaseHome() = instance?.releaseHome() ?: Unit
 
         fun isDarkArrival(): Boolean = instance?.isDarkArrival() == true
 
@@ -812,6 +817,60 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         if (canvasParams.screenBrightness == brightness) return
         canvasParams.screenBrightness = brightness
         relayout(stage, canvasParams)
+    }
+
+    private var homeCatcher: View? = null
+    private var isHomeReleased = false
+    private var isHomeCatchTouched = false
+    private val homeCatchTimeout = Runnable { dropHomeCatcher() }
+
+    /* One UI Home plays the go-home animation behind a full-screen input consumer that takes every touch for about a second after home has resumed; a touchable accessibility overlay ranks above it, so home's touches are caught here and handed straight to home's own view until home has focus again. */
+    private fun catchHome(home: View) {
+        if (homeCatcher != null || !::windowManager.isInitialized || isScreenOff) return
+        if (getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked) return
+        val insets = home.rootWindowInsets ?: return
+        val top = insets.getInsets(android.view.WindowInsets.Type.statusBars()).top
+        val bottom = insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom
+        isHomeReleased = false
+        val catcher = object : View(this) {
+            override fun onTouchEvent(event: MotionEvent): Boolean {
+                val shifted = MotionEvent.obtain(event).apply { offsetLocation(0f, top.toFloat()) }
+                home.dispatchTouchEvent(shifted)
+                shifted.recycle()
+                val action = event.actionMasked
+                isHomeCatchTouched = action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL
+                if (isHomeReleased && (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)) post { dropHomeCatcher() }
+                return true
+            }
+        }
+        val params = WindowManager.LayoutParams(
+            screenWidth(), screenHeight() - top - bottom,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            BASE_FLAGS and WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH.inv(),
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            y = top
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            windowAnimations = 0
+        }
+        runCatching { windowManager.addView(catcher, params) }.onSuccess {
+            homeCatcher = catcher
+            catcher.postDelayed(homeCatchTimeout, HOME_CATCH_MILLIS)
+        }
+    }
+
+    private fun releaseHome() {
+        val catcher = homeCatcher ?: return
+        isHomeReleased = true
+        if (!isHomeCatchTouched) dropHomeCatcher() else catcher.postDelayed(homeCatchTimeout, HOME_CATCH_MILLIS)
+    }
+
+    private fun dropHomeCatcher() {
+        val catcher = homeCatcher ?: return
+        homeCatcher = null
+        catcher.removeCallbacks(homeCatchTimeout)
+        runCatching { windowManager.removeView(catcher) }
     }
 
     private fun screenWidth(): Int = windowManager.currentWindowMetrics.bounds.width()

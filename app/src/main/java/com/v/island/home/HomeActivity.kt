@@ -69,6 +69,12 @@ class HomeActivity : ComponentActivity() {
         Island.now.showHome(true)
         state?.recede(false)
         playUnlock()
+        if (!hasWindowFocus()) com.v.island.BubbleService.catchHome(window.decorView)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) com.v.island.BubbleService.releaseHome()
     }
 
     /* Lighting the screen resumes home for a moment before the keyguard is back up, which played and disarmed the unlock, so a fingerprint unlock afterwards found nothing armed; only the user-present broadcast, which every unlock sends and nothing else does, plays it now. */
@@ -97,6 +103,7 @@ class HomeActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        com.v.island.BubbleService.releaseHome()
         Island.now.showHome(false)
     }
 
