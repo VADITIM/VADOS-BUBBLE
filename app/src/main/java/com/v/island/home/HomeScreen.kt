@@ -129,7 +129,6 @@ private val BAR_ROOM = 28.dp
 private val WIDGET_INSET = 6.dp
 private val EDGE = 28.dp
 private val RECEDE_SHRINK get() = Tuning.recedeShrink.value
-private const val UNLOCK_ICON_SHRINK = 0.1f
 /* Mirrors the blur the drawer and search drew when HomeActivity owned it. */
 private const val DRAWER_BLUR = 9f
 private const val EDGE_DWELL = 520L
@@ -190,7 +189,7 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit, 
         snapshotFlow { max(state.drawer.value, state.search.value).coerceIn(0f, 1f) * DRAWER_BLUR }.collect { onBlur(it) }
     }
     LaunchedEffect(Unit) {
-        snapshotFlow { max(max(state.search.value, state.recede.value).coerceIn(0f, 1f) * Tuning.wallpaperZoom.value, Tuning.unlockZoom.value * state.unlockLeft) }.collect { onZoom(it) }
+        snapshotFlow { max(max(state.search.value, state.recede.value).coerceIn(0f, 1f) * Tuning.wallpaperZoom.value, state.entryZoom) }.collect { onZoom(it) }
     }
     val ime = WindowInsets.ime
     val bars = WindowInsets.navigationBars
@@ -545,12 +544,12 @@ private fun HomePage(state: HomeState, page: Int) {
                         } else {
                             arrive(1f - state.drawer.value, lag)
                         }
-                        if (state.isUnlocking) {
+                        if (state.isEntering) {
                             val centreY = (cellHeight * (tile.cell.row + tile.cell.height / 2f)).toPx()
                             val settle = state.unlockIcon(hypot(centreX - pageWidth / 2f, centreY - pageHeight / 2f) / hypot(pageWidth / 2f, pageHeight / 2f))
-                            translationY += (1f - settle) * Tuning.iconRise.value.dp.toPx()
-                            scaleX *= 1f - UNLOCK_ICON_SHRINK * (1f - settle)
-                            scaleY *= 1f - UNLOCK_ICON_SHRINK * (1f - settle)
+                            translationY += (1f - settle) * state.iconRise.dp.toPx()
+                            scaleX *= state.iconScale + (1f - state.iconScale) * settle
+                            scaleY *= state.iconScale + (1f - state.iconScale) * settle
                         }
                     }
                 when (tile) {

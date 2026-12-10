@@ -31,6 +31,8 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
+import com.v.island.Entry
 
 sealed interface Payload {
     data class Placed(val tile: Tile) : Payload
@@ -68,8 +70,10 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     }
 
     /* Home appeared after an unlock exactly as it was left; it zooms down into place and its icons settle into the grid from the middle out, off one clock so every icon rides the same spring a little later than the one inside it. */
-    override var isUnlocking by mutableStateOf(false)
+    var isEntering by mutableStateOf(false)
         private set
+    private var entry by mutableStateOf(Tuning.unlockEntry)
+    override val isUnlocking get() = isEntering && entry === Tuning.unlockEntry
     private val unlockClock = Animatable(0f)
     private var unlockJob: Job? = null
 
@@ -77,7 +81,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
 
     /* The user-present broadcast that started home's unlock often came after the cover had already let go of it, so the unlock played under the stand-in or snapped back after it; the cover's exit starts it held, it plays the frame the stand-in goes, and the late broadcast is ignored. */
     fun unlock() {
-        if (unlockJob?.isActive == true || android.os.SystemClock.uptimeMillis() - heldAt < HELD_UNLOCK_WINDOW) return
+        if (unlockJob?.isActive == true && isUnlocking || android.os.SystemClock.uptimeMillis() - heldAt < HELD_UNLOCK_WINDOW) return
         playUnlock()
     }
 
@@ -86,25 +90,39 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         playUnlock()
     }
 
-    private fun playUnlock() {
+    private fun playUnlock() = play(Tuning.unlockEntry)
+
+    /* Leaving an app only sprang home back from its recede, so the way home came back could not be shaped like the unlock; it plays the same entry off its own knobs. */
+    fun returnFromApp() {
+        if (recede.value == 0f || unlockJob?.isActive == true) return recede(false)
+        scope.launch { recede.snapTo(0f) }
+        play(Tuning.exitEntry)
+    }
+
+    private fun play(chosen: Entry) {
         unlockJob?.cancel()
-        isUnlocking = true
-        val length = UNLOCK_LENGTH + Tuning.iconStagger.value
+        entry = chosen
+        isEntering = true
+        /* A fixed 1.4 s clock cut slow springs off mid-settle once their stiffness could be set low; the clock stretches with the slower of the two springs. */
+        val length = UNLOCK_LENGTH * sqrt(UNLOCK_REFERENCE_STIFFNESS / min(chosen.stiffness.value, chosen.iconStiffness.value)) + chosen.iconStagger.value
         unlockJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             unlockClock.snapTo(0f)
             snapshotFlow { Island.now.isUnlockHeld }.first { !it }
             unlockClock.animateTo(length, tween(length.toInt(), easing = LinearEasing))
-            isUnlocking = false
+            isEntering = false
         }
     }
 
-    private val unlockSettle: Float get() = if (isUnlocking) Tuning.springAt(unlockClock.value, Tuning.unlockDamping.value, Tuning.unlockStiffness.value) else 1f
-    val unlockScale: Float get() = Tuning.unlockScale.value + (1f - Tuning.unlockScale.value) * unlockSettle
-    val unlockAlpha: Float get() = if (isUnlocking) (unlockClock.value / Tuning.unlockFade.value.coerceAtLeast(1f)).coerceIn(0f, 1f) else 1f
+    private val unlockSettle: Float get() = if (isEntering) Tuning.springAt(unlockClock.value, entry.damping.value, entry.stiffness.value) else 1f
+    val unlockScale: Float get() = entry.scale.value + (1f - entry.scale.value) * unlockSettle
+    val unlockAlpha: Float get() = if (isEntering) (unlockClock.value / entry.fade.value.coerceAtLeast(1f)).coerceIn(0f, 1f) else 1f
     override val unlockLeft: Float get() = (1f - unlockSettle).coerceIn(0f, 1f)
+    val entryZoom: Float get() = entry.zoom.value * unlockLeft
+    val iconRise: Float get() = entry.iconRise.value
+    val iconScale: Float get() = entry.iconScale.value
 
     fun unlockIcon(lag: Float): Float =
-        if (isUnlocking) Tuning.springAt(unlockClock.value - lag * Tuning.iconStagger.value, Tuning.iconDamping.value, Tuning.unlockStiffness.value) else 1f
+        if (isEntering) Tuning.springAt(unlockClock.value - lag * entry.iconStagger.value, entry.iconDamping.value, entry.iconStiffness.value) else 1f
 
     lateinit var pager: PagerState
 
@@ -459,6 +477,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         val STIFFNESS get() = Tuning.homeStiffness.value
         const val CHAT_LEAVE_STIFFNESS = 160f
         const val UNLOCK_LENGTH = 1400f
+        const val UNLOCK_REFERENCE_STIFFNESS = 240f
         const val HELD_UNLOCK_WINDOW = 2500L
         const val FLING = 2.4f
         const val OPEN_SHARE = 0.4375f

@@ -35,6 +35,8 @@ class EaseKnob(val key: String, val label: String, val note: String, val default
     val easing get() = Ease.entries[index].easing
 }
 
+class Entry(val scale: Knob, val damping: Knob, val stiffness: Knob, val fade: Knob, val iconRise: Knob, val iconScale: Knob, val iconStiffness: Knob, val iconStagger: Knob, val iconDamping: Knob, val zoom: Knob)
+
 class TuningSection(val group: String, val title: String, val preview: String, val knobs: List<Knob>, val eases: List<EaseKnob> = emptyList())
 
 object Tuning {
@@ -80,15 +82,31 @@ object Tuning {
     val lockExit = Knob("lockExit", "Lock exit", "How long the lock wallpaper takes to slide out past the top once unlocked, by fingerprint or by a released pull, in ms.", 60f, 1200f, 420f, 0)
     val lockEase = EaseKnob("lockEase", "Lock interpolator", "The curve the lock wallpaper slides out on.", Ease.Emphasized)
     val lockBlur = Knob("lockBlur", "Lock blur", "How blurred the lock wallpaper gets as it is pulled and slid away, in px.", 0f, 60f, 10f, 0)
-    val unlockScale = Knob("unlockScale", "Home scale", "The size home starts at before it settles to 1.", 1f, 1.4f, 1.1f, 2)
-    val unlockDamping = Knob("unlockDamping", "Home damping", "The higher the value, the less home overshoots as it settles.", 0.3f, 1f, 0.82f, 2)
-    val unlockStiffness = Knob("unlockStiffness", "Home stiffness", "The higher the value, the faster home settles.", 50f, 1000f, 240f, 0)
-    val unlockFade = Knob("unlockFade", "Home fade-in", "How long home takes to come into full opacity, in ms.", 0f, 600f, 160f, 0)
-    val iconRise = Knob("iconRise", "Icon rise", "How far below its cell each icon starts, in dp.", 0f, 80f, 24f, 0)
-    val iconStagger = Knob("iconStagger", "Icon stagger", "How much later the outermost icons land than the middle ones, in ms.", 0f, 400f, 120f, 0)
-    val iconDamping = Knob("iconDamping", "Icon damping", "The higher the value, the crisper the icons lock into the grid.", 0.3f, 1f, 0.72f, 2)
+    val unlockScale = Knob("unlockScale", "Home scale", "The size home starts at before it settles to 1.", 0.3f, 2.5f, 1.1f, 2)
+    val unlockDamping = Knob("unlockDamping", "Home damping", "The higher the value, the less home overshoots as it settles.", 0.2f, 1f, 0.82f, 2)
+    val unlockStiffness = Knob("unlockStiffness", "Home speed", "The stiffness of home and the wallpaper settling; the higher, the faster.", 20f, 1500f, 240f, 0)
+    val unlockFade = Knob("unlockFade", "Home fade-in", "How long home takes to come into full opacity, in ms.", 0f, 1000f, 160f, 0)
+    val iconRise = Knob("iconRise", "Icon offset", "How far below its cell each icon starts, in dp; negative starts above.", -400f, 400f, 24f, 0)
+    val iconScale = Knob("iconScale", "Icon scale", "The size each icon starts at before it settles to 1.", 0f, 3f, 0.9f, 2)
+    val iconStiffness = Knob("iconStiffness", "Icon speed", "The stiffness of the icons settling; the higher, the faster.", 20f, 1500f, 240f, 0)
+    val iconStagger = Knob("iconStagger", "Icon stagger", "How much later the outermost icons land than the middle ones, in ms.", 0f, 800f, 120f, 0)
+    val iconDamping = Knob("iconDamping", "Icon damping", "The higher the value, the crisper the icons lock into the grid.", 0.2f, 1f, 0.72f, 2)
     val unlockBlur = Knob("unlockBlur", "Wallpaper blur", "How blurred home's wallpaper shows under the unlock pull; it clears as the lock wallpaper slides off, in px.", 0f, 60f, 10f, 0)
     val unlockZoom = Knob("unlockZoom", "Wallpaper zoom", "How far zoomed the wallpaper starts.", 0f, 1f, 0.6f, 2)
+
+    val exitScale = Knob("exitScale", "Home scale", "The size home starts at when an app is left, before it settles to 1.", 0.3f, 2.5f, 0.92f, 2)
+    val exitDamping = Knob("exitDamping", "Home damping", "The higher the value, the less home overshoots as it settles.", 0.2f, 1f, 0.78f, 2)
+    val exitStiffness = Knob("exitStiffness", "Home speed", "The stiffness of home and the wallpaper settling; the higher, the faster.", 20f, 1500f, 420f, 0)
+    val exitFade = Knob("exitFade", "Home fade-in", "How long home takes to come into full opacity, in ms.", 0f, 1000f, 0f, 0)
+    val exitIconRise = Knob("exitIconRise", "Icon offset", "How far below its cell each icon starts, in dp; negative starts above.", -400f, 400f, 0f, 0)
+    val exitIconScale = Knob("exitIconScale", "Icon scale", "The size each icon starts at before it settles to 1.", 0f, 3f, 1f, 2)
+    val exitIconStiffness = Knob("exitIconStiffness", "Icon speed", "The stiffness of the icons settling; the higher, the faster.", 20f, 1500f, 420f, 0)
+    val exitIconStagger = Knob("exitIconStagger", "Icon stagger", "How much later the outermost icons land than the middle ones, in ms.", 0f, 800f, 0f, 0)
+    val exitIconDamping = Knob("exitIconDamping", "Icon damping", "The higher the value, the crisper the icons lock into the grid.", 0.2f, 1f, 0.78f, 2)
+    val exitZoom = Knob("exitZoom", "Wallpaper zoom", "How far zoomed the wallpaper starts.", 0f, 1f, 0.5f, 2)
+
+    val unlockEntry = Entry(unlockScale, unlockDamping, unlockStiffness, unlockFade, iconRise, iconScale, iconStiffness, iconStagger, iconDamping, unlockZoom)
+    val exitEntry = Entry(exitScale, exitDamping, exitStiffness, exitFade, exitIconRise, exitIconScale, exitIconStiffness, exitIconStagger, exitIconDamping, exitZoom)
 
     val sections = listOf(
         TuningSection("Now pill", "Main → Now", "arrive", listOf(arriveDamping, arriveStiffness, arriveLaunch, arriveSwell)),
@@ -99,7 +117,8 @@ object Tuning {
         TuningSection("Now pill", "Open and close on home", "resize", listOf(nowResize, nowCornerDamping, nowCornerStiffness)),
         TuningSection("Launcher", "Icons and drawer", "launcher", listOf(homeDamping, homeLandDamping, homeStiffness)),
         TuningSection("Launcher", "Home recede", "recede", listOf(recedeShrink, recedeDuration, wallpaperZoom), listOf(recedeEase)),
-        TuningSection("Launcher", "Unlock", "unlock", listOf(lockExit, lockBlur, unlockScale, unlockDamping, unlockStiffness, unlockFade, iconRise, iconStagger, iconDamping, unlockBlur, unlockZoom), listOf(lockEase)),
+        TuningSection("Launcher", "Unlock", "unlock", listOf(lockExit, lockBlur, unlockScale, unlockDamping, unlockStiffness, unlockFade, iconRise, iconScale, iconStiffness, iconStagger, iconDamping, unlockBlur, unlockZoom), listOf(lockEase)),
+        TuningSection("Launcher", "App exit", "exit", listOf(exitScale, exitDamping, exitStiffness, exitFade, exitIconRise, exitIconScale, exitIconStiffness, exitIconStagger, exitIconDamping, exitZoom)),
     )
 
     private val knobs get() = sections.flatMap { it.knobs }

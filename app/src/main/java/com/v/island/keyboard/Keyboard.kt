@@ -158,8 +158,12 @@ class KeyboardState {
     var feels: List<VibrationEffect?> = emptyList()
     var look by mutableStateOf(KeyLook { Preferences.defaults.getValue(it) })
     var alternates by mutableStateOf(emptyMap<String, String>())
-    var moreSymbols by mutableStateOf(moreSymbolsLayout(emptyList()))
-    val rows: List<List<Key>> get() = if (layer == Layer.MoreSymbols) moreSymbols else layouts.getValue(layer)
+    var symbolPages by mutableStateOf(symbolPagesOf(Preferences.KEYBOARD_SYMBOL_PAGES_DEFAULT))
+    val rows: List<List<Key>> get() = when (layer) {
+        Layer.Letters -> layouts.getValue(Layer.Letters)
+        Layer.Symbols -> symbolPages[0]
+        Layer.MoreSymbols -> symbolPages[1]
+    }
     private val presses = HashMap<Key, KeyPress>()
     private val vibrations = Executors.newSingleThreadExecutor { Thread(it, "keyboard-vibration") }
 

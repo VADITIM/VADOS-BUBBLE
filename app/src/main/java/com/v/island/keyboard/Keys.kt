@@ -25,20 +25,19 @@ val layouts: Map<Layer, List<List<Key>>> = mapOf(
         listOf(Key.Shift) + characters("yxcvbnm", "-';:.,?") + Key.Backspace,
         listOf(Key.Switch(Layer.Symbols, "?123"), Key.Character(",", "?"), Key.Space, Key.Character(".", "!"), Key.Enter),
     ),
-    Layer.Symbols to listOf(
-        characters("1234567890"),
-        characters("@#€&_-()/\""),
-        listOf(Key.Switch(Layer.MoreSymbols, "1/2")) + characters("!?:;'*+") + Key.Backspace,
-        listOf(Key.Switch(Layer.Letters, "ABC"), Key.Character(","), Key.Space, Key.Character("."), Key.Enter),
-    ),
 )
 
-fun moreSymbolsLayout(rows: List<String>): List<List<Key>> {
+fun symbolPagesOf(pages: List<List<String>>) = listOf(
+    symbolsLayout(pages[0], Layer.MoreSymbols, "1/2"),
+    symbolsLayout(pages[1], Layer.Letters, "ABC"),
+)
+
+fun symbolsLayout(rows: List<String>, next: Layer, label: String): List<List<Key>> {
     fun keysOf(row: String) = row.codePoints().toArray().map { Key.Character(String(Character.toChars(it))) }
     return listOf(
         keysOf(rows.getOrElse(0) { "" }),
         keysOf(rows.getOrElse(1) { "" }),
-        listOf(Key.Switch(Layer.Symbols, "2/2")) + keysOf(rows.getOrElse(2) { "" }) + Key.Backspace,
-        listOf(Key.Switch(Layer.Letters, "ABC"), Key.Character(","), Key.Space, Key.Character("."), Key.Enter),
+        keysOf(rows.getOrElse(2) { "" }) + Key.Backspace,
+        listOf(Key.Switch(next, label), Key.Character(","), Key.Space, Key.Character("."), Key.Enter),
     )
 }

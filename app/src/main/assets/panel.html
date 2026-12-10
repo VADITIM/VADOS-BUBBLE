@@ -1253,8 +1253,11 @@
   const KEY_PREVIEW_OUTLINE = 1.5;
   const KEY_PREVIEW_PRESS = 'rgba(255, 255, 255, 0.16)';
   const KEY_PREVIEW_KEYS = [['q', '@'], ['w', '+'], ['r', '=']];
-  // Mirrors KEYBOARD_MORE_SYMBOLS_DEFAULT in Preferences.kt.
-  const MORE_SYMBOLS_DEFAULT = ['~`|•√π÷×¶∆', '£¥$¢^°={}\\', '%©®™✓[]'];
+  // Mirrors KEYBOARD_SYMBOL_PAGES_DEFAULT in Preferences.kt.
+  const SYMBOL_PAGES_DEFAULT = [
+    ['1234567890', '@#€&_-()/"', '=!?:;\'*+'],
+    ['~`|•√π÷×¶∆', '£¥$¢^°<>{}', '%©®™✓[]\\'],
+  ];
   const ALTERNATE_CHOICES = [...'1234567890!?.,:;\'"-_()[]{}<>/\\|@#$%^&*+=~`€£¥¢₩₹₿°§¶µ©®™±×÷≠≈≤≥∞√π‰¹²³½¼¾«»„“”‚‘’…•·–—¿¡ßæøåœçñéèêëáàâíìîóòôúùûÿ←→↑↓♥★✓'];
   const POSITION_LIMITS = {
     keyboardCharacterX: [-12, 12],
@@ -1343,7 +1346,7 @@
     { screen: 'keyboard', group: 'Vibration', key: 'keyboardVibrationSwipe', strengthKey: 'keyboardVibrationSwipeStrength', name: 'Swipe down', vibration: true },
     { screen: 'keyboard', group: 'Vibration', key: 'keyboardVibrationTwoFingers', strengthKey: 'keyboardVibrationTwoFingersStrength', name: 'Two-finger copy and paste', vibration: true },
     { screen: 'keyboard', group: 'Keys', name: 'Second characters', alternates: true },
-    { screen: 'keyboard', group: 'Keys', name: 'Second symbols page', moreSymbols: true },
+    { screen: 'keyboard', group: 'Keys', name: 'Symbol keys', symbolPages: true },
     { screen: 'keyboard', group: 'Keys', keyPreview: true },
     { screen: 'keyboard', group: 'Keys', section: 'Sizes', key: 'keyboardKeyHeight', name: 'Key height', min: 34, max: 64, unit: 'dp' },
     { screen: 'keyboard', group: 'Keys', section: 'Sizes', key: 'keyboardShiftWidth', name: 'Shift width', min: 10, max: 40, ...KEY_WIDTH },
@@ -1678,7 +1681,7 @@
     }
   }
 
-  function buildFields(preferences, defaults, connections, keyboardKeys, keyboardAlternates, keyboardShortcuts, keyboardMoreSymbols) {
+  function buildFields(preferences, defaults, connections, keyboardKeys, keyboardAlternates, keyboardShortcuts, keyboardSymbolPages) {
     const groups = new Map();
     const cardFor = field => {
       const groupKey = field.screen + '/' + field.group;
@@ -1706,7 +1709,7 @@
       else if (field.keyPreview) buildKeyPreview(container, defaults);
       else if (field.learnedWords) buildLearnedWords(container);
       else if (field.shortcuts) buildShortcuts(container, field, keyboardShortcuts);
-      else if (field.moreSymbols) buildMoreSymbols(container, field, keyboardMoreSymbols);
+      else if (field.symbolPages) buildSymbolPages(container, field, keyboardSymbolPages);
       else if (field.fontFamily) buildFontChoice(container, field, preferences, defaults);
       else if (field.strip) buildStripChoice(container, field, preferences, defaults);
       else if (field.toggle) buildToggle(container, field, preferences);
@@ -2343,50 +2346,100 @@
     container.appendChild(wrapper);
   }
 
-  function buildMoreSymbols(container, field, saved) {
+  function buildSymbolPages(container, field, saved) {
     const wrapper = element('div', 'field expand-row');
     const head = element('button', 'field-head expand-head');
     const value = element('span', 'value');
     head.append(element('span', null, field.name), value);
-    const list = element('div', 'shortcut-list');
-    const rows = MORE_SYMBOLS_DEFAULT.map((fallback, index) => saved[index] ?? fallback);
-    const inputs = rows.map((row, index) => {
-      const input = element('input', 'shortcut-input');
-      input.placeholder = `row ${index + 1}`;
-      input.spellcheck = false;
-      input.autocapitalize = 'off';
-      input.value = row;
-      input.addEventListener('input', () => {
-        input.value = input.value.replace(/\s/g, '');
-        rows[index] = input.value;
-        save();
+
+    const pages = SYMBOL_PAGES_DEFAULT.map((rows, page) => rows.map((fallback, row) => [...(saved[page]?.[row] ?? fallback)]));
+    let page = 0;
+    let selected = [0, 0];
+
+    const tabs = element('div', 'alternate-choices');
+    const tabButtons = ['?123', '1/2'].map((label, index) => {
+      const button = element('button', 'alternate-choice', label);
+      button.addEventListener('click', () => {
+        page = index;
+        selected = [0, 0];
+        paint();
+        Panel.triggerHaptic();
       });
-      const line = element('div', 'shortcut-row');
-      line.appendChild(input);
-      list.appendChild(line);
-      return input;
+      tabs.appendChild(button);
+      return button;
     });
-    const reset = element('button', 'quiet reset-mini', 'Reset');
-    const save = () => {
-      Panel.setKeyboardMoreSymbols(rows.join('\n'));
-      const isDefault = rows.every((row, index) => row === MORE_SYMBOLS_DEFAULT[index]);
-      value.textContent = isDefault ? 'default' : 'changed';
-      reset.classList.toggle('at-default', isDefault);
+
+    const board = element('div', 'alternate-board');
+    const choose = character => {
+      const [row, index] = selected;
+      pages[page][row][index] = character;
+      Panel.setKeyboardSymbolPages(JSON.stringify(pages.map(rows => rows.map(keys => keys.join('')))));
+      paint();
+      Panel.triggerHaptic();
     };
+
+    const choices = element('div', 'alternate-choices');
+    const choiceButtons = ALTERNATE_CHOICES.map(character => {
+      const button = element('button', 'alternate-choice', character);
+      button.addEventListener('click', () => choose(character));
+      choices.appendChild(button);
+      return [character, button];
+    });
+    const custom = element('input', 'shortcut-input');
+    custom.placeholder = 'or type any character';
+    custom.spellcheck = false;
+    custom.autocapitalize = 'off';
+    custom.addEventListener('input', () => {
+      const character = [...custom.value.trim()].pop();
+      if (!character) return;
+      custom.value = character;
+      choose(character);
+    });
+    choices.appendChild(custom);
+
+    const reset = element('button', 'quiet reset-mini', 'Reset all');
     reset.addEventListener('click', () => {
-      MORE_SYMBOLS_DEFAULT.forEach((row, index) => { rows[index] = row; inputs[index].value = row; });
-      save();
+      SYMBOL_PAGES_DEFAULT.forEach((rows, pageIndex) => rows.forEach((row, rowIndex) => { pages[pageIndex][rowIndex] = [...row]; }));
+      Panel.setKeyboardSymbolPages('[]');
+      paint();
       Panel.triggerHaptic();
     });
     const footer = element('div', 'field-head has-reset');
     footer.style.marginTop = '0.6rem';
-    footer.append(element('span', 'value', 'one key per character'), reset);
+    footer.append(element('span', 'value', 'tap a key, then its character'), reset);
+
+    const paint = () => {
+      tabButtons.forEach((button, index) => button.classList.toggle('is-chosen', index === page));
+      board.replaceChildren();
+      pages[page].forEach((keys, row) => {
+        const line = element('div', 'alternate-row');
+        keys.forEach((character, index) => {
+          const button = element('button', 'alternate-key');
+          button.append(character, document.createElement('span'));
+          button.classList.toggle('is-selected', row === selected[0] && index === selected[1]);
+          button.classList.toggle('is-changed', character !== [...SYMBOL_PAGES_DEFAULT[page][row]][index]);
+          button.addEventListener('click', () => {
+            selected = [row, index];
+            paint();
+            Panel.triggerHaptic();
+          });
+          line.appendChild(button);
+        });
+        board.appendChild(line);
+      });
+      const current = pages[page][selected[0]][selected[1]];
+      for (const [character, button] of choiceButtons) button.classList.toggle('is-chosen', character === current);
+      const count = pages.flatMap((rows, pageIndex) => rows.flatMap((keys, row) => keys.filter((character, index) => character !== [...SYMBOL_PAGES_DEFAULT[pageIndex][row]][index]))).length;
+      value.textContent = count === 0 ? 'default' : `${count} changed`;
+      reset.classList.toggle('at-default', count === 0);
+    };
+
     const body = element('div', 'expand-body');
     const inner = element('div');
-    inner.append(list, footer);
+    inner.append(tabs, board, choices, footer);
     body.appendChild(inner);
     head.addEventListener('click', () => toggleExpand(container, wrapper));
-    save();
+    paint();
     wrapper.append(head, body);
     container.appendChild(wrapper);
   }
@@ -3254,7 +3307,7 @@
       },
     },
     unlock: {
-      length: () => PAUSE + Math.max(tune.lockExit, LOCK.fastest, springLength(tune.unlockDamping, tune.unlockStiffness), springLength(tune.iconDamping, tune.unlockStiffness) + tune.iconStagger) + HOLD,
+      length: () => PAUSE + Math.max(tune.lockExit, LOCK.fastest, springLength(tune.unlockDamping, tune.unlockStiffness), springLength(tune.iconDamping, tune.iconStiffness) + tune.iconStagger) + HOLD,
       draw(context, time) {
         const elapsed = time - PAUSE;
         const settle = elapsed > 0 ? springAt(0, 1, 0, tune.unlockDamping, tune.unlockStiffness, elapsed) : 0;
@@ -3264,14 +3317,31 @@
         wallpaper(context, 1 + 0.1 * tune.unlockZoom * left, tune.unlockBlur / 3 * left);
         scaled(context, tune.unlockScale + (1 - tune.unlockScale) * settle, elapsed > 0 ? clamp(elapsed / Math.max(1, tune.unlockFade)) : 0, () => {
           icons(context, cell => {
-            const landed = elapsed > 0 ? springAt(0, 1, 0, tune.iconDamping, tune.unlockStiffness, elapsed - cell.lag * tune.iconStagger) : 0;
-            return { shift: { x: 0, y: (1 - landed) * tune.iconRise }, scale: 1 - 0.1 * (1 - landed) };
+            const landed = elapsed > 0 ? springAt(0, 1, 0, tune.iconDamping, tune.iconStiffness, elapsed - cell.lag * tune.iconStagger) : 0;
+            return { shift: { x: 0, y: (1 - landed) * tune.iconRise }, scale: tune.iconScale + (1 - tune.iconScale) * landed };
           });
           corners(context);
         });
         main(context);
         lockCover(context, exit);
         lockClock(context, Math.max(0, elapsed));
+        now(context, REST);
+      },
+    },
+    exit: {
+      length: () => PAUSE + Math.max(springLength(tune.exitDamping, tune.exitStiffness), springLength(tune.exitIconDamping, tune.exitIconStiffness) + tune.exitIconStagger) + HOLD,
+      draw(context, time) {
+        const elapsed = time - PAUSE;
+        const settle = elapsed > 0 ? springAt(0, 1, 0, tune.exitDamping, tune.exitStiffness, elapsed) : 0;
+        wallpaper(context, 1 + 0.1 * tune.exitZoom * clamp(1 - settle));
+        scaled(context, tune.exitScale + (1 - tune.exitScale) * settle, elapsed > 0 ? clamp(elapsed / Math.max(1, tune.exitFade)) : 0, () => {
+          icons(context, cell => {
+            const landed = elapsed > 0 ? springAt(0, 1, 0, tune.exitIconDamping, tune.exitIconStiffness, elapsed - cell.lag * tune.exitIconStagger) : 0;
+            return { shift: { x: 0, y: (1 - landed) * tune.exitIconRise }, scale: tune.exitIconScale + (1 - tune.exitIconScale) * landed };
+          });
+          corners(context);
+        });
+        main(context);
         now(context, REST);
       },
     },
@@ -3409,7 +3479,7 @@
   Object.assign(preferenceValues, initialState.preferences);
   const [insetTop, insetBottom] = Panel.readInsets().split(',').map(Number);
   window.onInsets(insetTop, insetBottom);
-  buildFields(initialState.preferences, initialState.defaults, initialState.connections, initialState.keyboardKeys, initialState.keyboardAlternates, initialState.keyboardShortcuts || {}, initialState.keyboardMoreSymbols || MORE_SYMBOLS_DEFAULT);
+  buildFields(initialState.preferences, initialState.defaults, initialState.connections, initialState.keyboardKeys, initialState.keyboardAlternates, initialState.keyboardShortcuts || {}, initialState.keyboardSymbolPages || SYMBOL_PAGES_DEFAULT);
   buildStates();
   buildTuning();
   document.fonts.load('90px Turnaround');
