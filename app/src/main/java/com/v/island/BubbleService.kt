@@ -119,6 +119,8 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
 
         fun releaseHome() = instance?.releaseHome() ?: Unit
 
+        fun lendKeyboard() = instance?.lendKeyboard() ?: Unit
+
         fun isDarkArrival(): Boolean = instance?.isDarkArrival() == true
 
         fun deliver(payload: JSONObject, arrivedDark: Boolean = false) {
@@ -820,6 +822,8 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
     }
 
     private var homeCatcher: View? = null
+    private var homeCatcherParams: WindowManager.LayoutParams? = null
+    private var isKeyboardLent = false
     private var isHomeReleased = false
     private var isHomeCatchTouched = false
     private val homeCatchTimeout = Runnable { dropHomeCatcher() }
@@ -842,6 +846,16 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
                 if (isHomeReleased && (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)) post { dropHomeCatcher() }
                 return true
             }
+
+            override fun onCheckIsTextEditor() = isKeyboardLent
+
+            override fun onCreateInputConnection(outAttrs: android.view.inputmethod.EditorInfo): android.view.inputmethod.InputConnection? =
+                if (isKeyboardLent) home.findFocus()?.onCreateInputConnection(outAttrs) else null
+
+            override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+                super.onWindowFocusChanged(hasWindowFocus)
+                if (hasWindowFocus && isKeyboardLent) getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(this, 0)
+            }
         }
         val params = WindowManager.LayoutParams(
             screenWidth(), screenHeight() - top - bottom,
@@ -856,8 +870,21 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         }
         runCatching { windowManager.addView(catcher, params) }.onSuccess {
             homeCatcher = catcher
+            homeCatcherParams = params
             catcher.postDelayed(homeCatchTimeout, HOME_CATCH_MILLIS)
         }
+    }
+
+    /* The keyboard only shows for the focused window, and the go-home animation's consumer holds focus until it ends; the catcher takes focus itself and relays the search field's input connection until home has it back. */
+    private fun lendKeyboard() {
+        val catcher = homeCatcher ?: return
+        val params = homeCatcherParams ?: return
+        isKeyboardLent = true
+        catcher.isFocusable = true
+        catcher.isFocusableInTouchMode = true
+        params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+        runCatching { windowManager.updateViewLayout(catcher, params) }
+        catcher.requestFocus()
     }
 
     private fun releaseHome() {
@@ -869,6 +896,8 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
     private fun dropHomeCatcher() {
         val catcher = homeCatcher ?: return
         homeCatcher = null
+        homeCatcherParams = null
+        isKeyboardLent = false
         catcher.removeCallbacks(homeCatchTimeout)
         runCatching { windowManager.removeView(catcher) }
     }

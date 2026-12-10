@@ -321,6 +321,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
         if (!isOpen) return@LaunchedEffect
         focus.requestFocus()
         keyboard?.show()
+        com.v.island.BubbleService.lendKeyboard()
     }
     DisposableEffect(isOpen) {
         if (isOpen) assistant.open()

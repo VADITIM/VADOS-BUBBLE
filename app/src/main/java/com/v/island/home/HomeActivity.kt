@@ -74,7 +74,9 @@ class HomeActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) com.v.island.BubbleService.releaseHome()
+        if (!hasFocus) return
+        com.v.island.BubbleService.releaseHome()
+        if ((state?.search?.value ?: 0f) > 0.5f) window.decorView.findFocus()?.let { getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(it, 0) }
     }
 
     /* Lighting the screen resumes home for a moment before the keyguard is back up, which played and disarmed the unlock, so a fingerprint unlock afterwards found nothing armed; only the user-present broadcast, which every unlock sends and nothing else does, plays it now. */
