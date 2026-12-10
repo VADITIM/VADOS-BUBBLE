@@ -99,6 +99,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.viewinterop.AndroidView
 import com.v.island.bubble.Island
 import com.v.island.bubble.fadeEnd
@@ -446,6 +448,21 @@ private fun Modifier.retracting(progress: () -> Float): Modifier = graphicsLayer
     scaleY = 1f - RETRACT_HEIGHT * share
 }
 
+/* A pager clips its pages to its own height, so icons flying in and out between home and the drawer were cut at the grid's top and bottom; while the swipe moves, the pager grows past its bounds and pads its pages back into place, and gives the room back at rest so it does not take the header's or the dock's touches. */
+@Composable
+private fun rememberSwipeOverflow(state: HomeState): Dp {
+    val isMoving by remember { derivedStateOf { state.drawer.value != 0f && state.drawer.value != 1f || state.search.value != 0f } }
+    return if (isMoving) SWIPE_OVERFLOW else 0.dp
+}
+
+private fun Modifier.overflowing(overflow: Dp) = layout { measurable, constraints ->
+    val extra = overflow.roundToPx()
+    val placeable = measurable.measure(constraints.copy(minHeight = constraints.minHeight + 2 * extra, maxHeight = constraints.maxHeight + 2 * extra))
+    layout(placeable.width, placeable.height - 2 * extra) { placeable.place(0, -extra) }
+}
+
+private val SWIPE_OVERFLOW = 240.dp
+
 @Composable
 private fun HomeLayer(state: HomeState, pager: PagerState) {
     Column(
@@ -456,6 +473,7 @@ private fun HomeLayer(state: HomeState, pager: PagerState) {
     ) {
         Spacer(Modifier.height(BAR_ROOM))
         val density = LocalDensity.current
+        val overflow = rememberSwipeOverflow(state)
         HorizontalPager(
             state = pager,
             modifier = Modifier
@@ -466,9 +484,10 @@ private fun HomeLayer(state: HomeState, pager: PagerState) {
                     val side = with(density) { GRID_SIDE.toPx() }
                     state.gridBounds = Rect(bounds.left + side, bounds.top, bounds.right - side, bounds.bottom)
                 }
-                .retracting { max(state.drawer.value, state.search.value).coerceIn(0f, 1f) },
+                .retracting { max(state.drawer.value, state.search.value).coerceIn(0f, 1f) }
+                .overflowing(overflow),
             beyondViewportPageCount = 8,
-        ) { page -> HomePage(state, page) }
+        ) { page -> Box(Modifier.padding(vertical = overflow)) { HomePage(state, page) } }
         Spacer(Modifier.height(DOTS_HEIGHT + DOCK_HEIGHT + 20.dp))
     }
 }
@@ -765,19 +784,21 @@ private fun DrawerLayer(state: HomeState, pages: List<List<App>>, pager: PagerSt
             Row(Modifier.fillMaxWidth().height(BAR_ROOM + 20.dp).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.Bottom) {
                 MoreGlyph(isMoreShown, Modifier.size(40.dp).graphicsLayer { alpha = 1f - state.search.value.coerceIn(0f, 1f) }.clip(CircleShape).pressable(pressedScale = 0.85f) { state.isShowingSettings = true })
             }
+            val overflow = rememberSwipeOverflow(state)
             HorizontalPager(
                 state = pager,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .padding(top = 8.dp)
+                    .overflowing(overflow)
                     .graphicsLayer {
                         val missing = 1f - state.drawer.value.coerceIn(0f, 1f)
                         scaleX = 1f - RETRACT_WIDTH * missing
                         scaleY = 1f - RETRACT_HEIGHT * missing
                     },
             ) { page ->
-                BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = GRID_SIDE)) {
+                BoxWithConstraints(Modifier.fillMaxSize().padding(vertical = overflow).padding(horizontal = GRID_SIDE)) {
                     val cellWidth = maxWidth / grid.columns
                     val cellHeight = maxHeight / grid.rows
                     val count = pages[page].size
