@@ -158,6 +158,8 @@ class KeyboardState {
     var feels: List<VibrationEffect?> = emptyList()
     var look by mutableStateOf(KeyLook { Preferences.defaults.getValue(it) })
     var alternates by mutableStateOf(emptyMap<String, String>())
+    var moreSymbols by mutableStateOf(moreSymbolsLayout(emptyList()))
+    val rows: List<List<Key>> get() = if (layer == Layer.MoreSymbols) moreSymbols else layouts.getValue(layer)
     private val presses = HashMap<Key, KeyPress>()
     private val vibrations = Executors.newSingleThreadExecutor { Thread(it, "keyboard-vibration") }
 
@@ -231,7 +233,7 @@ fun Keyboard(state: KeyboardState, actions: KeyboardActions) {
     ) {
         Column(Modifier.fillMaxWidth().padding(PANEL_PADDING.dp), verticalArrangement = Arrangement.spacedBy(KEY_GAP.dp)) {
             Toolbar(state, actions::onSuggestion, actions::onForget)
-            val rows = layouts.getValue(state.layer)
+            val rows = state.rows
             val keyHeight = state.look.keyHeight
             if (state.isClipboardOpen) ClipboardPanel(state, rows.size * keyHeight + (rows.size - 1) * KEY_GAP, actions::onPaste)
             else rows.forEach { row ->
@@ -251,7 +253,7 @@ fun Keyboard(state: KeyboardState, actions: KeyboardActions) {
 @Composable
 private fun BoxScope.KeyPopups(state: KeyboardState) {
     BoxWithConstraints(Modifier.matchParentSize()) {
-        val rows = layouts.getValue(state.layer)
+        val rows = state.rows
         val keyHeight = state.look.keyHeight.toFloat()
         val width = maxWidth.value - PANEL_PADDING * 2
         rows.forEachIndexed { rowIndex, row ->
@@ -655,7 +657,7 @@ private class KeyTouches(private val state: KeyboardState, private val actions: 
 
     private fun keyAt(position: Offset, size: IntSize): Key? {
         if (position.y < keysTop - gap) return null
-        val rows = layouts.getValue(state.layer)
+        val rows = state.rows
         val keyHeight = state.look.keyHeight * pixelsPerDp
         val width = size.width - padding * 2
         val letters = if (state.layer == Layer.Letters) state.nextLetters else emptyMap()
@@ -686,7 +688,7 @@ private class KeyTouches(private val state: KeyboardState, private val actions: 
         val letter = key.text.singleOrNull()?.takeIf { it.isLetter() } ?: return null
         val keyHeight = state.look.keyHeight * pixelsPerDp
         var tap: Tap? = null
-        forEachBox(layouts.getValue(state.layer), size.width - padding * 2, keyHeight) { box, left, top, right, bottom ->
+        forEachBox(state.rows, size.width - padding * 2, keyHeight) { box, left, top, right, bottom ->
             if (box !== key) return@forEachBox
             val across = right - left + gap
             val down = keyHeight + gap

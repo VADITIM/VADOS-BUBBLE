@@ -134,6 +134,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         state.feels = FeelFor.entries.map { KeyFeel.of(Preferences.get(preferences, it.feelKey)).effect(Preferences.get(preferences, it.strengthKey) / 100f) }
         state.look = KeyLook { Preferences.get(preferences, it) }
         state.alternates = Preferences.keyboardAlternates(preferences)
+        state.moreSymbols = moreSymbolsLayout(Preferences.keyboardMoreSymbols(preferences))
         shortcuts = Preferences.keyboardShortcuts(preferences)
         isAutoCapitalising = Preferences.get(preferences, Preferences.KEYBOARD_AUTO_CAPITALISE) == 1
         panel?.translationY = 0f

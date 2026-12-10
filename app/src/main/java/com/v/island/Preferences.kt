@@ -320,6 +320,13 @@ object Preferences {
         return json.keys().asSequence().associateWith { json.getString(it) }
     }
 
+    const val KEYBOARD_MORE_SYMBOLS = "keyboardMoreSymbols"
+    // Mirrors MORE_SYMBOLS_DEFAULT in panel.html.
+    const val KEYBOARD_MORE_SYMBOLS_DEFAULT = "~`|•√π÷×¶∆\n£¥$¢^°={}\\\n%©®™✓[]"
+
+    fun keyboardMoreSymbols(preferences: SharedPreferences): List<String> =
+        (preferences.getString(KEYBOARD_MORE_SYMBOLS, null) ?: KEYBOARD_MORE_SYMBOLS_DEFAULT).split('\n')
+
     const val KEYBOARD_SHORTCUTS = "keyboardShortcuts"
 
     fun keyboardShortcuts(preferences: SharedPreferences): Map<String, String> {

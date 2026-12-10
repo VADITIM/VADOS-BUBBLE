@@ -116,6 +116,7 @@ class MainActivity : Activity() {
         .put("keyboardKeys", JSONArray(layouts.getValue(Layer.Letters).map { row -> JSONArray(row.filterIsInstance<Key.Character>().map { JSONArray(listOf(it.text, it.alternate ?: "")) }) }))
         .put("keyboardAlternates", JSONObject(Preferences.keyboardAlternates(preferences) as Map<*, *>))
         .put("keyboardShortcuts", JSONObject(Preferences.keyboardShortcuts(preferences) as Map<*, *>))
+        .put("keyboardMoreSymbols", JSONArray(Preferences.keyboardMoreSymbols(preferences)))
 
     
 
@@ -398,6 +399,9 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun setKeyboardShortcuts(json: String) = preferences.edit().putString(Preferences.KEYBOARD_SHORTCUTS, json).apply()
+
+        @JavascriptInterface
+        fun setKeyboardMoreSymbols(rows: String) = preferences.edit().putString(Preferences.KEYBOARD_MORE_SYMBOLS, rows).apply()
 
         @JavascriptInterface
         fun clearLearnedWords() = Prediction.clear(java.io.File(filesDir, Prediction.LEARNED_FILE))
