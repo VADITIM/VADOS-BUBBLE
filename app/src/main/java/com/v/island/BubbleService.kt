@@ -121,6 +121,8 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
 
         fun lendKeyboard() = instance?.lendKeyboard() ?: Unit
 
+        fun returnKeyboard() = instance?.returnKeyboard() ?: Unit
+
         fun isDarkArrival(): Boolean = instance?.isDarkArrival() == true
 
         fun deliver(payload: JSONObject, arrivedDark: Boolean = false) {
@@ -826,7 +828,8 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
     private var isKeyboardLent = false
     private var isHomeReleased = false
     private var isHomeCatchTouched = false
-    private val homeCatchTimeout = Runnable { dropHomeCatcher() }
+    /* Dropping the catcher while it lent the keyboard moved focus to home, and the keyboard hid and came back two seconds in; a lent catcher stays until search closes. */
+    private val homeCatchTimeout = Runnable { if (!isKeyboardLent) dropHomeCatcher() }
 
     /* One UI Home plays the go-home animation behind a full-screen input consumer that takes every touch for about a second after home has resumed; a touchable accessibility overlay ranks above it, so home's touches are caught here and handed straight to home's own view until home has focus again. */
     private fun catchHome(home: View) {
@@ -846,6 +849,8 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
                 if (isHomeReleased && (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)) post { dropHomeCatcher() }
                 return true
             }
+
+            override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean = home.dispatchKeyEvent(event)
 
             override fun onCheckIsTextEditor() = isKeyboardLent
 
@@ -885,6 +890,10 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
         runCatching { windowManager.updateViewLayout(catcher, params) }
         catcher.requestFocus()
+    }
+
+    private fun returnKeyboard() {
+        if (isKeyboardLent) dropHomeCatcher()
     }
 
     private fun releaseHome() {

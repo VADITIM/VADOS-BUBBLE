@@ -326,6 +326,7 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
     DisposableEffect(isOpen) {
         if (isOpen) assistant.open()
         onDispose {
+            com.v.island.BubbleService.returnKeyboard()
             job?.cancel()
             assistant.close()
             keyboard?.hide()
