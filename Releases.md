@@ -2,6 +2,14 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
+## 0.26: Lock cards slide, open whole (0.26.0)
+
+- A fingerprint unlock keeps the lock cards' layout and only fades their text.
+- An opened card stands whole with its actions and is centred.
+- A cut card never fades its first line.
+- A lock pull opens the card, then shifts the list down until the menu snaps open.
+- Cards leave and enter the band sideways, left at the top and right at the bottom.
+
 ## 0.25: Leaving the lock menu, three cards, group dividers (0.25.0)
 
 - With the lock menu open a swipe up closes it first and then pulls the unlock.
