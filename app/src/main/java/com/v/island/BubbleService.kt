@@ -456,6 +456,9 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
             snapshotFlow { Island.lockSwipe.travel }.collect { cover.setPull(it) }
         }
         Island.scope.launch {
+            snapshotFlow { Island.wakeDim }.collect { cover.setWakeBlur(it) }
+        }
+        Island.scope.launch {
             snapshotFlow { Island.isScreenDark }.collect { isDark ->
                 setStageBrightness(if (isDark) DARK_BRIGHTNESS else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
                 applyCover()

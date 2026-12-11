@@ -299,6 +299,8 @@ suspend fun PointerInputScope.followUnlock() = awaitEachGesture {
     /* An upward swipe on a card at the end of the list unlocked the phone, though a swipe on a notification is meant for the notification; a swipe that starts on a card never unlocks. */
     if (Island.bubble.rowBounds.any { (id, bounds) -> id !in Island.bubble.hiddenRows && bounds.contains(start) } || lockPillBounds.values.any { it.contains(start) }) return@awaitEachGesture
     var isClaimed = false
+    /* A swipe up over the open lock menu unlocked at once, so the menu could not be left for the lock screen; the first LOCK_MENU_CLOSE of it shuts the menu and only the rest pulls the unlock. */
+    val menuHeld =if (Island.isLockMenuOpen) MainBubble.LOCK_MENU_CLOSE else 0f
     val trail = ArrayList<Triple<Float, Float, Long>>()
     while (true) {
         val event = if (holdUntil != null && !isClaimed) {
@@ -322,10 +324,19 @@ suspend fun PointerInputScope.followUnlock() = awaitEachGesture {
         }
         change.consume()
         trail.add(Triple(change.position.x / density, change.position.y / density, change.uptimeMillis))
+        if (menuHeld > 0f && Island.isLockMenuOpen && rise - LockSwipe.SLOP >= menuHeld) {
+            Haptics.play(Haptic.Release)
+            Island.openLockMenu(false)
+            trail.clear()
+        }
+        if (Island.isLockMenuOpen) {
+            if (!change.pressed) break
+            continue
+        }
         if (!change.pressed) {
             Island.lockSwipe.release(Sling.throwOf(trail))
             break
         }
-        Island.lockSwipe.follow(rise - LockSwipe.SLOP, sideways)
+        Island.lockSwipe.follow(rise - LockSwipe.SLOP - menuHeld, sideways)
     }
 }

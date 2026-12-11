@@ -1,7 +1,7 @@
-# 0.24.0
+# 0.25.0
 
-- Notifications menu: cards enter exactly like the lock screen's wake, bottom up on the same spring; system notifications rise in with them and look like small cards.
-- The menu's foot, clear button and system notifications stand above the Now pill when it is shown.
-- Opening and closing a notification eases its height both ways; its actions are filled buttons that rise in one after another.
-- Lock screen: a short pull down opens the notification, a longer one opens the menu; in the menu, notifications slide off the screen's edges instead of fading, and the list ends above the Now pill.
-- The wake tint is dark again: dimmed notifications no longer leave their frost behind.
+- Lock screen: with the notifications menu open, a swipe up first closes the menu, and pulling on from there starts the unlock.
+- The wake-up veil also blurs the lock wallpaper lightly; only the new notification stays sharp.
+- Three notifications always stand on the lock screen: stacked groups and an opened notification no longer push one out, and an opened one keeps its buttons in view.
+- Pulling up on an opened notification closes it, anywhere.
+- Opening a group first splits the list with a divider named for the app, then its notifications fade in from the top below it.

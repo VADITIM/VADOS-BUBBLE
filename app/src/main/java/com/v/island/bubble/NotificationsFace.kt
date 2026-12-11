@@ -111,6 +111,7 @@ private fun unfoldCluster(bubble: MainBubble, app: String, cluster: List<String>
     clusterJob = Island.scope.launch {
         androidx.compose.runtime.withFrameNanos { }
         androidx.compose.runtime.withFrameNanos { }
+        delay((DIVIDER_OPEN * DIVIDER_NAME_AT).toLong())
         androidx.compose.animation.core.animate(0f, 1f, animationSpec = tween(CLUSTER_UNFOLD, easing = SMOOTH)) { value, _ -> clusterReach = value * clusterSpan(cluster) }
         pulledCluster = null
     }
@@ -312,6 +313,7 @@ fun NotificationsFace(bubble: MainBubble, appearance: Appearance) {
                     val hidden = if (app in bubble.unfoldedApps) 0 else cluster.size - 1
                     val depth = shown.subList(0, index).takeLastWhile { it.head.owner == app }.size
                     val isClusterEnd = index == shown.lastIndex || shown[index + 1].head.owner != app
+                    if (depth == 0 && cluster.size > 1) key("divider-$app") { ClusterDivider(bubble, group.head, app in bubble.unfoldedApps) }
                     key(group.id) { NotificationRow(bubble, group, index == shown.lastIndex, depth, isClusterEnd, cluster, hidden, appearance) }
                 }
                 },
@@ -449,6 +451,8 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, isLast: Bool
     val isExpanded = bubble.expandedGroup == group.id
     /* The card's height followed animateContentSize, which only eased while a flag stood and snapped once the cap came back, so a card closed in one jump; the cut share eases both ways and the card's height is laid out from it. */
     val whole by animateFloatAsState(if (isExpanded) 1f else 0f, tween(ROW_RESIZE, easing = SMOOTH), label = "whole")
+    val yielded by animateFloatAsState(if (Island.isCovered && bubble.expandedGroup != null && !isExpanded) 1f else 0f, tween(ROW_RESIZE, easing = SMOOTH), label = "yielded")
+    val ownExtra = (if (hidden > 0) CLUSTER_SEAM + minOf(hidden, STACK_LAYERS) * STACK_PEEK else 0f) + if (isClusterStart && cluster.size > 1 && entry.owner in bubble.unfoldedApps) DIVIDER_HEIGHT else 0f
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
         if (isUnfolding || isArriving || isShotIn) {
@@ -633,9 +637,12 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, isLast: Bool
                 bubble.rowBounds[group.id] = Rect(bounds.left / Island.density, bounds.top / Island.density, bounds.right / Island.density, bounds.bottom / Island.density - stack)
                 if (pull.rise == 0f) bubble.rowRests[group.id] = bubble.rowBounds.getValue(group.id)
             }
+            /* An unfolding group's cards slid down out from under its first card, so the group opened as one sliding block; each card fades in from above as its room opens, top to bottom under the group's divider. */
             .graphicsLayer {
-                alpha = 1f - collapse.value
+                val out = if (depth > 0) unfolded() else 1f
+                alpha = (1f - collapse.value) * out
                 translationX = slide.value * size.width
+                translationY = -(1f - out) * UNFOLD_FALL * density
             }
             .drawBehind {
                 val out = unfolded()
@@ -725,9 +732,10 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, isLast: Bool
                         vertical += change.positionChange().y / density
                         tracker.addPosition(change.uptimeMillis, Offset(0f, vertical * density))
                         if (gesture == RowGesture.Undecided) {
+                            /* An opened card closed on an upward pull only while the list had nothing to scroll, so on the lock screen or in a long list it could not be pulled shut; an upward pull on an opened card always closes it. */
                             gesture = when {
                                 abs(across) > SWIPE_SLOP && abs(across) > abs(vertical) -> RowGesture.Across
-                                canPull && isOpen && vertical < -SWIPE_SLOP -> RowGesture.Actions
+                                isOpen && vertical < -SWIPE_SLOP -> RowGesture.Actions
                                 canPull && vertical < -SWIPE_SLOP && isUnfoldedHead -> RowGesture.Pull
                                 canPull && vertical > SWIPE_SLOP && isFoldedHead -> RowGesture.Pull
                                 canPull && !isOpen && vertical > SWIPE_SLOP -> RowGesture.Actions
@@ -809,13 +817,6 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, isLast: Bool
                 scaleY = scaleX
                 translationY = -ROW_LEAVE_RISE * leave.value * density
                 renderEffect = if (hazy > 0.01f) androidx.compose.ui.graphics.BlurEffect(hazy * CONTENT_BLUR * density, hazy * CONTENT_BLUR * density, androidx.compose.ui.graphics.TileMode.Decal) else null
-            }
-            .graphicsLayer { compositingStrategy = if (isCut) androidx.compose.ui.graphics.CompositingStrategy.Offscreen else androidx.compose.ui.graphics.CompositingStrategy.Auto }
-            .drawWithContent {
-                drawContent()
-                if (!isCut) return@drawWithContent
-                val fade = CUT_FADE.dp.toPx().coerceAtMost(size.height)
-                drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - fade, endY = size.height), Offset(0f, size.height - fade), androidx.compose.ui.geometry.Size(size.width, fade), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
             },
         content = {
         /* Rows after the first in an app's card had no icon at all, so a card of several senders read as one blurred block; each shows its sender's picture and the first keeps the app's. */
@@ -857,7 +858,24 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, isLast: Bool
                     }
                 }
             }
-        Column {
+        /* A capped card faded out at its own bottom edge, so an opened card held short on the lock screen cut its action buttons off with the text; only the text is cut and faded, and the buttons stand whole below it. */
+        Column(
+            Modifier
+                .graphicsLayer {
+                    clip = true
+                    compositingStrategy = if (isCut) androidx.compose.ui.graphics.CompositingStrategy.Offscreen else androidx.compose.ui.graphics.CompositingStrategy.Auto
+                }
+                .drawWithContent {
+                    drawContent()
+                    if (!isCut) return@drawWithContent
+                    val fade = CUT_FADE.dp.toPx().coerceAtMost(size.height)
+                    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - fade, endY = size.height), Offset(0f, size.height - fade), androidx.compose.ui.geometry.Size(size.width, fade), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                }
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints.copy(maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+                    layout(placeable.width, minOf(placeable.height, constraints.maxHeight)) { placeable.place(0, 0) }
+                },
+        ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (entry.title.isNotEmpty()) {
                     val interval = if (isUnfolding) 0f else typeInterval(entry.title.length) * MENU_TYPE_SHARE
@@ -884,6 +902,8 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, isLast: Bool
                     }
                 }
             }
+        }
+        Box {
             androidx.compose.animation.AnimatedVisibility(
                 isExpanded,
                 enter = androidx.compose.animation.expandVertically(tween(ROW_RESIZE, easing = SMOOTH), expandFrom = Alignment.Top),
@@ -931,7 +951,10 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, isLast: Bool
         val icon = measurables.first().measure(androidx.compose.ui.unit.Constraints.fixed(iconSide, iconSide))
         val header = if (isClusterStart) measurables[1].measure(androidx.compose.ui.unit.Constraints.fixedWidth((width - beside - strip).coerceAtLeast(0))) else null
         val bodyX = (beside * (1f - held)).roundToInt()
-        val body = measurables[measurables.size - 2].measure(androidx.compose.ui.unit.Constraints.fixedWidth((width - bodyX - strip).coerceAtLeast(0)))
+        val bodyWidth = (width - bodyX - strip).coerceAtLeast(0)
+        val bodyMeasurable = measurables[measurables.size - 3]
+        val bodyFull = bodyMeasurable.maxIntrinsicHeight(bodyWidth)
+        val actions = measurables[measurables.size - 2].measure(androidx.compose.ui.unit.Constraints.fixedWidth(bodyWidth))
         val arrow = measurables.last().measure(androidx.compose.ui.unit.Constraints.fixed(arrowSide, arrowSide))
         val headerHeight = header?.height ?: 0
         val headerY = ((iconSide - headerHeight) / 2f * held).roundToInt()
@@ -939,25 +962,37 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, isLast: Bool
         headerShift = headerY.toFloat()
         val restBodyY = if (header != null) headerHeight + HEADER_GAP.dp.roundToPx() else 0
         val bodyY = (restBodyY + (iconSide + FOCUS_BODY_GAP.dp.roundToPx() - restBodyY) * held).roundToInt()
-        val total = maxOf(iconSide, headerY + headerHeight, bodyY + body.height)
+        val full = (bodyY + bodyFull + actions.height).toFloat()
         /* A long card on the lock screen took the room of two or three and left only one in view; resting cards are held to a third of the clear band so at least three stand, a long body fading out where it is cut, and a held or opened card stands whole. */
         /* In the menu a long card took the screen whole and nothing said there was more to it; a closed card is held to MENU_CAP there too and opens whole by its arrow or a pull. */
         val isWhole = held > 0f || Island.lockFocus.cardId == group.id
         val menuCap = MENU_CAP * density
         /* The lock cards switched from the lock cap to the menu's in one frame as the lock menu opened; the cap follows the lock menu's own progress. */
-        val cap = if (Island.isCovered) {
+        var restCap = menuCap
+        var openCap = full
+        /* The lock cap left room for three cards but not for a folded card's stacked edges or an opened card, so a stack or an opened card pushed the third out of view; each card gives up its own edges and divider, and while one is open the others shrink to a line so three always stand. */
+        if (Island.isCovered) {
             val band = MainBubble.LOCK_FLOOR - MainBubble.LOCK_GAP - lockClockTop()
-            val lockCap = maxOf(iconSide.toFloat(), ((band + CLUSTER_GAP) / LOCK_MIN_SHOWN - CLUSTER_GAP - ROW_PADDING * 2f) * density)
-            lockCap + (menuCap - lockCap) * Island.lockMenu
-        } else menuCap
-        val capped = minOf(total.toFloat(), cap)
-        val shown = if (isWhole) total.toFloat() else capped + (total - capped) * whole
-        val height = minOf(shown.roundToInt(), constraints.maxHeight)
-        isCut = height < total
+            val iconHeight = iconSide / density
+            val ownRoom = ROW_PADDING * 2f + CLUSTER_GAP + ownExtra
+            val slot = maxOf(iconHeight, (band + CLUSTER_GAP) / LOCK_MIN_SHOWN - ownRoom)
+            val lockRest = (slot + (iconHeight - slot) * yielded) * density
+            val lockOpen = maxOf(iconHeight, band + CLUSTER_GAP - (LOCK_MIN_SHOWN - 1) * (iconHeight + LOCK_OTHER_ROOM) - ownRoom) * density
+            restCap = lockRest + (menuCap - lockRest) * Island.lockMenu
+            openCap = lockOpen + (full - lockOpen) * Island.lockMenu
+        }
+        val capped = minOf(full, restCap)
+        val opened = minOf(full, maxOf(openCap, capped))
+        val shown = if (isWhole) full else capped + (opened - capped) * whole
+        val bodyShown = (shown - bodyY - actions.height).roundToInt().coerceIn(0, bodyFull)
+        val body = bodyMeasurable.measure(androidx.compose.ui.unit.Constraints(bodyWidth, bodyWidth, 0, bodyShown))
+        isCut = body.height < bodyFull
+        val height = minOf(maxOf(iconSide, headerY + headerHeight, bodyY + body.height + actions.height), constraints.maxHeight)
         layout(width, height) {
             icon.place(0, 0)
             header?.place(beside, headerY)
             body.place(bodyX, bodyY)
+            actions.place(bodyX, bodyY + body.height)
             arrow.place(width - arrowSide, (height - arrowSide) / 2)
         }
     }
@@ -1088,6 +1123,10 @@ private const val LOCK_EDGE_GAP = 6f
 private const val LOCK_TOP_LEAD = 28f
 private const val BAND_SHOWN = 0.6f
 private const val LOCK_MIN_SHOWN = 3
+private const val DIVIDER_HEIGHT = 30f
+private const val DIVIDER_OPEN = 260
+private const val DIVIDER_NAME_AT = 0.45f
+private const val UNFOLD_FALL = 14f
 private const val CUT_FADE = 22f
 private const val MENU_CAP = 124f
 private const val ARROW_SIZE = 18f
@@ -1174,6 +1213,7 @@ private fun steppedBack(id: String): Float {
 private fun glassShown(height: Float): Float = if (Island.isCovered) (height / (ROW_CORNER.value * 2f)).coerceIn(0f, 1f) else 1f
 
 private const val CLUSTER_SEAM = 2.4f
+private const val LOCK_OTHER_ROOM = ROW_PADDING * 2f + CLUSTER_GAP + CLUSTER_SEAM + STACK_LAYERS * STACK_PEEK
 
 /* Cards of one app squared their touching corners to 7 and rounded them back as the cluster folded and unfolded, which flickered mid-motion; every card keeps the one radius. */
 private val ROW_CORNER = 22.dp
@@ -1211,3 +1251,62 @@ private fun ActionChip(title: String, isLead: Boolean, accent: Color, index: Int
         FadingLine(title, type(0.78f, if (isLead) accent else Palette.textBright, FontFamily.SansSerif, Island.appearance.contentScale, weight = FontWeight.Medium), reach = 14.dp)
     }
 }
+
+/* Opening a group only slid its cards out from under the first, with nothing to say what had opened; a divider named for the group splits the list first, its line drawing out from the middle, and the group's cards come in under it. */
+@Composable
+private fun ClusterDivider(bubble: MainBubble, head: Notice, isOpen: Boolean) {
+    val open = remember { Animatable(if (isOpen) 1f else 0f) }
+    LaunchedEffect(isOpen) { open.animateTo(if (isOpen) 1f else 0f, tween(DIVIDER_OPEN, easing = SMOOTH)) }
+    val leave by animateFloatAsState(if (bubble.size == Size.Notifications) 0f else 1f, tween(ROW_LEAVE, easing = Curves.leave), label = "dividerLeave")
+    var top by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val isInBand by remember { androidx.compose.runtime.derivedStateOf { !Island.isCovered || bandShare(top, top + DIVIDER_HEIGHT) >= BAND_SHOWN } }
+    val band by animateFloatAsState(if (isInBand) 1f else 0f, tween(BAND_FADE), label = "dividerBand")
+    if (open.value <= 0f) return
+    val appearance = Island.appearance
+    val line = Palette.textBright.copy(alpha = DIVIDER_LINE)
+    val name = ((open.value - DIVIDER_NAME_AT) / (1f - DIVIDER_NAME_AT)).coerceIn(0f, 1f)
+    Box(
+        Modifier.fillMaxWidth()
+            .height((DIVIDER_HEIGHT * open.value).dp)
+            .onGloballyPositioned { top = it.positionInRoot().y / Island.density }
+            .graphicsLayer {
+                clip = true
+                alpha = (1f - leave) * band * Island.lockSwipe.fade * (1f - Island.wakeDim * Island.WAKE_DIM_ALPHA) * (1f - Island.lockFocus.progress.coerceIn(0f, 1f))
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = DIVIDER_INSET.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.weight(1f).height(1.dp)
+                    .graphicsLayer {
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f)
+                        scaleX = open.value
+                    }
+                    .background(line),
+            )
+            BasicText(
+                head.appName.ifEmpty { head.app }.uppercase(),
+                Modifier.padding(horizontal = DIVIDER_NAME_GAP.dp).graphicsLayer {
+                    alpha = name
+                    translationY = (1f - name) * DIVIDER_NAME_RISE * density
+                },
+                style = type(0.62f, head.accent, appearance.headingFont, appearance.headingScale, spacing = 0.16f, weight = FontWeight.Bold),
+                maxLines = 1,
+                softWrap = false,
+            )
+            Box(
+                Modifier.weight(1f).height(1.dp)
+                    .graphicsLayer {
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                        scaleX = open.value
+                    }
+                    .background(line),
+            )
+        }
+    }
+}
+
+private const val DIVIDER_LINE = 0.18f
+private const val DIVIDER_INSET = 14f
+private const val DIVIDER_NAME_GAP = 10f
+private const val DIVIDER_NAME_RISE = 6f

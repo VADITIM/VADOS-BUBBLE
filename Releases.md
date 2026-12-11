@@ -2,6 +2,14 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
+## 0.25: Leaving the lock menu, three cards, group dividers (0.25.0)
+
+- With the lock menu open a swipe up closes it first and then pulls the unlock.
+- The wake veil blurs the lock wallpaper lightly.
+- Three lock cards always stand; an opened card shrinks the others to a line and keeps its actions in view.
+- An upward pull always closes an opened card.
+- A group opens behind a divider named for its app, its cards fading in from the top under it.
+
 ## 0.24: Menu and lock screen as one entry (0.24.0)
 
 - The menu's cards enter on the lock screen's wake entry, bottom up; system notices rise with them as small cards; the menu's foot stands above the Now pill.

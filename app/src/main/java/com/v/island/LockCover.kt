@@ -302,7 +302,7 @@ class LockCover(
         home.scaleY = scale
         /* The stand-in went from blurred to home's sharp wallpaper in one frame as it left; its blur clears as the edge rises and is gone as it passes the top. */
         homeBlur = blurOn(home, Tuning.unlockBlur.value * (1f - leave) / scale, homeBlur)
-        lockBlur = blurOn(image, Tuning.lockBlur.value * crossed, lockBlur)
+        lockBlur = blurOn(image, maxOf(Tuning.lockBlur.value * crossed, WAKE_BLUR * wakeBlur), lockBlur)
         sheet.clipToOutline = isSliced
         if (isSliced) sheet.invalidateOutline()
     }
@@ -345,6 +345,14 @@ class LockCover(
     }
 
     private val focusVeil = android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK).apply { alpha = 0 }
+
+    private var wakeBlur = 0f
+
+    /* The wake veil only darkened the lock wallpaper, so the new card stood over a sharp picture; the wallpaper blurs lightly under the veil and clears with it. */
+    fun setWakeBlur(share: Float) {
+        wakeBlur = share
+        applySlice()
+    }
 
     fun setFocus(progress: Float) {
         /* A full-screen blur of the wallpaper lagged the focus even switched on at once; a faint black veil fades with the focus instead. */
@@ -418,6 +426,7 @@ class LockCover(
         private const val LONGEST_STEP = 0.032f
         private const val BLUR_REACH = 0.45f
         private const val BLUR_STEP = 0.5f
+        private const val WAKE_BLUR = 10f
         private const val HOME_WAIT_MILLIS = 600L
         private const val UNPULLED_EXIT_STRETCH = 1.6f
         /* Mirrors WindowManager's WallpaperController: a zoom-out of 1 draws the wallpaper at this scale. */

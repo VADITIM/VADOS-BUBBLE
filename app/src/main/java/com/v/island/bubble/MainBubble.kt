@@ -142,6 +142,9 @@ class MainBubble {
     private var startX = 0f
     private var startY = 0f
     private var hasLockExpanded = false
+    private var isLockUnlocking = false
+    private var unlockFromY = 0f
+    private val unlockTrail = ArrayList<Triple<Float, Float, Long>>()
     private var hasMoved = false
     private var hasHeld = false
     private var hasSwiped = false
@@ -1243,6 +1246,8 @@ class MainBubble {
         hasDismissed = false
         hasPulled = false
         hasLockExpanded = false
+        if (isLockUnlocking) Island.lockSwipe.release(null)
+        isLockUnlocking = false
         hasWandered = false
         pullDrop = 0f
         gate = DragGate()
@@ -1370,6 +1375,11 @@ class MainBubble {
                 if (scrollMode == ScrollMode.Along) {
                     hasMoved = true
                     endHold()
+                    if (isLockUnlocking) {
+                        unlockTrail.add(Triple(x, y, SystemClock.uptimeMillis()))
+                        Island.lockSwipe.follow(unlockFromY - y, x - startX)
+                        return
+                    }
                     /* A pull down on the lock screen's cards scrolled the few behind the clock into a band too short to show them; it opens the menu over the clock, and the list scrolls on from there. */
                     if (Island.isCovered && !Island.isLockMenuOpen && !Island.lockFocus.isFocused && y > startY) {
                         /* A short pull on a lock card opened the whole menu when only the card was wanted; a short pull opens the card under the finger and only a longer one opens the menu. */
@@ -1389,6 +1399,16 @@ class MainBubble {
                     lastScrollAt = now
                     val wanted = scrollOrigin - (y - scrollFromY) * Island.density * SCROLL_GAIN
                     val ceiling = notificationsScroll.maxValue.toFloat()
+                    /* An upward swipe at the end of the open lock menu only rubber-banded the list, so neither the menu nor the lock could be left from it; past LOCK_MENU_CLOSE it shuts the menu and the swipe goes on as the unlock pull. */
+                    if (Island.isCovered && Island.isLockMenuOpen && wanted - ceiling > LOCK_MENU_CLOSE * Island.density * SCROLL_GAIN) {
+                        Haptics.play(Haptic.Release)
+                        Island.openLockMenu(false)
+                        isLockUnlocking = true
+                        unlockFromY = y
+                        unlockTrail.clear()
+                        bounceNotifications()
+                        return
+                    }
                     notificationsScroll.dispatchRawDelta(wanted.coerceIn(0f, ceiling) - notificationsScroll.value.toFloat())
                     isAtEnd = notificationsScroll.value >= notificationsScroll.maxValue
                     notificationsOverscroll = when {
@@ -1464,6 +1484,12 @@ class MainBubble {
             return
         }
         releaseSwap()
+        if (isLockUnlocking) {
+            isLockUnlocking = false
+            endHold()
+            Island.lockSwipe.release(if (Island.wasCancelled) null else Sling.throwOf(unlockTrail))
+            return
+        }
         if (Island.wasCancelled) {
             untoy()
             if (!hasPulled && !hasHeld && !closedInTouch && mode != Mode.Extended && !isNotificationsSettling() &&
@@ -1804,6 +1830,7 @@ class MainBubble {
         const val LOCK_GAP = 10f
         private const val LOCK_MENU_PULL = 120f
         private const val LOCK_EXPAND_PULL = 26f
+        const val LOCK_MENU_CLOSE = 70f
         const val COVER_HOLD_MARGIN = 40L
         /* The cards were held under the date line and read as a box; they reach the top of the screen, fading as they rise, behind the clock. */
         const val LOCK_CEILING = 0f
