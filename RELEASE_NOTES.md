@@ -1,6 +1,4 @@
-# 0.29.2
+# 0.29.3
 
-- Locking the phone closes everything that was open (menus, panels, alerts, home's drawer, search and folders) at once, so the wake and unlock animations start clean.
-- Unlocking: home's wallpaper stand-in only steps aside once home is really in front, so an app opened from the lock screen, or home's background, no longer glitches in.
-- Notification center: a notification posted twice by its app slides in once.
-- Cards from one person show the newest message first.
+- Lock screen: pulling the cards past the top or bottom no longer slides a card out; a card only leaves when another comes in.
+- Leaving an app quickly, while the Now pill is still flying into Main, now plays home's app-exit animation.

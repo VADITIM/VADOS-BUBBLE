@@ -505,7 +505,8 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, isLast: Bool
     var isCut by remember { mutableStateOf(false) }
     var firstLineEnd by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     /* The cover faded the cards by a gradient over the list, so a card mostly in view still stood half-faded at the clock or the sensor and the cards behind it showed as ghosts; a card at least BAND_SHOWN in the clear band stands whole, and one less is not drawn. */
-    val isInBand by remember { androidx.compose.runtime.derivedStateOf { !Island.bubble.isLockList || bandShare(baseTop, baseTop + cardHeight) >= BAND_SHOWN } }
+    /* A pull past the top end rubber-banded the cards down past the sensor, so the lowest one dropped under BAND_SHOWN and slid out though nothing had come in; the band is read off where a card stands without the rubber-band. */
+    val isInBand by remember { androidx.compose.runtime.derivedStateOf { !Island.bubble.isLockList || (baseTop - bubble.notificationsOverscroll / Island.density).let { top -> bandShare(top, top + cardHeight) } >= BAND_SHOWN } }
     /* On a wake every card counted as outside the band until it had been laid out, so the whole list slid in from the sides; until a card has entered its band only snaps. */
     val band = bandShown(isInBand, !hasEntered)
     /* A card hidden past the band still counted as a card for the unlock swipe and still took taps, so a swipe up from an empty-looking spot did nothing; a hidden card is out of both. */

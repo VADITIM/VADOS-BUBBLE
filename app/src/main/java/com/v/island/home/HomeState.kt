@@ -65,7 +65,10 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     val search = Animatable(0f, visibilityThreshold = SETTLED)
     val recede = Animatable(0f, visibilityThreshold = SETTLED)
 
+    private var isAway = false
+
     fun recede(isAway: Boolean) {
+        if (isAway) this.isAway = true
         scope.launch { recede.animateTo(if (isAway) 1f else 0f, if (isAway) tween(Tuning.recedeDuration.whole, easing = Tuning.recedeEase.easing) else spring(DAMPING, STIFFNESS)) }
     }
 
@@ -94,7 +97,10 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
 
     /* Leaving an app only sprang home back from its recede, so the way home came back could not be shaped like the unlock; it plays the same entry off its own knobs. */
     fun returnFromApp() {
-        if (recede.value == 0f || unlockJob?.isActive == true) return recede(false)
+        /* Whether an app had been opened was read off the recede having moved, and an app left before home had drawn a frame of it (the Now pill still flying into Main) found it at 0 and came back with no exit; leaving is kept as its own flag. */
+        val wasAway = isAway
+        isAway = false
+        if (!wasAway || unlockJob?.isActive == true) return recede(false)
         scope.launch { recede.snapTo(0f) }
         play(Tuning.exitEntry)
     }

@@ -2,13 +2,14 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
-## 0.29: Everything kept, screenshot paste (0.29.0–0.29.2)
+## 0.29: Everything kept, screenshot paste (0.29.0–0.29.3)
 
 - The backup keeps every store, learned words and clipboard images; it restores once all-files access is granted, even after the app started.
 - The settings set until 0.26 are applied on the first start whatever the access.
 - A two-finger swipe up on the keyboard pastes the newest screenshot or copied image where the field takes images.
 - Home's icons overflow the grid while they settle in after an unlock, and home plays its entry as soon as the keyguard goes, under the sliding lock wallpaper (0.29.1).
 - Locking closes everything open in the bubble and on home; the stand-in waits for home to be in front; a repeated post no longer slides in twice; a conversation's card shows its newest message first (0.29.2).
+- Pulling the lock cards past an end no longer slides one out, and leaving an app quickly still plays home's exit (0.29.3).
 
 ## 0.28: Lock flick and pull, steady lock menu (0.28.0)
 

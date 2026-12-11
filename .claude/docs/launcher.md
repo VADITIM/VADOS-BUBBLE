@@ -136,7 +136,7 @@ on or off home only moves it between stands:
   arrives with the pause about 170 ms into the swipe: the pill leaves at once (`leaveHome`) instead of waiting out
   `HOME_GRACE`, and home recedes (`HomeState.recede`, 260 ms): its pages shrink by `RECEDE_SHRINK` (8%) and the
   wallpaper zooms out as the search pull zooms it. Resuming springs both back. The system gesture itself gives a
-  third-party home no progress, so the recede is timed, not finger-driven.
+  third-party home no progress, so the recede is timed, not finger-driven. Coming back plays the app-exit entry whenever home was left this way (`HomeState.isAway`, 0.29.3); until then it was read off the recede having moved, and an app left before home drew a frame of it came back with none.
 - **The lock screen over home** (`isHomeBehindCover`): unlocking expects home back and moves the pill from
   the lock stand to home; if home has not resumed after `HOME_WAIT` (1.5 s), it leaves for Main. The unlock
   pull that drew the pill back is taken over (`snapBack`) and springs from where the pull left it on the lock to home's rest with a bounce (`isSnappingBack` holds the rest box still so only the spring moves it), its face returning with it; its start is measured against home's live rest every frame, since the launcher reports where its pill rests a frame or two after the unlock
