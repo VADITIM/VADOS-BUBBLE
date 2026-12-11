@@ -56,10 +56,7 @@ import com.v.island.vas.Durations
 import kotlin.math.roundToInt
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -267,17 +264,7 @@ fun NotificationsFace(bubble: MainBubble, appearance: Appearance) {
             bubble.listOverflow = above + below
             val placeable = measurable.measure(constraints.copy(minHeight = constraints.minHeight + above + below, maxHeight = constraints.maxHeight + above + below, minWidth = constraints.minWidth + side * 2, maxWidth = constraints.maxWidth + side * 2))
             layout(placeable.width - side * 2, placeable.height - above - below) { placeable.place(-side, -above) }
-        }.graphicsLayer { compositingStrategy = if (Island.isCovered) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
-            /* Each card masked its own fade in an offscreen layer of its own size, so a card swiped sideways or pulled past its row was cut off at the row's box; the fade is masked once over the whole list. */
-            .drawWithContent {
-                drawContent()
-                if (!Island.isCovered) return@drawWithContent
-                val top = origin.y
-                val held = Color.Black.copy(alpha = Island.lockFocus.progress.coerceIn(0f, 1f))
-                val foot = (MainBubble.LOCK_FLOOR - top) * density
-                drawRect(Brush.verticalGradient(listOf(held, Color.Black), startY = (lockFadeGone() - top) * density, endY = (lockClearTop() - top) * density), size = androidx.compose.ui.geometry.Size(size.width, foot.coerceIn(0f, size.height)), blendMode = BlendMode.DstIn)
-                if (foot < size.height) drawRect(Brush.verticalGradient(listOf(Color.Black, held), startY = foot, endY = foot + MainBubble.LOCK_FADE * density), Offset(0f, foot.coerceAtLeast(0f)), androidx.compose.ui.geometry.Size(size.width, size.height - foot.coerceAtLeast(0f)), blendMode = BlendMode.DstIn)
-            }.onGloballyPositioned { at ->
+        }.onGloballyPositioned { at ->
             val position = at.positionInRoot()
             origin = Offset(position.x / Island.density, position.y / Island.density)
         }.pointerInput(bubble) {
@@ -489,12 +476,13 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
         }
         if (!isPlaced) {
             androidx.compose.runtime.withFrameNanos { }
-            val centre = bubble.rowBounds[group.id]?.center?.y
+            val bounds = bubble.rowBounds[group.id]
+            val centre = bounds?.center?.y
             isPlaced = true
             /* Every card on the lock screen bounced out of Main as liquid, which read as the menu opening rather than as the screen waking; the clear ones rise in from below on a stagger and the ones behind the fades are simply there, and the unlock still homes them all into Main. */
             isDropped = false
             drop.snapTo(1f)
-            if (centre == null || heightFade(centre) < DROP_SHOWN) {
+            if (bounds == null || centre == null || bandShare(bounds.top, bounds.bottom) < BAND_SHOWN) {
                 rise.snapTo(1f)
                 reveal.snapTo(1f)
                 iconPop.snapTo(1f)
@@ -526,6 +514,10 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     var headerShift by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var baseTop by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var baseLeft by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var cardHeight by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    /* The cover faded the cards by a gradient over the list, so a card mostly in view still stood half-faded at the clock or the sensor and the cards behind it showed as ghosts; a card at least BAND_SHOWN in the clear band stands whole, and one less is not drawn. */
+    val isInBand by remember { androidx.compose.runtime.derivedStateOf { !Island.isCovered || bandShare(baseTop, baseTop + cardHeight) >= BAND_SHOWN } }
+    val band by animateFloatAsState(if (isInBand) 1f else 0f, tween(BAND_FADE), label = "band")
     /* A card held up for the fingerprint stands under the clock, and the others step back out of its way. */
     fun focused(fade: Float): Float {
         val focus = Island.lockFocus
@@ -580,10 +572,10 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 val inset = (1f - out) * minOf(depth, STACK_LAYERS) * STACK_INSET
                 val slice = Rect((box.left + inset) * density, box.top * density, (box.right - inset) * density, box.bottom * density)
                 if (slice.height <= 0f || slice.width <= 0f) return@glass emptyList()
-                return@glass glassPieces(bubble, slice, group.id, corner, rise.value.coerceIn(0f, 1f) * (1f - leave.value) * (STACK_SHARE + (1f - STACK_SHARE) * out) * (1f - swapped()), ::focused)
+                return@glass glassPieces(bubble, slice, group.id, band, corner, rise.value.coerceIn(0f, 1f) * (1f - leave.value) * (STACK_SHARE + (1f - STACK_SHARE) * out) * (1f - swapped()), ::focused)
             }
             val bounds = card[0] ?: return@glass emptyList()
-            glassPieces(bubble, bounds, group.id, corner, rise.value.coerceIn(0f, 1f) * (1f - leave.value) * (1f - collapse.value) * (1f - swapped()), ::focused)
+            glassPieces(bubble, bounds, group.id, band, corner, rise.value.coerceIn(0f, 1f) * (1f - leave.value) * (1f - collapse.value) * (1f - swapped()), ::focused)
         }
     }
     androidx.compose.runtime.DisposableEffect(group.id) {
@@ -606,7 +598,6 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     }
     val snap = remember { Animatable(0f) }
     fun offset() = if (isDragging) held + snap.value * trashSide else drag.value
-    var cardHeight by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) { pull.follow { baseTop + cardHeight / 2f - Island.appearance.grab - Island.appearance.compactHeight / 2f } }
     Box(
         Modifier.fillMaxWidth()
@@ -645,8 +636,11 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 scaleY = scaleX
                 alpha = rise.value.coerceIn(0f, 1f)
                 if (Island.wakeDim > 0f && group.entries.none { it.key == Island.wakeNotice }) alpha *= 1f - Island.wakeDim * Island.WAKE_DIM_ALPHA
-                if (focus.cardId == group.id) translationY += (lockFocusTop() - baseTop) * focus.progress * density
-                else {
+                if (focus.cardId == group.id) {
+                    translationY += (lockFocusTop() - baseTop) * focus.progress * density
+                    alpha *= band + (1f - band) * focus.progress.coerceIn(0f, 1f)
+                } else {
+                    alpha *= band
                     /* The cards stepping back for a held one only faded and shrank where they stood; they sink toward the bottom as they fade. */
                     translationY += FOCUS_SINK * focus.progress * density
                     alpha *= (1f - focus.progress).coerceIn(0f, 1f)
@@ -1044,7 +1038,6 @@ private const val OTHERS_GLASS_GONE = 0.6f
 private const val ICON_GRAB = 8f
 private const val ACTIONS_PULL = 26f
 private const val PULL_REST = 180L
-private const val DROP_SHOWN = 0.5f
 private const val LOCK_STAGGER_SPAN = 90f
 private const val LOCK_RISE = 44f
 private const val LOCK_POP_SCALE = 0.08f
@@ -1093,7 +1086,8 @@ private const val END_BOUNCE_STAGGER = 25L
 private const val LOCK_EDGE_FADE = 48f
 private const val LOCK_EDGE_GAP = 6f
 private const val LOCK_TOP_LEAD = 28f
-private const val LOCK_TOP_FADE = 36f
+private const val BAND_SHOWN = 0.6f
+private const val BAND_FADE = 160
 
 /* The lock cover's cards wore a white frost of their own and read as a different kind of pill; they take the fill every other pill takes. */
 private fun cardFill(): Color = Island.appearance.pillFill
@@ -1101,27 +1095,25 @@ private fun cardFill(): Color = Island.appearance.pillFill
 /* The list and its blur panes ended where the bottom fade did, so a card whose middle had not yet faded was sliced across its lower half; on the cover they reach a whole card's height past the fade. */
 private fun listFoot(): Float = if (Island.isCovered) (MainBubble.LOCK_FLOOR - Island.bubble.clearTop()).coerceAtLeast(0f) + Island.screenHeight * ROW_CEILING_SHARE else LIST_FOOT
 
-/* The cards wrapped around the clock and ran on up behind the date, and down to just above the Now pill; they stand between the clock and the fingerprint sensor, fading out over LOCK_FADE past either edge, behind both the clock and the Now pill. */
+/* The cards wrapped around the clock and ran on up behind the date, and down to just above the Now pill; they stand between the clock and the fingerprint sensor. */
 fun lockClearTop(): Float {
     val clock = lockClockDrawn()
     return if (clock.isEmpty) LOCK_EDGE_GAP + LOCK_EDGE_FADE else clock.bottom + LOCK_TOP_LEAD
 }
 
-/* The top fade began at the clock's foot and ran a whole card's height up behind the figures, so a card still stood half-seen over the clock; it begins LOCK_TOP_LEAD under the clock and is gone over the shorter LOCK_TOP_FADE. */
-private fun lockFadeGone(): Float = lockClearTop() - LOCK_TOP_FADE
-
-private fun heightFade(centre: Float): Float {
-    if (!Island.isCovered) return 1f
-    val top = ((centre - lockFadeGone()) / (lockClearTop() - lockFadeGone())).coerceIn(0f, 1f)
-    val foot = ((MainBubble.LOCK_FLOOR + MainBubble.LOCK_FADE - centre) / MainBubble.LOCK_FADE).coerceIn(0f, 1f)
-    return top * foot
-}
-
-/* Through the fades a card's pane was cut into strips whose blur radius followed the fade, but a radius is not an opacity, so a card faded to nothing still stood as a frosted ghost past the sensor and over the clock; the pane ends where the clear band does and the fades are the card's alone. */
-private fun glassPieces(bubble: MainBubble, rect: Rect, id: String, corner: Float, opacity: Float, shown: (Float) -> Float): List<BlobShape> {
+/* Through the fades a card's pane was cut into strips whose blur radius followed the fade, but a radius is not an opacity, so a card faded to nothing still stood as a frosted ghost; on the cover a pane is the whole card while it stands in the band and nothing once it has gone. */
+private fun glassPieces(bubble: MainBubble, rect: Rect, id: String, band: Float, corner: Float, opacity: Float, shown: (Float) -> Float): List<BlobShape> {
+    val isHeld = Island.lockFocus.cardId == id && Island.lockFocus.progress > 0f
+    if (Island.isCovered && !isHeld) return if (band <= 0f) emptyList() else listOf(BlobShape(rect, minOf(corner, rect.height / 2f), Color.Transparent, opacity * shown(band)))
     val clipped = clipGlass(bubble, rect, id) ?: return emptyList()
     val density = Island.density
     return listOf(BlobShape(clipped, minOf(corner, clipped.height / 2f), Color.Transparent, opacity * shown(glassShown(clipped.height / density))))
+}
+
+private fun bandShare(top: Float, bottom: Float): Float {
+    val height = bottom - top
+    if (height <= 0f) return 0f
+    return ((minOf(bottom, MainBubble.LOCK_FLOOR) - maxOf(top, lockClearTop())) / height).coerceIn(0f, 1f)
 }
 
 private fun clipGlass(bubble: MainBubble, rect: Rect, id: String): Rect? {

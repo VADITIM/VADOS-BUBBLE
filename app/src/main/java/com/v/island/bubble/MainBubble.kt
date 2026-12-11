@@ -917,6 +917,12 @@ class MainBubble {
             addToNotifications(next)
             return
         }
+        /* On the lock screen an arrival with no cards open came as the Alert over the cover; it joins the cards instead, rising in at the bottom, or the pills when they stand for the cards. */
+        if (Island.isCovered && !isDark) {
+            Haptics.play(Haptic.Release)
+            if (!appearance.isLockPills && size.isClosed) openNotifications(isAtThumb = true)
+            return
+        }
         dwellJob?.cancel()
         goneJob?.cancel()
         val hasImage = next.picture != null
@@ -1763,7 +1769,6 @@ class MainBubble {
         /* Mirrors LockCover's sensor hole (30.87 mm up, 15 mm square, 416 ppi, 3 px a dp): on the lock cover the cards end over the fingerprint sensor. */
         const val LOCK_FLOOR = 566f
         const val LOCK_GAP = 10f
-        const val LOCK_FADE = 64f
         const val COVER_HOLD_MARGIN = 40L
         /* The cards were held under the date line and read as a box; they reach the top of the screen, fading as they rise, behind the clock. */
         const val LOCK_CEILING = 0f

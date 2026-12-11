@@ -1,3 +1,4 @@
-# 0.22.3
+# 0.22.4
 
-- Lock-screen cards start fading out further below the clock and are gone over a shorter distance.
+- No alerts on the lock screen: a notification rises into the cards at the bottom and pushes the rest up.
+- A lock-screen card that is at least 60 % in view stands whole instead of fading, and the cards behind it are hidden.
