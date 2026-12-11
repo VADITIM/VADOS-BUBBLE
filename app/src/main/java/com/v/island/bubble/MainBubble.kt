@@ -164,6 +164,8 @@ class MainBubble {
     var unfoldedApps by mutableStateOf(emptySet<String>())
     var arrival: String? = null
     var arrivalRound by mutableIntStateOf(0)
+    var shot: String? = null
+    var shotRound by mutableIntStateOf(0)
         private set
     var isAtEnd = true
     var endBounceRound by androidx.compose.runtime.mutableIntStateOf(0)
@@ -1075,10 +1077,10 @@ class MainBubble {
         }
     }
 
-    fun openGroup(group: NoticeGroup, at: androidx.compose.ui.geometry.Offset? = null) {
+    fun openGroup(group: NoticeGroup) {
         /* On the lock screen a tapped notification asked the keyguard for the unlock under the cover and nothing opened; it is held up for the fingerprint instead and opened once the keyguard has gone. */
         if (Island.isCovered) {
-            Island.lockFocus.toggle(group, at)
+            Island.lockFocus.toggle(group)
             return
         }
         hasHeld = true
@@ -1534,9 +1536,15 @@ class MainBubble {
         val scroll = notificationsScroll.value
         val anchor = if (isAtEnd) null else groups.filter { it.id != id && (rowTops[it.id] ?: 0f) + (rowHeights[it.id] ?: 0f) > scroll }.minByOrNull { rowTops[it.id] ?: 0f }?.id
         val held = anchor?.let { scroll - (rowTops[it] ?: 0f) }
+        val isSameAppAsNewest = Island.isCovered && groups.firstOrNull()?.head?.owner == next.owner && next.owner !in unfoldedApps
         groups = clustered(listOf(group) + groups.filter { it.id != id })
-        arrival = id
-        arrivalRound++
+        if (isSameAppAsNewest) {
+            shot = id
+            shotRound++
+        } else {
+            arrival = id
+            arrivalRound++
+        }
         fitNotifications()
         if (anchor == null || held == null) return
         Island.scope.launch {

@@ -172,6 +172,35 @@ object Island {
         }
     }
 
+    var wakeNotice by mutableStateOf<String?>(null)
+        private set
+    var wakeDim by androidx.compose.runtime.mutableFloatStateOf(0f)
+        private set
+    private var wakeDimJob: kotlinx.coroutines.Job? = null
+
+    fun dimForWake(key: String) {
+        wakeDimJob?.cancel()
+        wakeNotice = key
+        wakeDim = 1f
+    }
+
+    fun liftWakeDim() {
+        if (wakeDim <= 0f || wakeDimJob?.isActive == true) return
+        wakeDimJob = scope.launch {
+            androidx.compose.animation.core.animate(wakeDim, 0f, animationSpec = androidx.compose.animation.core.tween(WAKE_DIM_LIFT, easing = com.v.island.vas.Curves.leave)) { value, _ -> wakeDim = value }
+            wakeNotice = null
+        }
+    }
+
+    fun clearWakeDim() {
+        wakeDimJob?.cancel()
+        wakeDim = 0f
+        wakeNotice = null
+    }
+
+    const val WAKE_DIM_ALPHA = 0.6f
+    private const val WAKE_DIM_LIFT = 180
+
     /* Mirrors HOME_TRAVEL in js/alert.js: the text fades before the screen is put back to sleep. */
     private const val DARK_SLEEP = 460L
 
@@ -195,6 +224,7 @@ object Island {
 
     fun onTouch(isDown: Boolean, isCancel: Boolean) {
         if (isDown) {
+            liftWakeDim()
             isTouchDown = true
             wasCancelled = false
             bubble.onPressStarted()

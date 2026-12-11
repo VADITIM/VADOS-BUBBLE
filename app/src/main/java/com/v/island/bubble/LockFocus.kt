@@ -45,27 +45,27 @@ class LockFocus {
         private set
     var progress by mutableFloatStateOf(0f)
         private set
-    var origin by mutableStateOf(androidx.compose.ui.geometry.Offset.Zero)
-        private set
     private var job: Job? = null
 
     val isFocused: Boolean get() = target != null
 
     fun isBlocking(id: String): Boolean = target != null && target?.id != id
 
-    fun toggle(group: NoticeGroup, at: androidx.compose.ui.geometry.Offset? = null) {
+    fun toggle(group: NoticeGroup) {
         if (isBlocking(group.id)) return
         val isRevoking = target != null
         target = if (isRevoking) null else group
-        if (!isRevoking) {
-            cardId = group.id
-            if (at != null) origin = at
-        }
+        if (!isRevoking) cardId = group.id
         Haptics.play(if (isRevoking) Haptic.Release else Haptic.Expand)
         val from = progress
         job?.cancel()
         job = Island.scope.launch {
-            animate(from, if (isRevoking) 0f else 1f, animationSpec = spring(FOCUS_DAMPING, FOCUS_STIFFNESS)) { value, _ -> progress = value }
+            /* The blur panes only resync when something draws, and the stepped-back cards stop drawing once faded, so their panes stood at a stale blur; every frame of the focus asks for a sync. */
+            animate(from, if (isRevoking) 0f else 1f, animationSpec = spring(FOCUS_DAMPING, FOCUS_STIFFNESS)) { value, _ ->
+                progress = value
+                Island.onBlobsDrawn()
+            }
+            Island.onBlobsDrawn()
             if (target == null) cardId = null
         }
     }
@@ -115,7 +115,6 @@ class LockFocus {
     companion object {
         const val FOCUS_DAMPING = 0.82f
         const val FOCUS_STIFFNESS = 240f
-        const val FOCUS_FILL = 0.85f
         const val FOCUS_SHRINK = 0.15f
         const val SENSOR_FROM_BOTTOM_MM = 30.87f
         const val PIXELS_PER_MM = 416f / 25.4f

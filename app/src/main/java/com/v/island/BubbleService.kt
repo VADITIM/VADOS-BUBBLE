@@ -133,6 +133,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
                 Island.unread = IslandNotificationListener.count()
                 if (isDark && Island.appearance.isWakeToLock && Island.isLocked) {
                     service.wakeScreen()
+                    Island.dimForWake(notice.key)
                     return@post
                 }
                 if (isDark) {
@@ -651,6 +652,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
             Island.bubble.vanish()
             Island.now.vanish()
             Island.lockFocus.clear()
+            Island.clearWakeDim()
         } else {
             requestPaneSync()
             if (Island.isScreenDark) Island.isWaking = false
@@ -796,6 +798,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         val isShown = Island.isLocked && !isEscaped && !Island.isScreenDark && !cover.hasUnlocked && !isOccluded()
         if (isShown && !cover.isShown && frontPackage() == packageName) cover.keepAppShot(null)
         cover.show(isShown)
+        if (!isShown) Island.clearWakeDim()
         Island.isCovered = isShown
         /* The Now pill heard of the cover a frame later through the stage's composition, which does not run while the screen is off, so a wake showed the stage and settled the pill before it knew it was covered; it is told with the cover. */
         Island.now.onCover(isShown)

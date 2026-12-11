@@ -42,7 +42,7 @@ fun IslandStage() {
             if (!isLandscape) SatellitesView(Island.bubble)
             DashboardPanel(Island.dashboard)
             /* The lock list reaches the whole screen and stood over the Now pill, so the pill took no taps on the lock screen; on the cover it stands over the list. */
-            if (!isLandscape) Box(Modifier.fillMaxSize().zIndex(if (Island.isCovered) 1f else 0f)) { NowView(Island.now) }
+            if (!isLandscape) Box(Modifier.fillMaxSize().zIndex(if (Island.isCovered) 1f else 0f).graphicsLayer { alpha = 1f - Island.wakeDim * Island.WAKE_DIM_ALPHA }) { NowView(Island.now) }
             ClockView(Island.clock)
             StatusView(Island.status)
             if (!isLandscape) {
@@ -52,6 +52,7 @@ fun IslandStage() {
                 /* The lock cards were drawn over the clock and wrapped around its figures; they fade out behind it. */
                 LockFace()
                 LockPills()
+                WakeDim()
                 NotificationsMenu(Island.bubble)
                 UnlockPill()
                 AlertCard(Island.bubble)
@@ -77,6 +78,13 @@ private fun androidx.compose.foundation.layout.BoxScope.CoverEscape() {
 }
 
 private const val ESCAPE_SIDE = 72f
+
+/* A screen woken by a notification showed the new card as one among the rest; everything but the new card stands under a black veil until the first touch. */
+@Composable
+private fun WakeDim() {
+    if (Island.wakeDim <= 0f || !Island.isCovered) return
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = Island.wakeDim }.background(Color.Black.copy(alpha = Island.WAKE_DIM_ALPHA)))
+}
 
 @Composable
 private fun BarScrim() {

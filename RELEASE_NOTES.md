@@ -1,6 +1,6 @@
-# 0.22.0
+# 0.22.1
 
-- **Wake to the lock screen** (Settings › General › Behaviour › Alerts, off by default): a notification arriving with the screen off lights the screen to the lock screen and plays its entry instead of showing the always-on alert.
-- Lock-screen notifications always rise in from the bottom, the lowest first, instead of sometimes dropping in from the top or at a different height.
-- Cards running past the clock or the sensor fade out over one small card's height and no longer blur.
-- The lock screen's fade-in on wake is slower and zooms further.
+- Focusing a lock-screen notification: the other cards sink toward the bottom as they fade, and their blur no longer stays behind once they're gone.
+- The focused card's app name grows smoothly, all its content is smaller, and it no longer turns darker.
+- With Wake to the lock screen on, a notification that wakes the screen leaves everything but the new card under a dark veil until you touch the screen.
+- A second notification from the app whose card is newest on the lock screen shoots a small pill out of the Now pill into that card, which pops with the new content.
