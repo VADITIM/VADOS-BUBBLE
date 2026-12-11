@@ -1092,6 +1092,8 @@ private const val END_BOUNCE_STAGGER = 25L
 
 private const val LOCK_EDGE_FADE = 48f
 private const val LOCK_EDGE_GAP = 6f
+private const val LOCK_TOP_LEAD = 28f
+private const val LOCK_TOP_FADE = 36f
 
 /* The lock cover's cards wore a white frost of their own and read as a different kind of pill; they take the fill every other pill takes. */
 private fun cardFill(): Color = Island.appearance.pillFill
@@ -1102,11 +1104,11 @@ private fun listFoot(): Float = if (Island.isCovered) (MainBubble.LOCK_FLOOR - I
 /* The cards wrapped around the clock and ran on up behind the date, and down to just above the Now pill; they stand between the clock and the fingerprint sensor, fading out over LOCK_FADE past either edge, behind both the clock and the Now pill. */
 fun lockClearTop(): Float {
     val clock = lockClockDrawn()
-    return if (clock.isEmpty) LOCK_EDGE_GAP + LOCK_EDGE_FADE else clock.bottom
+    return if (clock.isEmpty) LOCK_EDGE_GAP + LOCK_EDGE_FADE else clock.bottom + LOCK_TOP_LEAD
 }
 
-/* The top fade ran the clock's whole height and the cards blurred as they crossed it, so an overflowing card read as smudged far up behind the clock; it fades plainly over one small card's height, as the foot does. */
-private fun lockFadeGone(): Float = lockClearTop() - MainBubble.LOCK_FADE
+/* The top fade began at the clock's foot and ran a whole card's height up behind the figures, so a card still stood half-seen over the clock; it begins LOCK_TOP_LEAD under the clock and is gone over the shorter LOCK_TOP_FADE. */
+private fun lockFadeGone(): Float = lockClearTop() - LOCK_TOP_FADE
 
 private fun heightFade(centre: Float): Float {
     if (!Island.isCovered) return 1f

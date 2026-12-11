@@ -1,3 +1,3 @@
-# 0.22.2
+# 0.22.3
 
-- Lock-screen cards fading out past the clock or the sensor no longer leave a frosted blur behind; the blur stops where the fade begins.
+- Lock-screen cards start fading out further below the clock and are gone over a shorter distance.

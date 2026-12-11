@@ -2,9 +2,9 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
-## 0.22: Wake to the lock screen (0.22.0 – 0.22.2)
+## 0.22: Wake to the lock screen (0.22.0 – 0.22.3)
 
-- **Wake to the lock screen** (a Behaviour › Alerts toggle, off by default): a dark arrival lights the lock screen instead of the always-on alert; lock cards always rise from below, bottom first; overflowing cards fade over one card's height without blurring; a slower, deeper wake fade (0.22.0). Focused cards smaller, without the darker fill and with an animated app name, the others sinking as they fade with no blur left behind; a dark veil over everything but the waking notification until the first touch; a same-app arrival shot from the Now pill into the newest card with a pop (0.22.1); no blur pane left under cards fading past the clock or the sensor (0.22.2).
+- **Wake to the lock screen** (a Behaviour › Alerts toggle, off by default): a dark arrival lights the lock screen instead of the always-on alert; lock cards always rise from below, bottom first; overflowing cards fade over one card's height without blurring; a slower, deeper wake fade (0.22.0). Focused cards smaller, without the darker fill and with an animated app name, the others sinking as they fade with no blur left behind; a dark veil over everything but the waking notification until the first touch; a same-app arrival shot from the Now pill into the newest card with a pop (0.22.1); no blur pane left under cards fading past the clock or the sensor (0.22.2); the clock-side fade starting lower and shorter (0.22.3).
 
 ## 0.19: Lock-screen notification pills (0.19.0)
 
