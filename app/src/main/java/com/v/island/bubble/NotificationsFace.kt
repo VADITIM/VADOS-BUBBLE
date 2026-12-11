@@ -518,6 +518,9 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     /* The cover faded the cards by a gradient over the list, so a card mostly in view still stood half-faded at the clock or the sensor and the cards behind it showed as ghosts; a card at least BAND_SHOWN in the clear band stands whole, and one less is not drawn. */
     val isInBand by remember { androidx.compose.runtime.derivedStateOf { !Island.isCovered || bandShare(baseTop, baseTop + cardHeight) >= BAND_SHOWN } }
     val band by animateFloatAsState(if (isInBand) 1f else 0f, tween(BAND_FADE), label = "band")
+    /* A card hidden past the band still counted as a card for the unlock swipe and still took taps, so a swipe up from an empty-looking spot did nothing; a hidden card is out of both. */
+    SideEffect { if (isInBand) bubble.hiddenRows.remove(group.id) else bubble.hiddenRows.add(group.id) }
+    androidx.compose.runtime.DisposableEffect(group.id) { onDispose { bubble.hiddenRows.remove(group.id) } }
     /* A card held up for the fingerprint stands under the clock, and the others step back out of its way. */
     fun focused(fade: Float): Float {
         val focus = Island.lockFocus
@@ -721,7 +724,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 /* The icon alone was too small a target to pull from; the whole strip down the card's left edge where it stands, and the same strip on the right, open the actions. */
                 awaitEachGesture {
                     val down = awaitFirstDown()
-                    if (Island.lockFocus.isFocused) return@awaitEachGesture
+                    if (Island.lockFocus.isFocused || !isInBand) return@awaitEachGesture
                     val holdAt = down.uptimeMillis + Durations.HOLD
                     val startX = down.position.x / density
                     val startY = down.position.y / density

@@ -165,6 +165,7 @@ class MainBubble {
     var arrival: String? = null
     var arrivalRound by mutableIntStateOf(0)
     var shot: String? = null
+    val hiddenRows = HashSet<String>()
     var shotRound by mutableIntStateOf(0)
         private set
     var isAtEnd = true

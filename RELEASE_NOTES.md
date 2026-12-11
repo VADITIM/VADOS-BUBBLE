@@ -1,4 +1,3 @@
-# 0.22.4
+# 0.22.5
 
-- No alerts on the lock screen: a notification rises into the cards at the bottom and pushes the rest up.
-- A lock-screen card that is at least 60 % in view stands whole instead of fading, and the cards behind it are hidden.
+- Lock-screen cards hidden past the clock or the sensor no longer block the swipe up to unlock or take taps.

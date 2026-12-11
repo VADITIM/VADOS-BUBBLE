@@ -297,7 +297,7 @@ suspend fun PointerInputScope.followUnlock() = awaitEachGesture {
     }
     val holdUntil = if (!Island.lockFocus.isFocused && Island.lockFocus.isOnSensor(start)) down.uptimeMillis + LockFocus.HOLD_MILLIS else null
     /* An upward swipe on a card at the end of the list unlocked the phone, though a swipe on a notification is meant for the notification; a swipe that starts on a card never unlocks. */
-    if (Island.bubble.rowBounds.values.any { it.contains(start) } || lockPillBounds.values.any { it.contains(start) }) return@awaitEachGesture
+    if (Island.bubble.rowBounds.any { (id, bounds) -> id !in Island.bubble.hiddenRows && bounds.contains(start) } || lockPillBounds.values.any { it.contains(start) }) return@awaitEachGesture
     var isClaimed = false
     val trail = ArrayList<Triple<Float, Float, Long>>()
     while (true) {
