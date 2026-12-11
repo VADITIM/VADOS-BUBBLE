@@ -150,6 +150,7 @@ class LockCover(
             interpolator = PathInterpolator(ease.x1, ease.y1, ease.x2, ease.y2)
             addUpdateListener {
                 leave = it.animatedValue as Float
+                if (isKeyguardGone) releaseHome()
                 applySlice()
             }
             addListener(object : android.animation.AnimatorListenerAdapter() {
@@ -164,10 +165,11 @@ class LockCover(
     }
 
     /* The stand-in went the frame the edge passed the top, while after a fingerprint the keyguard was still fading its own lock wallpaper out underneath, which showed through and faded a second time; the stand-in stays until the user is present and the keyguard's window has gone. */
+    private val isKeyguardGone get() = isUserPresent && !isKeyguardDrawn
+
     private fun leaveWhenHomePlays(deadline: Long) {
         if (isShown) return
         applySlice()
-        val isKeyguardGone = isUserPresent && !isKeyguardDrawn
         if (!isKeyguardGone && android.os.SystemClock.uptimeMillis() < deadline) return view.postOnAnimation { leaveWhenHomePlays(deadline) }
         releaseHome()
         view.postOnAnimation {
@@ -294,7 +296,9 @@ class LockCover(
         val crossed = pulled + (1f - pulled) * leave
         /* A released pull and a fingerprint slid the lock wallpaper up and away, where the pull had drawn home's wallpaper rising over it; the slice's edge carries on rising to the top over a still lock wallpaper instead. */
         sheetBottom = (height - shown).coerceAtLeast(0f) * (1f - leave)
-        home.visibility = if (isSliced) View.VISIBLE else View.INVISIBLE
+        /* Home was held behind the wallpaper stand-in for the whole slide-out and then until the keyguard went, so it appeared well after the unlock; once the keyguard has gone the stand-in steps aside and home plays under the rising edge. */
+        val isHomeThrough = hasUnlocked && !isShowingApp && !Island.now.isUnlockHeld && (exit != null || leave > 0f)
+        home.visibility = if (isSliced && !isHomeThrough) View.VISIBLE else View.INVISIBLE
         /* The stand-in stood at home's content scale and faded out, while home's real wallpaper starts at the system zoom and blur of its own unlock, so the two drew at different scales where one handed over to the other; the stand-in follows home's wallpaper exactly and is simply taken away. */
         val left = Island.now.home?.takeIf { it.isUnlocking }?.unlockLeft ?: 1f
         val scale = if (isShowingApp) 1f else 1f + (WALLPAPER_MAX_SCALE - 1f) * Tuning.unlockZoom.value * left

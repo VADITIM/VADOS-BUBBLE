@@ -448,10 +448,10 @@ private fun Modifier.retracting(progress: () -> Float): Modifier = graphicsLayer
     scaleY = 1f - RETRACT_HEIGHT * share
 }
 
-/* A pager clips its pages to its own height, so icons flying in and out between home and the drawer were cut at the grid's top and bottom; while the swipe moves, the pager grows past its bounds and pads its pages back into place, and gives the room back at rest so it does not take the header's or the dock's touches. */
+/* A pager clips its pages to its own height, so icons flying in and out between home and the drawer, and rising and swelling into the grid on an unlock, were cut at the grid's top and bottom; while either moves, the pager grows past its bounds and pads its pages back into place, and gives the room back at rest so it does not take the header's or the dock's touches. */
 @Composable
 private fun rememberSwipeOverflow(state: HomeState): Dp {
-    val isMoving by remember { derivedStateOf { state.drawer.value != 0f && state.drawer.value != 1f || state.search.value != 0f } }
+    val isMoving by remember { derivedStateOf { state.drawer.value != 0f && state.drawer.value != 1f || state.search.value != 0f || state.isEntering } }
     return if (isMoving) SWIPE_OVERFLOW else 0.dp
 }
 
