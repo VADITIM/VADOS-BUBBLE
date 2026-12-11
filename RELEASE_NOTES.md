@@ -1,6 +1,5 @@
-# 0.28.0
+# 0.29.0
 
-- Notifications menu: with many system notices the menu no longer shrinks to one card; the system notices show three rows and scroll.
-- Lock screen: the cards no longer slide in from the side on wake.
-- Lock screen: a quick flick scrolls the cards; a slow pull opens the card under the finger with its actions; a second slow pull on the opened card opens the notifications.
-- Opening the lock notifications keeps the cards in view in place: older cards slide in from the left above, newer from the right below. Swiping up stops where the newest card stood on wake.
+- Your earlier settings (wake to lock, keyboard typing, vibration, key sizes, transparency, text shortcuts) are applied on the first start, with or without all-files access.
+- The backup in `Documents/Dynamic Bubble/` now keeps everything the app stores: settings, tuning, home layout, keyboard, app usage order, last song, clipboard history with its images, and learned words. It is restored as soon as all-files access is granted, even if the app was already running (the app restarts once).
+- Keyboard: a two-finger swipe up pastes your newest screenshot or copied image, whichever is newer, where the field accepts images; otherwise it pastes as before.

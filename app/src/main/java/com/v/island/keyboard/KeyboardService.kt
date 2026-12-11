@@ -64,6 +64,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
 
     override fun onCreate() {
         super.onCreate()
+        com.v.island.SettingsBackup.attach(applicationContext)
         Haptics.attach(this)
         ClipboardHistory.attach(this)
         worker.execute {
@@ -575,7 +576,39 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         if (isDown) {
             connection.performContextMenuAction(android.R.id.selectAll)
             connection.performContextMenuAction(android.R.id.copy)
-        } else connection.performContextMenuAction(android.R.id.paste)
+        } else if (!pasteNewestImage(connection)) connection.performContextMenuAction(android.R.id.paste)
+    }
+
+    /* A two-finger paste only pasted the clipboard, so a screenshot just taken had to be shared into the app by hand; whichever is newer of the latest screenshot and the latest copy is pasted, an image only where the field takes one. */
+    private fun pasteNewestImage(connection: InputConnection): Boolean {
+        val copiedClip = ClipboardHistory.clips.maxByOrNull { it.id }
+        val clipboardAt = getSystemService(android.content.ClipboardManager::class.java).primaryClipDescription?.timestamp ?: 0L
+        val copiedAt = maxOf(clipboardAt, copiedClip?.id ?: 0L)
+        val screenshot = newestScreenshot()
+        if (screenshot != null && screenshot.lastModified() > copiedAt) {
+            val staged = File(File(cacheDir, PASTED).apply { mkdirs() }, "screenshot." + screenshot.extension.lowercase())
+            if (runCatching { screenshot.copyTo(staged, overwrite = true) }.isFailure) return false
+            return commitImage(connection, staged)
+        }
+        if (copiedClip == null || copiedClip.id < clipboardAt - CLIP_TOLERANCE) return false
+        val file = ClipboardHistory.imageFile(copiedClip) ?: return false
+        return commitImage(connection, file)
+    }
+
+    private fun newestScreenshot(): File? {
+        if (!android.os.Environment.isExternalStorageManager()) return null
+        return listOf(android.os.Environment.DIRECTORY_DCIM, android.os.Environment.DIRECTORY_PICTURES)
+            .flatMap { File(android.os.Environment.getExternalStoragePublicDirectory(it), "Screenshots").listFiles().orEmpty().toList() }
+            .filter { it.isFile && it.extension.lowercase() in SCREENSHOT_TYPES }
+            .maxByOrNull { it.lastModified() }
+    }
+
+    private fun commitImage(connection: InputConnection, file: File): Boolean {
+        val extension = file.extension.lowercase()
+        val mime = "image/" + if (extension == "jpg") "jpeg" else extension
+        if (currentInputEditorInfo.contentMimeTypes.orEmpty().none { ClipDescription.compareMimeTypes(mime, it) }) return false
+        val uri = FileProvider.getUriForFile(this, "$packageName.clips", file)
+        return connection.commitContent(InputContentInfo(uri, ClipDescription("clip", arrayOf(mime))), InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null)
     }
 
     override fun onPaste(clip: Clip) {
@@ -610,6 +643,10 @@ class KeyboardService : InputMethodService(), KeyboardActions {
 
     private companion object {
         const val PANEL_MARGIN = 6
+        // Mirrors the pasted cache-path in res/xml/clips.xml.
+        const val PASTED = "pasted"
+        val SCREENSHOT_TYPES = setOf("png", "jpg", "jpeg", "webp")
+        const val CLIP_TOLERANCE = 2000L
         const val BLUR_RADIUS = 30
         const val SHIFT_LOCK_WINDOW = 300L
         const val WORDS_BEHIND = 160

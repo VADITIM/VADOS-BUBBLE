@@ -76,6 +76,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        SettingsBackup.attach(applicationContext)
         
         ShizukuShell.bind(this)
         

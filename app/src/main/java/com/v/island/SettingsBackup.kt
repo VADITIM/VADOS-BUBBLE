@@ -6,6 +6,7 @@ import android.os.Environment
 import android.os.FileObserver
 import android.os.Handler
 import android.os.Looper
+import com.v.island.home.HomeState
 import com.v.island.home.HomeStore
 import com.v.island.keyboard.Prediction
 import org.json.JSONArray
@@ -14,10 +15,13 @@ import java.io.File
 import kotlin.concurrent.thread
 
 object SettingsBackup {
-    private val STORES = listOf("island", "tuning", HomeStore.STORE)
+    /* Only the settings, tuning and home layout were kept, so a reinstall still lost the keyboard's room, the launcher's usage order, the last song and the clipboard; every store the app writes is kept. */
+    private val STORES = listOf("island", "tuning", HomeStore.STORE, HomeState.KEYBOARD_STORE, "home_usage", "lastSong", "clipboard")
     private const val MARK_STORE = "backup"
     private const val IS_CHECKED = "isChecked"
+    private const val IS_SEEDED = "isSeeded"
     private const val SETTINGS_FILE = "settings.json"
+    private const val CLIPS = "clips"
     private const val WRITE_DELAY = 1500L
 
     private val FIRST_SETTINGS = mapOf(
@@ -44,21 +48,34 @@ object SettingsBackup {
     private val stores = mutableListOf<SharedPreferences>()
     private val onChange = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> schedule() }
     private val writeLater = Runnable { write() }
-    private var learnedWatch: FileObserver? = null
+    private var filesWatch: FileObserver? = null
+    private var isWatching = false
     private lateinit var context: Context
 
-    fun attach(applicationContext: Context) {
+    /* The backup was only looked at once, from the app's start, so an install whose all-files access was granted after it started never restored or seeded anything until a reboot; it is looked at again from every screen and service that starts, and a restore that lands in a running app restarts it so nothing keeps the old values. */
+    fun attach(applicationContext: Context, isStarting: Boolean = false) {
         context = applicationContext
-        if (!Environment.isExternalStorageManager()) return
         val mark = context.getSharedPreferences(MARK_STORE, Context.MODE_PRIVATE)
-        if (!mark.getBoolean(IS_CHECKED, false)) {
-            restore()
-            mark.edit().putBoolean(IS_CHECKED, true).commit()
+        if (!Environment.isExternalStorageManager()) {
+            seedFirstSettings(mark)
+            return
         }
+        if (isWatching) return
+        if (!mark.getBoolean(IS_CHECKED, false)) {
+            val isRestored = restore()
+            mark.edit().putBoolean(IS_CHECKED, true).putBoolean(IS_SEEDED, mark.getBoolean(IS_SEEDED, false) || isRestored).commit()
+            if (isRestored && !isStarting) {
+                android.os.Process.killProcess(android.os.Process.myPid())
+                return
+            }
+        }
+        seedFirstSettings(mark)
+        isWatching = true
         STORES.forEach { name -> stores += context.getSharedPreferences(name, Context.MODE_PRIVATE).apply { registerOnSharedPreferenceChangeListener(onChange) } }
-        learnedWatch = object : FileObserver(context.filesDir, CLOSE_WRITE or DELETE or MOVED_TO) {
+        val clips = File(context.filesDir, CLIPS).apply { mkdirs() }
+        filesWatch = object : FileObserver(listOf(context.filesDir, clips), CLOSE_WRITE or DELETE or MOVED_TO) {
             override fun onEvent(event: Int, path: String?) {
-                if (path == Prediction.LEARNED_FILE) handler.post { schedule() }
+                if (path != null && !path.endsWith(".writing")) handler.post { schedule() }
             }
         }.apply { startWatching() }
         schedule()
@@ -73,11 +90,23 @@ object SettingsBackup {
         val settings = JSONObject()
         STORES.forEach { name -> settings.put(name, encode(context.getSharedPreferences(name, Context.MODE_PRIVATE).all)) }
         val learned = File(context.filesDir, Prediction.LEARNED_FILE)
+        val clips = File(context.filesDir, CLIPS)
         thread(name = "settings-backup") {
             folder.mkdirs()
             replace(File(folder, SETTINGS_FILE), settings.toString())
             val learnedCopy = File(folder, Prediction.LEARNED_FILE)
             if (learned.exists()) replace(learnedCopy, learned.readText()) else learnedCopy.delete()
+            mirror(clips, File(folder, CLIPS))
+        }
+    }
+
+    private fun mirror(from: File, to: File) {
+        to.mkdirs()
+        val names = from.list().orEmpty().toSet()
+        to.listFiles().orEmpty().filter { it.name !in names }.forEach { it.delete() }
+        from.listFiles().orEmpty().filter { it.isFile }.forEach { file ->
+            val copy = File(to, file.name)
+            if (!copy.exists() || copy.length() != file.length()) runCatching { file.copyTo(copy, overwrite = true) }
         }
     }
 
@@ -87,8 +116,8 @@ object SettingsBackup {
         written.renameTo(file)
     }
 
-    private fun restore() {
-        val settings = runCatching { JSONObject(File(folder, SETTINGS_FILE).readText()) }.getOrNull() ?: return seedFirstSettings()
+    private fun restore(): Boolean {
+        val settings = runCatching { JSONObject(File(folder, SETTINGS_FILE).readText()) }.getOrNull() ?: return false
         STORES.forEach { name ->
             val values = settings.optJSONObject(name) ?: return@forEach
             val editor = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear()
@@ -97,15 +126,21 @@ object SettingsBackup {
         }
         val learnedCopy = File(folder, Prediction.LEARNED_FILE)
         if (learnedCopy.exists()) learnedCopy.copyTo(File(context.filesDir, Prediction.LEARNED_FILE), overwrite = true)
+        val clipsCopy = File(folder, CLIPS)
+        if (clipsCopy.isDirectory) mirror(clipsCopy, File(context.filesDir, CLIPS))
+        return true
     }
 
-    // Every CI release was signed with a new key, so each update needed an uninstall that wiped the settings before any backup existed; the settings set until 0.26 are carried in once here.
-    private fun seedFirstSettings() {
+    /* The settings set until 0.26 were only carried in when all-files access was already granted at the app's first start and only into keys never stored, so on a fresh install they were never applied; they are applied once on any first start, over anything still at its default. */
+    private fun seedFirstSettings(mark: SharedPreferences) {
+        if (mark.getBoolean(IS_SEEDED, false)) return
         val island = Preferences.of(context)
         val editor = island.edit()
-        FIRST_SETTINGS.forEach { (key, value) -> if (!island.contains(key)) editor.putInt(key, value) }
-        if (!island.contains(Preferences.KEYBOARD_SHORTCUTS)) editor.putString(Preferences.KEYBOARD_SHORTCUTS, JSONObject(FIRST_SHORTCUTS as Map<*, *>).toString())
+        FIRST_SETTINGS.forEach { (key, value) -> if (Preferences.get(island, key) == Preferences.defaults[key]) editor.putInt(key, value) }
+        val shortcuts = Preferences.keyboardShortcuts(island)
+        editor.putString(Preferences.KEYBOARD_SHORTCUTS, JSONObject((FIRST_SHORTCUTS + shortcuts) as Map<*, *>).toString())
         editor.commit()
+        mark.edit().putBoolean(IS_SEEDED, true).commit()
     }
 
     private fun encode(values: Map<String, *>) = JSONObject().apply {
