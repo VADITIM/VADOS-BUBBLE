@@ -75,6 +75,7 @@ object Preferences {
     const val DATE_FORMAT = "dateFormat"
     const val LOCK_CLOCK_TO_PILL = "lockClockToPill"
     const val LOCK_PILLS = "lockPills"
+    const val WAKE_TO_LOCK = "wakeToLock"
 
     const val AI_SERVICES = "aiServices"
 
@@ -209,6 +210,7 @@ object Preferences {
         DATE_FORMAT to 0,
         LOCK_CLOCK_TO_PILL to 1,
         LOCK_PILLS to 0,
+        WAKE_TO_LOCK to 0,
         AI_SERVICES to 0,
         KEYBOARD_VIBRATION to 1,
         KEYBOARD_VIBRATION_STRENGTH to 70,

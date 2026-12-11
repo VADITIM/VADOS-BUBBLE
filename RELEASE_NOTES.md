@@ -1,3 +1,6 @@
-# 0.19.0
+# 0.22.0
 
-- **Lock-screen notifications as pills** (Settings › General › Behaviour › Alerts › Lock notifications as pills, off by default): each notification on the lock screen is a pill shaped like the small Now pill, a fifth larger: the app's or sender's icon on the left, who it is from on the right with a preview of the content underneath, and the app's colour along the bottom edge. Tap a pill to open it out to the full width with the whole message, pushing the others aside; swipe down on it for Open, the app's own actions and Dismiss. Tap it again to close it.
+- **Wake to the lock screen** (Settings › General › Behaviour › Alerts, off by default): a notification arriving with the screen off lights the screen to the lock screen and plays its entry instead of showing the always-on alert.
+- Lock-screen notifications always rise in from the bottom, the lowest first, instead of sometimes dropping in from the top or at a different height.
+- Cards running past the clock or the sensor fade out over one small card's height and no longer blur.
+- The lock screen's fade-in on wake is slower and zooms further.

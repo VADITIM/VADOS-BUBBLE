@@ -130,11 +130,15 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
             Island.post {
                 val service = instance ?: return@post
                 val isDark = arrivedDark || service.isDarkArrival()
+                Island.unread = IslandNotificationListener.count()
+                if (isDark && Island.appearance.isWakeToLock && Island.isLocked) {
+                    service.wakeScreen()
+                    return@post
+                }
                 if (isDark) {
                     service.wakeScreen()
                     Island.setScreenDark(true)
                 }
-                Island.unread = IslandNotificationListener.count()
                 Island.bubble.onNotice(notice, Island.isScreenDark)
             }
         }

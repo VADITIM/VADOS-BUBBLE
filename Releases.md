@@ -2,6 +2,10 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
+## 0.22: Wake to the lock screen (0.22.0)
+
+- **Wake to the lock screen** (a Behaviour › Alerts toggle, off by default): a dark arrival lights the lock screen instead of the always-on alert; lock cards always rise from below, bottom first; overflowing cards fade over one card's height without blurring; a slower, deeper wake fade (0.22.0).
+
 ## 0.19: Lock-screen notification pills (0.19.0)
 
 - **Lock-screen notifications as pills** (a Behaviour › Alerts toggle, off by default): Now-pill-shaped notifications a fifth larger than the small Now pill, icon left, sender and a content preview right, the app's colour along the bottom edge; a tap grows one to full width with the whole content and pushes the others aside, a swipe down on it shows Open, its actions and Dismiss (0.19.0).

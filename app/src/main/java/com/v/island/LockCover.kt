@@ -405,9 +405,9 @@ class LockCover(
         private const val EDGE_STRIP_DP = 18f
         private const val AWAKE_MILLIS = 10_000L
         private const val FADE_MILLIS = 260L
-        private const val FADE_IN_MILLIS = 560L
-        private const val ZOOM_OUT_MILLIS = 860L
-        private const val REVEAL_ZOOM = 1.16f
+        private const val FADE_IN_MILLIS = 900L
+        private const val ZOOM_OUT_MILLIS = 1300L
+        private const val REVEAL_ZOOM = 1.24f
         private const val FOCUS_DIM_ALPHA = 13f
         private const val CORNER_DP = 28f
         private const val SPEED_LEAD = 0.08f
