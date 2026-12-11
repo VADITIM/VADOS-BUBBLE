@@ -22,6 +22,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -632,23 +633,20 @@ fun SystemPill(bubble: MainBubble) {
         verticalArrangement = Arrangement.spacedBy(SYSTEM_SEAM.dp),
     ) {
         val notices = bubble.systemNotices
-        notices.forEachIndexed { index, entry ->
+        notices.forEach { entry ->
             key(entry.key) {
                 val tint = systemTint(entry)
-                val drop = remember { Animatable(0f) }
-                val widen = remember { Animatable(0f) }
+                val rise = remember { Animatable(0f) }
                 val reveal = remember { Animatable(0f) }
                 val leave = remember { Animatable(0f) }
+                /* The notices dropped out of Main as liquid on a clock of their own while the cards rose in; they rise in with the cards, on the same spring and in the same bottom-up order. */
                 LaunchedEffect(Unit) {
-                    kotlinx.coroutines.delay(SYSTEM_DROP_AFTER + index * SYSTEM_STAGGER)
-                    /* The pop to full width ran on its own clock, so it fired mid-fall and the drop's bounce and the widen's bounce landed apart; the widen and the title wait for the silhouette to reach its place. */
-                    launch {
-                        androidx.compose.runtime.snapshotFlow { drop.value }.first { it >= SYSTEM_LANDED }
-                        launch { widen.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = SYSTEM_WIDEN_DAMPING, stiffness = SYSTEM_WIDEN_STIFFNESS)) }
-                        kotlinx.coroutines.delay(SYSTEM_REVEAL_AFTER_LANDING)
-                        reveal.animateTo(1f, tween(SYSTEM_REVEAL, easing = Curves.powerTwoOut))
-                    }
-                    drop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = SYSTEM_DROP_DAMPING, stiffness = SYSTEM_DROP_STIFFNESS))
+                    androidx.compose.runtime.withFrameNanos { }
+                    val bounds = bubble.systemBounds[entry.key]
+                    if (bounds != null) kotlinx.coroutines.delay(entryDelay(bubble, bounds.center.y))
+                    launch { rise.animateTo(1f, riseSpring()) }
+                    androidx.compose.runtime.snapshotFlow { rise.value }.first { it >= CONTENT_IN_AT }
+                    reveal.animateTo(1f, tween(SYSTEM_REVEAL, easing = Curves.powerTwoOut))
                 }
                 LaunchedEffect(isShown) { if (!isShown) leave.animateTo(1f, tween(SYSTEM_LEAVE, easing = Curves.leave)) }
                 androidx.compose.runtime.DisposableEffect(entry.key) {
@@ -659,64 +657,52 @@ fun SystemPill(bubble: MainBubble) {
                 }
                 SideEffect {
                     Island.glass[entry.key] = glass@{
-                        if (!isShown || reveal.value < 1f) return@glass emptyList()
+                        if (!isShown) return@glass emptyList()
                         val card = bubble.systemBounds[entry.key] ?: return@glass emptyList()
                         val density = Island.density
-                        listOf(BlobShape(Rect(card.left * density, card.top * density, card.right * density, card.bottom * density), SYSTEM_OUTER * density, Color.Transparent, 1f - leave.value))
+                        listOf(BlobShape(Rect(card.left * density, card.top * density, card.right * density, card.bottom * density), SYSTEM_OUTER * density, Color.Transparent, rise.value.coerceIn(0f, 1f) * (1f - leave.value)))
                     }
-                }
-                val isRevealed by remember { androidx.compose.runtime.derivedStateOf { reveal.value >= 1f } }
-                if (isShown && !isRevealed) Blob(Island.liquid) {
-                    val card = bubble.systemBounds[entry.key] ?: return@Blob null
-                    val pill = bubble.target()
-                    val travel = drop.value
-                    val wide = SYSTEM_DROP_WIDTH + (card.width - SYSTEM_DROP_WIDTH) * systemWidth(drop.value, widen.value)
-                    val tall = SYSTEM_DROP_HEIGHT + (card.height - SYSTEM_DROP_HEIGHT) * travel
-                    val x = Island.screenWidth / 2f + pill.shift + (card.center.x - Island.screenWidth / 2f - pill.shift) * travel
-                    val y = pill.top + pill.height + (card.center.y - pill.top - pill.height) * travel
-                    val density = Island.density
-                    BlobShape(Rect((x - wide / 2f) * density, (y - tall / 2f) * density, (x + wide / 2f) * density, (y + tall / 2f) * density), minOf(tall / 2f, SYSTEM_OUTER) * density, bubble.border())
                 }
                 Row(
                     Modifier.fillMaxWidth().height(MainBubble.SYSTEM_ROW.dp - SYSTEM_SEAM.dp)
                         .onGloballyPositioned { at ->
                             val bounds = at.boundsInRoot()
                             bubble.systemBounds[entry.key] = Rect(bounds.left / Island.density, bounds.top / Island.density, bounds.right / Island.density, bounds.bottom / Island.density)
+                            Island.onBlobsDrawn()
                         }
                         .graphicsLayer {
-                            val card = bubble.systemBounds[entry.key] ?: return@graphicsLayer
-                            val pill = bubble.target()
-                            val behind = 1f - drop.value
-                            translationX = (Island.screenWidth / 2f + pill.shift - card.center.x) * behind * density
-                            translationY = (pill.top + pill.height - card.center.y) * behind * density
-                            scaleX = (SYSTEM_DROP_WIDTH + (card.width - SYSTEM_DROP_WIDTH) * systemWidth(drop.value, widen.value)) / card.width
-                            scaleY = (SYSTEM_DROP_HEIGHT + (card.height - SYSTEM_DROP_HEIGHT) * drop.value) / card.height
+                            val entering = 1f - rise.value
+                            translationY = entering * LOCK_RISE * density
+                            scaleX = 1f - entering * LOCK_POP_SCALE
+                            scaleY = scaleX
+                            alpha = rise.value.coerceIn(0f, 1f) * (1f - leave.value)
                         }
                         .then(if (isShown) Modifier.pressable(pressedScale = 1.02f, haptic = null) { bubble.openSystem(entry) } else Modifier)
                         .clip(RoundedCornerShape(SYSTEM_OUTER.dp))
-                        .background(if (isShown && isRevealed) Island.appearance.pillFill else Color.Transparent)
-                        .padding(start = SYSTEM_ICON_INSET.dp, end = 12.dp)
+                        .background(Island.appearance.pillFill)
+                        .border(1.dp, Palette.textBright.copy(alpha = SYSTEM_EDGE), RoundedCornerShape(SYSTEM_OUTER.dp))
+                        .padding(start = SYSTEM_ICON_INSET.dp, end = 14.dp)
                         .clipToBounds()
-                        /* The fade shared a layer with the blur, and the notices' icons stood drawn before the silhouette under them had landed; the fade is its own layer, outside the blur. */
-                        .graphicsLayer { alpha = reveal.value * (1f - leave.value) }
                         .graphicsLayer {
                             val hazy = maxOf(1f - reveal.value, leave.value)
+                            alpha = reveal.value
                             scaleX = 1f - SYSTEM_LEAVE_SHRINK * leave.value
                             scaleY = scaleX
                             translationY = -SYSTEM_LEAVE_RISE * leave.value * density
                             renderEffect = if (hazy > 0.01f) androidx.compose.ui.graphics.BlurEffect(hazy * SYSTEM_BLUR * density, hazy * SYSTEM_BLUR * density, androidx.compose.ui.graphics.TileMode.Decal) else null
                         },
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    val isRevealing by remember { androidx.compose.runtime.derivedStateOf { reveal.value > 0f } }
-                    Box(Modifier.size(26.dp).clip(CircleShape).background(tint.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(SYSTEM_ICON.dp).clip(CircleShape).background(tint.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
                         val badge = entry.icon ?: entry.appIcon
-                        if (badge != null && isRevealing) androidx.compose.foundation.Image(badge, null, Modifier.size(15.dp).clipToBounds(), contentScale = androidx.compose.ui.layout.ContentScale.Fit, colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(tint))
+                        if (badge != null) androidx.compose.foundation.Image(badge, null, Modifier.size(16.dp).clipToBounds(), contentScale = androidx.compose.ui.layout.ContentScale.Fit, colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(tint))
                     }
-                    ScrambleText(entry.title.ifEmpty { entry.appName }, type(0.72f, Palette.textBright, Island.appearance.headingFont, Island.appearance.headingScale), (SYSTEM_DROP_AFTER + index * SYSTEM_STAGGER + SYSTEM_REVEAL_AT).toInt(), Modifier.weight(1f))
+                    FadingLine(entry.title.ifEmpty { entry.appName }, type(0.86f, Palette.textBright, androidx.compose.ui.text.font.FontFamily.SansSerif, Island.appearance.headingScale), Modifier.weight(1f), reach = 18.dp)
                     val timer = entry.timer
+                    val age = agoText(entry.postedAt)
                     if (timer != null) BasicText(remainingText(Island.timer?.takeIf { it.key == timer.key } ?: timer, rememberNow(1000)), style = type(0.72f, Palette.textBright, Island.appearance.headingFont, Island.appearance.headingScale))
+                    else if (age.isNotEmpty()) BasicText(age, style = type(0.68f, Palette.textMuted, Island.appearance.headingFont, Island.appearance.headingScale))
                 }
             }
         }
@@ -726,26 +712,10 @@ fun SystemPill(bubble: MainBubble) {
 private const val CORNER_INSET = 12f
 private const val CLEAR_DAMPING = 0.55f
 private const val CLEAR_STIFFNESS = 420f
-/* The system notices faded up in place as one block while the cards above dropped out of Main, and each carried a second line nobody read; each notice drops out of Main's bottom edge as liquid after the cards, its title blurs in over it, it leaves and flies home like a card, and it shows its title alone. The long drop bounced hard on the cards' spring and the title sat at the resting place while the silhouette was still falling; the drop is near critically damped and the notice rides the silhouette, its title scrambling in, its icon nearer the edge and no tint dot. */
-private const val SYSTEM_DROP_AFTER = 120L
-private const val SYSTEM_STAGGER = 30L
-private const val SYSTEM_DROP_DAMPING = 0.74f
-private const val SYSTEM_DROP_STIFFNESS = 620f
-private const val SYSTEM_LANDED = 0.92f
-private const val SYSTEM_REVEAL_AFTER_LANDING = 40L
-private const val SYSTEM_WIDEN_DAMPING = 0.6f
-private const val SYSTEM_WIDEN_STIFFNESS = 800f
-private const val SYSTEM_FALL_WIDEN = 0.2f
-
-private fun systemWidth(drop: Float, widen: Float): Float {
-    val falling = SYSTEM_FALL_WIDEN * drop.coerceIn(0f, 1f)
-    return falling + (1f - falling) * widen
-}
-private const val SYSTEM_ICON_INSET = 5f
-/* The notice rode its silhouette at full width, so once its title blurred in it stood wider than the narrowing drop under it; it is scaled to the silhouette's size for the whole drop. */
-private const val SYSTEM_DROP_WIDTH = 36f
-private const val SYSTEM_DROP_HEIGHT = 18f
-private const val SYSTEM_REVEAL_AT = 260L
+/* The system notices faded up in place as one block while the cards above dropped out of Main, and each carried a second line nobody read; each notice rises in with the cards, its title blurs in over it, it leaves and flies home like a card, and it shows its title alone. */
+private const val SYSTEM_ICON_INSET = 6f
+private const val SYSTEM_ICON = 28f
+private const val SYSTEM_EDGE = 0.07f
 private const val SYSTEM_REVEAL = 140
 private const val SYSTEM_BLUR = 10f
 private const val SYSTEM_LEAVE = 110
@@ -753,7 +723,7 @@ private const val SYSTEM_LEAVE_SHRINK = 0.08f
 private const val SYSTEM_LEAVE_RISE = 10f
 /* The notices stood 2.4dp apart with inner corners squared off, so the stack read as one joined slab; each is its own capsule with a clear gap. */
 private const val SYSTEM_SEAM = 6f
-private const val SYSTEM_OUTER = 18f
+private const val SYSTEM_OUTER = 17f
 
 private fun systemTint(entry: Notice): Color {
     val words = "${entry.packageName} ${entry.title} ${entry.text}".lowercase()

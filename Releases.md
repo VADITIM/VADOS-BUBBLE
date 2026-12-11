@@ -2,6 +2,13 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
+## 0.24: Menu and lock screen as one entry (0.24.0)
+
+- The menu's cards enter on the lock screen's wake entry, bottom up; system notices rise with them as small cards; the menu's foot stands above the Now pill.
+- A card's height eases both ways as it opens and closes; actions are filled capsules rising in one after another.
+- On the lock screen a short pull opens a card and a longer one the menu, whose cards slide off the screen's edges instead of fading and end above the Now pill.
+- The wake veil reads dark again, the dimmed cards' blur panes fading with them.
+
 ## 0.23: One Notifications menu (0.23.0)
 
 - The menu's cards rise in from below, top to bottom, the lock screen's own entry, instead of dropping out of Main as liquid.

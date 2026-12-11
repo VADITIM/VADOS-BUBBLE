@@ -198,7 +198,7 @@ object Island {
         wakeNotice = null
     }
 
-    const val WAKE_DIM_ALPHA = 0.6f
+    const val WAKE_DIM_ALPHA = 0.7f
     private const val WAKE_DIM_LIFT = 180
 
     var isLockMenuOpen by mutableStateOf(false)
