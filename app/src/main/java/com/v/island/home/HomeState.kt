@@ -452,6 +452,20 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         scope.launch { search.snapTo(0f) }
     }
 
+    /* A drawer, search, folder or entry left open when the screen went off was still standing or mid-flight under the next wake and unlock, which then played over it; the screen going off puts home straight back at rest. */
+    fun sleep() {
+        rest()
+        drawerSide = 1f
+        unlockJob?.cancel()
+        isEntering = false
+        scope.launch {
+            drawer.snapTo(0f)
+            unlockClock.snapTo(0f)
+        }
+    }
+
+    override var isInFront = false
+
     fun goHome(isAnimated: Boolean) {
         if (!isAnimated) {
             rest()

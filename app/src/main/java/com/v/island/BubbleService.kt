@@ -653,7 +653,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
             blurPanes.forEachIndexed { index, pane -> clearPane(index, pane) }
             clearScrim()
             Island.dashboard.close()
-            Island.bubble.vanish()
+            Island.bubble.vanish(isScreenOff)
             Island.now.vanish()
             Island.lockFocus.clear()
             Island.clearWakeDim()

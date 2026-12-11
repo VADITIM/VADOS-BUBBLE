@@ -914,9 +914,15 @@ class MainBubble {
         homing = emptyList()
     }
 
-    fun vanish() {
-        toClosedIfExtended()
+    /* Only an extended Main closed when the screen went off, so a menu, panel or held card left open stood or finished its flight under the next wake's entry; every open size closes at once with nothing homing, and any touch in progress is let go. */
+    fun vanish(isAsleep: Boolean) {
+        if (isAsleep && !size.isClosed || mode == Mode.Extended) toClosed()
         homing = emptyList()
+        isDragging = false
+        isHolding = false
+        isPressing = false
+        drag = Offset.Zero
+        expandedGroup = null
         notificationsClosedAt = -1_000L
     }
 
@@ -1600,7 +1606,10 @@ class MainBubble {
     private fun clustered(list: List<NoticeGroup>): List<NoticeGroup> = list.groupBy { it.head.owner }.values.flatten()
 
     private fun addToNotifications(next: Notice) {
-        Haptics.play(Haptic.Release)
+        val repeated = groups.firstOrNull { it.id == next.owner + "  " + next.title }?.entries?.firstOrNull { it.key == next.key }
+        /* Apps post the same notification again moments later (a group summary, an update with nothing new), and each post slid the card in again, so one arrival played twice; a post that says nothing new replaces the card where it stands. */
+        val isRepeat = repeated != null && repeated.text == next.text && repeated.messages == next.messages
+        if (!isRepeat) Haptics.play(Haptic.Release)
         if (next.isSystem) {
             systemNotices = listOf(next) + systemNotices.filter { it.key != next.key }
             fitNotifications()
@@ -1614,6 +1623,7 @@ class MainBubble {
         val held = anchor?.let { scroll - (rowTops[it] ?: 0f) }
         val isSameAppAsNewest = Island.isCovered && groups.firstOrNull()?.head?.owner == next.owner && next.owner !in unfoldedApps
         groups = clustered(listOf(group) + groups.filter { it.id != id })
+        if (isRepeat) return fitNotifications()
         if (isSameAppAsNewest) {
             shot = id
             shotRound++

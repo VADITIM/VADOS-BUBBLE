@@ -894,9 +894,10 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, isLast: Bool
                 } else Spacer(Modifier.weight(1f))
                 if (!isClusterStart && age.isNotEmpty()) BasicText(age, Modifier.padding(top = 2.dp), style = ageStyle)
             }
+            /* The entries ran newest first but each one's messages oldest first, so a conversation's card, cut to its first lines, showed the oldest message; every line runs newest first. */
             val lines = group.entries.flatMap { one ->
-                if (one.messages.isNotEmpty()) one.messages.map { it.text } else listOf(one.text.ifEmpty { if (entry.title.isEmpty()) one.title else "" })
-            }.filter { it.isNotEmpty() }
+                if (one.messages.isNotEmpty()) one.messages.map { it.text }.asReversed() else listOf(one.text.ifEmpty { if (entry.title.isEmpty()) one.title else "" })
+            }.filter { it.isNotEmpty() }.distinct()
             if (lines.isEmpty()) firstLineEnd = 0f
             if (lines.isNotEmpty()) {
                 val interval = if (isUnfolding) 0f else typeInterval(lines.sumOf { it.length }) * MENU_TYPE_SHARE

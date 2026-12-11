@@ -42,7 +42,7 @@ class HomeActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Haptics.attach(this)
         com.v.island.Tuning.attach(this)
-        registerReceiver(lockWatch, IntentFilter(Intent.ACTION_USER_PRESENT), RECEIVER_NOT_EXPORTED)
+        registerReceiver(lockWatch, IntentFilter(Intent.ACTION_USER_PRESENT).apply { addAction(Intent.ACTION_SCREEN_OFF) }, RECEIVER_NOT_EXPORTED)
         onBackPressedDispatcher.addCallback(this) { }
         catalog = AppCatalog(applicationContext).also { it.start() }
         widgets = HomeWidgets(this)
@@ -66,6 +66,7 @@ class HomeActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        state?.isInFront = true
         Island.now.showHome(true)
         if (!playUnlock()) state?.returnFromApp()
         if (!hasWindowFocus()) com.v.island.BubbleService.catchHome(window.decorView)
@@ -83,6 +84,7 @@ class HomeActivity : ComponentActivity() {
 
     private val lockWatch = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_SCREEN_OFF) return state?.sleep() ?: Unit
             if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return state?.unlock() ?: Unit
             isUnlockPending = true
             window.decorView.postDelayed({ isUnlockPending = false }, UNLOCK_WINDOW)
@@ -105,6 +107,7 @@ class HomeActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        state?.isInFront = false
         com.v.island.BubbleService.releaseHome()
         Island.now.showHome(false)
     }

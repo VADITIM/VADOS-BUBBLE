@@ -39,6 +39,7 @@ interface HomeLink {
     val field: Rect
     val isUnlocking: Boolean
     val unlockLeft: Float
+    val isInFront: Boolean
     fun holdUnlock()
 }
 

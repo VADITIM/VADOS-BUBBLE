@@ -297,7 +297,8 @@ class LockCover(
         /* A released pull and a fingerprint slid the lock wallpaper up and away, where the pull had drawn home's wallpaper rising over it; the slice's edge carries on rising to the top over a still lock wallpaper instead. */
         sheetBottom = (height - shown).coerceAtLeast(0f) * (1f - leave)
         /* Home was held behind the wallpaper stand-in for the whole slide-out and then until the keyguard went, so it appeared well after the unlock; once the keyguard has gone the stand-in steps aside and home plays under the rising edge. */
-        val isHomeThrough = hasUnlocked && !isShowingApp && !Island.now.isUnlockHeld && (exit != null || leave > 0f)
+        /* Hiding it on the keyguard going alone showed an app opened from the lock screen, or home before it had drawn its wallpaper, glitching in under the edge; it only steps aside once home itself has resumed in front. */
+        val isHomeThrough = hasUnlocked && !isShowingApp && !Island.now.isUnlockHeld && Island.now.home?.isInFront == true && (exit != null || leave > 0f)
         home.visibility = if (isSliced && !isHomeThrough) View.VISIBLE else View.INVISIBLE
         /* The stand-in stood at home's content scale and faded out, while home's real wallpaper starts at the system zoom and blur of its own unlock, so the two drew at different scales where one handed over to the other; the stand-in follows home's wallpaper exactly and is simply taken away. */
         val left = Island.now.home?.takeIf { it.isUnlocking }?.unlockLeft ?: 1f
