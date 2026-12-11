@@ -1091,7 +1091,6 @@ private const val END_BOUNCE_STIFFNESS = 260f
 private const val END_BOUNCE_STAGGER = 25L
 
 private const val LOCK_EDGE_FADE = 48f
-private const val GLASS_STRIPS = 3
 private const val LOCK_EDGE_GAP = 6f
 
 /* The lock cover's cards wore a white frost of their own and read as a different kind of pill; they take the fill every other pill takes. */
@@ -1116,44 +1115,11 @@ private fun heightFade(centre: Float): Float {
     return top * foot
 }
 
-/* A blur pane cannot fade, and one that ended where a fade began drew a hard line across the card crossing it; through each fade the pane is cut into strips whose blur thins with the fade, square where they meet and rounded only at the card's own ends. */
+/* Through the fades a card's pane was cut into strips whose blur radius followed the fade, but a radius is not an opacity, so a card faded to nothing still stood as a frosted ghost past the sensor and over the clock; the pane ends where the clear band does and the fades are the card's alone. */
 private fun glassPieces(bubble: MainBubble, rect: Rect, id: String, corner: Float, opacity: Float, shown: (Float) -> Float): List<BlobShape> {
+    val clipped = clipGlass(bubble, rect, id) ?: return emptyList()
     val density = Island.density
-    val isHeld = Island.lockFocus.cardId == id && Island.lockFocus.progress > 0f
-    if (!Island.isCovered || isHeld) {
-        val clipped = clipGlass(bubble, rect, id) ?: return emptyList()
-        return listOf(BlobShape(clipped, minOf(corner, clipped.height / 2f), Color.Transparent, opacity * shown(glassShown(clipped.height / density))))
-    }
-    val top = rect.top / density
-    val bottom = rect.bottom / density
-    val fadeGone = lockFadeGone()
-    val clearTop = lockClearTop()
-    val foot = MainBubble.LOCK_FLOOR
-    val edges = (0..GLASS_STRIPS).flatMap { index ->
-        val share = index / GLASS_STRIPS.toFloat()
-        listOf(fadeGone + (clearTop - fadeGone) * share, foot + MainBubble.LOCK_FADE * share)
-    }
-    val cuts = (listOf(top, bottom) + edges.filter { it > top && it < bottom }).sorted()
-    val pieces = ArrayList<BlobShape>()
-    for (index in 0 until cuts.size - 1) {
-        val from = cuts[index]
-        val to = cuts[index + 1]
-        if (to - from < 0.5f) continue
-        val alpha = opacity * shown(heightFade((from + to) / 2f))
-        if (alpha <= 0.01f) continue
-        val isTop = index == 0
-        val isBottom = index == cuts.size - 2
-        if (isTop && isBottom) {
-            pieces += BlobShape(rect, minOf(corner, rect.height / 2f), Color.Transparent, alpha)
-            continue
-        }
-        val cap = minOf(corner * 2f, rect.height)
-        if (isTop) pieces += BlobShape(Rect(rect.left, rect.top, rect.right, rect.top + cap), cap / 2f, Color.Transparent, alpha)
-        if (isBottom) pieces += BlobShape(Rect(rect.left, rect.bottom - cap, rect.right, rect.bottom), cap / 2f, Color.Transparent, alpha)
-        val square = Rect(rect.left, if (isTop) rect.top + cap / 2f else from * density, rect.right, if (isBottom) rect.bottom - cap / 2f else to * density)
-        if (square.height > 0.5f) pieces += BlobShape(square, 0f, Color.Transparent, alpha)
-    }
-    return pieces
+    return listOf(BlobShape(clipped, minOf(corner, clipped.height / 2f), Color.Transparent, opacity * shown(glassShown(clipped.height / density))))
 }
 
 private fun clipGlass(bubble: MainBubble, rect: Rect, id: String): Rect? {
