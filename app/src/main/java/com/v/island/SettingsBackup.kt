@@ -62,7 +62,8 @@ object SettingsBackup {
         }
         if (isWatching) return
         if (!mark.getBoolean(IS_CHECKED, false)) {
-            val isRestored = restore()
+            /* A backup that could not be read was taken for no backup, marked as looked at and then written over with the fresh install's defaults, so a reinstall lost it for good; an unreadable backup is left alone and looked at again on the next start. */
+            val isRestored = restore() ?: return
             mark.edit().putBoolean(IS_CHECKED, true).putBoolean(IS_SEEDED, mark.getBoolean(IS_SEEDED, false) || isRestored).commit()
             if (isRestored && !isStarting) {
                 android.os.Process.killProcess(android.os.Process.myPid())
@@ -92,11 +93,14 @@ object SettingsBackup {
         val learned = File(context.filesDir, Prediction.LEARNED_FILE)
         val clips = File(context.filesDir, CLIPS)
         thread(name = "settings-backup") {
-            folder.mkdirs()
-            replace(File(folder, SETTINGS_FILE), settings.toString())
-            val learnedCopy = File(folder, Prediction.LEARNED_FILE)
-            if (learned.exists()) replace(learnedCopy, learned.readText()) else learnedCopy.delete()
-            mirror(clips, File(folder, CLIPS))
+            /* A write that failed threw on its own thread and took the whole app down, and nothing said why the backup stayed empty; a failure is logged and the app keeps running. */
+            runCatching {
+                folder.mkdirs()
+                replace(File(folder, SETTINGS_FILE), settings.toString())
+                val learnedCopy = File(folder, Prediction.LEARNED_FILE)
+                if (learned.exists()) replace(learnedCopy, learned.readText()) else learnedCopy.delete()
+                mirror(clips, File(folder, CLIPS))
+            }.onFailure { android.util.Log.e("IslandBubble", "backup: write failed in $folder", it) }
         }
     }
 
@@ -113,11 +117,19 @@ object SettingsBackup {
     private fun replace(file: File, text: String) {
         val written = File(file.parentFile, file.name + ".writing")
         written.writeText(text)
-        written.renameTo(file)
+        /* A rename onto a file the uninstalled build had made can be refused, which left the old backup standing and every later change unsaved; a refused rename deletes the old file and tries again. */
+        if (written.renameTo(file)) return
+        file.delete()
+        check(written.renameTo(file)) { "rename refused onto $file" }
     }
 
-    private fun restore(): Boolean {
-        val settings = runCatching { JSONObject(File(folder, SETTINGS_FILE).readText()) }.getOrNull() ?: return false
+    private fun restore(): Boolean? {
+        val file = File(folder, SETTINGS_FILE)
+        if (!file.exists() && folder.list().isNullOrEmpty()) {
+            android.util.Log.i("IslandBubble", "backup: nothing to restore in $folder")
+            return false
+        }
+        val settings = runCatching { JSONObject(file.readText()) }.onFailure { android.util.Log.e("IslandBubble", "backup: unreadable $file", it) }.getOrNull() ?: return null
         STORES.forEach { name ->
             val values = settings.optJSONObject(name) ?: return@forEach
             val editor = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear()
@@ -128,6 +140,7 @@ object SettingsBackup {
         if (learnedCopy.exists()) learnedCopy.copyTo(File(context.filesDir, Prediction.LEARNED_FILE), overwrite = true)
         val clipsCopy = File(folder, CLIPS)
         if (clipsCopy.isDirectory) mirror(clipsCopy, File(context.filesDir, CLIPS))
+        android.util.Log.i("IslandBubble", "backup: restored ${settings.length()} stores from $file")
         return true
     }
 

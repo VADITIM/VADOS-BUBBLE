@@ -272,6 +272,7 @@ class MainActivity : Activity() {
             if (Environment.isExternalStorageManager()) return@runOnUiThread
             if (ShizukuShell.isReady) {
                 ShizukuShell.run("appops set $packageName MANAGE_EXTERNAL_STORAGE allow")
+                SettingsBackup.attach(applicationContext)
                 repaint()
                 return@runOnUiThread
             }

@@ -1,4 +1,4 @@
-# 0.29.3
+# 0.29.4
 
-- Lock screen: pulling the cards past the top or bottom no longer slides a card out; a card only leaves when another comes in.
-- Leaving an app quickly, while the Now pill is still flying into Main, now plays home's app-exit animation.
+- Backup: a backup the app cannot read is no longer written over with fresh defaults; it is tried again on the next start.
+- Backup: saving replaces a file left by the uninstalled build, failures are logged (`adb logcat -s IslandBubble`, lines starting `backup:`) instead of crashing, and granting all-files access through Shizuku restores at once.
