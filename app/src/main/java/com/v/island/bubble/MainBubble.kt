@@ -900,6 +900,13 @@ class MainBubble {
         if (mode == Mode.Extended) toClosed()
     }
 
+    /* An Alert standing when the phone was locked was still there on the next wake; locking kills it at once, with no flight home. */
+    fun dropAlert() {
+        if (mode != Mode.Alert) return
+        toClosed()
+        homing = emptyList()
+    }
+
     fun vanish() {
         toClosedIfExtended()
         homing = emptyList()

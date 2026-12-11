@@ -277,10 +277,13 @@ fun VoiceWave(accent: Color, modifier: Modifier = Modifier) {
             val wobble = 0.6f + 0.4f * sin(now / (90f + index * 23f) + index * 1.7f)
             val wanted = heard[0] * centre * wobble
             energy[index] += (wanted - energy[index]) * if (wanted > energy[index]) 0.5f else 0.16f
+            /* A silent call held every bar as a dot, so the wave read as stuck; a bar is drawn only from the voice's own level and grows out of nothing as it is heard. */
+            val shown = (energy[index] / VOICE_APPEAR).coerceIn(0f, 1f)
+            if (shown <= 0.02f) continue
             val x = index * step + (step - thickness) / 2f
-            val reach = dot / 2f + max(0f, energy[index] * (middle - 2f) - dot / 2f)
+            val reach = max(dot / 2f * shown, energy[index] * (middle - 2f))
             drawRoundRect(
-                accent,
+                accent.copy(alpha = accent.alpha * shown),
                 topLeft = Offset(x, middle - reach),
                 size = Size(thickness, reach * 2f),
                 cornerRadius = CornerRadius(min(thickness / 2f, reach) * 0.6f),
@@ -328,6 +331,7 @@ const val EQUALIZER_BARS = 5
 const val WAVE_BARS = 54
 private const val WAVE_BEAT = 480f
 private const val WAVE_REST = 0.12f
+private const val VOICE_APPEAR = 0.06f
 
 private fun pulse(since: Float) = if (since < 45f) sin(since / 45f * PI.toFloat() / 2f) else exp(-(since - 45f) / 150f)
 

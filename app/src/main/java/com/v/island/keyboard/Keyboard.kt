@@ -140,6 +140,7 @@ class KeyPress {
 
 class KeyboardState {
     var layer by mutableStateOf(Layer.Letters)
+    var hasTypedSymbol by mutableStateOf(false)
     var shift by mutableStateOf(ShiftState.Off)
     var isShiftHeld by mutableStateOf(false)
     var isShiftByHand = false
@@ -161,7 +162,7 @@ class KeyboardState {
     var symbolPages by mutableStateOf(symbolPagesOf(Preferences.KEYBOARD_SYMBOL_PAGES_DEFAULT))
     val rows: List<List<Key>> get() = when (layer) {
         Layer.Letters -> layouts.getValue(Layer.Letters)
-        Layer.Symbols -> symbolPages[0]
+        Layer.Symbols -> symbolPages[if (hasTypedSymbol) 2 else 0]
         Layer.MoreSymbols -> symbolPages[1]
     }
     private val presses = HashMap<Key, KeyPress>()

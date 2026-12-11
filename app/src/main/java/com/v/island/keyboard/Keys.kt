@@ -27,10 +27,15 @@ val layouts: Map<Layer, List<List<Key>>> = mapOf(
     ),
 )
 
-fun symbolPagesOf(pages: List<List<String>>) = listOf(
-    symbolsLayout(pages[0], Layer.MoreSymbols, "1/2"),
-    symbolsLayout(pages[1], Layer.Letters, "ABC"),
-)
+/* The third is the first page once a symbol has been typed on it: the same keys, with its switch going back to the letters. */
+fun symbolPagesOf(pages: List<List<String>>): List<List<List<Key>>> {
+    val first = symbolsLayout(pages[0], Layer.MoreSymbols, "1/2")
+    return listOf(
+        first,
+        symbolsLayout(pages[1], Layer.Letters, "ABC"),
+        first.dropLast(1) + listOf(listOf(Key.Switch(Layer.Letters, "ABC")) + first.last().drop(1)),
+    )
+}
 
 fun symbolsLayout(rows: List<String>, next: Layer, label: String): List<List<Key>> {
     fun keysOf(row: String) = row.codePoints().toArray().map { Key.Character(String(Character.toChars(it))) }

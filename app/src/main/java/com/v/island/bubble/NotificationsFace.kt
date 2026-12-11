@@ -515,6 +515,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     var baseTop by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var baseLeft by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var cardHeight by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var isCut by remember { mutableStateOf(false) }
     /* The cover faded the cards by a gradient over the list, so a card mostly in view still stood half-faded at the clock or the sensor and the cards behind it showed as ghosts; a card at least BAND_SHOWN in the clear band stands whole, and one less is not drawn. */
     val isInBand by remember { androidx.compose.runtime.derivedStateOf { !Island.isCovered || bandShare(baseTop, baseTop + cardHeight) >= BAND_SHOWN } }
     val band by animateFloatAsState(if (isInBand) 1f else 0f, tween(BAND_FADE), label = "band")
@@ -846,6 +847,13 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 scaleY = scaleX
                 translationY = -ROW_LEAVE_RISE * leave.value * density
                 renderEffect = if (hazy > 0.01f) androidx.compose.ui.graphics.BlurEffect(hazy * CONTENT_BLUR * density, hazy * CONTENT_BLUR * density, androidx.compose.ui.graphics.TileMode.Decal) else null
+            }
+            .graphicsLayer { compositingStrategy = if (isCut) androidx.compose.ui.graphics.CompositingStrategy.Offscreen else androidx.compose.ui.graphics.CompositingStrategy.Auto }
+            .drawWithContent {
+                drawContent()
+                if (!isCut) return@drawWithContent
+                val fade = CUT_FADE.dp.toPx().coerceAtMost(size.height)
+                drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - fade, endY = size.height), Offset(0f, size.height - fade), androidx.compose.ui.geometry.Size(size.width, fade), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
             },
         content = {
         /* Rows after the first in an app's card had no icon at all, so a card of several senders read as one blurred block; each shows its sender's picture and the first keeps the app's. */
@@ -953,7 +961,13 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
         val restBodyY = if (header != null) headerHeight + HEADER_GAP.dp.roundToPx() else 0
         val bodyY = (restBodyY + (iconSide + FOCUS_BODY_GAP.dp.roundToPx() - restBodyY) * held).roundToInt()
         val total = maxOf(iconSide, headerY + headerHeight, bodyY + body.height)
-        layout(width, minOf(total, constraints.maxHeight)) {
+        /* A long card on the lock screen took the room of two or three and left only one in view; resting cards are held to a third of the clear band so at least three stand, a long body fading out where it is cut, and a held or opened card stands whole. */
+        val cap = if (Island.isCovered && held == 0f && Island.lockFocus.cardId != group.id && !isExpanded) {
+            val band = MainBubble.LOCK_FLOOR - MainBubble.LOCK_GAP - lockClearTop()
+            maxOf(iconSide, (((band + CLUSTER_GAP) / LOCK_MIN_SHOWN - CLUSTER_GAP - ROW_PADDING * 2f) * density).roundToInt())
+        } else Int.MAX_VALUE
+        isCut = total > cap
+        layout(width, minOf(total, cap, constraints.maxHeight)) {
             icon.place(0, 0)
             header?.place(beside, headerY)
             body.place(bodyX, bodyY)
@@ -1090,6 +1104,8 @@ private const val LOCK_EDGE_FADE = 48f
 private const val LOCK_EDGE_GAP = 6f
 private const val LOCK_TOP_LEAD = 28f
 private const val BAND_SHOWN = 0.6f
+private const val LOCK_MIN_SHOWN = 3
+private const val CUT_FADE = 22f
 private const val BAND_FADE = 160
 
 /* The lock cover's cards wore a white frost of their own and read as a different kind of pill; they take the fill every other pill takes. */

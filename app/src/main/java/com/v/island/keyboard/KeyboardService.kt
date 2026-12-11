@@ -141,6 +141,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         state.panelShift = 0f
         val inputClass = info.inputType and InputType.TYPE_MASK_CLASS
         state.layer = if (inputClass == InputType.TYPE_CLASS_NUMBER || inputClass == InputType.TYPE_CLASS_PHONE) Layer.Symbols else Layer.Letters
+        state.hasTypedSymbol = false
         state.shift = ShiftState.Off
         state.isClipboardOpen = false
         taps.clear()
@@ -242,6 +243,8 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         undo = null
         when (key) {
             is Key.Character -> {
+                /* A symbol typed on the first symbols page and then the switch led on to the second page, though the symbol was all that was wanted; after one is typed the switch goes back to the letters. */
+                if (state.layer == Layer.Symbols) state.hasTypedSymbol = true
                 val text = cased(key.text, state.isShifted)
                 val tap = pendingTap
                 pendingTap = null
@@ -290,6 +293,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
             }
             is Key.Switch -> {
                 state.layer = key.layer
+                state.hasTypedSymbol = false
                 state.shift = ShiftState.Off
                 refresh(isSuggesting = false)
             }

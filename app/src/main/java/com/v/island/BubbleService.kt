@@ -504,6 +504,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
                     Island.lockFocus.onUnlocked()
                 }
                 if (intent.action == Intent.ACTION_SCREEN_OFF) {
+                    Island.bubble.dropAlert()
                     isUserPresent = false
                     cover.isUserPresent = false
                     isEscaped = false
