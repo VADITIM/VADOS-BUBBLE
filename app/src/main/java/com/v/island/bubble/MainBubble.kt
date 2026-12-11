@@ -141,8 +141,8 @@ class MainBubble {
 
     private var startX = 0f
     private var startY = 0f
-    private var hasLockExpanded = false
-    private var lockMenuFromY = 0f
+    private var lockPull = LockPull.Undecided
+    private var downAt = 0L
     private var isLockUnlocking = false
     private var unlockFromY = 0f
     private val unlockTrail = ArrayList<Triple<Float, Float, Long>>()
@@ -1052,7 +1052,8 @@ class MainBubble {
         return 70f + lines * 20f
     }
 
-    fun systemHeight() = if (systemNotices.isEmpty()) 0f else SYSTEM_PAD * 2f + systemNotices.size * SYSTEM_ROW
+    /* Every system notice took a row of its own under the cards, so with many of them the menu kept room for a single card; the block holds SYSTEM_SHOWN rows and scrolls past them. */
+    fun systemHeight() = if (systemNotices.isEmpty()) 0f else SYSTEM_PAD * 2f + minOf(systemNotices.size, SYSTEM_SHOWN) * SYSTEM_ROW
 
     /* The system notices stood stacked above the clear button, taking a row of the screen the cards could have had; the last one sits on the clear button's line and the notices are cut short around it and the count. */
     fun systemTop() = clearTop() + CLEAR_SIZE / 2f + SYSTEM_ROW / 2f + SYSTEM_PAD - systemHeight()
@@ -1065,10 +1066,9 @@ class MainBubble {
     /* The cards stood on the Now pill, so they never had the room down to the sensor and could not pass behind the pill; they stand on the sensor and the pill is drawn over them. */
     /* The menu's foot, its clear button and its system notices stood at the screen's foot under the Now pill, and the lock menu's last card stood behind it; both end a gap above the pill when it is drawn. */
     private fun floor(): Float {
-        val now = nowTop()
-        if (!isLockList) return minOf(Island.screenHeight - SYSTEM_FOOT, now)
-        val resting = LOCK_FLOOR - LOCK_GAP
-        return resting + (minOf(resting, now) - resting) * Island.lockMenu
+        /* The lock menu dropped the list's foot onto the Now pill as it opened, which moved the newest card off the place it woke in; the lock list keeps its foot at the sensor. */
+        if (!isLockList) return minOf(Island.screenHeight - SYSTEM_FOOT, nowTop())
+        return LOCK_FLOOR - LOCK_GAP
     }
 
     fun nowTop(): Float = if (Island.now.isShowing && Island.now.frameRect != androidx.compose.ui.geometry.Rect.Zero) Island.now.rest().top - NOW_GAP else Float.MAX_VALUE
@@ -1248,7 +1248,8 @@ class MainBubble {
         hasSwiped = false
         hasDismissed = false
         hasPulled = false
-        hasLockExpanded = false
+        lockPull = LockPull.Undecided
+        downAt = SystemClock.uptimeMillis()
         if (isLockUnlocking) Island.lockSwipe.release(null)
         isLockUnlocking = false
         hasWandered = false
@@ -1383,27 +1384,26 @@ class MainBubble {
                         Island.lockSwipe.follow(unlockFromY - y, x - startX)
                         return
                     }
-                    /* A pull down on the lock screen's cards scrolled the few behind the clock into a band too short to show them; it opens the menu over the clock, and the list scrolls on from there. */
-                    if (Island.isCovered && !Island.isLockMenuOpen && !Island.lockFocus.isFocused && y > startY) {
-                        /* A short pull on a lock card opened the whole menu when only the card was wanted; a short pull opens the card under the finger and only a longer one opens the menu. */
-                        if (y - startY >= LOCK_EXPAND_PULL && !hasLockExpanded) {
-                            hasLockExpanded = true
-                            lockMenuFromY = y
-                            val pulled = groups.firstOrNull { group -> group.id !in hiddenRows && rowBounds[group.id]?.contains(androidx.compose.ui.geometry.Offset(startX, startY)) == true }
-                            if (pulled != null && expandedGroup != pulled.id) toggleGroup(pulled)
+                    /* One pull on a lock card opened it and then, past a second threshold, the menu, so a pull meant for the card ran on into the menu and a quick flick could not scroll the list at all; a quick flick scrolls, a slow pull opens the card under it and a slow pull on the opened card opens the menu. */
+                    if (Island.isCovered && !Island.isLockMenuOpen && !Island.lockFocus.isFocused && lockPull != LockPull.Scroll) {
+                        if (lockPull == LockPull.Pull) return
+                        if (y > startY) {
+                            if (y - startY < LOCK_DECIDE) return
+                            if (SystemClock.uptimeMillis() - downAt <= LOCK_FLICK) {
+                                lockPull = LockPull.Scroll
+                                scrollFromY = y
+                            } else {
+                                lockPull = LockPull.Pull
+                                val pulled = groups.firstOrNull { group -> group.id !in hiddenRows && rowBounds[group.id]?.contains(androidx.compose.ui.geometry.Offset(startX, startY)) == true } ?: return
+                                if (expandedGroup != pulled.id) {
+                                    toggleGroup(pulled)
+                                    return
+                                }
+                                Haptics.play(Haptic.Expand)
+                                Island.openLockMenu(true)
+                                return
+                            }
                         }
-                        if (!hasLockExpanded) return
-                        /* Between opening the card and opening the menu nothing moved under the finger, so the menu came out of a dead stretch; past the card's opening the list follows the finger a little until the menu snaps open. */
-                        val past = (y - lockMenuFromY).coerceAtLeast(0f)
-                        if (past < LOCK_MENU_PULL) {
-                            notificationsOverscroll = past * LOCK_MENU_SHIFT * Island.density
-                            return
-                        }
-                        Haptics.play(Haptic.Expand)
-                        Island.openLockMenu(true)
-                        flingJob?.cancel()
-                        scrollOrigin = notificationsScroll.value
-                        scrollFromY = y - notificationsOverscroll / (Island.density * SCROLL_GAIN)
                     }
                     val now = SystemClock.uptimeMillis()
                     scrollVelocity.addPosition(now, androidx.compose.ui.geometry.Offset(0f, y * Island.density))
@@ -1837,14 +1837,14 @@ class MainBubble {
         /* Mirrors LockCover's sensor hole (30.87 mm up, 15 mm square, 416 ppi, 3 px a dp): on the lock cover the cards end over the fingerprint sensor. */
         const val LOCK_FLOOR = 566f
         const val LOCK_GAP = 10f
-        private const val LOCK_MENU_PULL = 90f
-        private const val LOCK_MENU_SHIFT = 0.3f
-        private const val LOCK_EXPAND_PULL = 26f
+        private const val LOCK_DECIDE = 24f
+        private const val LOCK_FLICK = 110L
         const val LOCK_MENU_CLOSE = 70f
         const val COVER_HOLD_MARGIN = 40L
         /* The cards were held under the date line and read as a box; they reach the top of the screen, fading as they rise, behind the clock. */
         const val LOCK_CEILING = 0f
         const val SYSTEM_ROW = 42f
+        private const val SYSTEM_SHOWN = 3
         const val SYSTEM_PAD = 10f
         const val CLEAR_GAP = 12f
         /* Mirrors the top transition on #notifications-clear in pill.css. */
@@ -1907,3 +1907,5 @@ class MainBubble {
 }
 
 private enum class ScrollMode { Undecided, Along, Across }
+
+private enum class LockPull { Undecided, Scroll, Pull }

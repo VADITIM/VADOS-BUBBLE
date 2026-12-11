@@ -1,5 +1,6 @@
-# 0.27.0
+# 0.28.0
 
-- Settings, tuning, the home layout and learned words are kept in `Documents/Dynamic Bubble/` on the phone and restored on the first start after a reinstall.
-- With no backup yet, the settings set until now (wake to lock, keyboard typing, vibration, key sizes and transparency, text shortcuts) are filled in once.
-- Releases can be signed with one kept key, so updates install over the old version once the key is set as a repository secret.
+- Notifications menu: with many system notices the menu no longer shrinks to one card; the system notices show three rows and scroll.
+- Lock screen: the cards no longer slide in from the side on wake.
+- Lock screen: a quick flick scrolls the cards; a slow pull opens the card under the finger with its actions; a second slow pull on the opened card opens the notifications.
+- Opening the lock notifications keeps the cards in view in place: older cards slide in from the left above, newer from the right below. Swiping up stops where the newest card stood on wake.

@@ -18,6 +18,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Canvas
 import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -629,7 +630,8 @@ fun SystemPill(bubble: MainBubble) {
         Modifier
             .offset { IntOffset((left * Island.density).roundToInt(), (settled.value * Island.density).roundToInt()) }
             .size(MainBubble.GROWN_WIDTH.dp, height.dp)
-            .padding(start = 12.dp, end = trim.dp, top = MainBubble.SYSTEM_PAD.dp, bottom = MainBubble.SYSTEM_PAD.dp),
+            .padding(start = 12.dp, end = trim.dp, top = MainBubble.SYSTEM_PAD.dp, bottom = MainBubble.SYSTEM_PAD.dp)
+            .verticalScroll(androidx.compose.foundation.rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(SYSTEM_SEAM.dp),
     ) {
         val notices = bubble.systemNotices

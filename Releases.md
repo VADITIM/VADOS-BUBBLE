@@ -2,6 +2,13 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
+## 0.28: Lock flick and pull, steady lock menu (0.28.0)
+
+- The menu keeps its room with many system notices: they show three rows and scroll.
+- Lock cards no longer slide in from the side on wake.
+- On the lock screen a quick flick scrolls the cards; a slow pull opens a card, and a slow pull on the opened card opens the lock menu.
+- Opening the lock menu keeps the cards in view where they are; older cards slide in from the left above, newer from the right below; scrolling up stops where the newest stood on wake.
+
 ## 0.27: Settings outlive a reinstall (0.27.0)
 
 - Settings, tuning, the home layout and learned words are mirrored to `Documents/Dynamic Bubble/` and restored on a fresh install.
