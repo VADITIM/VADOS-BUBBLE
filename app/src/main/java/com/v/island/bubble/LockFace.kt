@@ -149,7 +149,10 @@ fun LockFace() {
     if (weather != null) Row(
         Modifier.fillMaxWidth()
             .offset(y = (appearance.grab + appearance.compactHeight + LINE_GAP).dp)
-            .graphicsLayer { translationY = -swipe.faceRise(WEATHER_LIFT) * density },
+            .graphicsLayer {
+                translationY = -(swipe.faceRise(WEATHER_LIFT) + Island.lockMenu * MENU_CLOCK_RISE) * density
+                alpha = 1f - Island.lockMenu
+            },
         horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -181,7 +184,10 @@ fun LockFace() {
                 val bounds = at.boundsInRoot()
                 lockClock = androidx.compose.ui.geometry.Rect(bounds.left / Island.density, bounds.top / Island.density, bounds.right / Island.density, bounds.bottom / Island.density)
             }
-            .graphicsLayer { translationY = -swipe.faceRise(CLOCK_LIFT) * density },
+            .graphicsLayer {
+                translationY = -(swipe.faceRise(CLOCK_LIFT) + Island.lockMenu * MENU_CLOCK_RISE) * density
+                alpha = 1f - Island.lockMenu
+            },
     ) {
         WaveText(date, style, 0, time, gone, Modifier.padding(start = DATE_INSET.dp, bottom = DATE_GAP.dp).graphicsLayer { if (appearance.isClockToPill) alpha = 0f })
         val clockTime = { clock.value }
@@ -324,6 +330,7 @@ private fun Modifier.leaveUp(leave: () -> Float): Modifier = composed {
         }
 }
 
+private const val MENU_CLOCK_RISE = 36f
 private const val CLOCK_LEFT = 24f
 private const val CLOCK_SIZE = 5.6f
 private const val CLOCK_LINE = 0.8f

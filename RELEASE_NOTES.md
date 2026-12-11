@@ -1,6 +1,6 @@
-# 0.22.6
+# 0.23.0
 
-- An alert standing when you lock the phone is gone when you wake it.
-- In a call, Main's voice wave disappears when nothing is heard and grows back in with your voice, instead of standing as dots.
-- Keyboard: after typing a symbol on the first symbols page, the switch key goes back to the letters instead of on to the second page.
-- Lock screen: long notifications are held to a third of the room, fading out where they're cut, so at least three stand in view; a held or opened one shows whole.
+- Notifications menu: cards rise in from below, top to bottom, like the lock screen's wake, instead of shooting out of Main.
+- Each notification has an arrow on its right to open or close its full text and actions; long notifications are shortened until opened.
+- Pulling down on a notification opens it only while the list has nothing to scroll; once it scrolls, a pull scrolls. The side swipes that opened a card are gone.
+- Lock screen: pulling down on the notifications opens the menu there; the clock fades away and the notifications behind it rise in. A tap off the notifications closes it.

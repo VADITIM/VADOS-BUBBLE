@@ -160,7 +160,7 @@ fun NotificationsMenu(bubble: MainBubble) {
             isOpening -> androidx.compose.animation.core.snap()
             isDropping && !isCovered -> tween(MENU_DROP, easing = Curves.open)
             /* The top eased after a card's growing actions on its own curve, so the card lagged its own glass and its corners bent mid-way; while a card opens or closes the top moves with the row. */
-            isCovered && bubble.isCoverHeld -> androidx.compose.animation.core.snap()
+            isCovered && (bubble.isCoverHeld || Island.lockMenu > 0f) -> androidx.compose.animation.core.snap()
             isCovered && !isDropping -> tween(NowBubble.GROW, easing = Curves.grow)
             else -> androidx.compose.animation.core.snap()
         },
@@ -354,11 +354,8 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     val currentCluster by androidx.compose.runtime.rememberUpdatedState(cluster)
     val dropDelay = if (Island.isCovered) ROW_ENTER_DELAY else ROW_ENTER_DELAY + minOf(maxOf(index, 0), ROW_STAGGER_LIMIT) * ROW_STAGGER
     var isContentIn by remember { mutableStateOf(isUnfolding || isArriving || isShotIn) }
-    /* On the lock screen the cards behind the fades dropped out of Main like the clear ones, popping into places nobody could see; there a card drops only if it stands in the clear band once laid out, the rest are simply there. */
-    var isDropped by remember { mutableStateOf(!isUnfolding && !isArriving && !isShotIn && (Island.isCovered || index in 0 until DROP_LIMIT)) }
-    var isPlaced by remember { mutableStateOf(!Island.isCovered || isShotIn) }
     val slide = remember { Animatable(if (isArriving && !Island.isCovered) -1f else 0f) }
-    val rise = remember { Animatable(if (Island.isCovered && !isUnfolding && !isShotIn) 0f else 1f) }
+    val rise = remember { Animatable(if (isUnfolding || isShotIn || (isArriving && !Island.isCovered)) 1f else 0f) }
     val shotFlight = remember { Animatable(1f) }
     val shotPop = remember { Animatable(0f) }
     val shotContent = remember { Animatable(if (isShotIn) 0f else 1f) }
@@ -403,7 +400,6 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
     val drag = remember { Animatable(0f) }
     val trash = remember { Animatable(0f) }
     val collapse = remember { Animatable(0f) }
-    val drop = remember { Animatable(0f) }
     val reveal = remember { Animatable(0f) }
     val leave = remember { Animatable(0f) }
     val isMenuOpen = bubble.size == Size.Notifications
@@ -466,7 +462,6 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
         if (isUnfolding || isArriving || isShotIn) {
             reveal.snapTo(1f)
             iconPop.snapTo(1f)
-            isPlaced = true
             return@LaunchedEffect
         }
         fun bringContentIn() {
@@ -474,35 +469,26 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
             launch { reveal.animateTo(1f, tween(DROP_REVEAL, easing = Curves.powerTwoOut)) }
             launch { delay(ICON_POP_AFTER); iconPop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = ICON_POP_DAMPING, stiffness = ICON_POP_STIFFNESS)) }
         }
-        if (!isPlaced) {
-            androidx.compose.runtime.withFrameNanos { }
-            val bounds = bubble.rowBounds[group.id]
-            val centre = bounds?.center?.y
-            isPlaced = true
-            /* Every card on the lock screen bounced out of Main as liquid, which read as the menu opening rather than as the screen waking; the clear ones rise in from below on a stagger and the ones behind the fades are simply there, and the unlock still homes them all into Main. */
-            isDropped = false
-            drop.snapTo(1f)
-            if (bounds == null || centre == null || bandShare(bounds.top, bounds.bottom) < BAND_SHOWN) {
-                rise.snapTo(1f)
-                reveal.snapTo(1f)
-                iconPop.snapTo(1f)
-                isContentIn = true
-                return@LaunchedEffect
-            }
-            delay(ROW_ENTER_DELAY + ((MainBubble.LOCK_FLOOR - centre).coerceAtLeast(0f) / LOCK_STAGGER_SPAN * ROW_STAGGER).toLong())
-            launch { rise.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = LOCK_POP_DAMPING, stiffness = LOCK_POP_STIFFNESS)) }
-            androidx.compose.runtime.snapshotFlow { rise.value }.first { it >= CONTENT_IN_AT }
-            bringContentIn()
+        androidx.compose.runtime.withFrameNanos { }
+        val bounds = bubble.rowBounds[group.id]
+        /* The menu's cards shot out of Main as liquid pills while the lock screen's rose in, two entries for one list; both rise in from below, the lock screen's from the bottom up and the menu's from the top down, and cards out of view are simply there. */
+        val isShown = bounds != null && if (Island.isCovered) bandShare(bounds.top, bounds.bottom) >= BAND_SHOWN else bounds.bottom > bubble.listCeiling() && bounds.top < bubble.clearTop() - bubble.systemOffset()
+        if (bounds == null || !isShown) {
+            rise.snapTo(1f)
+            reveal.snapTo(1f)
+            iconPop.snapTo(1f)
+            isContentIn = true
             return@LaunchedEffect
         }
-        delay(dropDelay.toLong())
-        launch { drop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = DROP_DAMPING, stiffness = DROP_STIFFNESS)) }
-        androidx.compose.runtime.snapshotFlow { drop.value }.first { it >= CONTENT_IN_AT }
+        val order = if (Island.isCovered) MainBubble.LOCK_FLOOR - bounds.center.y else bounds.center.y - bubble.listCeiling()
+        delay(ROW_ENTER_DELAY + (order.coerceAtLeast(0f) / LOCK_STAGGER_SPAN * ROW_STAGGER).toLong())
+        launch { rise.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = LOCK_POP_DAMPING, stiffness = LOCK_POP_STIFFNESS)) }
+        androidx.compose.runtime.snapshotFlow { rise.value }.first { it >= CONTENT_IN_AT }
         bringContentIn()
     }
     val isRevealed by remember { androidx.compose.runtime.derivedStateOf { reveal.value >= 1f } }
     val isOut by remember { androidx.compose.runtime.derivedStateOf { unfolded() >= 1f } }
-    val isBacked = (isRevealed || !isDropped) && isOut && bubble.size == Size.Notifications
+    val isBacked = isOut && bubble.size == Size.Notifications
     val card = remember { arrayOfNulls<Rect>(1) }
     val endBounce = remember { Animatable(0f) }
     /* A throw or a pull let go at either end stopped the list as one block; each card bounces on, one after the other from the end that was hit. */
@@ -562,7 +548,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
         BlobShape(Rect(shape.left * density, shape.top * density, shape.right * density, shape.bottom * density), minOf(shape.height / 2f, 22f) * density, bubble.border())
     }
     /* The cards sat on a fixed black at a fixed alpha with nothing blurred behind them, unlike every other pill; they take the settings' fill and lend their box to a blur pane like the liquid does. */
-    val isGlassed = (isRevealed || !isDropped) && bubble.size == Size.Notifications
+    val isGlassed = bubble.size == Size.Notifications
     SideEffect {
         Island.glass[group.id] = glass@{
             /* Every pane re-blurred the screen behind it each frame its card moved under the unlock pull, which made the pull lag; the cards drop their blur while pulled. */
@@ -586,19 +572,6 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
         onDispose {
             Island.glass.remove(group.id)
         }
-    }
-    if (isDropped && isPlaced && !isRevealed) Blob(Island.liquid) {
-        val card = bubble.rowBounds[group.id] ?: return@Blob null
-        val menu = bubble.menuFrame()
-        if (card.top > menu.top + menu.height) return@Blob null
-        val pill = bubble.target()
-        val travel = drop.value
-        val wide = DROP_WIDTH + (card.width - DROP_WIDTH) * travel
-        val tall = DROP_HEIGHT + (card.height - DROP_HEIGHT) * travel
-        val x = Island.screenWidth / 2f + pill.shift + (card.center.x - Island.screenWidth / 2f - pill.shift) * travel
-        val y = pill.top + pill.height + (card.center.y - pill.top - pill.height) * travel
-        val density = Island.density
-        BlobShape(Rect((x - wide / 2f) * density, (y - tall / 2f) * density, (x + wide / 2f) * density, (y + tall / 2f) * density), minOf(tall / 2f, 22f) * density, bubble.border())
     }
     val snap = remember { Animatable(0f) }
     fun offset() = if (isDragging) held + snap.value * trashSide else drag.value
@@ -645,6 +618,8 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                     alpha *= band + (1f - band) * focus.progress.coerceIn(0f, 1f)
                 } else {
                     alpha *= band
+                    /* Cards brought into view by the lock menu only faded in where they stood; they rise into place as they fade. */
+                    translationY += (1f - band) * BAND_RISE * density
                     /* The cards stepping back for a held one only faded and shrank where they stood; they sink toward the bottom as they fade. */
                     translationY += FOCUS_SINK * focus.progress * density
                     alpha *= (1f - focus.progress).coerceIn(0f, 1f)
@@ -721,16 +696,15 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 Island.onBlobsDrawn()
             }
             .pointerInput(group.id) {
-                // A downward swipe anywhere above the row's centre opened the actions, so scrolling the list from a card's upper half opened them by accident; only a pull that starts on the icon opens them, down to open and up to close.
-                /* The icon alone was too small a target to pull from; the whole strip down the card's left edge where it stands, and the same strip on the right, open the actions. */
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     if (Island.lockFocus.isFocused || !isInBand) return@awaitEachGesture
                     val holdAt = down.uptimeMillis + Durations.HOLD
                     val startX = down.position.x / density
                     val startY = down.position.y / density
-                    val edge = ICON_LEFT + ICON_SIZE + ICON_GRAB
-                    val isOnEdge = startX < edge || startX > size.width / density - edge
+                    val isOnArrow = startX > size.width / density - ARROW_HIT
+                    /* A pull down on a card's edges opened it even in a list long enough to scroll, so a drag meant to scroll opened cards; a card is pulled open only while the list has nothing to scroll, and on the lock screen a pull opens the menu instead. */
+                    val canPull = bubble.notificationsScroll.maxValue <= 0 && (!Island.isCovered || Island.isLockMenuOpen)
                     val isOpen = bubble.expandedGroup == group.id
                     val clusterIds = currentCluster
                     val isFoldedHead = depth == 0 && currentHidden > 0
@@ -761,14 +735,12 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                         vertical += change.positionChange().y / density
                         tracker.addPosition(change.uptimeMillis, Offset(0f, vertical * density))
                         if (gesture == RowGesture.Undecided) {
-                            /* Waiting for a rested finger before the edge pull meant a plain pull on the edge only scrolled, so the actions could not be opened at all; the edge's pull opens them at once again, and only the folded head waits for a rest so a drag over it still scrolls. */
-                            val isRested = change.uptimeMillis - down.uptimeMillis > PULL_REST
                             gesture = when {
                                 abs(across) > SWIPE_SLOP && abs(across) > abs(vertical) -> RowGesture.Across
-                                isOnEdge && !isOpen && vertical > SWIPE_SLOP -> RowGesture.Actions
-                                isOnEdge && isOpen && vertical < -SWIPE_SLOP -> RowGesture.Actions
-                                isRested && vertical > SWIPE_SLOP && isFoldedHead -> RowGesture.Pull
-                                isRested && vertical < -SWIPE_SLOP && isUnfoldedHead -> RowGesture.Pull
+                                canPull && isOpen && vertical < -SWIPE_SLOP -> RowGesture.Actions
+                                canPull && vertical < -SWIPE_SLOP && isUnfoldedHead -> RowGesture.Pull
+                                canPull && vertical > SWIPE_SLOP && isFoldedHead -> RowGesture.Pull
+                                canPull && !isOpen && vertical > SWIPE_SLOP -> RowGesture.Actions
                                 abs(vertical) > SWIPE_SLOP -> RowGesture.Scroll
                                 else -> RowGesture.Undecided
                             }
@@ -832,7 +804,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                             /* A short swipe under the slop still counted as a tap, so it opened the card with a tick; a finger that moved past TAP_SLOP is not a tap. */
                             } else if (gesture == RowGesture.Undecided && !isTaken && kotlin.math.hypot(across, vertical) <= TAP_SLOP) {
                                 // A tap expanded the row and only a hold opened it, and a tap on an open row shut it again; a tap opens a single row and unfolds a folded group, which a second tap never folds.
-                                if (isFoldedHead) unfoldCluster(bubble, entry.owner, clusterIds) else bubble.openGroup(group)
+                                if (isOnArrow) bubble.toggleGroup(group) else if (isFoldedHead) unfoldCluster(bubble, entry.owner, clusterIds) else bubble.openGroup(group)
                             }
                             break
                         }
@@ -943,6 +915,15 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                 }
             }
         }
+        val turn by animateFloatAsState(if (isExpanded) 1f else 0f, tween(ROW_RESIZE, easing = SMOOTH), label = "arrowTurn")
+        GlyphIcon(
+            Glyphs.arrowDown,
+            Palette.textMuted,
+            Modifier.graphicsLayer {
+                rotationZ = 180f * turn
+                alpha = 1f - if (Island.lockFocus.cardId == group.id) Island.lockFocus.progress.coerceIn(0f, 1f) else 0f
+            },
+        )
         },
     ) { measurables, constraints ->
         /* A focused card kept the small icon beside its text; the icon grows, the app's name centres on it and the title and body move down to start under it. */
@@ -950,10 +931,13 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
         val width = constraints.maxWidth
         val iconSide = ((ICON_SIZE + (FOCUS_ICON_SIZE - ICON_SIZE) * held) * density).roundToInt()
         val beside = iconSide + ICON_GAP.dp.roundToPx()
+        val arrowSide = ARROW_SIZE.dp.roundToPx()
+        val strip = arrowSide + ARROW_GAP.dp.roundToPx()
         val icon = measurables.first().measure(androidx.compose.ui.unit.Constraints.fixed(iconSide, iconSide))
-        val header = if (isClusterStart) measurables[1].measure(androidx.compose.ui.unit.Constraints.fixedWidth((width - beside).coerceAtLeast(0))) else null
+        val header = if (isClusterStart) measurables[1].measure(androidx.compose.ui.unit.Constraints.fixedWidth((width - beside - strip).coerceAtLeast(0))) else null
         val bodyX = (beside * (1f - held)).roundToInt()
-        val body = measurables.last().measure(androidx.compose.ui.unit.Constraints.fixedWidth((width - bodyX).coerceAtLeast(0)))
+        val body = measurables[measurables.size - 2].measure(androidx.compose.ui.unit.Constraints.fixedWidth((width - bodyX - strip).coerceAtLeast(0)))
+        val arrow = measurables.last().measure(androidx.compose.ui.unit.Constraints.fixed(arrowSide, arrowSide))
         val headerHeight = header?.height ?: 0
         val headerY = ((iconSide - headerHeight) / 2f * held).roundToInt()
         /* The age rode down with the name as it centred on the grown icon, so it left the card's top right corner; it is held back up by as much. */
@@ -962,15 +946,22 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
         val bodyY = (restBodyY + (iconSide + FOCUS_BODY_GAP.dp.roundToPx() - restBodyY) * held).roundToInt()
         val total = maxOf(iconSide, headerY + headerHeight, bodyY + body.height)
         /* A long card on the lock screen took the room of two or three and left only one in view; resting cards are held to a third of the clear band so at least three stand, a long body fading out where it is cut, and a held or opened card stands whole. */
-        val cap = if (Island.isCovered && held == 0f && Island.lockFocus.cardId != group.id && !isExpanded) {
-            val band = MainBubble.LOCK_FLOOR - MainBubble.LOCK_GAP - lockClearTop()
-            maxOf(iconSide, (((band + CLUSTER_GAP) / LOCK_MIN_SHOWN - CLUSTER_GAP - ROW_PADDING * 2f) * density).roundToInt())
-        } else Int.MAX_VALUE
+        /* In the menu a long card took the screen whole and nothing said there was more to it; a closed card is held to MENU_CAP there too and opens whole by its arrow or a pull. */
+        val cap = when {
+            held > 0f || Island.lockFocus.cardId == group.id || isExpanded -> Int.MAX_VALUE
+            Island.isCovered -> {
+                val band = MainBubble.LOCK_FLOOR - MainBubble.LOCK_GAP - lockClockTop()
+                maxOf(iconSide, (((band + CLUSTER_GAP) / LOCK_MIN_SHOWN - CLUSTER_GAP - ROW_PADDING * 2f) * density).roundToInt())
+            }
+            else -> (MENU_CAP * density).roundToInt()
+        }
         isCut = total > cap
-        layout(width, minOf(total, cap, constraints.maxHeight)) {
+        val height = minOf(total, cap, constraints.maxHeight)
+        layout(width, height) {
             icon.place(0, 0)
             header?.place(beside, headerY)
             body.place(bodyX, bodyY)
+            arrow.place(width - arrowSide, (height - arrowSide) / 2)
         }
     }
         if (hidden > 0) Column(Modifier.zIndex(-1f).fillMaxWidth().graphicsLayer { translationX = offset() * density }.padding(top = CLUSTER_SEAM.dp)) {
@@ -984,7 +975,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, index: Int, 
                     .padding(horizontal = (STACK_INSET * layer).dp)
                     .height(STACK_PEEK.dp)
                     .clip(RoundedCornerShape(bottomStart = STACK_PEEK.dp, bottomEnd = STACK_PEEK.dp))
-                    .background(if ((isRevealed || !isDropped) && isOut) cardFill().copy(alpha = cardFill().alpha * STACK_SHARE) else Color.Transparent),
+                    .background(if (isOut) cardFill().copy(alpha = cardFill().alpha * STACK_SHARE) else Color.Transparent),
             )
         }
         }
@@ -1034,7 +1025,6 @@ private const val PULL_PROJECTION = 0.12f
 private const val PULL_DAMPING = 0.85f
 private const val PULL_STIFFNESS = 500f
 private const val CLUSTER_UNFOLD = 300
-private const val ICON_LEFT = 12f
 private const val ICON_SIZE = 40f
 private const val FOCUS_ICON_SIZE = 42f
 private const val FOCUS_BODY_GAP = 8f
@@ -1052,9 +1042,7 @@ private const val SHOT_POP_DAMPING = 0.4f
 private const val SHOT_POP_STIFFNESS = 420f
 private const val SHOT_POP_KICK = 1.6f
 private const val OTHERS_GLASS_GONE = 0.6f
-private const val ICON_GRAB = 8f
 private const val ACTIONS_PULL = 26f
-private const val PULL_REST = 180L
 private const val LOCK_STAGGER_SPAN = 90f
 private const val LOCK_RISE = 44f
 private const val LOCK_POP_SCALE = 0.08f
@@ -1106,6 +1094,12 @@ private const val LOCK_TOP_LEAD = 28f
 private const val BAND_SHOWN = 0.6f
 private const val LOCK_MIN_SHOWN = 3
 private const val CUT_FADE = 22f
+private const val MENU_CAP = 124f
+private const val ARROW_SIZE = 18f
+private const val ARROW_GAP = 6f
+private const val ARROW_HIT = 48f
+private const val BAND_RISE = 24f
+private const val LOCK_MENU_GAP = 12f
 private const val BAND_FADE = 160
 
 /* The lock cover's cards wore a white frost of their own and read as a different kind of pill; they take the fill every other pill takes. */
@@ -1115,9 +1109,14 @@ private fun cardFill(): Color = Island.appearance.pillFill
 private fun listFoot(): Float = if (Island.isCovered) (MainBubble.LOCK_FLOOR - Island.bubble.clearTop()).coerceAtLeast(0f) + Island.screenHeight * ROW_CEILING_SHARE else LIST_FOOT
 
 /* The cards wrapped around the clock and ran on up behind the date, and down to just above the Now pill; they stand between the clock and the fingerprint sensor. */
-fun lockClearTop(): Float {
+private fun lockClockTop(): Float {
     val clock = lockClockDrawn()
     return if (clock.isEmpty) LOCK_EDGE_GAP + LOCK_EDGE_FADE else clock.bottom + LOCK_TOP_LEAD
+}
+
+fun lockClearTop(): Float {
+    val menuTop = Island.appearance.grab + Island.appearance.compactHeight + LOCK_MENU_GAP
+    return lockClockTop() + (menuTop - lockClockTop()) * Island.lockMenu
 }
 
 /* Through the fades a card's pane was cut into strips whose blur radius followed the fade, but a radius is not an opacity, so a card faded to nothing still stood as a frosted ghost; on the cover a pane is the whole card while it stands in the band and nothing once it has gone. */

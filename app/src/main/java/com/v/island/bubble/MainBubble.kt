@@ -1094,6 +1094,7 @@ class MainBubble {
     fun openGroup(group: NoticeGroup) {
         /* On the lock screen a tapped notification asked the keyguard for the unlock under the cover and nothing opened; it is held up for the fingerprint instead and opened once the keyguard has gone. */
         if (Island.isCovered) {
+            Island.openLockMenu(false)
             Island.lockFocus.toggle(group)
             return
         }
@@ -1359,6 +1360,14 @@ class MainBubble {
                 if (scrollMode == ScrollMode.Along) {
                     hasMoved = true
                     endHold()
+                    /* A pull down on the lock screen's cards scrolled the few behind the clock into a band too short to show them; it opens the menu over the clock, and the list scrolls on from there. */
+                    if (Island.isCovered && !Island.isLockMenuOpen && !Island.lockFocus.isFocused && y > startY) {
+                        if (y - startY < LOCK_MENU_PULL) return
+                        Haptics.play(Haptic.Expand)
+                        Island.openLockMenu(true)
+                        scrollOrigin = notificationsScroll.value
+                        scrollFromY = y
+                    }
                     val now = SystemClock.uptimeMillis()
                     scrollVelocity.addPosition(now, androidx.compose.ui.geometry.Offset(0f, y * Island.density))
                     lastScrollAt = now
@@ -1777,6 +1786,7 @@ class MainBubble {
         /* Mirrors LockCover's sensor hole (30.87 mm up, 15 mm square, 416 ppi, 3 px a dp): on the lock cover the cards end over the fingerprint sensor. */
         const val LOCK_FLOOR = 566f
         const val LOCK_GAP = 10f
+        private const val LOCK_MENU_PULL = 40f
         const val COVER_HOLD_MARGIN = 40L
         /* The cards were held under the date line and read as a box; they reach the top of the screen, fading as they rise, behind the clock. */
         const val LOCK_CEILING = 0f

@@ -201,6 +201,33 @@ object Island {
     const val WAKE_DIM_ALPHA = 0.6f
     private const val WAKE_DIM_LIFT = 180
 
+    var isLockMenuOpen by mutableStateOf(false)
+        private set
+    var lockMenu by androidx.compose.runtime.mutableFloatStateOf(0f)
+        private set
+    private var lockMenuJob: kotlinx.coroutines.Job? = null
+
+    fun openLockMenu(isOpen: Boolean) {
+        if (isLockMenuOpen == isOpen) return
+        isLockMenuOpen = isOpen
+        lockMenuJob?.cancel()
+        lockMenuJob = scope.launch {
+            androidx.compose.animation.core.animate(lockMenu, if (isOpen) 1f else 0f, animationSpec = androidx.compose.animation.core.tween(LOCK_MENU_MILLIS, easing = com.v.island.vas.Curves.grow)) { value, _ ->
+                lockMenu = value
+                if (bubble.size == Size.Notifications) bubble.fitNotifications()
+                onBlobsDrawn()
+            }
+        }
+    }
+
+    fun clearLockMenu() {
+        lockMenuJob?.cancel()
+        isLockMenuOpen = false
+        lockMenu = 0f
+    }
+
+    private const val LOCK_MENU_MILLIS = 420
+
     /* Mirrors HOME_TRAVEL in js/alert.js: the text fades before the screen is put back to sleep. */
     private const val DARK_SLEEP = 460L
 

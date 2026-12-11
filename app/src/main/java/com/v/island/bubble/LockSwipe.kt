@@ -312,7 +312,10 @@ suspend fun PointerInputScope.followUnlock() = awaitEachGesture {
         val rise = (down.position.y - change.position.y) / density
         val sideways = (change.position.x - down.position.x) / density
         if (!isClaimed) {
-            if (!change.pressed) break
+            if (!change.pressed) {
+                Island.openLockMenu(false)
+                break
+            }
             if (rise > LockSwipe.SLOP && rise > abs(sideways)) isClaimed = true
             else if (abs(sideways) > LockSwipe.SLOP || -rise > LockSwipe.SLOP) break
             else continue
