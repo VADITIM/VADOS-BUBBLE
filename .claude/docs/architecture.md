@@ -105,6 +105,10 @@ Two things about touch follow from there being more than one proxy. A forwarded 
 
 Touch is the one thing that travels the other way. A touch-proxy window has no content and makes no decisions: it forwards the raw event stream and the page decides what was touched and what the gesture means. Never put hit-testing in Kotlin — the page is the only side that knows where anything is.
 
+## Settings outlive an uninstall
+
+`SettingsBackup`, attached from `BubbleApplication.onCreate` before any component reads a store, mirrors the `island`, `tuning` and `home` stores and the keyboard's `learned.json` into `Documents/Dynamic Bubble/` (`settings.json`, typed per value, and a copy of `learned.json`), 1.5 s after the last change, through the all-files access the lock cover already holds. The first start of an install (no `isChecked` in the `backup` store) restores that folder before anything reads it; without all-files access it neither restores nor writes, so a start before `grant.ps1` cannot overwrite the backup with defaults. With no backup yet, the values set until 0.26 are seeded once into keys that are not stored. The clipboard, launcher usage, last song, keyboard room and the wireless-adb keys are left out: they are state, not settings.
+
 ## The control panel
 
 `panel.html` is six screens and stays one file — it has no imports and nothing to gain from the

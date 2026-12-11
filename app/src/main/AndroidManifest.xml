@@ -47,6 +47,7 @@
     </queries>
 
     <application
+        android:name=".BubbleApplication"
         android:label="VAD/OS - Bubble"
         android:icon="@mipmap/ic_bubble_idle"
         android:hardwareAccelerated="true">

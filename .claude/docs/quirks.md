@@ -14,6 +14,8 @@ ART compiles a debuggable app to `verify` whatever filter is asked for, and a de
 
 The release APK is a debug build signed with the CI runner's own debug key, and a build from the Windows machine is signed with that machine's key. Installing one over the other fails on the signature, and the uninstall that gets past it wipes the app's data and grants. Every layout value set from `tools/dashboard-layout` but never saved as a default is gone (the Now pill's shift was one, which is why the pill rose in the Dashboard and on the lock screen), and so is the all-files appop the lock cover needs for the wallpaper. Settings → System → All files grants it again, `grant.ps1` restores the rest, and the layout page's Save as defaults is what keeps a layout through the next one.
 
+The runner's key is not even kept between runs: it is made fresh on every CI run (v0.11.11 and v0.26.0 carry different certificates), so every release needed an uninstall. Since 0.27.0 `build.yml` signs with the key in the `DEBUG_KEYSTORE_BASE64` repository secret when it is set (the Windows machine's `~/.android/debug.keystore`, base64, makes releases and local builds one key), and `SettingsBackup` keeps the settings in `Documents/Dynamic Bubble/` so an uninstall no longer loses them.
+
 ## Every CI build red on "setup" before Gradle runs (since 2026-09-17)
 
 `android-actions/setup-android`'s default package list asks for the legacy `tools` package, which the SDK repository no longer carries, so `sdkmanager` exits 1. The workflow names `packages: platform-tools` explicitly.

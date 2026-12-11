@@ -2,6 +2,12 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
+## 0.27: Settings outlive a reinstall (0.27.0)
+
+- Settings, tuning, the home layout and learned words are mirrored to `Documents/Dynamic Bubble/` and restored on a fresh install.
+- The settings set until 0.26 are seeded once when no backup exists.
+- Releases sign with a kept key when the `DEBUG_KEYSTORE_BASE64` secret is set.
+
 ## 0.26: Lock cards slide, open whole (0.26.0)
 
 - A fingerprint unlock keeps the lock cards' layout and only fades their text.
