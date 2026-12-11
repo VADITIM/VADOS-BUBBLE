@@ -1,5 +1,4 @@
-# 0.29.5
+# 0.29.6
 
-- Settings › System › Backup: save every setting, the home layout, learned words and the clipboard to a file you choose, and import it again later (the app restarts on the imported settings). Works without all-files access.
-- Unlocking into an app shows the app sliding in, not home's wallpaper.
-- Backup: an unreadable backup is never written over, failures are logged, and a grant through Shizuku restores at once (0.29.4).
+- Unlocking into an app after the phone has been locked a while plays one clean animation: the app slides in from the first frame, home's entry no longer runs under it, and nothing swaps halfway.
+- If the app was closed while the phone was locked, the unlock goes cleanly into home instead of showing the old app over home's entry.

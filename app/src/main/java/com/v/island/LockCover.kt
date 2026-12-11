@@ -140,8 +140,12 @@ class LockCover(
         /* The home layer faded out over the window's black background, so the slide-out ended on a black frame before the cover went; the black goes as the slide starts, and the real home shows through instead. */
         view.background = null
         hasUnlocked = true
-        Island.now.isUnlockHeld = true
-        Island.now.home?.holdUnlock()
+        /* An unlock into an app after a long lock still read as locked as the slide began, so it slid home's wallpaper in with home's entry held under it and swapped to the app's shot halfway; the destination is settled once here, and home's entry is only armed when home is where it lands. */
+        chooseStandIn()
+        if (!isShowingApp) {
+            Island.now.isUnlockHeld = true
+            Island.now.home?.holdUnlock()
+        }
         val ease = Ease.entries[Tuning.lockEase.index]
         /* A fingerprint slid the edge the whole height in the time a released pull slides the rest of it, so the home copy was barely seen; an unpulled exit takes longer. */
         val stretch = if (rise > 0f) 1f else UNPULLED_EXIT_STRETCH
@@ -290,8 +294,12 @@ class LockCover(
         val shown = rise.coerceAtLeast(0f)
         /* Once the slide had ended a fingerprint's slice was taken for unsliced, so the lock wallpaper came back whole over the screen until the cover went; a slice that has left stays sliced. */
         val isSliced = shown > 0f || exit != null || leave > 0f
-        /* The stand-in was chosen once as the slice began, while a pull or the fingerprint still had the device locked, so it stayed home's wallpaper and an unlock into an app showed home before cutting to the app; while it leaves it takes the app's shot the moment the device unlocks. */
-        if (isSliced && (!wasSliced || !isShowingApp && appShot != null && (exit != null || leave > 0f))) chooseStandIn()
+        if (isSliced && !wasSliced) chooseStandIn()
+        /* An app gone while locked unlocked into home under the app's shot, which overlapped home's entry; home resuming in front takes the shot down and plays home's entry. */
+        if (isShowingApp && Island.now.home?.isInFront == true) {
+            chooseStandIn()
+            if ((exit != null || leave > 0f) && Island.now.home?.isUnlocking != true) Island.now.home?.holdUnlock()
+        }
         wasSliced = isSliced
         val pulled = 1f - kotlin.math.exp(-shown / (height * BLUR_REACH).coerceAtLeast(1f))
         val crossed = pulled + (1f - pulled) * leave
@@ -323,7 +331,8 @@ class LockCover(
 
     /* Unlocking into an app slid home's wallpaper in under the lock wallpaper and then cut to the app; the app's last screenshot stands in for it, though only once the keyguard no longer asks for a credential, so a pull on a locked phone never shows what was open. */
     private fun chooseStandIn() {
-        val shot = appShot?.takeIf { !it.isRecycled && !context.getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked }
+        val isOpen = !Island.isLocked || !context.getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked
+        val shot = appShot?.takeIf { !it.isRecycled && isOpen && Island.now.home?.isInFront != true }
         isShowingApp = shot != null
         home.setImageDrawable(shot?.let { BitmapDrawable(context.resources, it) } ?: wallpaperStandIn)
     }
