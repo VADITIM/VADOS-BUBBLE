@@ -42,6 +42,24 @@ class MainActivity : Activity() {
     private var insetTop = 0f
     private var insetBottom = 0f
 
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data?.takeIf { resultCode == RESULT_OK } ?: return
+        when (requestCode) {
+            SAVE_BACKUP -> {
+                val isSaved = runCatching { SettingsBackup.exportTo(applicationContext, uri) }.onFailure { android.util.Log.e("IslandBubble", "backup: save failed", it) }.isSuccess
+                android.widget.Toast.makeText(this, if (isSaved) "Settings saved" else "Saving failed", android.widget.Toast.LENGTH_SHORT).show()
+            }
+            IMPORT_BACKUP -> {
+                val isImported = runCatching { SettingsBackup.importFrom(applicationContext, uri) }.onFailure { android.util.Log.e("IslandBubble", "backup: import failed", it) }.isSuccess
+                if (!isImported) return android.widget.Toast.makeText(this, "Not a settings file", android.widget.Toast.LENGTH_SHORT).show()
+                /* Every service and screen had already read the old values, so an import only showed after a restart; the app relaunches itself on the imported ones. */
+                startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                android.os.Process.killProcess(android.os.Process.myPid())
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Tuning.attach(this)
@@ -325,6 +343,17 @@ class MainActivity : Activity() {
         fun openApplicationInfo() = runOnUiThread { openApplicationDetails() }
 
         @JavascriptInterface
+        fun saveBackup() = runOnUiThread {
+            val stamp = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date())
+            startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, "dynamic-bubble-$stamp.json"), SAVE_BACKUP)
+        }
+
+        @JavascriptInterface
+        fun importBackup() = runOnUiThread {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), IMPORT_BACKUP)
+        }
+
+        @JavascriptInterface
         fun testNotification() = runOnUiThread { pushToIsland(testPayload()) }
 
         @JavascriptInterface
@@ -416,5 +445,10 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun tickHaptic() = getSystemService(VibratorManager::class.java).defaultVibrator
             .vibrate(VibrationEffect.startComposition().addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.5f).compose())
+    }
+
+    private companion object {
+        const val SAVE_BACKUP = 41
+        const val IMPORT_BACKUP = 42
     }
 }

@@ -23,6 +23,9 @@ object SettingsBackup {
     private const val SETTINGS_FILE = "settings.json"
     private const val CLIPS = "clips"
     private const val WRITE_DELAY = 1500L
+    private const val SAVED_STORES = "stores"
+    private const val SAVED_LEARNED = "learned"
+    private const val SAVED_CLIPS = "clips"
 
     private val FIRST_SETTINGS = mapOf(
         Preferences.WAKE_TO_LOCK to 1,
@@ -130,18 +133,50 @@ object SettingsBackup {
             return false
         }
         val settings = runCatching { JSONObject(file.readText()) }.onFailure { android.util.Log.e("IslandBubble", "backup: unreadable $file", it) }.getOrNull() ?: return null
-        STORES.forEach { name ->
-            val values = settings.optJSONObject(name) ?: return@forEach
-            val editor = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear()
-            values.keys().forEach { key -> decode(editor, key, values.getJSONObject(key)) }
-            editor.commit()
-        }
+        applyStores(settings)
         val learnedCopy = File(folder, Prediction.LEARNED_FILE)
         if (learnedCopy.exists()) learnedCopy.copyTo(File(context.filesDir, Prediction.LEARNED_FILE), overwrite = true)
         val clipsCopy = File(folder, CLIPS)
         if (clipsCopy.isDirectory) mirror(clipsCopy, File(context.filesDir, CLIPS))
         android.util.Log.i("IslandBubble", "backup: restored ${settings.length()} stores from $file")
         return true
+    }
+
+    private fun applyStores(settings: JSONObject) {
+        STORES.forEach { name ->
+            val values = settings.optJSONObject(name) ?: return@forEach
+            val editor = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear()
+            values.keys().forEach { key -> decode(editor, key, values.getJSONObject(key)) }
+            editor.commit()
+        }
+    }
+
+    /* The backup in Documents needs all-files access and is restored only by itself, so there was no way to save the settings on demand or carry them in from a file; a saved file holds every store, the learned words and the clipboard's images, and opening it replaces them all and restarts the app. */
+    fun exportTo(applicationContext: Context, target: android.net.Uri) {
+        context = applicationContext
+        val clips = JSONObject()
+        File(context.filesDir, CLIPS).listFiles().orEmpty().filter { it.isFile }.forEach { clips.put(it.name, android.util.Base64.encodeToString(it.readBytes(), android.util.Base64.NO_WRAP)) }
+        val learned = File(context.filesDir, Prediction.LEARNED_FILE)
+        val saved = JSONObject()
+            .put(SAVED_STORES, JSONObject().apply { STORES.forEach { name -> put(name, encode(context.getSharedPreferences(name, Context.MODE_PRIVATE).all)) } })
+            .put(SAVED_CLIPS, clips)
+        if (learned.exists()) saved.put(SAVED_LEARNED, learned.readText())
+        context.contentResolver.openOutputStream(target, "wt")!!.use { it.write(saved.toString().toByteArray()) }
+        android.util.Log.i("IslandBubble", "backup: saved to $target")
+    }
+
+    fun importFrom(applicationContext: Context, source: android.net.Uri) {
+        context = applicationContext
+        val saved = JSONObject(context.contentResolver.openInputStream(source)!!.use { it.readBytes().decodeToString() })
+        applyStores(saved.getJSONObject(SAVED_STORES))
+        saved.optString(SAVED_LEARNED).takeIf { it.isNotEmpty() }?.let { File(context.filesDir, Prediction.LEARNED_FILE).writeText(it) }
+        val clips = File(context.filesDir, CLIPS).apply { mkdirs() }
+        saved.optJSONObject(SAVED_CLIPS)?.let { images ->
+            clips.listFiles().orEmpty().forEach { it.delete() }
+            images.keys().forEach { name -> File(clips, name).writeBytes(android.util.Base64.decode(images.getString(name), android.util.Base64.NO_WRAP)) }
+        }
+        context.getSharedPreferences(MARK_STORE, Context.MODE_PRIVATE).edit().putBoolean(IS_CHECKED, true).putBoolean(IS_SEEDED, true).commit()
+        android.util.Log.i("IslandBubble", "backup: imported from $source")
     }
 
     /* The settings set until 0.26 were only carried in when all-files access was already granted at the app's first start and only into keys never stored, so on a fresh install they were never applied; they are applied once on any first start, over anything still at its default. */

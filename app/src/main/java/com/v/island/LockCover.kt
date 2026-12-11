@@ -290,7 +290,8 @@ class LockCover(
         val shown = rise.coerceAtLeast(0f)
         /* Once the slide had ended a fingerprint's slice was taken for unsliced, so the lock wallpaper came back whole over the screen until the cover went; a slice that has left stays sliced. */
         val isSliced = shown > 0f || exit != null || leave > 0f
-        if (isSliced && !wasSliced) chooseStandIn()
+        /* The stand-in was chosen once as the slice began, while a pull or the fingerprint still had the device locked, so it stayed home's wallpaper and an unlock into an app showed home before cutting to the app; while it leaves it takes the app's shot the moment the device unlocks. */
+        if (isSliced && (!wasSliced || !isShowingApp && appShot != null && (exit != null || leave > 0f))) chooseStandIn()
         wasSliced = isSliced
         val pulled = 1f - kotlin.math.exp(-shown / (height * BLUR_REACH).coerceAtLeast(1f))
         val crossed = pulled + (1f - pulled) * leave
