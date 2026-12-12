@@ -1,4 +1,3 @@
-# 0.29.9
+# 0.30.0
 
-- Locking while an app is still sliding home now always unlocks onto home: the app's last screenshot is dropped as soon as home comes up, so it no longer slides in over home's wallpaper.
-- Backspace works in search opened right after leaving an app: it deletes instead of moving the cursor back (0.29.8).
+- System › Access has Launcher and Keyboard buttons that make Dynamic Bubble the default home and keyboard in one press, skipping One UI's settings pages. With Shizuku connected it happens directly; without it, Launcher shows the system's one-tap prompt and Keyboard opens the keyboard settings.

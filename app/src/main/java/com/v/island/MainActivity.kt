@@ -129,6 +129,8 @@ class MainActivity : Activity() {
         .put("shizuku", ShizukuShell.isRunning() && ShizukuShell.hasPermission())
         .put("wirelessAdb", WirelessAdb.isPaired(this))
         .put("statusBar", StatusBarPolicy.read())
+        .put("launcher", getSystemService(android.app.role.RoleManager::class.java).isRoleHeld(android.app.role.RoleManager.ROLE_HOME))
+        .put("keyboard", Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD) == android.content.ComponentName(this, com.v.island.keyboard.KeyboardService::class.java).flattenToShortString())
         .put("preferences", Preferences.asJson(preferences))
         .put("defaults", JSONObject(Preferences.defaults as Map<*, *>))
         .put("connections", Preferences.connections(preferences))
@@ -295,6 +297,27 @@ class MainActivity : Activity() {
                 return@runOnUiThread
             }
             openSettings(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, withPackageUri = true)
+        }
+
+        @JavascriptInterface
+        fun makeDefaultLauncher() = runOnUiThread {
+            val roles = getSystemService(android.app.role.RoleManager::class.java)
+            if (roles.isRoleHeld(android.app.role.RoleManager.ROLE_HOME)) return@runOnUiThread
+            if (ShizukuShell.isReady) ShizukuShell.run("cmd role add-role-holder --user 0 ${android.app.role.RoleManager.ROLE_HOME} $packageName 0")
+            if (!roles.isRoleHeld(android.app.role.RoleManager.ROLE_HOME)) startActivity(roles.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME))
+            repaint()
+        }
+
+        @JavascriptInterface
+        fun makeDefaultKeyboard() = runOnUiThread {
+            if (ShizukuShell.isReady) ShizukuShell.run("pm grant $packageName ${Manifest.permission.WRITE_SECURE_SETTINGS}")
+            if (checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) != PackageManager.PERMISSION_GRANTED) {
+                startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+                return@runOnUiThread
+            }
+            Preferences.set(preferences, Preferences.KEYBOARD_ENABLED, 1)
+            KeyboardSwitch.set(this@MainActivity, true)
+            repaint()
         }
 
         @JavascriptInterface

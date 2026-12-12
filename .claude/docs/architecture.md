@@ -150,6 +150,8 @@ module split `pill.html` needed. Three rules decide its shape and are the ones t
 
 **The app icon is whichever launcher alias is enabled, and it is no longer picked from the panel.** `MainActivity` carries no `LAUNCHER` filter itself: six `activity-alias` entries do (`IconIdle` … `IconSatellite`), each with its own adaptive icon in `mipmap-anydpi/` over `drawable-nodpi/icon_*.png`. The Settings → Icon picker (`Panel.setAppIcon`, `assets/icons/`) is gone; the aliases stay so an icon chosen before keeps its launcher entry, and switching one now means `pm enable`/`disable` on the components. The PNGs are rendered from `design/icon.html?layer=<name>`.
 
+**System → Access → Launcher and Keyboard make the app the default in one press.** With Shizuku, Launcher runs `cmd role add-role-holder --user 0 android.app.role.HOME`, and Keyboard grants the app `WRITE_SECURE_SETTINGS` and calls `KeyboardSwitch.set(true)`, which also turns the Keyboard screen's toggle on. Without Shizuku, Launcher opens the system's one-tap home role dialog, and Keyboard opens the input method settings unless the app already holds `WRITE_SECURE_SETTINGS`. Both read back as `default` from the home role and `DEFAULT_INPUT_METHOD`.
+
 **Shizuku is started again by the app itself whenever it dies.** Every USB mode change — the cable
 going in, the Dashboard's USB pill, OneUI's own USB page — passes `sys.usb.config` through `none`, and
 Samsung's `/vendor/etc/init/hw/init.qcom.usb.rc` answers that with `stop adbd`. Wireless debugging

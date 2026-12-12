@@ -2,6 +2,10 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
+## 0.30: One-press defaults (0.30.0)
+
+- System › Access sets the app as the default launcher and keyboard in one press, through Shizuku or the system's one-tap prompt (0.30.0).
+
 ## 0.29: Everything kept, screenshot paste (0.29.0–0.29.9)
 
 - The backup keeps every store, learned words and clipboard images; it restores once all-files access is granted, even after the app started.
