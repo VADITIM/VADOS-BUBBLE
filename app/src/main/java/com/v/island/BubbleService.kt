@@ -869,8 +869,18 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
 
             override fun onCheckIsTextEditor() = isKeyboardLent
 
-            override fun onCreateInputConnection(outAttrs: android.view.inputmethod.EditorInfo): android.view.inputmethod.InputConnection? =
-                if (isKeyboardLent) home.findFocus()?.onCreateInputConnection(outAttrs) else null
+            /* The keyboard's backspace arrives as a delete key, which the relayed field took through home's unfocused window and moved the cursor back instead of deleting; keys sent through the lent connection are turned into edits here or handed to home's view directly. */
+            override fun onCreateInputConnection(outAttrs: android.view.inputmethod.EditorInfo): android.view.inputmethod.InputConnection? {
+                if (!isKeyboardLent) return null
+                val field = home.findFocus()?.onCreateInputConnection(outAttrs) ?: return null
+                return object : android.view.inputmethod.InputConnectionWrapper(field, true) {
+                    override fun sendKeyEvent(event: android.view.KeyEvent): Boolean {
+                        if (event.keyCode != android.view.KeyEvent.KEYCODE_DEL) return home.dispatchKeyEvent(event)
+                        if (event.action != android.view.KeyEvent.ACTION_DOWN) return true
+                        return if (getSelectedText(0).isNullOrEmpty()) deleteSurroundingTextInCodePoints(1, 0) else commitText("", 1)
+                    }
+                }
+            }
 
             override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
                 super.onWindowFocusChanged(hasWindowFocus)
