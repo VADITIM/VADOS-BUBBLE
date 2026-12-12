@@ -907,8 +907,14 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         catcher.requestFocus()
     }
 
+    /* Closing search by a swipe dropped the catcher under the finger, so home never saw the swipe end and the field was left where the keyboard had been; the keyboard goes down at once and the catcher stays until the finger lifts. */
     private fun returnKeyboard() {
-        if (isKeyboardLent) dropHomeCatcher()
+        val catcher = homeCatcher ?: return
+        if (!isKeyboardLent) return
+        isKeyboardLent = false
+        getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(catcher.windowToken, 0)
+        isHomeReleased = true
+        if (!isHomeCatchTouched) dropHomeCatcher()
     }
 
     private fun releaseHome() {

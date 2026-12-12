@@ -169,7 +169,8 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
             keyboardStore.edit().putFloat(KEYBOARD_ROOM, keyboard).apply()
         }
         val expected = if (keyboardRoom > 0f) keyboardRoom else Island.screenHeight * KEYBOARD_GUESS
-        if (keyboard >= expected - 1f) hasKeyboardArrived = true
+        /* The keyboard handed back from the go-home catcher left home's insets at once, so the closing field dropped below where the keyboard had stood and jumped back; a closing field stays aimed at the keyboard's height. */
+        if (keyboard >= expected - 1f && search.targetValue == 1f) hasKeyboardArrived = true
         val top = Island.screenHeight - max(barInset(), if (hasKeyboardArrived) keyboard else max(keyboard, expected)) - FIELD_GAP - FIELD_HEIGHT
         return Rect(FIELD_SIDE, top, Island.screenWidth - FIELD_SIDE, top + FIELD_HEIGHT)
     }

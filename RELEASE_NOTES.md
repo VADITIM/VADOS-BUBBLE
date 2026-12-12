@@ -1,4 +1,4 @@
-# 0.29.6
+# 0.29.7
 
-- Unlocking into an app after the phone has been locked a while plays one clean animation: the app slides in from the first frame, home's entry no longer runs under it, and nothing swaps halfway.
-- If the app was closed while the phone was locked, the unlock goes cleanly into home instead of showing the old app over home's entry.
+- Locking the phone while an app is still sliding home no longer leaves it as a recents card after the unlock; home is finished under the lock and the unlock plays into home.
+- Closing search right after leaving an app, by swipe or by tap, now animates the field back into the pill in one go: no jump below the keyboard, and the keyboard no longer pops open again.

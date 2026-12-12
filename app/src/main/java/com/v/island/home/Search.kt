@@ -326,6 +326,11 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
     DisposableEffect(isOpen) {
         if (isOpen) assistant.open()
         onDispose {
+            /* Focus handed back to home after a close during the go-home catch found the field still focused, and the keyboard opened again for a moment. */
+            if (!isOpen) {
+                focusManager.clearFocus()
+                state.aimField()
+            }
             com.v.island.BubbleService.returnKeyboard()
             job?.cancel()
             assistant.close()

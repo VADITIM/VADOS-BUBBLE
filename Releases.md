@@ -2,7 +2,7 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
-## 0.29: Everything kept, screenshot paste (0.29.0–0.29.6)
+## 0.29: Everything kept, screenshot paste (0.29.0–0.29.7)
 
 - The backup keeps every store, learned words and clipboard images; it restores once all-files access is granted, even after the app started.
 - The settings set until 0.26 are applied on the first start whatever the access.
@@ -13,6 +13,7 @@ What changed in each feature version. Planned work is in `.claude/docs/roadmap.m
 - The backup is never written over when it cannot be read, replaces the old build's file, and logs what it did (0.29.4).
 - Settings can be saved to and imported from a file in System › Backup; an unlock into an app shows the app, not home's wallpaper (0.29.5).
 - An unlock into an app settles its destination once as the slide starts and never plays home's entry under it; an app gone while locked unlocks cleanly into home (0.29.6).
+- Locking mid go-home finishes home under the lock instead of leaving a recents card; search closed right after leaving an app no longer jumps or reopens the keyboard (0.29.7).
 
 ## 0.28: Lock flick and pull, steady lock menu (0.28.0)
 

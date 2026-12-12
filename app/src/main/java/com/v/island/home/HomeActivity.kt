@@ -69,14 +69,17 @@ class HomeActivity : ComponentActivity() {
         state?.isInFront = true
         Island.now.showHome(true)
         if (!playUnlock()) state?.returnFromApp()
-        if (!hasWindowFocus()) com.v.island.BubbleService.catchHome(window.decorView)
+        isArriving = !hasWindowFocus()
+        if (isArriving) com.v.island.BubbleService.catchHome(window.decorView)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus) return
+        isArriving = false
         com.v.island.BubbleService.releaseHome()
-        if ((state?.search?.value ?: 0f) > 0.5f) window.decorView.findFocus()?.let { getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(it, 0) }
+        /* Search closed during the go-home catch handed focus back to home while it was still more than half open, and the keyboard came back up for a moment; only search resting open asks for it. */
+        if (state?.search?.targetValue == 1f) window.decorView.findFocus()?.let { getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(it, 0) }
     }
 
     /* Lighting the screen resumes home for a moment before the keyguard is back up, which played and disarmed the unlock, so a fingerprint unlock afterwards found nothing armed; only the user-present broadcast, which every unlock sends and nothing else does, plays it now. */
@@ -84,7 +87,10 @@ class HomeActivity : ComponentActivity() {
 
     private val lockWatch = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == Intent.ACTION_SCREEN_OFF) return state?.sleep() ?: Unit
+            if (intent.action == Intent.ACTION_SCREEN_OFF) {
+                settleArrival()
+                return state?.sleep() ?: Unit
+            }
             if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return state?.unlock() ?: Unit
             isUnlockPending = true
             window.decorView.postDelayed({ isUnlockPending = false }, UNLOCK_WINDOW)
@@ -105,8 +111,19 @@ class HomeActivity : ComponentActivity() {
         state?.recede(true)
     }
 
+    /* Locking during One UI Home's go-home animation froze it, and the unlock showed the app as a recents card that then vanished without animating; starting home again under the lock ends that animation where it was heading. */
+    private var isArriving = false
+
+    private fun settleArrival() {
+        if (!isArriving) return
+        isArriving = false
+        if (getSystemService(android.os.PowerManager::class.java).isInteractive) return
+        startActivity(Intent(this, HomeActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     override fun onPause() {
         super.onPause()
+        settleArrival()
         state?.isInFront = false
         com.v.island.BubbleService.releaseHome()
         Island.now.showHome(false)
