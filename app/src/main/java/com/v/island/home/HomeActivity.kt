@@ -67,6 +67,7 @@ class HomeActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         state?.isInFront = true
+        com.v.island.BubbleService.forgetAppShot()
         Island.now.showHome(true)
         if (!playUnlock()) state?.returnFromApp()
         isArriving = !hasWindowFocus()

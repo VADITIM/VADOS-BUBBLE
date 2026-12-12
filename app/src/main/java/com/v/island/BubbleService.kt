@@ -119,6 +119,9 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
 
         fun releaseHome() = instance?.releaseHome() ?: Unit
 
+        /* The app's shot was only dropped by a snapshot taken with home in front, so a lock during the go-home animation kept the app's shot and the unlock slid the app in over home; home resuming drops it at once. */
+        fun forgetAppShot() = instance?.forgetAppShot() ?: Unit
+
         fun lendKeyboard() = instance?.lendKeyboard() ?: Unit
 
         fun returnKeyboard() = instance?.returnKeyboard() ?: Unit
@@ -355,6 +358,10 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         if (isSnapshotQueued || !::cover.isInitialized) return
         isSnapshotQueued = true
         stage.postDelayed(snapshotLoop, after)
+    }
+
+    private fun forgetAppShot() {
+        if (::cover.isInitialized) cover.keepAppShot(null)
     }
 
     private fun snapshotApp() {
