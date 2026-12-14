@@ -92,6 +92,22 @@ class MainActivity : Activity() {
 
     }
 
+    // Samsung needs three manual steps without secure-settings access (enable in the list, confirm, pick as default); each tap does the next one that is still open.
+    private fun guideKeyboardSetup() {
+        if (ShizukuShell.isReady) ShizukuShell.run("pm grant $packageName ${Manifest.permission.WRITE_SECURE_SETTINGS}")
+        if (checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED) {
+            Preferences.set(preferences, Preferences.KEYBOARD_ENABLED, 1)
+            KeyboardSwitch.set(this, true)
+            repaint()
+            return
+        }
+        val component = android.content.ComponentName(this, com.v.island.keyboard.KeyboardService::class.java)
+        packageManager.setComponentEnabledSetting(component, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
+        val manager = getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+        val isEnabled = manager.enabledInputMethodList.any { it.packageName == packageName }
+        if (!isEnabled) startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) else manager.showInputMethodPicker()
+    }
+
     override fun onResume() {
         super.onResume()
         SettingsBackup.attach(applicationContext)
@@ -309,16 +325,7 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun makeDefaultKeyboard() = runOnUiThread {
-            if (ShizukuShell.isReady) ShizukuShell.run("pm grant $packageName ${Manifest.permission.WRITE_SECURE_SETTINGS}")
-            if (checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) != PackageManager.PERMISSION_GRANTED) {
-                startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
-                return@runOnUiThread
-            }
-            Preferences.set(preferences, Preferences.KEYBOARD_ENABLED, 1)
-            KeyboardSwitch.set(this@MainActivity, true)
-            repaint()
-        }
+        fun makeDefaultKeyboard() = runOnUiThread { guideKeyboardSetup() }
 
         @JavascriptInterface
         fun requestShizuku() = runOnUiThread {
@@ -423,7 +430,8 @@ class MainActivity : Activity() {
             val isTurningAiOn = key == Preferences.AI_SERVICES && value == 1 && Preferences.get(preferences, key) == 0
             val isKeyboardSwitch = key == Preferences.KEYBOARD_ENABLED && Preferences.get(preferences, key) != value
             Preferences.set(preferences, key, value)
-            if (isKeyboardSwitch) KeyboardSwitch.set(this@MainActivity, value == 1)
+            if (isKeyboardSwitch && value == 1) runOnUiThread { guideKeyboardSetup() }
+            if (isKeyboardSwitch && value == 0 && checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED) KeyboardSwitch.set(this@MainActivity, false)
             if (isTurningAiOn && !Gemma.isDownloaded(this@MainActivity) && !Gemma.isDownloading(this@MainActivity)) runOnUiThread { offerGemma() }
         }
 
