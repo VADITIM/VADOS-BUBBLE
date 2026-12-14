@@ -78,7 +78,7 @@ fun SettingsCard(label: String?, content: @Composable ColumnScope.() -> Unit) {
             .border(1.dp, Ink.border, Shapes.field)
             .padding(bottom = 4.dp),
     ) {
-        if (label != null) BasicText(label.uppercase(), style = Type.microLabel.copy(color = LocalAccent.current), modifier = Modifier.padding(start = CARD_INSET, end = CARD_INSET, top = 12.dp, bottom = 2.dp))
+        if (label != null) FadingText(label, Type.cardHeader.copy(color = LocalAccent.current), Modifier.padding(start = CARD_INSET, end = CARD_INSET, top = 16.dp, bottom = 4.dp))
         content()
     }
 }
@@ -258,30 +258,42 @@ private const val STEP_REPEAT_FASTEST = 40L
 private val PROPERTY_BAR_MIN = 220.dp
 private const val GRID_COLUMNS = 2
 
-// One bar on the left drives whichever box is picked: + above it, − under it, the boxes holding each property's name and value, and under them the picked one's name with its reset.
+// One bar on the left drives whichever box is picked: + above it, − under it, the boxes holding each property's name and value, and at the bottom left the reset with the picked one's name. Given a stage, the bar stands beside it at its height and the boxes go under both.
 @Composable
-fun PropertyEditor(properties: List<Property>) {
+fun PropertyEditor(properties: List<Property>, stage: (@Composable (Modifier) -> Unit)? = null, under: @Composable ColumnScope.() -> Unit = {}) {
     if (properties.isEmpty()) return
     var selected by remember { mutableIntStateOf(0) }
     val picked = properties[selected.coerceIn(properties.indices)]
-    Column(Modifier.fillMaxWidth().padding(horizontal = CARD_INSET, vertical = 10.dp)) {
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = PROPERTY_BAR_MIN)) {
-            PropertyBar(picked, Modifier.width(52.dp).fillMaxHeight())
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                properties.chunked(GRID_COLUMNS).forEachIndexed { rowIndex, row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEachIndexed { columnIndex, property ->
-                            val index = rowIndex * GRID_COLUMNS + columnIndex
-                            PropertyBox(property, isSelected = index == selected, Modifier.weight(1f)) { selected = index }
-                        }
-                        repeat(GRID_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
+    val grid = @Composable { modifier: Modifier ->
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            properties.chunked(GRID_COLUMNS).forEachIndexed { rowIndex, row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEachIndexed { columnIndex, property ->
+                        val index = rowIndex * GRID_COLUMNS + columnIndex
+                        PropertyBox(property, isSelected = index == selected, Modifier.weight(1f)) { selected = index }
                     }
+                    repeat(GRID_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f).padding(end = 12.dp)) { LabelReveal(picked.name.uppercase(), Type.navigation.copy(color = Ink.textBright)) }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = CARD_INSET, vertical = 10.dp)) {
+        if (stage != null) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                PropertyBar(picked, Modifier.width(52.dp).fillMaxHeight())
+                Spacer(Modifier.width(12.dp))
+                stage(Modifier.weight(1f))
+            }
+            grid(Modifier.fillMaxWidth().padding(top = 14.dp))
+        } else {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = PROPERTY_BAR_MIN)) {
+                PropertyBar(picked, Modifier.width(52.dp).fillMaxHeight())
+                Spacer(Modifier.width(12.dp))
+                grid(Modifier.weight(1f))
+            }
+        }
+        under()
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             val isAtDefault = picked.value == picked.default
             val resetInk by animateColorAsState(if (isAtDefault) Ink.textFaint else LocalAccent.current, tween(Tempo.STATE_MS), label = "reset-ink")
             Row(
@@ -293,13 +305,14 @@ fun PropertyEditor(properties: List<Property>) {
                     .clip(Shapes.capsule)
                     .background(Ink.raised)
                     .border(1.dp, if (isAtDefault) Ink.borderStrong else resetInk, Shapes.capsule)
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                StrokeGlyph(Glyphs.RESET, resetInk, 14.dp)
-                BasicText("RESET", style = Type.navigation.copy(color = resetInk, fontSize = Type.microLabel.fontSize))
+                StrokeGlyph(Glyphs.RESET, resetInk, 16.dp)
+                BasicText("RESET", style = Type.label.copy(color = resetInk))
             }
+            Box(Modifier.weight(1f).padding(start = 12.dp)) { LabelReveal(picked.name.uppercase(), Type.label.copy(color = Ink.textBright)) }
         }
     }
 }
@@ -320,9 +333,9 @@ private fun PropertyBox(property: Property, isSelected: Boolean, modifier: Modif
     ) {
         Row(verticalAlignment = Alignment.Bottom) {
             BasicText(property.format(), style = Type.bigValue.copy(color = if (isSelected) accent else Ink.textBright), maxLines = 1)
-            if (property.unit.isNotEmpty()) BasicText(property.unit, style = Type.value.copy(fontSize = Type.microLabel.fontSize), modifier = Modifier.padding(start = 3.dp, bottom = 3.dp), maxLines = 1)
+            if (property.unit.isNotEmpty()) BasicText(property.unit, style = Type.value.copy(fontSize = Type.label.fontSize), modifier = Modifier.padding(start = 3.dp, bottom = 3.dp), maxLines = 1)
         }
-        FadingText(property.name.uppercase(), Type.microLabel.copy(letterSpacing = Type.navigation.letterSpacing, color = if (isSelected) Ink.textBright else Ink.textLabel))
+        FadingText(property.name.uppercase(), Type.label.copy(color = if (isSelected) Ink.textBright else Ink.textMuted))
     }
 }
 

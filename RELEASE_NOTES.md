@@ -1,3 +1,9 @@
+# 0.32.1
+
+- Each Motion card puts its slider, with + and −, beside the preview at the preview's height; the property boxes sit under them and the interpolators straight under the boxes.
+- The whole-card reset is gone; the picked property's reset sits at the card's bottom left.
+- Card headers are bigger, and property names, units, interpolator chips and the reset are larger and brighter.
+
 # 0.32.0
 
 - Motion has a Main pill group: Now merging into Main, a mod opening, a mod closing and a second mod joining each get their own duration, overshoot and wobble numbers, with a preview.

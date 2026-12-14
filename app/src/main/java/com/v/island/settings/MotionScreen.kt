@@ -71,30 +71,27 @@ fun MotionScreen(model: SettingsModel) {
     val geometry = remember { Geometry(model.panel.readTuningGeometry()) }
     Tuning.sections.groupBy { it.group }.forEach { (group, sections) ->
         GroupTitle(group)
-        sections.forEach { section -> MotionCard(section, Tuning.sections.indexOf(section), geometry) }
+        sections.forEach { section -> MotionCard(section, geometry) }
     }
 }
 
 @Composable
-private fun MotionCard(section: TuningSection, sectionIndex: Int, geometry: Geometry) {
+private fun MotionCard(section: TuningSection, geometry: Geometry) {
     val clock = remember { StageClock() }
     val replay = { clock.start = StageClock.REPLAY }
     SettingsCard(section.title) {
-        Stage(section.preview, geometry, clock)
-        PropertyEditor(section.knobs.map { knob -> propertyOf(knob, replay) })
-        section.eases.forEach { ease ->
-            Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
-                SettingName(ease.label, Modifier.padding(horizontal = CARD_INSET, vertical = 8.dp))
-                EaseStrip(ease.index) {
-                    Tuning.choose(ease.key, it)
-                    replay()
+        PropertyEditor(
+            section.knobs.map { knob -> propertyOf(knob, replay) },
+            stage = { modifier -> Stage(section.preview, geometry, clock, modifier) },
+        ) {
+            section.eases.forEach { ease ->
+                Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
+                    SettingName(ease.label, Modifier.padding(bottom = 8.dp))
+                    EaseStrip(ease.index) {
+                        Tuning.choose(ease.key, it)
+                        replay()
+                    }
                 }
-            }
-        }
-        Box(Modifier.fillMaxWidth().padding(horizontal = CARD_INSET, vertical = 8.dp), contentAlignment = Alignment.Center) {
-            SettingsButton("Reset " + section.title) {
-                Tuning.reset(sectionIndex)
-                replay()
             }
         }
     }
@@ -120,7 +117,7 @@ private val UNITS = listOf("ms", "dp", "px")
 @Composable
 private fun EaseStrip(chosen: Int, onChoose: (Int) -> Unit) {
     val accent = LocalAccent.current
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = CARD_INSET), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Ease.entries.forEachIndexed { index, ease ->
             val isChosen = index == chosen
             val fill by animateColorAsState(if (isChosen) accent else Ink.raised, tween(Tempo.STATE_MS), label = "ease-fill")
@@ -137,7 +134,7 @@ private fun EaseStrip(chosen: Int, onChoose: (Int) -> Unit) {
                     }
                     drawPath(curve, ink, style = Stroke(1.8.dp.toPx()))
                 }
-                BasicText(ease.label.uppercase(), style = Type.navigation.copy(color = ink), maxLines = 1)
+                BasicText(ease.label.uppercase(), style = Type.label.copy(color = ink), maxLines = 1)
             }
         }
     }
@@ -147,7 +144,7 @@ private fun EaseStrip(chosen: Int, onChoose: (Int) -> Unit) {
 private const val STAGE_SHARE = 0.44f
 
 @Composable
-private fun Stage(preview: String, geometry: Geometry, clock: StageClock) {
+private fun Stage(preview: String, geometry: Geometry, clock: StageClock, modifier: Modifier) {
     val context = LocalContext.current
     val height = LocalConfiguration.current.screenHeightDp.dp * STAGE_SHARE
     var isVisible by remember { mutableStateOf(false) }
@@ -159,10 +156,7 @@ private fun Stage(preview: String, geometry: Geometry, clock: StageClock) {
         while (isVisible) withFrameMillis { moment = it }
     }
     Canvas(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 12.dp, bottom = 8.dp)
-            .height(height)
+        modifier.height(height)
             .onGloballyPositioned { isVisible = it.boundsInWindow().height > 0f }
             .pointerInput(Unit) {
                 detectTapGestures {

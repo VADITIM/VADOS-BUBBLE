@@ -166,20 +166,6 @@ object Tuning {
         store?.edit()?.putInt(key, knob.index)?.apply()
     }
 
-    fun reset(section: Int) {
-        val chosen = sections.getOrNull(section) ?: return
-        val editor = store?.edit()
-        chosen.knobs.forEach {
-            it.value = it.default
-            editor?.remove(it.key)
-        }
-        chosen.eases.forEach {
-            it.index = it.default.ordinal
-            editor?.remove(it.key)
-        }
-        editor?.apply()
-    }
-
     /* Settled share of a spring from 0 to 1 after `milliseconds`, for motions that stagger one spring across many elements off a single clock. */
     fun springAt(milliseconds: Float, damping: Float, stiffness: Float): Float =
         if (milliseconds <= 0f) 0f else FloatSpringSpec(damping, stiffness, SETTLED).getValueFromNanos((milliseconds * 1_000_000f).toLong(), 0f, 1f, 0f)

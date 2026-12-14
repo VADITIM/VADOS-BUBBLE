@@ -109,9 +109,11 @@ object Type {
     val title = TextStyle(fontFamily = Faces.audiowide, fontSize = 28.sp, letterSpacing = 0.5.sp, color = Ink.textBright)
     val groupTitle = TextStyle(fontFamily = Faces.audiowide, fontSize = 20.sp, letterSpacing = 0.5.sp, color = Ink.textBright)
     val navigation = TextStyle(fontFamily = Faces.mono, fontSize = 11.sp, letterSpacing = 2.sp)
-    val cardTitle = TextStyle(fontFamily = Faces.audiowide, fontSize = 13.sp, letterSpacing = 0.5.sp, color = Ink.textBright)
+    val cardHeader = TextStyle(fontFamily = Faces.audiowide, fontSize = 18.sp, letterSpacing = 0.5.sp, color = Ink.textBright)
+    val cardTitle = TextStyle(fontFamily = Faces.audiowide, fontSize = 14.sp, letterSpacing = 0.5.sp, color = Ink.textBright)
+    val label = TextStyle(fontFamily = Faces.mono, fontSize = 12.sp, letterSpacing = 1.5.sp, color = Ink.textBody)
     val value = TextStyle(fontFamily = Faces.mono, fontSize = 13.sp, color = Ink.textMuted)
-    val bigValue = TextStyle(fontFamily = Faces.mono, fontSize = 20.sp, color = Ink.textBright)
+    val bigValue = TextStyle(fontFamily = Faces.mono, fontSize = 22.sp, color = Ink.textBright)
 }
 
 object Shapes {
