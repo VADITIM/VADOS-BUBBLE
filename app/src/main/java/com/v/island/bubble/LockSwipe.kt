@@ -233,7 +233,8 @@ class CardPull {
         private set
     var stretch by mutableFloatStateOf(0f)
         private set
-    private var velocity = 0f
+    var velocity = 0f
+        private set
     private var distance = 0f
 
     val share: Float get() = if (distance > 0f) (rise / distance).coerceIn(0f, 1f) else 0f

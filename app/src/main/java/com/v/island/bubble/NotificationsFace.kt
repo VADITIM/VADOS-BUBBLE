@@ -217,6 +217,20 @@ private fun HomingPill(bubble: MainBubble, card: Rect, index: Int, isLast: Boole
     val isFlung = remember { bubble.isHomingFlung }
     val isPulled = remember { bubble.isHomingPulled }
     LaunchedEffect(Unit) {
+        /* The released unlock pull handed its cards to a staggered flight that set off from rest on its own clock, so the throw stopped and a second animation began; a pulled card flies on as the same spring with the speed the pull left it. */
+        if (isPulled) {
+            val pill = bubble.target()
+            val distance = (card.center.y - pill.top - pill.height / 2f).coerceAtLeast(1f)
+            val stiffness = LockSwipe.CARD_STIFFNESS / (1f + distance / LockSwipe.CARD_LAG_REACH)
+            val speed = (bubble.homingSpeeds.getOrNull(index) ?: 0f) / distance
+            launch { travel.animateTo(1f, androidx.compose.animation.core.spring(LockSwipe.CARD_DAMPING, stiffness), initialVelocity = speed) }
+            androidx.compose.runtime.snapshotFlow { travel.value }.first { it >= 1f }
+            if (isLast) {
+                bubble.land()
+                bubble.homing = emptyList()
+            }
+            return@LaunchedEffect
+        }
         delay(index * HOMING_STAGGER)
         travel.animateTo(1f, tween(if (isFlung) FLUNG_MILLISECONDS else HOMING_MILLISECONDS, easing = androidx.compose.animation.core.LinearEasing))
         if (isLast) {
@@ -230,9 +244,9 @@ private fun HomingPill(bubble: MainBubble, card: Rect, index: Int, isLast: Boole
         val progress = ((travel.value - hold) / (1f - hold)).coerceIn(0f, 1f)
         val pill = bubble.target()
         /* A system notice narrowed across the whole flight, so it stayed wide most of the way home; it snaps narrow first and travels as a small pill. */
-        val narrow = Curves.powerTwoOut.transform(if (isSystem) (progress / SYSTEM_NARROW_SHARE).coerceAtMost(1f) else progress)
-        val rise = (if (isFlung) Curves.powerTwoOut else Curves.sweep).transform(progress)
-        val squash = (if (isFlung) Curves.powerTwoOut else Curves.powerTwoIn).transform(progress)
+        val narrow = if (isPulled && !isSystem) progress else Curves.powerTwoOut.transform(if (isSystem) (progress / SYSTEM_NARROW_SHARE).coerceAtMost(1f) else progress)
+        val rise = if (isPulled) progress else (if (isFlung) Curves.powerTwoOut else Curves.sweep).transform(progress)
+        val squash = if (isPulled) progress else (if (isFlung) Curves.powerTwoOut else Curves.powerTwoIn).transform(progress)
         val sink = if (isFlung) FLUNG_SINK else 1f
         val wide = card.width + (pill.width * sink - card.width) * narrow
         val tall = card.height + (pill.height * sink - card.height) * squash
@@ -508,7 +522,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, isLast: Bool
     /* A pull past the top end rubber-banded the cards down past the sensor, so the lowest one dropped under BAND_SHOWN and slid out though nothing had come in; the band is read off where a card stands without the rubber-band. */
     val isInBand by remember { androidx.compose.runtime.derivedStateOf { !Island.bubble.isLockList || (baseTop - bubble.notificationsOverscroll / Island.density).let { top -> bandShare(top, top + cardHeight) } >= BAND_SHOWN } }
     /* On a wake every card counted as outside the band until it had been laid out, so the whole list slid in from the sides; until a card has entered its band only snaps. */
-    val band = bandShown(isInBand, !hasEntered)
+    val band = bandShown(isInBand, !hasEntered, !isMenuOpen)
     /* A card hidden past the band still counted as a card for the unlock swipe and still took taps, so a swipe up from an empty-looking spot did nothing; a hidden card is out of both. */
     SideEffect { if (isInBand) bubble.hiddenRows.remove(group.id) else bubble.hiddenRows.add(group.id) }
     androidx.compose.runtime.DisposableEffect(group.id) { onDispose { bubble.hiddenRows.remove(group.id) } }
@@ -543,10 +557,12 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, isLast: Bool
         val rest = bubble.rowRests[group.id]
         if (rest == null || swapped() <= 0f || bubble.size != Size.Notifications) {
             bubble.pulledShapes.remove(group.id)
+            bubble.pulledSpeeds.remove(group.id)
             return@Blob null
         }
         val shape = pulledShape(rest)
         bubble.pulledShapes[group.id] = shape
+        bubble.pulledSpeeds[group.id] = pull.velocity
         val density = Island.density
         /* The liquid grew in from a sliver as its opacity rose while the card faded over it, so the pull read as a second pill born inside the card; the liquid stands whole in the card's outline from the first pulled frame and the card hands it its body. */
         BlobShape(Rect(shape.left * density, shape.top * density, shape.right * density, shape.bottom * density), minOf(shape.height / 2f, 22f) * density, bubble.border())
@@ -1185,9 +1201,11 @@ private fun glassPieces(bubble: MainBubble, rect: Rect, id: String, band: Float,
 }
 
 @Composable
-private fun bandShown(isInBand: Boolean, isEntering: Boolean): Float {
+private fun bandShown(isInBand: Boolean, isEntering: Boolean, isLeaving: Boolean): Float {
     val band = remember { Animatable(if (isInBand) 1f else 0f) }
     LaunchedEffect(isInBand, isEntering) {
+        /* The unlock took the list off the cover, which counts every card as in the band, so the cards slid off the side came back in over the clock as the rest flew home; a closing list keeps its cards where they are. */
+        if (isLeaving) return@LaunchedEffect
         val target = if (isInBand) 1f else 0f
         if (isEntering) band.snapTo(target) else band.animateTo(target, tween(BAND_SLIDE, easing = SMOOTH))
     }
@@ -1285,7 +1303,7 @@ private fun ClusterDivider(bubble: MainBubble, head: Notice, isOpen: Boolean) {
         androidx.compose.runtime.withFrameNanos { }
         hasSettled = true
     }
-    val band = bandShown(isInBand, !hasSettled)
+    val band = bandShown(isInBand, !hasSettled, bubble.size != Size.Notifications)
     if (open.value <= 0f) return
     val appearance = Island.appearance
     val line = Palette.textBright.copy(alpha = DIVIDER_LINE)

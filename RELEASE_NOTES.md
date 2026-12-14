@@ -1,3 +1,8 @@
+# 0.35.2
+
+- Letting go of the unlock swipe no longer restarts the cards on a new flight: each one carries on into the bubble as the same spring, at the speed the pull left it.
+- Cards slid off the side of the lock screen stay off it while the list leaves on unlock.
+
 # 0.35.1
 
 - Cards slid off the side of the lock screen no longer swing back into view while the unlock swipe shrinks the list.
