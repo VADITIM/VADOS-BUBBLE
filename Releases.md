@@ -2,6 +2,11 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
+## 0.32: Main pill tuning (0.32.0)
+
+- Motion has a Main pill group: Now merging into Main, a mod opening, a mod closing and a second mod joining each have their own duration, overshoot and wobble numbers, with a preview.
+- The navigation glass sits between the background and the cards in shade, with a fifth of the blur; the battery's exclamation marks are smaller.
+
 ## 0.31: Gallery navigation, one bar for numbers (0.31.0–0.31.2)
 
 - The settings app is Compose with VADOS Gallery's bottom navigation, screen cut and card cascade; the Motion screen followed in 0.31.1.

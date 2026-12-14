@@ -88,6 +88,7 @@ object Ink {
     val ground = Color(0xFF0E0E0E)
     val surface = Color(0xFF202020)
     val pressedWash = Color(0x1FFFFFFF)
+    val glass = Color(0xFF141414)
     val card = Color(0xFF1A1A1A)
     val raised = Color(0xFF262626)
     val onAccent = Color(0xFF0E0E0E)
@@ -168,7 +169,7 @@ fun Modifier.backdropSource(backdrop: Backdrop): Modifier = composed {
     }
 }
 
-private val GLASS_BLUR = 24.dp
+private val GLASS_BLUR = 5.dp
 private const val GLASS_VEIL = 0.90f
 
 fun Modifier.glass(shape: Shape): Modifier = composed {
@@ -189,7 +190,7 @@ fun Modifier.glass(shape: Shape): Modifier = composed {
                 }
                 drawLayer(blurred)
             }
-            drawRect(Ink.card.copy(alpha = GLASS_VEIL))
+            drawRect(Ink.glass.copy(alpha = GLASS_VEIL))
         }
 }
 

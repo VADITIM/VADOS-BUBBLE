@@ -333,6 +333,7 @@ private const val SECONDS_PULL = 3f
 
 /* Mirrors --corner-grow-scale and the corner's 0.7rem side padding in the retired pill.css. */
 private const val CORNER_GROW = 1.0f
+private const val MARK_SIZE = 0.7f
 private const val CORNER_PADDING = 9f
 
 @Composable
@@ -477,7 +478,7 @@ private fun MiniBattery(charge: Charge, modGlyph: Float, target: Color) {
         marks.forEach { (centre, pop) ->
             if (pop <= 0.01f) return@forEach
             val stem = tall * 0.2f
-            scale(pop, Offset(centre, size.height / 2f)) {
+            scale(pop * MARK_SIZE, Offset(centre, size.height / 2f)) {
                 val bar = Path().apply {
                     addRoundRect(androidx.compose.ui.geometry.RoundRect(centre - stem / 2f, size.height * 0.06f, centre + stem / 2f, size.height * 0.64f, CornerRadius(stem / 2f)))
                     addOval(Rect(Offset(centre, size.height * 0.85f), stem * 0.62f))

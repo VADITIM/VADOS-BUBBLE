@@ -502,9 +502,10 @@ class MainBubble {
     /* The caught Now drop knocked Main up and let it wobble back loosely, and Main took the hit without giving; it now spreads under the push like a body pressed into, and springs back tight. */
     fun bump() {
         Island.scope.launch(androidx.compose.ui.platform.AndroidUiDispatcher.Main) {
+            val recoil = com.v.island.Tuning.overshoot(com.v.island.Tuning.mergeRecoil.value)
             androidx.compose.animation.core.animate(0f, 1f, animationSpec = androidx.compose.animation.core.tween(BUMP_MILLISECONDS, easing = androidx.compose.animation.core.LinearEasing)) { step, _ ->
                 val push = if (step < BUMP_HIT) BUMP_RISE.transform(step / BUMP_HIT)
-                else 1f - com.v.island.vas.Curves.open.transform((step - BUMP_HIT) / (1f - BUMP_HIT))
+                else 1f - recoil.transform((step - BUMP_HIT) / (1f - BUMP_HIT))
                 bumpLift = -BUMP * push
                 bumpStretch = BUMP_STRETCH * push
             }
@@ -1805,11 +1806,11 @@ class MainBubble {
         const val ALERT_ZONE_WIDTH = 96f
         const val ALERT_ZONE_HEIGHT_PART = 0.3f
         const val PICTURE_MAXIMUM_HEIGHT = 460f
-        const val BUMP = 12f
-        const val BUMP_MILLISECONDS = 300
-        const val BUMP_HIT = 0.35f
-        const val BUMP_STRETCH = 0.06f
-        const val BUMP_SQUASH = 0.6f
+        val BUMP get() = com.v.island.Tuning.mergeLift.value
+        val BUMP_MILLISECONDS get() = com.v.island.Tuning.mergeDuration.whole
+        val BUMP_HIT get() = com.v.island.Tuning.mergeHit.value
+        val BUMP_STRETCH get() = com.v.island.Tuning.mergeStretch.value
+        val BUMP_SQUASH get() = com.v.island.Tuning.mergeSquash.value
         val BUMP_RISE = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.8f, 0.3f, 1f)
         const val HOLD_SCALE = 1.14f
         const val HOLD_BLOCK = 18f
@@ -1896,8 +1897,8 @@ class MainBubble {
         const val TORCH_OFF_WIDTH = 52f
         const val TORCH_OFF_HEIGHT = 52f
         const val TORCH_FLIGHT = 420
-        const val LAND_SWELL = 0.1f
-        const val LAND_MILLISECONDS = 460
+        val LAND_SWELL get() = com.v.island.Tuning.openSwell.value
+        val LAND_MILLISECONDS get() = com.v.island.Tuning.openSwellDuration.whole
         const val ABSORB_MILLISECONDS = 260
         const val ABSORB_DIP = 0.08f
         const val ABSORB_HIT = 0.3f

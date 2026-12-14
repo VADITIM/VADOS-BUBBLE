@@ -301,6 +301,14 @@ private val SPLIT_EASE = bezier(0.2f, 1.7f, 0.35f, 1f)
 private val BUBBLE_EASE = bezier(0.2f, 1.7f, 0.35f, 1f)
 private val SETTLE_EASE = bezier(0.2f, 1.18f, 0.35f, 1f)
 
+// Mirrors MainBubble.BUMP_RISE, GROWN_WIDTH and the timer panel's height and radius in MainBubble.kt.
+private val MERGE_RISE = bezier(0.2f, 0.8f, 0.3f, 1f)
+private const val GROWN_WIDTH = 340f
+private const val GROWN_HEIGHT = 132f
+private const val GROWN_RADIUS = 26f
+private const val SECOND_MOD = 44f
+private const val FLIGHT = 260f
+
 // Mirrors DOCK_HEIGHT and CORNER in home/NowDock.kt and the dots' room in home/HomeScreen.kt.
 private const val DOCK_HEIGHT = 84f
 private const val CORNER = 60f
@@ -338,6 +346,7 @@ private class Scene(private val geometry: Geometry, mono: Typeface, turnaround: 
     private val open = Box2((width - geometry.nowOpenWidth) / 2f, geometry.nowBottom - geometry.nowOpenHeight, geometry.nowOpenWidth, geometry.nowOpenHeight)
     private val field = Box2(geometry.fieldSide, geometry.fieldTop, width - geometry.fieldSide * 2f, geometry.fieldHeight)
     private val ball = geometry.ball
+    private val grown = Box2((width - GROWN_WIDTH) / 2f, geometry.mainTop, GROWN_WIDTH, GROWN_HEIGHT)
     private val drop = main.h * 0.75f / ball
     private val grid = Box2(16f, 64f, width - 32f, geometry.nowBottom - DOCK_HEIGHT - 48f - 64f)
     private val cells = buildList {
@@ -361,7 +370,11 @@ private class Scene(private val geometry: Geometry, mono: Typeface, turnaround: 
         "retract" -> PAUSE + t.retract.value + HOLD
         "field" -> PAUSE + springLength(t.fieldOpenDamping.value, t.fieldStiffness.value) + HOLD + springLength(t.fieldCloseDamping.value, t.fieldStiffness.value) + 400f
         "resize" -> PAUSE + 2f * max(t.nowResize.value, springLength(t.nowCornerDamping.value, t.nowCornerStiffness.value)) + HOLD + 400f
-        "launcher" -> PAUSE + 2f * (springLength(t.homeDamping.value, t.homeStiffness.value) + 500f) + 2f * (springLength(t.homeLandDamping.value, t.homeStiffness.value) + 700f) + 400f
+        "merge" -> PAUSE + FLIGHT + t.mergeDuration.value + HOLD
+        "modOpen" -> PAUSE + max(t.openDuration.value, t.openSwellDuration.value) + HOLD
+        "modClose" -> PAUSE + t.closeDuration.value + HOLD
+        "secondary" -> PAUSE + 2f * (t.secondaryDuration.value + HOLD)
+        "launcher" -> PAUSE + 2f *(springLength(t.homeDamping.value, t.homeStiffness.value) + 500f) + 2f * (springLength(t.homeLandDamping.value, t.homeStiffness.value) + 700f) + 400f
         "recede" -> PAUSE + t.recedeDuration.value + HOLD + springLength(t.homeDamping.value, t.homeStiffness.value) + 400f
         "unlock" -> PAUSE + maxOf(t.lockExit.value, Lock.FASTEST, springLength(t.unlockDamping.value, t.unlockStiffness.value), springLength(t.iconDamping.value, t.iconStiffness.value) + t.iconStagger.value) + HOLD
         else -> PAUSE + max(springLength(t.exitDamping.value, t.exitStiffness.value), springLength(t.exitIconDamping.value, t.exitIconStiffness.value) + t.exitIconStagger.value) + HOLD
@@ -375,6 +388,10 @@ private class Scene(private val geometry: Geometry, mono: Typeface, turnaround: 
             "retract" -> retract(time)
             "field" -> field(time)
             "resize" -> resize(time)
+            "merge" -> merge(time)
+            "modOpen" -> modOpen(time)
+            "modClose" -> modClose(time)
+            "secondary" -> secondary(time)
             "launcher" -> launcher(time)
             "recede" -> recede(time)
             "unlock" -> unlock(time)
@@ -616,6 +633,69 @@ private class Scene(private val geometry: Geometry, mono: Typeface, turnaround: 
         val w = mix(rest.w, open.w, widthShare)
         val h = mix(rest.h, open.h, heightShare)
         now(Box2((width - w) / 2f, geometry.nowBottom - h, w, h), mix(rest.h / 2f, geometry.nowOpenRadius, radiusShare))
+    }
+
+    private fun DrawScope.pill(box: Box2, radius: Float = box.h / 2f) {
+        fillRound(box, radius, Color.Black)
+        drawRoundRect(Color(0xFF2C2C2C), Offset(box.x, box.y), Size(box.w, box.h), CornerRadius(min(radius, min(box.w, box.h) / 2f)), style = Stroke(1f))
+    }
+
+    private fun overshoot(knob: Knob) = bezier(0.2f, knob.value, 0.35f, 1f)
+
+    private fun DrawScope.merge(time: Float) {
+        home()
+        val elapsed = time - PAUSE
+        val since = elapsed - FLIGHT
+        if (elapsed in 0f..FLIGHT) {
+            val centre = rest.centre + (main.centre - rest.centre) * SHOT_EASE(elapsed / FLIGHT)
+            now(Box2(centre.x - ball / 2f, centre.y - ball / 2f, ball, ball))
+        }
+        val step = if (since > 0f) clamp(since / t.mergeDuration.value) else 0f
+        val hit = t.mergeHit.value
+        val push = when {
+            since <= 0f || step >= 1f -> 0f
+            step < hit -> MERGE_RISE(step / hit)
+            else -> 1f - overshoot(t.mergeRecoil)((step - hit) / (1f - hit))
+        }
+        val stretch = t.mergeStretch.value * push
+        val w = main.w * (1f + stretch)
+        val h = main.h * (1f - stretch * t.mergeSquash.value)
+        pill(Box2(width / 2f - w / 2f, main.y - t.mergeLift.value * push, w, h))
+    }
+
+    private fun DrawScope.grownMain(share: Float, scale: Float = 1f) {
+        val w = mix(main.w, grown.w, share) * scale
+        val h = mix(main.h, grown.h, share) * scale
+        pill(Box2(width / 2f - w / 2f, main.y, w, h), mix(main.h / 2f, GROWN_RADIUS, clamp(share)))
+    }
+
+    private fun DrawScope.modOpen(time: Float) {
+        home()
+        val elapsed = time - PAUSE
+        val share = if (elapsed > 0f) overshoot(t.openOvershoot)(elapsed / t.openDuration.value) else 0f
+        val step = if (elapsed > 0f) clamp(elapsed / t.openSwellDuration.value) else 1f
+        val swell = if (step >= 1f) 0f else if (step < 0.25f) t.openSwell.value * MERGE_RISE(step / 0.25f) else t.openSwell.value * (1f - BUBBLE_EASE((step - 0.25f) / 0.75f))
+        grownMain(share, 1f + swell)
+    }
+
+    private fun DrawScope.modClose(time: Float) {
+        home()
+        val elapsed = time - PAUSE
+        grownMain(if (elapsed > 0f) 1f - overshoot(t.closeOvershoot)(elapsed / t.closeDuration.value) else 1f)
+    }
+
+    private fun DrawScope.secondary(time: Float) {
+        home()
+        val half = t.secondaryDuration.value + HOLD
+        val elapsed = time - PAUSE
+        val ease = overshoot(t.secondaryOvershoot)
+        val share = when {
+            elapsed <= 0f -> 0f
+            elapsed < half -> ease(elapsed / t.secondaryDuration.value)
+            else -> 1f - ease((elapsed - half) / t.secondaryDuration.value)
+        }
+        val w = mix(main.w, main.w + SECOND_MOD, share)
+        pill(Box2(width / 2f - w / 2f, main.y, w, main.h))
     }
 
     private fun DrawScope.launcher(time: Float) {

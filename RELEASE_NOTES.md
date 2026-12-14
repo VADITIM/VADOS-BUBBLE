@@ -1,3 +1,5 @@
-# 0.31.2
+# 0.32.0
 
-- The navigation glass is 90 % opaque, a card-grey veil over the blur, so it sits in front of the background rather than showing through.
+- Motion has a Main pill group: Now merging into Main, a mod opening, a mod closing and a second mod joining each get their own duration, overshoot and wobble numbers, with a preview.
+- The navigation glass is a shade between the background and the cards, with a fifth of the blur.
+- The battery's exclamation marks are smaller.

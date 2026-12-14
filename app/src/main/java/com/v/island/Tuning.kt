@@ -103,7 +103,27 @@ object Tuning {
     val exitIconDamping = Knob("exitIconDamping", "Icon damping", "The higher the value, the crisper the icons lock into the grid.", 0.2f, 1f, 0.78f, 2)
     val exitZoom = Knob("exitZoom", "Wallpaper zoom", "How far zoomed the wallpaper starts.", 0f, 1f, 0.5f, 2)
 
-    val unlockEntry = Entry(unlockScale, unlockDamping, unlockStiffness, unlockFade, iconRise, iconScale, iconStiffness, iconStagger, iconDamping, unlockZoom)
+    val mergeLift = Knob("mergeLift", "Lift", "How far Main is knocked up as the Now pill melts into it, in dp.", 0f, 40f, 12f, 0)
+    val mergeDuration = Knob("mergeDuration", "Duration", "How long the knock and the recoil take together, in ms.", 100f, 1200f, 300f, 0)
+    val mergeHit = Knob("mergeHit", "Hit share", "The share of the duration spent being pushed before Main springs back.", 0.05f, 0.9f, 0.35f, 2)
+    val mergeStretch = Knob("mergeStretch", "Stretch", "How far Main widens under the push.", 0f, 0.3f, 0.06f, 2)
+    val mergeSquash = Knob("mergeSquash", "Squash", "How much of the stretch Main loses in height.", 0f, 2f, 0.6f, 2)
+    val mergeRecoil = Knob("mergeRecoil", "Recoil overshoot", "How far Main wobbles past rest as it springs back; 1 is none.", 1f, 2.5f, 1.5f, 2)
+
+    val openDuration = Knob("openDuration", "Duration", "How long Main takes to grow into a mod, in ms.", 100f, 1200f, 340f, 0)
+    val openLongDuration = Knob("openLongDuration", "Large box duration", "How long Main takes to grow into the menu, the player and the other large boxes, in ms.", 100f, 1200f, 460f, 0)
+    val openOvershoot = Knob("openOvershoot", "Overshoot", "How far Main grows past the open box before it settles; 1 is none.", 1f, 2.5f, 1.5f, 2)
+    val openSwell = Knob("openSwell", "Shoot-out swell", "How far a live mod's pill swells as the menu or a card drops out of it.", 0f, 0.4f, 0.1f, 2)
+    val openSwellDuration = Knob("openSwellDuration", "Swell duration", "How long the swell takes to settle, in ms.", 100f, 1200f, 460f, 0)
+
+    val closeDuration = Knob("closeDuration", "Duration", "How long a mod takes to shrink back into Main, in ms.", 100f, 1200f, 340f, 0)
+    val closeLongDuration = Knob("closeLongDuration", "Large box duration", "How long the menu, the player and the other large boxes take to shrink back, in ms.", 100f, 1200f, 460f, 0)
+    val closeOvershoot = Knob("closeOvershoot", "Overshoot", "How far Main shrinks past its pill before it settles; 1 is none.", 1f, 2.5f, 1.18f, 2)
+
+    val secondaryDuration = Knob("secondaryDuration", "Duration", "How long Main takes to resize when a second mod joins or leaves it, in ms.", 100f, 1200f, 340f, 0)
+    val secondaryOvershoot = Knob("secondaryOvershoot", "Overshoot", "How far Main resizes past its new width before it settles; 1 is none.", 1f, 2.5f, 1.7f, 2)
+
+    val unlockEntry =Entry(unlockScale, unlockDamping, unlockStiffness, unlockFade, iconRise, iconScale, iconStiffness, iconStagger, iconDamping, unlockZoom)
     val exitEntry = Entry(exitScale, exitDamping, exitStiffness, exitFade, exitIconRise, exitIconScale, exitIconStiffness, exitIconStagger, exitIconDamping, exitZoom)
 
     val sections = listOf(
@@ -113,6 +133,10 @@ object Tuning {
         TuningSection("Now pill", "App → Now", "retract", listOf(retract, retractFade), listOf(retractEase)),
         TuningSection("Now pill", "Now → Search field", "field", listOf(fieldOpenDamping, fieldCloseDamping, fieldStiffness)),
         TuningSection("Now pill", "Open and close on home", "resize", listOf(nowResize, nowCornerDamping, nowCornerStiffness)),
+        TuningSection("Main pill", "Now merges into Main", "merge", listOf(mergeLift, mergeDuration, mergeHit, mergeStretch, mergeSquash, mergeRecoil)),
+        TuningSection("Main pill", "Mod opens", "modOpen", listOf(openDuration, openLongDuration, openOvershoot, openSwell, openSwellDuration)),
+        TuningSection("Main pill", "Mod closes", "modClose", listOf(closeDuration, closeLongDuration, closeOvershoot)),
+        TuningSection("Main pill", "Second mod", "secondary", listOf(secondaryDuration, secondaryOvershoot)),
         TuningSection("Launcher", "Icons and drawer", "launcher", listOf(homeDamping, homeLandDamping, homeStiffness)),
         TuningSection("Launcher", "Home recede", "recede", listOf(recedeShrink, recedeDuration, wallpaperZoom), listOf(recedeEase)),
         TuningSection("Launcher", "Unlock", "unlock", listOf(lockExit, lockBlur, unlockScale, unlockDamping, unlockStiffness, unlockFade, iconRise, iconScale, iconStiffness, iconStagger, iconDamping, unlockBlur, unlockZoom), listOf(lockEase)),
@@ -159,6 +183,8 @@ object Tuning {
     /* Settled share of a spring from 0 to 1 after `milliseconds`, for motions that stagger one spring across many elements off a single clock. */
     fun springAt(milliseconds: Float, damping: Float, stiffness: Float): Float =
         if (milliseconds <= 0f) 0f else FloatSpringSpec(damping, stiffness, SETTLED).getValueFromNanos((milliseconds * 1_000_000f).toLong(), 0f, 1f, 0f)
+
+    fun overshoot(reach: Float): Easing = CubicBezierEasing(0.2f, reach, 0.35f, 1f)
 
     private const val SETTLED = 0.0005f
 }

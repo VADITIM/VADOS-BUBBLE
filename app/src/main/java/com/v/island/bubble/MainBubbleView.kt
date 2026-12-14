@@ -49,7 +49,11 @@ fun MainBubbleView(bubble: MainBubble) {
     val previous = remember { arrayOf(bubble.size) }
     val isReturning = isClosed && !wasClosed[0]
     /* Mirrors --grow-ms on the grown sizes and html.notifications-homing in pill.css: the big boxes open and go home over 460ms, not the pill's 340. */
-    val growth = if (bubble.size in LONG_SIZES || previous[0] in LONG_SIZES) LONG_GROW else Durations.GROW
+    val isLong = bubble.size in LONG_SIZES || previous[0] in LONG_SIZES
+    val tuning = com.v.island.Tuning
+    val opening = remember(tuning.openOvershoot.value) { tuning.overshoot(tuning.openOvershoot.value) }
+    val closing = remember(tuning.closeOvershoot.value) { tuning.overshoot(tuning.closeOvershoot.value) }
+    val resizing = remember(tuning.secondaryOvershoot.value) { tuning.overshoot(tuning.secondaryOvershoot.value) }
     /* Opening the Dashboard shrank Main to the punch hole on the closed pill's bouncy curve with its face still drawn, slower-looking than the menu's retract; both sweep down to a bare dot the same way. */
     val isPunch = bubble.isPunched
     /* The Alert was Main's own frame going home under the card's homing, so Main snapped; now it is a card dropped out of the circle, and Main snapped from the circle straight to its pill, so it grows back the way it does from the menu. */
@@ -65,12 +69,18 @@ fun MainBubbleView(bubble: MainBubble) {
     LaunchedEffect(isShooting) { if (isShooting) bubble.land() }
     /* A grown box collapsing on the 1.7 overshoot undershot the closed pill and slammed back, and the reach curve home still bounced too hard, so every return home rides the gentler settle curve; opening had no bounce at all on the grow curve, and the Clock's 1.7 overshoot was a little too much, so it takes a 1.5 one. */
     /* Main shrank to the punch hole on the open curve with its face still drawn, and the first drop sat over it, so the shrink never read; it sweeps down to a bare dot and only its face's return waits for the cards to melt home. */
-    val easing = if (isPunch) Curves.sweep else if (isReturning) Curves.settle else if (isClosed) Curves.bubble else Curves.open
+    val easing = if (isPunch) Curves.sweep else if (isReturning) closing else if (isClosed) resizing else opening
+    val growth = when {
+        isPunch -> if (isLong) LONG_GROW else Durations.GROW
+        isReturning -> (if (isLong) tuning.closeLongDuration else tuning.closeDuration).whole
+        isClosed -> tuning.secondaryDuration.whole
+        else -> (if (isLong) tuning.openLongDuration else tuning.openDuration).whole
+    }
     val faceShown = animateFloatAsState(if (isPunch) 0f else 1f, if (isPunch) tween(MENU_FACE_OUT) else tween(MENU_FACE_IN, if (wasMenu) MENU_FACE_RETURN else 0), label = "menuFace")
     val follow = if (bubble.isDragging) snap<Float>() else tween(growth, easing = easing)
     val width = animateFloatAsState(target.width, follow, label = "width")
     val height = animateFloatAsState(target.height, tween(growth, easing = easing), label = "height")
-    val top = animateFloatAsState(target.top, tween(growth, easing = if (isPunch) Curves.sweep else if (isClosed) Curves.settle else Curves.open), label = "top")
+    val top = animateFloatAsState(target.top, tween(growth, easing = if (isPunch) Curves.sweep else if (isClosed) closing else opening), label = "top")
     val shift = animateFloatAsState(target.shift, follow, label = "shift")
     val radius = animateFloatAsState(target.radius, tween(growth, easing = FastOutSlowInEasing), label = "radius")
     val held = animateFloatAsState(bubble.holdScale, tween(Durations.HOLD, easing = Curves.bubble), label = "hold")
