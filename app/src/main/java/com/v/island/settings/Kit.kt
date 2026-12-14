@@ -83,12 +83,12 @@ object Tempo {
     const val SWEEP_LEAVE_MS = 300
 }
 
-// Mirrors com.vaditim.gallery.vas.Palette in VADOS-GALLERY, with the ground darkest and each layer in front of it lighter, so depth reads as light.
+// Mirrors com.vaditim.gallery.vas.Palette in VADOS-GALLERY, with the nav glass darkest, then the ground, and each card layer in front of it lighter, so depth reads as light.
 object Ink {
-    val ground = Color(0xFF0E0E0E)
+    val ground = Color(0xFF131313)
     val surface = Color(0xFF1B1B1B)
     val pressedWash = Color(0x1FFFFFFF)
-    val glass = Color(0xFF121212)
+    val glass = Color(0xFF0A0A0A)
     val card = Color(0xFF151515)
     val raised = Color(0xFF1F1F1F)
     val onAccent = Color(0xFF0E0E0E)

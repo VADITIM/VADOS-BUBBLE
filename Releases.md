@@ -2,10 +2,11 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
-## 0.33: Swiped groups (0.33.0–0.33.1)
+## 0.33: Swiped groups (0.33.0–0.33.2)
 
 - Each settings screen is a pager of its groups, swiped left and right, with a second glass bar above the section bar naming them; cards, controls and borders are a little darker.
 - 0.33.1: rows that open a body under them (colour wheels, keyboard rows) unroll down from their top rather than out of the top-left corner.
+- 0.33.2: the nav glass is the darkest layer (#0A0A0A) and the background a little lighter (#131313).
 
 ## 0.32: Main pill tuning (0.32.0–0.32.1)
 

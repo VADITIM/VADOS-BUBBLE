@@ -1,3 +1,7 @@
+# 0.33.2
+
+- The nav glass and the background swap shades: the nav is now the darkest layer (#0A0A0A) and the background a little lighter (#131313).
+
 # 0.33.1
 
 - Rows that open a body under them (colour wheels, the keyboard's font, vibration and key rows) unroll downwards from their own top instead of growing out of the top-left corner.
