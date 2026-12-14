@@ -47,6 +47,8 @@ enum class Face { Idle, Media, Timer, Call, Trip, Alert, Player, TimerPanel, Tri
 
 data class Frame(val width: Float, val height: Float, val radius: Float, val top: Float, val shift: Float)
 
+class PulledCard(val rest: androidx.compose.ui.geometry.Rect, val share: Float, val speed: Float)
+
 class ModHome(val centre: Offset, val glyph: Float, val body: Rect)
 
 data class RowLayout(
@@ -121,8 +123,8 @@ class MainBubble {
     var isHomingPulled = false
     val rowRests = HashMap<String, androidx.compose.ui.geometry.Rect>()
     val pulledShapes = HashMap<String, androidx.compose.ui.geometry.Rect>()
-    val pulledSpeeds = HashMap<String, Float>()
-    var homingSpeeds = emptyList<Float>()
+    val pulledCards = HashMap<String, PulledCard>()
+    var homingPulls = emptyList<PulledCard?>()
 
     fun homingRows(isLockList: Boolean): List<String> {
         val menu = menuFrame()
@@ -888,11 +890,11 @@ class MainBubble {
             val focused = Island.lockFocus.cardId?.takeIf { isMenuCovered }
             /* The held unlock pull drew the cards as scaled glass and only the release turned them into the liquid homing into Main, so held and released read as two animations; the release homes each card from the liquid shape the pull already drew. */
             isHomingPulled = focused == null && pulledShapes.isNotEmpty()
-            val homed = homingRows(isMenuCovered).mapNotNull { id -> (pulledShapes[id] ?: rowBounds[id])?.let { it to (pulledSpeeds[id] ?: 0f) } }
+            val homed = homingRows(isMenuCovered).mapNotNull { id -> (pulledShapes[id] ?: rowBounds[id])?.let { it to pulledCards[id] } }
             homing = if (focused != null) listOfNotNull(rowBounds[focused]) else homed.map { it.first } + systemBounds.values.sortedBy { it.top }
-            homingSpeeds = if (focused != null) emptyList() else homed.map { it.second }
+            homingPulls = if (focused != null) emptyList() else homed.map { it.second }
             pulledShapes.clear()
-            pulledSpeeds.clear()
+            pulledCards.clear()
             homingRound++
         }
         mode = Mode.Idle

@@ -1,3 +1,7 @@
+# 0.35.3
+
+- Letting go of the unlock swipe no longer squashes the cards smaller: they keep growing into the bubble's shape along the same curves the pull drew them on, stretching with their speed.
+
 # 0.35.2
 
 - Letting go of the unlock swipe no longer restarts the cards on a new flight: each one carries on into the bubble as the same spring, at the speed the pull left it.

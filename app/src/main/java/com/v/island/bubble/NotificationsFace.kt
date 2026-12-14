@@ -209,6 +209,13 @@ fun NotificationsHoming(bubble: MainBubble) {
     }
 }
 
+private fun pulledOutline(rest: Rect, pill: Frame, share: Float, stretch: Float, x: Float, y: Float): Rect {
+    val stretched = stretch * LockSwipe.CARD_STRETCH
+    val wide = (rest.width + (pill.width - rest.width) * Curves.powerTwoOut.transform(share)) * (1f - stretched / 2f)
+    val tall = (rest.height + (pill.height - rest.height) * Curves.powerTwoIn.transform(share)) * (1f + stretched)
+    return Rect(x - wide / 2f, y - tall / 2f, x + wide / 2f, y + tall / 2f)
+}
+
 @Composable
 private fun HomingPill(bubble: MainBubble, card: Rect, index: Int, isLast: Boolean) {
     val travel = remember { Animatable(0f) }
@@ -216,13 +223,14 @@ private fun HomingPill(bubble: MainBubble, card: Rect, index: Int, isLast: Boole
     /* A swiped-away Alert drifted home on the same slow, held flight as a timed-out one, so the swipe's throw died under the finger; it shoots on at once, faster, and sinks deeper into Main, which takes the hit with a quick dip. */
     val isFlung = remember { bubble.isHomingFlung }
     val isPulled = remember { bubble.isHomingPulled }
+    val pulled = remember { bubble.homingPulls.getOrNull(index) }
     LaunchedEffect(Unit) {
         /* The released unlock pull handed its cards to a staggered flight that set off from rest on its own clock, so the throw stopped and a second animation began; a pulled card flies on as the same spring with the speed the pull left it. */
         if (isPulled) {
             val pill = bubble.target()
             val distance = (card.center.y - pill.top - pill.height / 2f).coerceAtLeast(1f)
             val stiffness = LockSwipe.CARD_STIFFNESS / (1f + distance / LockSwipe.CARD_LAG_REACH)
-            val speed = (bubble.homingSpeeds.getOrNull(index) ?: 0f) / distance
+            val speed = (pulled?.speed ?: 0f) / distance
             launch { travel.animateTo(1f, androidx.compose.animation.core.spring(LockSwipe.CARD_DAMPING, stiffness), initialVelocity = speed) }
             androidx.compose.runtime.snapshotFlow { travel.value }.first { it >= 1f }
             if (isLast) {
@@ -243,8 +251,16 @@ private fun HomingPill(bubble: MainBubble, card: Rect, index: Int, isLast: Boole
         val hold = if (isFlung || isPulled) 0f else HOMING_HOLD
         val progress = ((travel.value - hold) / (1f - hold)).coerceIn(0f, 1f)
         val pill = bubble.target()
+        val density = Island.density
+        /* The release flew the card home on straight lines from its pulled size, while the pull had kept its height until late, so the card squashed flat the moment the finger lifted; it keeps the pull's own outline, running its share on to Main and stretching by its live speed. */
+        if (pulled != null) {
+            val homeY = pill.top + pill.height / 2f
+            val stretch = (travel.velocity * (card.center.y - homeY) / LockSwipe.CARD_STRETCH_SPEED).coerceIn(-1f, 1f)
+            val shape = pulledOutline(pulled.rest, pill, pulled.share + (1f - pulled.share) * progress, stretch, card.center.x + (Island.screenWidth / 2f + pill.shift - card.center.x) * progress, card.center.y + (homeY - card.center.y) * progress)
+            return@Blob BlobShape(Rect(shape.left * density, shape.top * density, shape.right * density, shape.bottom * density), minOf(shape.height / 2f, 22f) * density, bubble.border())
+        }
         /* A system notice narrowed across the whole flight, so it stayed wide most of the way home; it snaps narrow first and travels as a small pill. */
-        val narrow = if (isPulled && !isSystem) progress else Curves.powerTwoOut.transform(if (isSystem) (progress / SYSTEM_NARROW_SHARE).coerceAtMost(1f) else progress)
+        val narrow = Curves.powerTwoOut.transform(if (isSystem) (progress / SYSTEM_NARROW_SHARE).coerceAtMost(1f) else progress)
         val rise = if (isPulled) progress else (if (isFlung) Curves.powerTwoOut else Curves.sweep).transform(progress)
         val squash = if (isPulled) progress else (if (isFlung) Curves.powerTwoOut else Curves.powerTwoIn).transform(progress)
         val sink = if (isFlung) FLUNG_SINK else 1f
@@ -252,7 +268,6 @@ private fun HomingPill(bubble: MainBubble, card: Rect, index: Int, isLast: Boole
         val tall = card.height + (pill.height * sink - card.height) * squash
         val x = card.center.x + (Island.screenWidth / 2f + pill.shift - card.center.x) * rise
         val y = card.center.y + (pill.top + pill.height * (if (isFlung) FLUNG_DEPTH else 0.5f) - card.center.y) * rise
-        val density = Island.density
         BlobShape(Rect((x - wide / 2f) * density, (y - tall / 2f) * density, (x + wide / 2f) * density, (y + tall / 2f) * density), minOf(tall / 2f, 22f) * density, bubble.border())
     }
 }
@@ -544,25 +559,19 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, isLast: Bool
         return if (homesOnPull[0] == 1) (pull.share / LockSwipe.CARD_SWAP).coerceIn(0f, 1f) else 0f
     }
     fun pulledShape(rest: Rect): Rect {
-        val share = pull.share
         val pill = bubble.target()
-        val stretched = pull.stretch * LockSwipe.CARD_STRETCH
-        val wide = (rest.width + (pill.width - rest.width) * Curves.powerTwoOut.transform(share)) * (1f - stretched / 2f)
-        val tall = (rest.height + (pill.height - rest.height) * Curves.powerTwoIn.transform(share)) * (1f + stretched)
-        val x = rest.center.x + (Island.screenWidth / 2f + pill.shift - rest.center.x) * share
-        val y = rest.center.y - pull.rise
-        return Rect(x - wide / 2f, y - tall / 2f, x + wide / 2f, y + tall / 2f)
+        return pulledOutline(rest, pill, pull.share, pull.stretch, rest.center.x + (Island.screenWidth / 2f + pill.shift - rest.center.x) * pull.share, rest.center.y - pull.rise)
     }
     Blob(Island.liquid) {
         val rest = bubble.rowRests[group.id]
         if (rest == null || swapped() <= 0f || bubble.size != Size.Notifications) {
             bubble.pulledShapes.remove(group.id)
-            bubble.pulledSpeeds.remove(group.id)
+            bubble.pulledCards.remove(group.id)
             return@Blob null
         }
         val shape = pulledShape(rest)
         bubble.pulledShapes[group.id] = shape
-        bubble.pulledSpeeds[group.id] = pull.velocity
+        bubble.pulledCards[group.id] = PulledCard(rest, pull.share, pull.velocity)
         val density = Island.density
         /* The liquid grew in from a sliver as its opacity rose while the card faded over it, so the pull read as a second pill born inside the card; the liquid stands whole in the card's outline from the first pulled frame and the card hands it its body. */
         BlobShape(Rect(shape.left * density, shape.top * density, shape.right * density, shape.bottom * density), minOf(shape.height / 2f, 22f) * density, bubble.border())

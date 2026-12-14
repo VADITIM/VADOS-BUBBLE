@@ -2,7 +2,7 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
-## 0.35: Dashboard battery without the bolt (0.35.0–0.35.2)
+## 0.35: Dashboard battery without the bolt (0.35.0–0.35.3)
 
 - The weather line starts its sweep at half the entrance, ahead of the other readings.
 - The dashboard battery has no bolt; charging shows as livelier bubbles that grow, sway, catch a highlight and burst at the fill's edge. Its cap stays white on a cable.
@@ -11,6 +11,7 @@ What changed in each feature version. Planned work is in `.claude/docs/roadmap.m
 - The connection buttons are centred on the sliders.
 - 0.35.1: cards slid out of the lock screen's band stay off-screen under the unlock pull, rest instead of following it, and the rest follow on a stiffer spring with less lag.
 - 0.35.2: a released unlock pull flies the cards on into the bubble as the same spring at the speed they had, instead of a staggered flight from rest, and slid-out cards no longer slide back in as the list leaves.
+- 0.35.3: the released cards keep the pull's own outline curves on the way into the bubble, so they no longer squash flat the moment the finger lifts.
 
 ## 0.34: Battery percentage (0.34.0–0.34.1)
 
