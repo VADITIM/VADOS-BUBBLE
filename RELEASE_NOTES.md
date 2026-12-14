@@ -1,3 +1,9 @@
+# 0.33.0
+
+- Each settings screen swipes left and right through its groups (General: Main, Colour, Clock and status …), one group per page.
+- A second glass bar above the section bar names the groups; tap one to go there, and its highlight follows a swipe.
+- Cards, controls and borders are a little darker.
+
 # 0.32.1
 
 - Each Motion card puts its slider, with + and −, beside the preview at the preview's height; the property boxes sit under them and the interpolators straight under the boxes.

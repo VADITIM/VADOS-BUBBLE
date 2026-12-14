@@ -2,6 +2,10 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
+## 0.33: Swiped groups (0.33.0)
+
+- Each settings screen is a pager of its groups, swiped left and right, with a second glass bar above the section bar naming them; cards, controls and borders are a little darker.
+
 ## 0.32: Main pill tuning (0.32.0–0.32.1)
 
 - Motion has a Main pill group: Now merging into Main, a mod opening, a mod closing and a second mod joining each have their own duration, overshoot and wobble numbers, with a preview.

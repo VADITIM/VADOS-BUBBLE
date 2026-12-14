@@ -67,12 +67,10 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 @Composable
-fun MotionScreen(model: SettingsModel) {
+fun MotionScreen(model: SettingsModel, group: String) {
     val geometry = remember { Geometry(model.panel.readTuningGeometry()) }
-    Tuning.sections.groupBy { it.group }.forEach { (group, sections) ->
-        GroupTitle(group)
-        sections.forEach { section -> MotionCard(section, geometry) }
-    }
+    GroupTitle(group)
+    Tuning.sections.filter { it.group == group }.forEach { section -> MotionCard(section, geometry) }
 }
 
 @Composable

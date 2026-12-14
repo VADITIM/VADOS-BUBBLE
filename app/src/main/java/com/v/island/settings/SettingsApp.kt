@@ -18,7 +18,16 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.math.abs
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -102,6 +111,21 @@ class SettingsModel(val panel: MainActivity.Panel) {
 }
 
 private val NAV_ROOM = 96.dp
+private val GROUP_BAR_ROOM = 56.dp
+
+// Mirrors swipeFade in VADOS-GALLERY's SettingsSheet.kt: while the groups slide, what crosses the screen's sides fades out there instead of being cut; at rest nothing is faded.
+private fun Modifier.swipeFade(pager: PagerState): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent()
+    val strength = (abs(pager.currentPageOffsetFraction) * SWIPE_FADE_RAMP).coerceAtMost(1f)
+    if (strength > 0f) {
+        val edge = (SWIPE_FADE_WIDTH.toPx() / size.width).coerceAtMost(0.5f)
+        val faded = Color.Black.copy(alpha = 1f - strength)
+        drawRect(Brush.horizontalGradient(0f to faded, edge to Color.Black, 1f - edge to Color.Black, 1f to faded), blendMode = BlendMode.DstIn)
+    }
+}
+
+private val SWIPE_FADE_WIDTH = 56.dp
+private const val SWIPE_FADE_RAMP = 4f
 
 @Composable
 fun SettingsApp(model: SettingsModel) {
@@ -115,6 +139,7 @@ fun SettingsApp(model: SettingsModel) {
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navigationBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val backdrop = remember { Backdrop() }
+    val pagers = Screen.entries.associateWith { rememberPagerState { groupsOf(it).size } }
     CompositionLocalProvider(LocalAccent provides accent, LocalBackdrop provides backdrop) {
         Box(Modifier.fillMaxSize().background(Ink.ground)) {
             AnimatedContent(
@@ -129,29 +154,51 @@ fun SettingsApp(model: SettingsModel) {
             ) { shown ->
                 CompositionLocalProvider(LocalAccent provides model.accentOf(shown)) {
                     ProvideEntrance {
-                        Column(
-                            Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(top = statusTop + 20.dp, bottom = navigationBottom + NAV_ROOM + 24.dp)
-                                .padding(horizontal = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Column(Modifier.entrance().padding(start = 4.dp, bottom = 8.dp)) {
-                                LabelReveal(shown.title.uppercase(), Type.title)
-                                BasicText(shown.kicker.uppercase(), style = Type.microLabel, modifier = Modifier.padding(top = 6.dp))
+                        val groups = groupsOf(shown)
+                        val pager = pagers.getValue(shown)
+                        HorizontalPager(pager, Modifier.fillMaxSize().swipeFade(pager), beyondViewportPageCount = 1, verticalAlignment = Alignment.Top) { page ->
+                            Column(
+                                Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(top = statusTop + 20.dp, bottom = navigationBottom + NAV_ROOM + GROUP_BAR_ROOM + 24.dp)
+                                    .padding(horizontal = 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Column(Modifier.entrance().padding(start = 4.dp)) {
+                                    LabelReveal(shown.title.uppercase(), Type.title)
+                                    BasicText(shown.kicker.uppercase(), style = Type.microLabel, modifier = Modifier.padding(top = 6.dp))
+                                }
+                                GroupContent(shown, groups[page], model)
                             }
-                            ScreenContent(shown, model)
                         }
                     }
                 }
             }
-            SectionBar(
-                active = screen,
-                onSelect = { screen = it },
-                accentOf = model::accentOf,
-                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp),
-            )
+            Column(
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                AnimatedContent(
+                    targetState = screen,
+                    transitionSpec = {
+                        fadeIn(tween(Tempo.SECTION_ENTER_MS, Tempo.SECTION_ENTER_DELAY_MS, Tempo.powerTwoOut))
+                            .togetherWith(fadeOut(tween(Tempo.SECTION_LEAVE_MS, easing = Tempo.powerTwoIn)))
+                    },
+                    label = "groups",
+                ) { shown ->
+                    val groups = groupsOf(shown)
+                    CompositionLocalProvider(LocalAccent provides model.accentOf(shown)) {
+                        if (groups.size > 1) GroupBar(groups, pagers.getValue(shown), Modifier.padding(horizontal = 16.dp))
+                    }
+                }
+                SectionBar(
+                    active = screen,
+                    onSelect = { screen = it },
+                    accentOf = model::accentOf,
+                )
+            }
         }
     }
 }

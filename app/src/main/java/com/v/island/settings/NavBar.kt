@@ -5,25 +5,39 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.layout.onSizeChanged
+import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -100,6 +114,68 @@ fun <T> NavBar(options: List<T>, active: T, onSelect: (T) -> Unit, modifier: Mod
         }
     }
 }
+
+// The screen's groups as a second glass bar above the sections, its wash riding the pager's own position so a tap and a swipe move it alike; the row scrolls to keep the shown group in view.
+@Composable
+fun GroupBar(labels: List<String>, pager: PagerState, modifier: Modifier = Modifier) {
+    val accent = LocalAccent.current
+    val scope = rememberCoroutineScope()
+    val scroll = rememberScrollState()
+    val spans = remember(labels) { arrayOfNulls<Pair<Float, Float>>(labels.size) }
+    var placedCount by remember(labels) { mutableIntStateOf(0) }
+    val nearest by remember { derivedStateOf { (pager.currentPage + pager.currentPageOffsetFraction).roundToInt().coerceIn(0, labels.lastIndex) } }
+    var barWidth by remember { mutableIntStateOf(0) }
+    LaunchedEffect(nearest, placedCount, barWidth) {
+        val (start, end) = spans.getOrNull(nearest) ?: return@LaunchedEffect
+        scroll.animateScrollTo(((start + end) / 2f - barWidth / 2f).roundToInt().coerceAtLeast(0), tween(Tempo.NAV_SLIDE_MS, easing = Tempo.powerTwoOut))
+    }
+    val wash = Ink.pressedWash
+    Box(modifier.glass(Shapes.capsule).onSizeChanged { barWidth = it.width }) {
+        Row(
+            Modifier
+                .fadingSides(scroll)
+                .horizontalScroll(scroll)
+                .padding(5.dp)
+                .drawBehind {
+                    if (placedCount < labels.size) return@drawBehind
+                    val position = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, labels.lastIndex.toFloat())
+                    val from = position.toInt()
+                    val to = (from + 1).coerceAtMost(labels.lastIndex)
+                    val share = position - from
+                    val (fromLeft, fromRight) = spans[from]!!
+                    val (toLeft, toRight) = spans[to]!!
+                    val left = fromLeft + (toLeft - fromLeft) * share
+                    val right = fromRight + (toRight - fromRight) * share
+                    drawRoundRect(wash, Offset(left, 0f), Size(right - left, size.height), CornerRadius(size.height / 2f))
+                },
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            labels.forEachIndexed { index, label ->
+                val ink by animateColorAsState(if (index == nearest) accent else Ink.textMuted, tween(Tempo.PRESS_MS), label = "group-ink")
+                Box(
+                    Modifier
+                        .onPlaced { placed ->
+                            if (spans[index] == null) placedCount++
+                            spans[index] = placed.positionInParent().x.let { it to it + placed.size.width }
+                        }
+                        .pressable(onClick = { scope.launch { pager.animateScrollToPage(index, animationSpec = tween(Tempo.STATE_MS * 2, easing = Tempo.powerThreeInOut)) } })
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                ) { BasicText(label.uppercase(), style = Type.label.copy(color = ink), maxLines = 1) }
+            }
+        }
+    }
+}
+
+// What scrolls past the bar's rounded ends fades there instead of being cut by them, and only on the side that has more.
+private fun Modifier.fadingSides(scroll: ScrollState): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent()
+    val edge = (GROUP_FADE_WIDTH.toPx() / size.width).coerceAtMost(0.5f)
+    val start = if (scroll.value > 0) Color.Transparent else Color.Black
+    val end = if (scroll.value < scroll.maxValue) Color.Transparent else Color.Black
+    drawRect(Brush.horizontalGradient(0f to start, edge to Color.Black, 1f - edge to Color.Black, 1f to end), blendMode = BlendMode.DstIn)
+}
+
+private val GROUP_FADE_WIDTH = 28.dp
 
 private const val ACTIVE_LABEL_SCALE = 1.06f
 private val SECTION_ICON = 22.dp

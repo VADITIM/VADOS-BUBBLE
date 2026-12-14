@@ -46,28 +46,60 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.v.island.Preferences
+import com.v.island.Tuning
 import com.v.island.vas.Faces
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
+private val SYSTEM_GROUPS = listOf("Access", "Service", "Backup")
+private val DEBUG_GROUPS = listOf("Bubble", "States")
+
+private fun fieldGroupsOf(screen: Screen): List<String> = FIELDS.filter { it.screen == screen }.map { it.group }.distinct()
+
+fun groupsOf(screen: Screen): List<String> = when (screen) {
+    Screen.SYSTEM -> SYSTEM_GROUPS
+    Screen.MOTION -> Tuning.sections.map { it.group }.distinct()
+    Screen.DEBUG -> DEBUG_GROUPS + fieldGroupsOf(screen)
+    else -> fieldGroupsOf(screen)
+}
+
 @Composable
-fun ScreenContent(screen: Screen, model: SettingsModel) {
-    when (screen) {
-        Screen.SYSTEM -> SystemScreen(model)
-        Screen.MOTION -> MotionScreen(model)
-        Screen.DEBUG -> {
-            DebugScreen(model)
-            FieldScreen(screen, model)
-        }
-        else -> FieldScreen(screen, model)
+fun GroupContent(screen: Screen, group: String, model: SettingsModel) {
+    when {
+        screen == Screen.SYSTEM -> SystemGroup(group, model)
+        screen == Screen.MOTION -> MotionScreen(model, group)
+        screen == Screen.DEBUG && group in DEBUG_GROUPS -> DebugGroup(group, model)
+        else -> FieldGroup(screen, group, model)
     }
 }
 
 @Composable
-private fun SystemScreen(model: SettingsModel) {
+private fun SystemGroup(group: String, model: SettingsModel) {
     val access = model.access
     val panel = model.panel
-    GroupTitle("Access")
+    GroupTitle(group)
+    when (group) {
+        "Access" -> AccessCards(model)
+        "Service" -> SettingsCard(null) {
+            Column(Modifier.padding(CARD_INSET), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val isRunning = access.optBoolean("serviceRunning")
+                SettingsButton(if (isRunning) "Force stop the bubbles" else "Start the bubbles", Modifier.fillMaxWidth(), ink = if (isRunning) Ink.danger else LocalAccent.current, onClick = panel::toggleBubbles)
+                SettingsButton("Open app info", Modifier.fillMaxWidth(), onClick = panel::openApplicationInfo)
+            }
+        }
+        "Backup" -> SettingsCard(null) {
+            Column(Modifier.padding(CARD_INSET), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SettingsButton("Save settings to a file", Modifier.fillMaxWidth(), ink = LocalAccent.current, onClick = panel::saveBackup)
+                SettingsButton("Import settings from a file", Modifier.fillMaxWidth(), onClick = panel::importBackup)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccessCards(model: SettingsModel) {
+    val access = model.access
+    val panel = model.panel
     SettingsCard(null) {
         StatusRow("Shizuku", if (access.optBoolean("shizuku")) "connected" else "off", access.optBoolean("shizuku"), panel::requestShizuku)
         StatusRow("Accessibility", if (access.optBoolean("accessibility")) "granted" else "blocked", access.optBoolean("accessibility"), panel::requestAccessibility)
@@ -82,28 +114,13 @@ private fun SystemScreen(model: SettingsModel) {
         val bar = access.optString("statusBar")
         StatusRow("Status bar", when (bar) { "hidden" -> "hidden"; "unavailable" -> "no access"; else -> "showing" }, bar == "hidden", panel::toggleStatusBar)
     }
-    GroupTitle("Service")
-    SettingsCard(null) {
-        Column(Modifier.padding(CARD_INSET), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val isRunning = access.optBoolean("serviceRunning")
-            SettingsButton(if (isRunning) "Force stop the bubbles" else "Start the bubbles", Modifier.fillMaxWidth(), ink = if (isRunning) Ink.danger else LocalAccent.current, onClick = panel::toggleBubbles)
-            SettingsButton("Open app info", Modifier.fillMaxWidth(), onClick = panel::openApplicationInfo)
-        }
-    }
-    GroupTitle("Backup")
-    SettingsCard(null) {
-        Column(Modifier.padding(CARD_INSET), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SettingsButton("Save settings to a file", Modifier.fillMaxWidth(), ink = LocalAccent.current, onClick = panel::saveBackup)
-            SettingsButton("Import settings from a file", Modifier.fillMaxWidth(), onClick = panel::importBackup)
-        }
-    }
 }
 
 @Composable
-private fun DebugScreen(model: SettingsModel) {
+private fun DebugGroup(group: String, model: SettingsModel) {
     val panel = model.panel
-    GroupTitle("Bubble")
-    SettingsCard(null) {
+    GroupTitle(group)
+    if (group == "Bubble") SettingsCard(null) {
         val isRunning = model.access.optBoolean("serviceRunning")
         StatusRow("Service", if (isRunning) "running" else "stopped", isRunning, null)
         Column(Modifier.padding(CARD_INSET), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -111,9 +128,7 @@ private fun DebugScreen(model: SettingsModel) {
             SettingsButton("Send 5 random notifications", Modifier.fillMaxWidth(), onClick = panel::sendDebugNotifications)
             SettingsButton("Simulate always-on alert", Modifier.fillMaxWidth(), onClick = panel::simulateDarkAlert)
         }
-    }
-    GroupTitle("States")
-    STATES.forEach { (title, states) ->
+    } else STATES.forEach { (title, states) ->
         SettingsCard(title) {
             Column(Modifier.padding(CARD_INSET), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 states.chunked(2).forEach { row ->
@@ -128,14 +143,11 @@ private fun DebugScreen(model: SettingsModel) {
 }
 
 @Composable
-private fun FieldScreen(screen: Screen, model: SettingsModel) {
-    val fields = FIELDS.filter { it.screen == screen }
-    fields.map { it.group }.distinct().forEach { group ->
-        GroupTitle(group)
-        val inGroup = fields.filter { it.group == group }
-        inGroup.map { it.section }.distinct().forEach { section ->
-            SettingsCard(section) { CardFields(inGroup.filter { it.section == section }, model) }
-        }
+private fun FieldGroup(screen: Screen, group: String, model: SettingsModel) {
+    GroupTitle(group)
+    val inGroup = FIELDS.filter { it.screen == screen && it.group == group }
+    inGroup.map { it.section }.distinct().forEach { section ->
+        SettingsCard(section) { CardFields(inGroup.filter { it.section == section }, model) }
     }
 }
 
