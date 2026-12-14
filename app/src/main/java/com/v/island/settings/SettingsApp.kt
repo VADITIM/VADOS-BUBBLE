@@ -1,7 +1,5 @@
 package com.v.island.settings
 
-import android.annotation.SuppressLint
-import android.webkit.WebView
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -35,16 +33,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
 import com.v.island.MainActivity
 import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
 
-// What the settings screens read and write, filled from MainActivity's state() and written back through its Panel, which the Motion page's WebView shares.
+// What the settings screens read and write, filled from MainActivity's state() and written back through its Panel.
 @Stable
 class SettingsModel(val panel: MainActivity.Panel) {
     val values = mutableStateMapOf<String, Int>()
@@ -108,7 +104,7 @@ class SettingsModel(val panel: MainActivity.Panel) {
 private val NAV_ROOM = 96.dp
 
 @Composable
-fun SettingsApp(model: SettingsModel, motionPage: () -> WebView, onInsets: (Float, Float) -> Unit) {
+fun SettingsApp(model: SettingsModel) {
     var screen by remember { mutableStateOf(Screen.SYSTEM) }
     val accentTarget = model.accentOf(screen)
     var accent by remember { mutableStateOf(accentTarget) }
@@ -118,7 +114,6 @@ fun SettingsApp(model: SettingsModel, motionPage: () -> WebView, onInsets: (Floa
     }
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navigationBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    LaunchedEffect(statusTop, navigationBottom) { onInsets(statusTop.value, (navigationBottom + NAV_ROOM).value) }
     val backdrop = remember { Backdrop() }
     CompositionLocalProvider(LocalAccent provides accent, LocalBackdrop provides backdrop) {
         Box(Modifier.fillMaxSize().background(Ink.ground)) {
@@ -133,24 +128,20 @@ fun SettingsApp(model: SettingsModel, motionPage: () -> WebView, onInsets: (Floa
                 modifier = Modifier.zIndex(-1f).fillMaxSize().backdropSource(backdrop),
             ) { shown ->
                 CompositionLocalProvider(LocalAccent provides model.accentOf(shown)) {
-                    if (shown == Screen.MOTION) {
-                        AndroidView(factory = { motionPage().also { (it.parent as? android.view.ViewGroup)?.removeView(it) } }, modifier = Modifier.fillMaxSize())
-                    } else {
-                        ProvideEntrance {
-                            Column(
-                                Modifier
-                                    .fillMaxSize()
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(top = statusTop + 20.dp, bottom = navigationBottom + NAV_ROOM + 24.dp)
-                                    .padding(horizontal = 16.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Column(Modifier.entrance().padding(start = 4.dp, bottom = 8.dp)) {
-                                    LabelReveal(shown.title.uppercase(), Type.title)
-                                    BasicText(shown.kicker.uppercase(), style = Type.microLabel, modifier = Modifier.padding(top = 6.dp))
-                                }
-                                ScreenContent(shown, model)
+                    ProvideEntrance {
+                        Column(
+                            Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(top = statusTop + 20.dp, bottom = navigationBottom + NAV_ROOM + 24.dp)
+                                .padding(horizontal = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Column(Modifier.entrance().padding(start = 4.dp, bottom = 8.dp)) {
+                                LabelReveal(shown.title.uppercase(), Type.title)
+                                BasicText(shown.kicker.uppercase(), style = Type.microLabel, modifier = Modifier.padding(top = 6.dp))
                             }
+                            ScreenContent(shown, model)
                         }
                     }
                 }
@@ -167,5 +158,5 @@ fun SettingsApp(model: SettingsModel, motionPage: () -> WebView, onInsets: (Floa
 
 @Composable
 fun GroupTitle(text: String) {
-    BasicText(text.uppercase(), style = Type.groupTitle, modifier = Modifier.entrance().fillMaxWidth().padding(start = 4.dp, top = 16.dp, bottom = 2.dp))
+    BasicText(text.uppercase(), style = Type.groupTitle.copy(color = LocalAccent.current), modifier = Modifier.entrance().fillMaxWidth().padding(start = 4.dp, top = 16.dp, bottom = 2.dp))
 }

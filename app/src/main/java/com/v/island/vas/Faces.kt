@@ -14,7 +14,7 @@ object Faces {
     val clashMedium = FontFamily(Font(R.font.clash_medium))
     val clashSemibold = FontFamily(Font(R.font.clash_semibold))
 
-    /* Mirrors FONT_STACKS in panel.html: the index a font preference holds has to mean the same face on both sides. */
+    /* Mirrors FONT_FAMILIES in settings/Fields.kt: the index a font preference holds has to mean the same face on both sides. */
     private val stacks: List<FontFamily> = listOf(
         mono,
         FontFamily.SansSerif,

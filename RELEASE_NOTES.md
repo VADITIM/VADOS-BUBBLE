@@ -1,5 +1,5 @@
-# 0.31.0
+# 0.31.1
 
-- The settings app is rebuilt with VADOS Gallery's navigation: a glass pill at the bottom, the same sliding highlight, the same cut between screens and cascade of cards.
-- Every number is set with one bar on the left: pick a property box, drag the bar or hold + and −, and reset the picked one from beside its name.
-- Making the VAD/OS keyboard the default walks Samsung's steps one tap at a time when the app cannot switch it itself.
+- The Motion screen is part of the new settings app: its previews replay on tap, and every number is a property box on the left bar.
+- The background is the darkest layer, with cards and controls lighter in front of it.
+- Two property boxes per row; group titles in the screen's colour; Dashboard has its own cyan; the navigation glass is clearer.

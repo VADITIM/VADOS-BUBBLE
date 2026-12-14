@@ -15,8 +15,6 @@ import android.os.Environment
 import android.os.VibrationEffect
 import android.os.VibratorManager
 import android.provider.Settings
-import android.webkit.JavascriptInterface
-import android.webkit.WebView
 import com.v.island.bubble.Island
 import com.v.island.bubble.NowBubble
 import com.v.island.keyboard.Key
@@ -40,10 +38,7 @@ import org.json.JSONObject
 class MainActivity : ComponentActivity() {
 
     private val preferences by lazy { Preferences.of(this) }
-    private lateinit var webView: WebView
     private lateinit var settingsModel: SettingsModel
-    private var insetTop = 0f
-    private var insetBottom = 0f
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -68,31 +63,7 @@ class MainActivity : ComponentActivity() {
         Tuning.attach(this)
 
         settingsModel = SettingsModel(Panel()).also { it.load(state()) }
-        setContent {
-            SettingsApp(settingsModel, motionPage = ::motionPage, onInsets = { top, bottom ->
-                insetTop = top
-                insetBottom = bottom
-            })
-        }
-    }
-
-    // The Motion screen's previews are still drawn by panel.html, shown alone in its motion-only mode until they are ported (compose-rebuild.md item 7).
-    private fun motionPage(): WebView {
-        if (::webView.isInitialized) return webView
-        webView = WebView(this).apply {
-            setBackgroundColor(Color.parseColor("#181818"))
-            settings.javaScriptEnabled = true
-            overScrollMode = WebView.OVER_SCROLL_NEVER
-            addJavascriptInterface(Panel(), "Panel")
-            webChromeClient = object : android.webkit.WebChromeClient() {
-                override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
-                    android.util.Log.i("IslandPanel", "${message.message()} @${message.lineNumber()}")
-                    return true
-                }
-            }
-            loadUrl("file:///android_asset/panel.html?only=motion")
-        }
-        return webView
+        setContent { SettingsApp(settingsModel) }
     }
 
     // Samsung needs three manual steps without secure-settings access (enable in the list, confirm, pick as default); each tap does the next one that is still open.
@@ -126,9 +97,6 @@ class MainActivity : ComponentActivity() {
 
     private fun repaint() {
         if (::settingsModel.isInitialized) settingsModel.load(state())
-        if (::webView.isInitialized) {
-            webView.evaluateJavascript("window.onStateChanged(${state()})", null)
-        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -252,11 +220,6 @@ class MainActivity : ComponentActivity() {
 
     inner class Panel {
 
-        @JavascriptInterface
-        fun readState(): String = state().toString()
-
-        @JavascriptInterface
-        fun readInsets(): String = "$insetTop,$insetBottom"
 
         
 
@@ -264,7 +227,6 @@ class MainActivity : ComponentActivity() {
 
 
 
-        @JavascriptInterface
         fun requestAccessibility() = runOnUiThread {
             if (ShizukuShell.isReady) {
                 val component = "$packageName/$packageName.BubbleService"
@@ -280,7 +242,6 @@ class MainActivity : ComponentActivity() {
             openSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS, withPackageUri = false)
         }
 
-        @JavascriptInterface
         fun requestNotificationAccess() = runOnUiThread {
             if (ShizukuShell.isReady) {
                 ShizukuShell.run(
@@ -293,7 +254,6 @@ class MainActivity : ComponentActivity() {
             openSettings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS, withPackageUri = false)
         }
 
-        @JavascriptInterface
         fun requestPostNotifications() = runOnUiThread {
             if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                 == PackageManager.PERMISSION_GRANTED
@@ -307,7 +267,6 @@ class MainActivity : ComponentActivity() {
         }
 
         
-        @JavascriptInterface
         fun requestAllFiles() = runOnUiThread {
             if (Environment.isExternalStorageManager()) return@runOnUiThread
             if (ShizukuShell.isReady) {
@@ -319,7 +278,6 @@ class MainActivity : ComponentActivity() {
             openSettings(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, withPackageUri = true)
         }
 
-        @JavascriptInterface
         fun makeDefaultLauncher() = runOnUiThread {
             val roles = getSystemService(android.app.role.RoleManager::class.java)
             if (roles.isRoleHeld(android.app.role.RoleManager.ROLE_HOME)) return@runOnUiThread
@@ -328,10 +286,8 @@ class MainActivity : ComponentActivity() {
             repaint()
         }
 
-        @JavascriptInterface
         fun makeDefaultKeyboard() = runOnUiThread { guideKeyboardSetup() }
 
-        @JavascriptInterface
         fun requestShizuku() = runOnUiThread {
             if (!ShizukuShell.isRunning()) {
                 openApplicationDetails()
@@ -345,10 +301,8 @@ class MainActivity : ComponentActivity() {
 
 
 
-        @JavascriptInterface
         fun pairWirelessAdb() = runOnUiThread { WirelessAdb.startPairing(this@MainActivity) }
 
-        @JavascriptInterface
         fun toggleStatusBar() = runOnUiThread {
             StatusBarPolicy.set(StatusBarPolicy.read() != StatusBarPolicy.HIDDEN)
             repaint()
@@ -360,7 +314,6 @@ class MainActivity : ComponentActivity() {
 
 
 
-        @JavascriptInterface
         fun toggleBubbles() = runOnUiThread {
             if (!BubbleService.isRunning) {
                 requestAccessibility()
@@ -373,24 +326,19 @@ class MainActivity : ComponentActivity() {
         }
 
         
-        @JavascriptInterface
         fun openApplicationInfo() = runOnUiThread { openApplicationDetails() }
 
-        @JavascriptInterface
         fun saveBackup() = runOnUiThread {
             val stamp = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date())
             startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, "dynamic-bubble-$stamp.json"), SAVE_BACKUP)
         }
 
-        @JavascriptInterface
         fun importBackup() = runOnUiThread {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), IMPORT_BACKUP)
         }
 
-        @JavascriptInterface
         fun testNotification() = runOnUiThread { pushToIsland(testPayload()) }
 
-        @JavascriptInterface
         fun simulateDarkAlert() = runOnUiThread {
             BubbleService.deliverDark(
                 testPayload()
@@ -400,21 +348,9 @@ class MainActivity : ComponentActivity() {
             )
         }
 
-        @JavascriptInterface
         fun sendDebugNotifications() = runOnUiThread { DebugNotifications.send(this@MainActivity, 5) }
 
         
-        @JavascriptInterface
-        fun readAppStyles(): String = JSONArray().apply {
-            AppStyles.all().forEach {
-                put(
-                    JSONObject()
-                        .put("key", it.key)
-                        .put("label", it.label)
-                        .put("accent", it.accent)
-                )
-            }
-        }.toString()
 
         
 
@@ -422,14 +358,12 @@ class MainActivity : ComponentActivity() {
 
 
         
-        @JavascriptInterface
         fun stage(name: String) = runOnUiThread { DebugStage.run(name) }
 
         
 
         
 
-        @JavascriptInterface
         fun setPreference(key: String, value: Int) {
             val isTurningAiOn = key == Preferences.AI_SERVICES && value == 1 && Preferences.get(preferences, key) == 0
             val isKeyboardSwitch = key == Preferences.KEYBOARD_ENABLED && Preferences.get(preferences, key) != value
@@ -439,47 +373,22 @@ class MainActivity : ComponentActivity() {
             if (isTurningAiOn && !Gemma.isDownloaded(this@MainActivity) && !Gemma.isDownloading(this@MainActivity)) runOnUiThread { offerGemma() }
         }
 
-        @JavascriptInterface
         fun previewKeyFeel(feel: Int, strength: Int) {
             val effect = KeyFeel.of(feel).effect(strength / 100f) ?: return
             getSystemService(VibratorManager::class.java).defaultVibrator.vibrate(effect)
         }
 
-        @JavascriptInterface
-        fun readTuning(): String = Tuning.asJson(geometry()).toString()
+        fun readTuningGeometry(): JSONObject = geometry()
 
-        @JavascriptInterface
-        fun setTuning(key: String, value: Double) = runOnUiThread { Tuning.set(key, value.toFloat()) }
-
-        @JavascriptInterface
-        fun chooseTuningEase(key: String, index: Int) = runOnUiThread { Tuning.choose(key, index) }
-
-        @JavascriptInterface
-        fun resetTuning(section: Int) = runOnUiThread { Tuning.reset(section) }
-
-        @JavascriptInterface
         fun setConnections(order: String) = preferences.edit().putString(Preferences.CONNECTIONS, order).apply()
 
-        @JavascriptInterface
         fun setKeyboardAlternates(json: String) = preferences.edit().putString(Preferences.KEYBOARD_ALTERNATES, json).apply()
 
-        @JavascriptInterface
         fun setKeyboardShortcuts(json: String) = preferences.edit().putString(Preferences.KEYBOARD_SHORTCUTS, json).apply()
 
-        @JavascriptInterface
         fun setKeyboardSymbolPages(json: String) = preferences.edit().putString(Preferences.KEYBOARD_SYMBOL_PAGES, json).apply()
 
-        @JavascriptInterface
         fun clearLearnedWords() = Prediction.clear(java.io.File(filesDir, Prediction.LEARNED_FILE))
-
-        
-        @JavascriptInterface
-        fun triggerHaptic() = getSystemService(VibratorManager::class.java).defaultVibrator
-            .vibrate(VibrationEffect.createOneShot(10, VibrationEffect.DEFAULT_AMPLITUDE))
-
-        @JavascriptInterface
-        fun tickHaptic() = getSystemService(VibratorManager::class.java).defaultVibrator
-            .vibrate(VibrationEffect.startComposition().addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.5f).compose())
     }
 
     private companion object {

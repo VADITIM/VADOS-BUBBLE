@@ -87,7 +87,7 @@ const val REPEAT_INTERVAL = 50L
 const val WORD_REPEAT_INTERVAL = 180L
 const val SWIPE_THRESHOLD = 22
 const val PULL_DROP = 10
-// Mirrors the key preview in panel.html, drawn there at twice this size: the key's corner, the 22sp characters, ALTERNATE_SCALE, OUTLINE_WIDTH, pressTint, panelTint and the second character's 5 and 3 dp inset.
+// Mirrors KeyPreviewField in settings/Sections.kt, drawn there at twice this size: the key's corner, the 22sp characters, ALTERNATE_SCALE, OUTLINE_WIDTH, pressTint, panelTint and the second character's 5 and 3 dp inset.
 const val KEY_CORNER = 10
 const val ALTERNATE_SCALE = 0.5f
 const val OUTLINE_WIDTH = 1.5f

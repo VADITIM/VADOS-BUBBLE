@@ -5,7 +5,7 @@ import androidx.compose.ui.graphics.Color
 enum class Screen(val title: String, val kicker: String, val accent: Color, val glyph: String) {
     SYSTEM("System", "Access and service", Color(0xFF0040FF), Glyphs.SYSTEM),
     GENERAL("General", "Colour, bubbles and behaviour", Color(0xFF5BFD5B), Glyphs.GENERAL),
-    DASHBOARD("Dashboard", "The panel under the bar", Color(0xFF5BFD5B), Glyphs.DASHBOARD),
+    DASHBOARD("Dashboard", "The panel under the bar", Color(0xFF00C8FF), Glyphs.DASHBOARD),
     KEYBOARD("Keyboard", "Typing, keys and feel", Color(0xFFB26BFF), Glyphs.KEYBOARD),
     MOTION("Motion", "Tap a preview to replay it", Color(0xFFFF4A12), Glyphs.MOTION),
     DEBUG("Debug", "Bubble and fake traffic", Color(0xFFFFB020), Glyphs.DEBUG),
@@ -24,7 +24,7 @@ sealed class Field(val screen: Screen, val group: String, val section: String?) 
     enum class Kind { CONNECTIONS, LEARNED_WORDS, SHORTCUTS, ALTERNATES, SYMBOL_PAGES, KEY_PREVIEW }
 }
 
-// Mirrors FONT_STACKS in panel.html and Faces.stack: the index a font preference holds has to mean the same face on every side.
+// Mirrors Faces.stack: the index a font preference holds has to mean the same face on every side.
 class FontFamilyEntry(val name: String, val variants: List<String>, val start: Int)
 
 val FONT_FAMILIES: List<FontFamilyEntry> = run {
@@ -68,7 +68,7 @@ val STATES = listOf(
 private fun iconSize(group: String, key: String, name: String) = Field.Number(Screen.GENERAL, group, "Status icons", key, name, 50, 200, step = 5, unit = "%")
 private fun keyWidth(key: String, name: String, min: Int, max: Int) = Field.Number(Screen.KEYBOARD, "Keys", "Sizes", key, name, min, max, scale = 10, unit = "keys")
 
-// Mirrors FIELDS in panel.html and the keys in Preferences.kt.
+// Mirrors the keys in Preferences.kt.
 val FIELDS: List<Field> = run {
     val general = Screen.GENERAL
     val clock = "Clock and Status"

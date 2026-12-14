@@ -54,6 +54,7 @@ import kotlin.math.roundToInt
 fun ScreenContent(screen: Screen, model: SettingsModel) {
     when (screen) {
         Screen.SYSTEM -> SystemScreen(model)
+        Screen.MOTION -> MotionScreen(model)
         Screen.DEBUG -> {
             DebugScreen(model)
             FieldScreen(screen, model)
@@ -257,7 +258,7 @@ private fun TextEntry(text: String, placeholder: String, modifier: Modifier = Mo
     BasicTextField(
         text,
         onChange,
-        modifier.clip(Shapes.capsule).background(Ink.sunkenDeep).border(1.dp, Ink.borderStrong, Shapes.capsule).padding(horizontal = 14.dp, vertical = 10.dp),
+        modifier.clip(Shapes.capsule).background(Ink.raised).border(1.dp, Ink.borderStrong, Shapes.capsule).padding(horizontal = 14.dp, vertical = 10.dp),
         textStyle = Type.value.copy(color = Ink.textBright),
         singleLine = true,
         cursorBrush = SolidColor(accent),
@@ -291,7 +292,7 @@ private fun ConnectionsField(model: SettingsModel) {
                 row.forEach { connection ->
                     key(connection) {
                         val isShown = connection in shown
-                        val fill by animateColorAsState(if (isShown) accent.copy(alpha = 0.16f) else Ink.sunkenDeep, tween(Tempo.STATE_MS), label = "connection-fill")
+                        val fill by animateColorAsState(if (isShown) accent.copy(alpha = 0.16f) else Ink.raised, tween(Tempo.STATE_MS), label = "connection-fill")
                         Box(
                             Modifier
                                 .weight(1f)
@@ -390,7 +391,7 @@ private fun ShortcutsField(model: SettingsModel, isOpen: Boolean, onToggle: () -
 private fun CharacterBoard(rows: List<List<Pair<String, String>>>, selected: Pair<Int, Int>, isChanged: (Int, Int) -> Boolean, current: String, onSelect: (Int, Int) -> Unit, onChoose: (String) -> Unit, hasNone: Boolean) {
     val accent = LocalAccent.current
     Column(Modifier.fillMaxWidth().padding(horizontal = CARD_INSET), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Column(Modifier.fillMaxWidth().clip(Shapes.box).background(Ink.sunkenDeep).padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.fillMaxWidth().clip(Shapes.box).background(Ink.raised).padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             rows.forEachIndexed { rowIndex, row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
                     row.forEachIndexed { index, (main, second) ->
@@ -415,9 +416,9 @@ private fun CharacterBoard(rows: List<List<Pair<String, String>>>, selected: Pai
                     val isChosen = character == current
                     Box(
                         Modifier.weight(1f).height(36.dp).pressable { onChoose(character) }.clip(Shapes.box)
-                            .background(if (isChosen) accent else Ink.sunkenDeep).border(1.dp, if (isChosen) accent else Ink.borderStrong, Shapes.box),
+                            .background(if (isChosen) accent else Ink.raised).border(1.dp, if (isChosen) accent else Ink.borderStrong, Shapes.box),
                         contentAlignment = Alignment.Center,
-                    ) { BasicText(character.ifEmpty { "—" }, style = TextStyle(fontSize = 14.sp, color = if (isChosen) Ink.sunkenDeep else Ink.textBody)) }
+                    ) { BasicText(character.ifEmpty { "—" }, style = TextStyle(fontSize = 14.sp, color = if (isChosen) Ink.onAccent else Ink.textBody)) }
                 }
                 repeat(8 - line.size) { Spacer(Modifier.weight(1f)) }
             }
@@ -487,7 +488,7 @@ private fun SymbolPagesField(model: SettingsModel, isOpen: Boolean, onToggle: ()
 
 private fun characters(text: String): List<String> = text.codePoints().toArray().map { String(Character.toChars(it)) }
 
-// Mirrors buildKeyPreview in panel.html and KeyCap in keyboard/Keyboard.kt at twice its size: a character dragged here moves on every key.
+// Mirrors KeyCap in keyboard/Keyboard.kt at twice its size: a character dragged here moves on every key.
 private const val KEY_PREVIEW_SCALE = 2
 private val KEY_PREVIEW_KEYS = listOf("q" to "@", "w" to "+", "r" to "=")
 

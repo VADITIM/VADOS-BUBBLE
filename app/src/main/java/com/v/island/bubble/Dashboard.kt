@@ -331,7 +331,7 @@ class Dashboard {
         const val KNOB_ROW_GAP = 12f
         const val KNOB_COPIES = 3
         val KNOBS = listOf("augenkomfort", "modus", "dim", "recording", "rotate", "mic", "saver", "comdirect")
-        /* Mirrors CONNECTIONS in panel.html and Preferences.CONNECTIONS_DEFAULT: every connection button there is, in its default order. */
+        /* Mirrors CONNECTIONS in settings/Fields.kt and Preferences.CONNECTIONS_DEFAULT: every connection button there is, in its default order. */
         val CONNECTIONS = listOf("hotspot", "plane", "mobile", "gps", "wifi", "bluetooth", "nfc", "usb", "quickshare")
         val KNOB_CYCLE = KNOBS.size * (KNOB_SIZE + KNOB_ROW_GAP)
         const val KNOB_DRAG_SLOP = 8f

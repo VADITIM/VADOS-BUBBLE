@@ -1637,7 +1637,7 @@ fun StatusActions(dashboard: Dashboard) {
     }
 }
 
-/* Mirrors DATE_FORMATS in the retired js/clock.js and the Date format labels in panel.html: the preference is an index into this list. */
+/* Mirrors DATE_FORMATS in the retired js/clock.js and the Date format labels in settings/Fields.kt: the preference is an index into this list. */
 private val WEEKDAYS = listOf("So", "Mo", "Di", "Mi", "Do", "Fr", "Sa")
 private val WEEKDAY_NAMES = listOf("Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag")
 private val MONTHS = listOf("Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez")

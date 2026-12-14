@@ -4,7 +4,7 @@ import android.os.VibrationEffect
 import android.os.VibrationEffect.Composition
 import com.v.island.Preferences
 
-// Mirrors KEY_FEELS in panel.html, in the same order: the preference is an index into this list.
+// Mirrors KEY_FEELS in settings/Fields.kt, in the same order: the preference is an index into this list.
 enum class KeyFeel(private val steps: List<Step>) {
     Off(emptyList()),
     Tick(listOf(Step(Composition.PRIMITIVE_TICK))),

@@ -74,7 +74,7 @@ fun SettingsCard(label: String?, content: @Composable ColumnScope.() -> Unit) {
             .entrance()
             .fillMaxWidth()
             .clip(Shapes.field)
-            .background(Ink.sunken.copy(alpha = 0.85f))
+            .background(Ink.card)
             .border(1.dp, Ink.border, Shapes.field)
             .padding(bottom = 4.dp),
     ) {
@@ -94,9 +94,9 @@ fun SettingValue(text: String) = BasicText(text, style = Type.value.copy(color =
 fun SettingsToggle(label: String, isOn: Boolean, onChange: (Boolean) -> Unit) {
     val accent = LocalAccent.current
     val travel by animateFloatAsState(if (isOn) 1f else 0f, tween(Tempo.STATE_MS, easing = Tempo.backOut), label = "toggle-travel")
-    val track by animateColorAsState(if (isOn) accent else Ink.sunkenDeep, tween(Tempo.STATE_MS), label = "toggle-track")
+    val track by animateColorAsState(if (isOn) accent else Ink.raised, tween(Tempo.STATE_MS), label = "toggle-track")
     val edge by animateColorAsState(if (isOn) accent else Ink.borderControl, tween(Tempo.STATE_MS), label = "toggle-edge")
-    val knob by animateColorAsState(if (isOn) Ink.sunkenDeep else Ink.textMuted, tween(Tempo.STATE_MS), label = "toggle-knob")
+    val knob by animateColorAsState(if (isOn) Ink.onAccent else Ink.textMuted, tween(Tempo.STATE_MS), label = "toggle-knob")
     Row(
         Modifier.fillMaxWidth().pressable(pressedScale = 0.98f) { onChange(!isOn) }.padding(horizontal = CARD_INSET, vertical = ROW_PADDING),
         verticalAlignment = Alignment.CenterVertically,
@@ -116,7 +116,7 @@ fun SettingsButton(text: String, modifier: Modifier = Modifier, ink: Color = Ink
             .pressable(pressedScale = 0.96f, onClick = onClick)
             .height(46.dp)
             .clip(Shapes.capsule)
-            .background(Ink.sunkenDeep)
+            .background(Ink.raised)
             .border(1.dp, Ink.borderControl, Shapes.capsule)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
@@ -156,7 +156,7 @@ fun Segments(options: List<String>, chosen: Int, onChoose: (Int) -> Unit) {
             .fillMaxWidth()
             .height(38.dp)
             .clip(Shapes.capsule)
-            .background(Ink.sunkenDeep)
+            .background(Ink.raised)
             .border(1.dp, Ink.borderStrong, Shapes.capsule)
             .pointerInput(count) {
                 val inset = 3.dp.toPx()
@@ -196,7 +196,7 @@ fun Segments(options: List<String>, chosen: Int, onChoose: (Int) -> Unit) {
     ) {
         Row(Modifier.fillMaxWidth().fillMaxHeight()) {
             options.forEachIndexed { index, option ->
-                val ink by animateColorAsState(if (index == nearest) Ink.sunkenDeep else Ink.textMuted, tween(Tempo.PRESS_MS), label = "segment-ink")
+                val ink by animateColorAsState(if (index == nearest) Ink.onAccent else Ink.textMuted, tween(Tempo.PRESS_MS), label = "segment-ink")
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) { BasicText(option.uppercase(), style = Type.navigation.copy(color = ink), maxLines = 1) }
             }
         }
@@ -210,10 +210,10 @@ fun ChipStrip(labels: List<String>, chosen: Int, styleOf: (Int) -> TextStyle = {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = CARD_INSET), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         labels.forEachIndexed { index, label ->
             val isChosen = index == chosen
-            val fill by animateColorAsState(if (isChosen) accent else Ink.sunkenDeep, tween(Tempo.STATE_MS), label = "chip-fill")
+            val fill by animateColorAsState(if (isChosen) accent else Ink.raised, tween(Tempo.STATE_MS), label = "chip-fill")
             Box(
                 Modifier.pressable { onTap(index) }.clip(Shapes.capsule).background(fill).border(1.dp, if (isChosen) accent else Ink.borderStrong, Shapes.capsule).padding(horizontal = 14.dp, vertical = 9.dp),
-            ) { BasicText(label, style = styleOf(index).copy(color = if (isChosen) Ink.sunkenDeep else Ink.textBody), maxLines = 1) }
+            ) { BasicText(label, style = styleOf(index).copy(color = if (isChosen) Ink.onAccent else Ink.textBody), maxLines = 1) }
         }
     }
 }
@@ -245,7 +245,7 @@ class Property(
     val onChange: (Int) -> Unit,
     val onSettle: () -> Unit = {},
 ) {
-    fun format(of: Int = value): String = if (scale > 1) "%.1f".format(of / scale.toFloat()) else of.toString()
+    fun format(of: Int = value): String = if (scale > 1) "%.${scale.toString().length - 1}f".format(of / scale.toFloat()) else of.toString()
     fun snap(to: Int): Int = (min + ((to - min).toFloat() / step).roundToInt() * step).coerceIn(min, max)
     val detent: Float get() = if ((max - min) / step <= DETENTS) step.toFloat() else (max - min) / DETENT_SPLIT
 }
@@ -256,7 +256,7 @@ private const val STEP_REPEAT_DELAY = 380L
 private const val STEP_REPEAT_FIRST = 110L
 private const val STEP_REPEAT_FASTEST = 40L
 private val PROPERTY_BAR_MIN = 220.dp
-private const val GRID_COLUMNS = 3
+private const val GRID_COLUMNS = 2
 
 // One bar on the left drives whichever box is picked: + above it, − under it, the boxes holding each property's name and value, and under them the picked one's name with its reset.
 @Composable
@@ -291,7 +291,7 @@ fun PropertyEditor(properties: List<Property>) {
                         picked.onSettle()
                     }
                     .clip(Shapes.capsule)
-                    .background(Ink.sunkenDeep)
+                    .background(Ink.raised)
                     .border(1.dp, if (isAtDefault) Ink.borderStrong else resetInk, Shapes.capsule)
                     .padding(horizontal = 12.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -308,7 +308,7 @@ fun PropertyEditor(properties: List<Property>) {
 private fun PropertyBox(property: Property, isSelected: Boolean, modifier: Modifier, onSelect: () -> Unit) {
     val accent = LocalAccent.current
     val edge by animateColorAsState(if (isSelected) accent else Ink.borderStrong, tween(Tempo.STATE_MS), label = "box-edge")
-    val fill by animateColorAsState(if (isSelected) accent.copy(alpha = 0.12f) else Ink.sunkenDeep, tween(Tempo.STATE_MS), label = "box-fill")
+    val fill by animateColorAsState(if (isSelected) accent.copy(alpha = 0.12f) else Ink.raised, tween(Tempo.STATE_MS), label = "box-fill")
     Column(
         modifier
             .pressable(onClick = onSelect)
@@ -394,7 +394,7 @@ private fun PropertyBar(property: Property, modifier: Modifier) {
                         drawLine(Ink.textMuted, Offset(left - 6.dp.toPx(), defaultAt), Offset(left - 2.dp.toPx(), defaultAt), 2.dp.toPx())
                     }
                     drawCircle(accent, radius, Offset(size.width / 2f, centre))
-                    drawCircle(Ink.sunkenDeep, radius - 3.dp.toPx(), Offset(size.width / 2f, centre))
+                    drawCircle(Ink.raised, radius - 3.dp.toPx(), Offset(size.width / 2f, centre))
                 },
         )
         StepButton(Glyphs.MINUS, isEnabled = property.value > property.min, onStep = {
@@ -446,7 +446,7 @@ private fun StepButton(glyph: String, isEnabled: Boolean, onStep: () -> Unit, on
             .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
             .padding(4.dp)
             .clip(Shapes.capsule)
-            .background(Ink.sunkenDeep)
+            .background(Ink.raised)
             .border(1.dp, Ink.borderControl, Shapes.capsule),
         contentAlignment = Alignment.Center,
     ) { StrokeGlyph(glyph, ink, 18.dp) }

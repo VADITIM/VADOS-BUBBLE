@@ -22,7 +22,7 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 
-// Mirrors the Status Icons sliders in panel.html: each icon is sized by its own preference.
+// Mirrors the Status Icons fields in settings/Fields.kt: each icon is sized by its own preference.
 enum class StatusIcon(val sizeKey: String) {
     Usb(Preferences.ICON_SIZE_USB),
     Hotspot(Preferences.ICON_SIZE_HOTSPOT),

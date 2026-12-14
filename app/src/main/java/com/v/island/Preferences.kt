@@ -8,7 +8,7 @@ import org.json.JSONObject
 
 object Preferences {
 
-    // Mirrors the Main and Side bubbles sliders in panel.html; Main keeps the keys the shared sliders were stored under, so its calibration carries over.
+    // Mirrors the Main and Side bubbles sliders in settings/Fields.kt; Main keeps the keys the shared sliders were stored under, so its calibration carries over.
     const val MAIN_WIDTH = "widthDp"
     const val MAIN_HEIGHT = "heightDp"
     const val MAIN_VERTICAL_OFFSET = "verticalOffsetDp"
@@ -71,7 +71,7 @@ object Preferences {
     const val ALERT_ZONE_SHOWN = "alertZoneShown"
     const val CALL_SLIDER_SHOWN = "callSliderShown"
 
-    // Mirrors DATE_FORMATS in js/clock.js and the Date format labels in panel.html: an index into that list, which is written once on the page's side.
+    // Mirrors DATE_FORMATS in js/clock.js and the Date format labels in settings/Fields.kt: an index into that list, which is written once on the page's side.
     const val DATE_FORMAT = "dateFormat"
     const val LOCK_CLOCK_TO_PILL = "lockClockToPill"
     const val LOCK_PILLS = "lockPills"
@@ -79,10 +79,10 @@ object Preferences {
 
     const val AI_SERVICES = "aiServices"
 
-    // Mirrors the Keyboard labels in panel.html and KeyFeel in keyboard/KeyFeel.kt: an index into that list.
+    // Mirrors the Keyboard labels in settings/Fields.kt and KeyFeel in keyboard/KeyFeel.kt: an index into that list.
     const val KEYBOARD_VIBRATION = "keyboardVibration"
     const val KEYBOARD_VIBRATION_STRENGTH = "keyboardVibrationStrength"
-    // Mirrors the Vibration fields in panel.html: each kind of touch in keyboard/KeyFeel.kt's FeelFor keeps its own KeyFeel index and strength.
+    // Mirrors the Vibration fields in settings/Fields.kt: each kind of touch in keyboard/KeyFeel.kt's FeelFor keeps its own KeyFeel index and strength.
     const val KEYBOARD_VIBRATION_SPACE = "keyboardVibrationSpace"
     const val KEYBOARD_VIBRATION_SPACE_STRENGTH = "keyboardVibrationSpaceStrength"
     const val KEYBOARD_VIBRATION_FUNCTION = "keyboardVibrationFunction"
@@ -92,7 +92,7 @@ object Preferences {
     const val KEYBOARD_VIBRATION_TWO_FINGERS = "keyboardVibrationTwoFingers"
     const val KEYBOARD_VIBRATION_TWO_FINGERS_STRENGTH = "keyboardVibrationTwoFingersStrength"
     const val KEYBOARD_ENABLED = "keyboardEnabled"
-    // Mirrors the Keys and Colours fields and POSITION_LIMITS in panel.html: dp, RGB and percentages read by KeyLook in keyboard/Keyboard.kt.
+    // Mirrors the Keys and Colours fields and POSITION_LIMITS in settings/Fields.kt: dp, RGB and percentages read by KeyLook in keyboard/Keyboard.kt.
     const val KEYBOARD_KEY_HEIGHT = "keyboardKeyHeight"
     const val KEYBOARD_CHARACTER_X = "keyboardCharacterX"
     const val KEYBOARD_CHARACTER_Y = "keyboardCharacterY"
@@ -104,14 +104,14 @@ object Preferences {
     const val KEYBOARD_ALTERNATE_COLOR = "keyboardAlternateColor"
     const val KEYBOARD_OUTLINE_COLOR = "keyboardOutlineColor"
     const val KEYBOARD_OUTLINE_ALPHA = "keyboardOutlineAlpha"
-    // Mirrors the Typing and Keys fields in panel.html: auto capitalisation on or off, and the function keys' widths in tenths of a letter key, read by KeyLook in keyboard/Keyboard.kt.
+    // Mirrors the Typing and Keys fields in settings/Fields.kt: auto capitalisation on or off, and the function keys' widths in tenths of a letter key, read by KeyLook in keyboard/Keyboard.kt.
     const val KEYBOARD_AUTO_CAPITALISE = "keyboardAutoCapitalise"
     const val KEYBOARD_SHIFT_WIDTH = "keyboardShiftWidth"
     const val KEYBOARD_BACKSPACE_WIDTH = "keyboardBackspaceWidth"
     const val KEYBOARD_SPACE_WIDTH = "keyboardSpaceWidth"
     const val KEYBOARD_SWITCH_WIDTH = "keyboardSwitchWidth"
     const val KEYBOARD_ENTER_WIDTH = "keyboardEnterWidth"
-    // Mirrors the Colours field and the key preview's background in panel.html: how much of the blur shows through the panel's tint, read by KeyLook in keyboard/Keyboard.kt.
+    // Mirrors the Colours field and the key preview's background in settings/Fields.kt: how much of the blur shows through the panel's tint, read by KeyLook in keyboard/Keyboard.kt.
     const val KEYBOARD_TRANSPARENCY = "keyboardTransparency"
 
     const val FONT_CLOCK = "fontClock"
@@ -309,7 +309,7 @@ object Preferences {
     // Outside `defaults` too: Quick Share's own visibility (contacts or everyone) held while the Dashboard has it switched off.
     const val QUICK_SHARE_BEFORE_OFF = "quickShareBeforeOff"
 
-    // Mirrors CONNECTIONS in panel.html and Dashboard.CONNECTIONS: the Dashboard's connection buttons that are shown, in order, comma-separated; a String, so it lives outside the Int `defaults`.
+    // Mirrors CONNECTIONS in settings/Fields.kt and Dashboard.CONNECTIONS: the Dashboard's connection buttons that are shown, in order, comma-separated; a String, so it lives outside the Int `defaults`.
     const val CONNECTIONS = "connections"
     const val CONNECTIONS_DEFAULT = "hotspot,plane,mobile,gps,wifi,bluetooth"
 
@@ -324,7 +324,6 @@ object Preferences {
     }
 
     const val KEYBOARD_SYMBOL_PAGES = "keyboardSymbolPages"
-    // Mirrors SYMBOL_PAGES_DEFAULT in panel.html.
     val KEYBOARD_SYMBOL_PAGES_DEFAULT = listOf(
         listOf("1234567890", "@#€&_-()/\"", "=!?:;'*+"),
         listOf("~`|•√π÷×¶∆", "£¥$¢^°<>{}", "%©®™✓[]\\"),

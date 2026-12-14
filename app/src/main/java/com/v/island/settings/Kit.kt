@@ -83,13 +83,14 @@ object Tempo {
     const val SWEEP_LEAVE_MS = 300
 }
 
-// Mirrors com.vaditim.gallery.vas.Palette in VADOS-GALLERY, on the bubble's own ground.
+// Mirrors com.vaditim.gallery.vas.Palette in VADOS-GALLERY, with the ground darkest and each layer in front of it lighter, so depth reads as light.
 object Ink {
-    val ground = Color(0xFF181818)
+    val ground = Color(0xFF0E0E0E)
     val surface = Color(0xFF202020)
     val pressedWash = Color(0x1FFFFFFF)
-    val sunkenDeep = Color(0xFF0E0E0E)
-    val sunken = Color(0xFF1C1C1C)
+    val card = Color(0xFF1A1A1A)
+    val raised = Color(0xFF262626)
+    val onAccent = Color(0xFF0E0E0E)
     val border = Color(0xFF383838)
     val borderStrong = Color(0xFF454545)
     val borderControl = Color(0xFF5A5A5A)
@@ -168,7 +169,7 @@ fun Modifier.backdropSource(backdrop: Backdrop): Modifier = composed {
 }
 
 private val GLASS_BLUR = 24.dp
-private const val GLASS_VEIL = 0.45f
+private const val GLASS_VEIL = 0.10f
 
 fun Modifier.glass(shape: Shape): Modifier = composed {
     val backdrop = LocalBackdrop.current

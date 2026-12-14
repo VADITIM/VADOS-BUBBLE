@@ -106,7 +106,7 @@ private val SECTION_ICON = 22.dp
 
 private val parsedGlyphs = HashMap<String, Path>()
 
-// The six tab glyphs panel.html drew, as its own 24-unit SVG paths, stroked at the gallery's line weight.
+// The six tab glyphs the WebView panel drew, as its own 24-unit SVG paths, stroked at the gallery's line weight.
 @Composable
 fun StrokeGlyph(path: String, color: Color, size: Dp) {
     val parsed = remember(path) { parsedGlyphs.getOrPut(path) { PathParser().parsePathString(path).toPath() } }

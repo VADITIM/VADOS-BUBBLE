@@ -9,11 +9,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
-import org.json.JSONArray
-import org.json.JSONObject
 import kotlin.math.roundToInt
 
-/* Mirrors EASES in panel.html: the previews draw the same four control points the animations run on. */
+/* The Motion screen's previews (settings/MotionScreen.kt) draw the same four control points the animations run on. */
 enum class Ease(val label: String, val x1: Float, val y1: Float, val x2: Float, val y2: Float) {
     Emphasized("Emphasized", 0.2f, 0f, 0f, 1f),
     Standard("Standard", 0.4f, 0f, 0.2f, 1f),
@@ -163,28 +161,4 @@ object Tuning {
         if (milliseconds <= 0f) 0f else FloatSpringSpec(damping, stiffness, SETTLED).getValueFromNanos((milliseconds * 1_000_000f).toLong(), 0f, 1f, 0f)
 
     private const val SETTLED = 0.0005f
-
-    fun asJson(geometry: JSONObject): JSONObject = JSONObject()
-        .put("geometry", geometry)
-        .put("eases", JSONArray().apply { Ease.entries.forEach { put(JSONObject().put("label", it.label).put("curve", JSONArray(listOf(it.x1, it.y1, it.x2, it.y2)))) } })
-        .put("sections", JSONArray().apply {
-            sections.forEach { section ->
-                put(
-                    JSONObject()
-                        .put("group", section.group)
-                        .put("title", section.title)
-                        .put("preview", section.preview)
-                        .put("knobs", JSONArray().apply {
-                            section.knobs.forEach {
-                                put(JSONObject().put("key", it.key).put("label", it.label).put("note", it.note).put("low", it.low).put("high", it.high).put("default", it.default).put("decimals", it.decimals).put("value", it.value))
-                            }
-                        })
-                        .put("eases", JSONArray().apply {
-                            section.eases.forEach {
-                                put(JSONObject().put("key", it.key).put("label", it.label).put("note", it.note).put("default", it.default.ordinal).put("index", it.index))
-                            }
-                        }),
-                )
-            }
-        })
 }
