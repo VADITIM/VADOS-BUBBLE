@@ -72,6 +72,9 @@ import androidx.compose.ui.layout.boundsInRoot
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -443,18 +446,28 @@ private fun StatusSlotContent(slot: StatusSlot, appearance: Appearance) {
                 slot.announcing != null -> StatusBubble.ANNOUNCE_COLOURS.getValue(slot.announcing)
                 else -> StatusBubble.chargeColour(charge)
             }
-            MiniBattery(charge, if (isBarePill()) modGlyph * BARE_BATTERY else modGlyph, colour)
+            MiniBattery(charge, if (isBarePill()) modGlyph * BARE_BATTERY else modGlyph, colour, appearance.isBatteryPercentShown, appearance.statusFont)
         }
     }
 }
 
 @Composable
-private fun MiniBattery(charge: Charge, modGlyph: Float, target: Color) {
+private fun MiniBattery(charge: Charge, modGlyph: Float, target: Color, isPercentShown: Boolean, font: FontFamily) {
     val colour by androidx.compose.animation.animateColorAsState(target, tween(300), label = "batteryColour")
     val fill = animateFloatAsState(charge.percent / 100f, tween(500), label = "charge")
-    val bolt = animateFloatAsState(if (charge.isPlugged) 1f else 0f, BOLT_POP, label = "bolt")
-    val warning = animateFloatAsState(if (!charge.isPlugged && charge.percent <= LOW_MARK) 1f else 0f, BOLT_POP, label = "warning")
-    val critical = animateFloatAsState(if (!charge.isPlugged && charge.percent <= CRITICAL_MARK) 1f else 0f, BOLT_POP, label = "critical")
+    val bolt = animateFloatAsState(if (!isPercentShown && charge.isPlugged) 1f else 0f, BOLT_POP, label = "bolt")
+    val warning = animateFloatAsState(if (!isPercentShown && !charge.isPlugged && charge.percent <= LOW_MARK) 1f else 0f, BOLT_POP, label = "warning")
+    val critical = animateFloatAsState(if (!isPercentShown && !charge.isPlugged && charge.percent <= CRITICAL_MARK) 1f else 0f, BOLT_POP, label = "critical")
+    val percent = animateFloatAsState(if (isPercentShown) 1f else 0f, BOLT_POP, label = "percent")
+    val percentInk by androidx.compose.animation.animateColorAsState(
+        when {
+            charge.percent <= CRITICAL_MARK -> PERCENT_CRITICAL
+            charge.percent <= LOW_MARK -> PERCENT_LOW
+            else -> Palette.textBright
+        },
+        tween(300), label = "percentInk",
+    )
+    val measurer = rememberTextMeasurer()
     Canvas(Modifier.size((modGlyph * 1.25f).dp, (modGlyph * 0.92f).dp).graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)) {
         val outline = 1.5.dp.toPx()
         val tall = size.height * 0.66f
@@ -487,6 +500,16 @@ private fun MiniBattery(charge: Charge, modGlyph: Float, target: Color) {
                 drawPath(bar, Palette.textBright)
             }
         }
+        if (percent.value > 0.01f) {
+            val fontPixels = size.height * PERCENT_HEIGHT
+            val layout = measurer.measure(charge.percent.toString(), TextStyle(fontFamily = font, fontWeight = FontWeight.Bold, fontSize = fontPixels.toSp()))
+            val fit = minOf(1f, bodyWide * PERCENT_FIT / layout.size.width)
+            val topLeft = Offset(bodyWide / 2f - layout.size.width / 2f, size.height / 2f + fontPixels * DIGIT_HEIGHT / 2f - layout.firstBaseline)
+            scale(percent.value * fit, Offset(bodyWide / 2f, size.height / 2f)) {
+                drawText(layout, Color.Black, topLeft, drawStyle = Stroke(2.5.dp.toPx(), join = StrokeJoin.Round), blendMode = BlendMode.Clear)
+                drawText(layout, percentInk, topLeft)
+            }
+        }
         if (bolt.value <= 0.01f) return@Canvas
         val boltWide = tall * 0.78f
         val left = bodyWide / 2f - boltWide / 2f
@@ -515,6 +538,16 @@ private const val BARE_BATTERY = 1.2f
 private const val LOW_MARK = 20
 
 private const val CRITICAL_MARK = 10
+
+private const val PERCENT_HEIGHT = 0.95f
+
+private const val PERCENT_FIT = 1.1f
+
+private const val DIGIT_HEIGHT = 0.72f
+
+private val PERCENT_LOW = Color(0xFFFF9100)
+
+private val PERCENT_CRITICAL = Color(0xFFFF3B30)
 
 val BOLT_POP = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.45f, stiffness = 420f)
 

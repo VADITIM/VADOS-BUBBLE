@@ -61,6 +61,8 @@ object Preferences {
 
     const val STATUS_BATTERY_WHITE = "statusBatteryWhite"
 
+    const val STATUS_BATTERY_PERCENT = "statusBatteryPercent"
+
     const val QUICK_DIVIDERS = "quickDividers"
 
     const val LOCK_NOTES = "lockNotes"
@@ -201,6 +203,7 @@ object Preferences {
         NOW_PUSHES to 0,
         ALERT_DWELL to 38,
         STATUS_BATTERY_WHITE to 0,
+        STATUS_BATTERY_PERCENT to 0,
         QUICK_DIVIDERS to 0,
         LOCK_NOTES to 0,
         SIDE_PILLS to 0,

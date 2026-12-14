@@ -1,3 +1,7 @@
+# 0.34.0
+
+- Clock and Status has a Battery percentage toggle: the status battery writes its level across the cell instead of the bolt and exclamation marks, white, orange at 20 % and red at 10 %.
+
 # 0.33.2
 
 - The nav glass and the background swap shades: the nav is now the darkest layer (#0A0A0A) and the background a little lighter (#131313).
