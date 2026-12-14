@@ -169,7 +169,7 @@ fun Modifier.backdropSource(backdrop: Backdrop): Modifier = composed {
 }
 
 private val GLASS_BLUR = 24.dp
-private const val GLASS_VEIL = 0.10f
+private const val GLASS_VEIL = 0.90f
 
 fun Modifier.glass(shape: Shape): Modifier = composed {
     val backdrop = LocalBackdrop.current
@@ -189,7 +189,7 @@ fun Modifier.glass(shape: Shape): Modifier = composed {
                 }
                 drawLayer(blurred)
             }
-            drawRect(Color.Black.copy(alpha = GLASS_VEIL))
+            drawRect(Ink.card.copy(alpha = GLASS_VEIL))
         }
 }
 
