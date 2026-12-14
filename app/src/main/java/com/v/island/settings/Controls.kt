@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -69,6 +70,7 @@ import kotlin.math.sin
 
 val CARD_INSET = 16.dp
 val ROW_PADDING = 13.dp
+private val VALUE_WIDEST = 150.dp
 
 // Mirrors SettingsCard in VADOS-GALLERY's SettingsSheet.kt.
 @Composable
@@ -231,8 +233,9 @@ val CLOSE_UP = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top)
 fun ExpandRow(label: String, value: String, isOpen: Boolean, onToggle: () -> Unit, body: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().pressable(pressedScale = 0.98f, onClick = onToggle).padding(horizontal = CARD_INSET, vertical = ROW_PADDING), verticalAlignment = Alignment.CenterVertically) {
+            /* The value was weighted against the name, so it took half the row, cut the name and stood short of the edge; the name takes what the value leaves and the value sits at the far right. */
             SettingName(label, Modifier.weight(1f).padding(end = 12.dp))
-            FadingText(value, Type.value.copy(color = if (isOpen) LocalAccent.current else Ink.textMuted), Modifier.weight(1f, fill = false))
+            FadingText(value, Type.value.copy(color = if (isOpen) LocalAccent.current else Ink.textMuted), Modifier.widthIn(max = VALUE_WIDEST))
         }
         androidx.compose.animation.AnimatedVisibility(isOpen, enter = OPEN_DOWN, exit = CLOSE_UP) {
             Column(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { body() }
@@ -264,7 +267,6 @@ private const val STEP_REPEAT_DELAY = 380L
 private const val STEP_REPEAT_FIRST = 110L
 private const val STEP_REPEAT_FASTEST = 40L
 private val PROPERTY_BAR_MIN = 220.dp
-private const val GRID_COLUMNS = 2
 
 // One bar on the left drives whichever box is picked: + above it, − under it, the boxes holding each property's name and value, and at the bottom left the reset with the picked one's name. Given a stage, the bar stands beside it at its height and the boxes go under both.
 @Composable
@@ -273,15 +275,9 @@ fun PropertyEditor(properties: List<Property>, stage: (@Composable (Modifier) ->
     var selected by remember { mutableIntStateOf(0) }
     val picked = properties[selected.coerceIn(properties.indices)]
     val grid = @Composable { modifier: Modifier ->
-        Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            properties.chunked(GRID_COLUMNS).forEachIndexed { rowIndex, row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEachIndexed { columnIndex, property ->
-                        val index = rowIndex * GRID_COLUMNS + columnIndex
-                        PropertyBox(property, isSelected = index == selected, Modifier.weight(1f)) { selected = index }
-                    }
-                    repeat(GRID_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
-                }
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            properties.forEachIndexed { index, property ->
+                PropertyRow(property, isSelected = index == selected) { selected = index }
             }
         }
     }
@@ -326,24 +322,56 @@ fun PropertyEditor(properties: List<Property>, stage: (@Composable (Modifier) ->
 }
 
 @Composable
-private fun PropertyBox(property: Property, isSelected: Boolean, modifier: Modifier, onSelect: () -> Unit) {
+private fun PropertyRow(property: Property, isSelected: Boolean, onSelect: () -> Unit) {
     val accent = LocalAccent.current
-    val edge by animateColorAsState(if (isSelected) accent else Ink.borderStrong, tween(Tempo.STATE_MS), label = "box-edge")
-    val fill by animateColorAsState(if (isSelected) accent.copy(alpha = 0.12f) else Ink.raised, tween(Tempo.STATE_MS), label = "box-fill")
-    Column(
-        modifier
-            .pressable(onClick = onSelect)
+    val edge by animateColorAsState(if (isSelected) accent else Ink.borderStrong, tween(Tempo.STATE_MS), label = "row-edge")
+    val fill by animateColorAsState(if (isSelected) accent.copy(alpha = 0.12f) else Ink.raised, tween(Tempo.STATE_MS), label = "row-fill")
+    val ink = if (isSelected) accent else Ink.textMuted
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .pressable(pressedScale = 0.98f, onClick = onSelect)
             .clip(Shapes.box)
             .background(fill)
             .border(if (isSelected) 1.5.dp else 1.dp, edge, Shapes.box)
-            .padding(horizontal = 10.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            BasicText(property.format(), style = Type.bigValue.copy(color = if (isSelected) accent else Ink.textBright), maxLines = 1)
-            if (property.unit.isNotEmpty()) BasicText(property.unit, style = Type.value.copy(fontSize = Type.label.fontSize), modifier = Modifier.padding(start = 3.dp, bottom = 3.dp), maxLines = 1)
-        }
-        FadingText(property.name.uppercase(), Type.label.copy(color = if (isSelected) Ink.textBright else Ink.textMuted))
+        StrokeGlyph(glyphOf(property.name, property.unit), ink, 18.dp)
+        FadingText(property.name, Type.value.copy(color = if (isSelected) Ink.textBright else Ink.textBody), Modifier.weight(1f).padding(horizontal = 10.dp))
+        BasicText(property.format(), style = Type.value.copy(color = if (isSelected) accent else Ink.textBright), maxLines = 1)
+        if (property.unit.isNotEmpty()) BasicText(property.unit, style = Type.value.copy(fontSize = Type.microLabel.fontSize, color = Ink.textFaint), modifier = Modifier.padding(start = 3.dp), maxLines = 1)
+    }
+}
+
+// Rows of bare numbers could only be told apart by reading each name; every row leads with a glyph read off its name, or its unit when the name says nothing.
+private fun glyphOf(name: String, unit: String): String {
+    val lower = name.lowercase()
+    return when {
+        "shift" in lower -> Glyphs.SHIFT
+        "backspace" in lower -> Glyphs.BACKSPACE
+        "space" in lower -> Glyphs.SPACE
+        "symbol" in lower -> Glyphs.SYMBOLS
+        "enter" in lower -> Glyphs.ENTER
+        lower == "usb" -> Glyphs.USB
+        lower == "hotspot" -> Glyphs.HOTSPOT
+        lower == "bluetooth" -> Glyphs.BLUETOOTH
+        "focus" in lower -> Glyphs.FOCUS
+        lower == "wifi" -> Glyphs.WIFI
+        lower == "ethernet" -> Glyphs.ETHERNET
+        "mobile" in lower -> Glyphs.MOBILE
+        lower == "battery" -> Glyphs.BATTERY
+        "blur" in lower -> Glyphs.BLUR
+        "alpha" in lower || "opacity" in lower || "transparen" in lower -> Glyphs.OPACITY
+        "bright" in lower -> Glyphs.BRIGHTNESS
+        "strength" in lower -> Glyphs.STRENGTH
+        "position" in lower || "offset" in lower -> Glyphs.POSITION
+        "height" in lower -> Glyphs.HEIGHT
+        "width" in lower -> Glyphs.WIDTH
+        "size" in lower || "scale" in lower -> Glyphs.SIZE
+        unit == "s" || unit == "ms" || "delay" in lower || "duration" in lower || "stands" in lower -> Glyphs.TIME
+        unit == "dp" || unit == "px" -> Glyphs.WIDTH
+        else -> Glyphs.GENERAL
     }
 }
 

@@ -1,3 +1,12 @@
+# 0.36.0
+
+- Settings numbers sit one per row as compact rows: an icon on the left, the name beside it, the value at the far right.
+- Rows that open (fonts, vibrations, second characters, symbol keys) keep their value at the far right instead of cutting the name in half.
+- Keyboard → Keys has a field with an Open/Close keyboard button, so key changes can be watched as they are made.
+- Character positions move only after a hold, so scrolling across the preview no longer drags a character.
+- The characters to choose from are grouped by kind (digits, punctuation, brackets, quotes, maths, currency, superscripts and fractions, marks, arrows, shapes, letters), with many more symbols.
+- The keyboard's clipboard shows three clips per row, half as tall again; a star at each clip's top right favourites it, a hold offers Favourite or Delete, favourites sit on top behind a divider, and a red Clear all sits at the very bottom of the list.
+
 # 0.35.3
 
 - Letting go of the unlock swipe no longer squashes the cards smaller: they keep growing into the bubble's shape along the same curves the pull drew them on, stretching with their speed.

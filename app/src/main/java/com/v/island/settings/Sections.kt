@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -184,6 +187,7 @@ private fun CardFields(fields: List<Field>, model: SettingsModel) {
                 Field.Kind.CONNECTIONS -> ConnectionsField(model)
                 Field.Kind.LEARNED_WORDS -> LearnedWordsField(model)
                 Field.Kind.SHORTCUTS -> ShortcutsField(model, open == field.name) { toggleOpen(field.name) }
+                Field.Kind.KEYBOARD_TRY -> KeyboardTryField()
                 Field.Kind.ALTERNATES -> AlternatesField(model, open == field.name) { toggleOpen(field.name) }
                 Field.Kind.SYMBOL_PAGES -> SymbolPagesField(model, open == field.name) { toggleOpen(field.name) }
                 Field.Kind.KEY_PREVIEW -> KeyPreviewField(model)
@@ -398,6 +402,30 @@ private fun ShortcutsField(model: SettingsModel, isOpen: Boolean, onToggle: () -
     }
 }
 
+private const val CHOICE_COLUMNS = 8
+
+// A change to the keys could only be seen by leaving settings for another app's text field; the keyboard opens on the page itself.
+@Composable
+private fun KeyboardTryField() {
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    var isOpen by remember { mutableStateOf(false) }
+    var typed by remember { mutableStateOf("") }
+    Row(Modifier.fillMaxWidth().padding(horizontal = CARD_INSET, vertical = ROW_PADDING), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        TextEntry(typed, "try the keys", Modifier.weight(1f).focusRequester(focus).onFocusChanged { isOpen = it.isFocused }) { typed = it }
+        SettingsButton(if (isOpen) "Close keyboard" else "Open keyboard", ink = LocalAccent.current) {
+            if (isOpen) {
+                keyboard?.hide()
+                focusManager.clearFocus()
+            } else {
+                focus.requestFocus()
+                keyboard?.show()
+            }
+        }
+    }
+}
+
 // A keyboard of keys, one picked, and every character it could take under it; shared by the second characters and the symbol pages.
 @Composable
 private fun CharacterBoard(rows: List<List<Pair<String, String>>>, selected: Pair<Int, Int>, isChanged: (Int, Int) -> Boolean, current: String, onSelect: (Int, Int) -> Unit, onChoose: (String) -> Unit, hasNone: Boolean) {
@@ -421,18 +449,21 @@ private fun CharacterBoard(rows: List<List<Pair<String, String>>>, selected: Pai
                 }
             }
         }
-        val choices = (if (hasNone) listOf("") else emptyList()) + ALTERNATE_CHOICES
-        choices.chunked(8).forEach { line ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                line.forEach { character ->
-                    val isChosen = character == current
-                    Box(
-                        Modifier.weight(1f).height(36.dp).pressable { onChoose(character) }.clip(Shapes.box)
-                            .background(if (isChosen) accent else Ink.raised).border(1.dp, if (isChosen) accent else Ink.borderStrong, Shapes.box),
-                        contentAlignment = Alignment.Center,
-                    ) { BasicText(character.ifEmpty { "—" }, style = TextStyle(fontSize = 14.sp, color = if (isChosen) Ink.onAccent else Ink.textBody)) }
+        val groups = (if (hasNone) listOf("None" to listOf("")) else emptyList()) + CHARACTER_GROUPS
+        groups.forEach { (name, characters) ->
+            BasicText(name.uppercase(), style = Type.microLabel, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+            characters.chunked(CHOICE_COLUMNS).forEach { line ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    line.forEach { character ->
+                        val isChosen = character == current
+                        Box(
+                            Modifier.weight(1f).height(36.dp).pressable { onChoose(character) }.clip(Shapes.box)
+                                .background(if (isChosen) accent else Ink.raised).border(1.dp, if (isChosen) accent else Ink.borderStrong, Shapes.box),
+                            contentAlignment = Alignment.Center,
+                        ) { BasicText(character.ifEmpty { "—" }, style = TextStyle(fontSize = 14.sp, color = if (isChosen) Ink.onAccent else Ink.textBody)) }
+                    }
+                    repeat(CHOICE_COLUMNS - line.size) { Spacer(Modifier.weight(1f)) }
                 }
-                repeat(8 - line.size) { Spacer(Modifier.weight(1f)) }
             }
         }
         var typed by remember { mutableStateOf("") }
@@ -517,7 +548,7 @@ private fun KeyPreviewField(model: SettingsModel) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 SettingName("Character positions")
-                BasicText("drag a character", style = Type.value)
+                BasicText("hold a character, then drag", style = Type.value)
             }
             SettingsButton("Reset", ink = if (isAtDefault) Ink.textFaint else LocalAccent.current) { offsetKeys.forEach { model.set(it, model.default(it)) } }
         }
@@ -531,7 +562,9 @@ private fun KeyPreviewField(model: SettingsModel) {
                 .onSizeChanged { width = it.width.toFloat() }
                 .pointerInput(Unit) {
                     awaitEachGesture {
-                        val down = awaitFirstDown()
+                        /* A character moved under any touch on the preview, so scrolling the page across it dragged the character off its place; it is picked up only by a hold, and a scroll cancels the hold. */
+                        val first = awaitFirstDown(requireUnconsumed = false)
+                        val down = awaitLongPressOrCancellation(first.id) ?: return@awaitEachGesture
                         down.consume()
                         val keyWidth = 58.dp.toPx()
                         val gap = 12.dp.toPx()

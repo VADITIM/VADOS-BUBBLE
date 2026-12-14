@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -60,7 +61,7 @@ import com.v.island.vas.Haptics
 import com.v.island.vas.Palette
 
 const val TOOLBAR_HEIGHT = 36
-const val CLIP_HEIGHT = 64
+const val CLIP_HEIGHT = 96
 const val DIVIDER_WIDTH = 1
 const val DIVIDER_HEIGHT = 14
 const val FORGET_LABEL = "Forget"
@@ -72,6 +73,8 @@ private const val CHARACTER_SCALE_FROM = 0.6f
 private val clipFill = Color(0x17FFFFFF)
 private val dividerColour = Color(0x2EFFFFFF)
 private val clipHeld = Color(0x33FFFFFF)
+private val clearRed = Color(0xFFFF6B6B)
+private const val CLIP_COLUMNS = 3
 
 @Composable
 fun Toolbar(state: KeyboardState, onSuggestion: (String) -> Unit, onForget: (String) -> Unit) {
@@ -114,21 +117,6 @@ fun Toolbar(state: KeyboardState, onSuggestion: (String) -> Unit, onForget: (Str
                         TextStyle(color = if (index == 0 || isForgetting) Palette.textBright else Palette.textBody, fontSize = 15.sp, fontWeight = if (index == 0) FontWeight.Medium else FontWeight.Normal),
                     )
                 }
-            }
-        }
-        if (state.isClipboardOpen && ClipboardHistory.clips.any { !it.isPinned }) {
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .pointerInput(Unit) {
-                        detectTapGestures {
-                            state.playFeel(FeelFor.FunctionKeys)
-                            ClipboardHistory.clearUnpinned()
-                        }
-                    }
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-            ) {
-                BasicText("Clear", style = TextStyle(color = Palette.textBody, fontSize = 13.sp, fontWeight = FontWeight.Medium))
             }
         }
     }
@@ -196,13 +184,15 @@ fun ClipboardPanel(state: KeyboardState, height: Int, onPaste: (Clip) -> Unit) {
             BasicText("Copied text and images appear here", Modifier.align(Alignment.Center), style = TextStyle(color = Palette.textMuted, fontSize = 14.sp))
             return@Box
         }
+        val favourites = ClipboardHistory.clips.filter { it.isPinned }
+        val rest = ClipboardHistory.clips.filter { !it.isPinned }
         LazyVerticalGrid(
-            GridCells.Fixed(2),
+            GridCells.Fixed(CLIP_COLUMNS),
             Modifier.fillMaxSize(),
             horizontalArrangement = Arrangement.spacedBy(KEY_GAP.dp),
             verticalArrangement = Arrangement.spacedBy(KEY_GAP.dp),
         ) {
-            items(ClipboardHistory.clips, key = { it.id }) { clip ->
+            fun clips(list: List<Clip>) = items(list, key = { it.id }) { clip ->
                 ClipCard(
                     clip,
                     isHeld = heldId == clip.id,
@@ -217,7 +207,8 @@ fun ClipboardPanel(state: KeyboardState, height: Int, onPaste: (Clip) -> Unit) {
                         Haptics.play(Haptic.Expand)
                         heldId = clip.id
                     },
-                    onPin = {
+                    onFavourite = {
+                        state.playFeel(FeelFor.FunctionKeys)
                         heldId = null
                         ClipboardHistory.pin(clip)
                     },
@@ -227,12 +218,40 @@ fun ClipboardPanel(state: KeyboardState, height: Int, onPaste: (Clip) -> Unit) {
                     },
                 )
             }
+            clips(favourites)
+            if (favourites.isNotEmpty() && rest.isNotEmpty()) item(key = "favourites-divider", span = { GridItemSpan(maxLineSpan) }) { ClipDivider() }
+            clips(rest)
+            if (rest.isNotEmpty()) {
+                item(key = "clear-divider", span = { GridItemSpan(maxLineSpan) }) { ClipDivider() }
+                item(key = "clear", span = { GridItemSpan(maxLineSpan) }) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(TOOLBAR_HEIGHT.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(clearRed.copy(alpha = 0.14f))
+                            .pointerInput(Unit) {
+                                detectTapGestures {
+                                    state.playFeel(FeelFor.FunctionKeys)
+                                    heldId = null
+                                    ClipboardHistory.clearUnpinned()
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) { BasicText("Clear all", style = TextStyle(color = clearRed, fontSize = 13.sp, fontWeight = FontWeight.Medium)) }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun ClipCard(clip: Clip, isHeld: Boolean, onTap: () -> Unit, onHold: () -> Unit, onPin: () -> Unit, onDelete: () -> Unit) {
+private fun ClipDivider() {
+    Box(Modifier.fillMaxWidth().padding(vertical = 2.dp).height(DIVIDER_WIDTH.dp).background(dividerColour))
+}
+
+@Composable
+private fun ClipCard(clip: Clip, isHeld: Boolean, onTap: () -> Unit, onHold: () -> Unit, onFavourite: () -> Unit, onDelete: () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()
@@ -249,33 +268,37 @@ private fun ClipCard(clip: Clip, isHeld: Boolean, onTap: () -> Unit, onHold: () 
                 clip.text.orEmpty(),
                 Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 10.dp, vertical = 8.dp)
+                    .padding(start = 10.dp, end = 22.dp, top = 8.dp, bottom = 8.dp)
                     .fadeBottom(),
                 style = TextStyle(color = Palette.textBright, fontSize = 13.sp, lineHeight = 16.sp),
             )
         }
-        if (clip.isPinned) PinMark(Modifier.align(Alignment.TopEnd).padding(5.dp))
-        if (isHeld) Row(
-            Modifier.fillMaxSize().background(Color(0xB3121212)),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
+        Box(Modifier.align(Alignment.TopEnd).size(28.dp).pointerInput(clip.id) { detectTapGestures { onFavourite() } }, contentAlignment = Alignment.Center) {
+            StarMark(clip.isPinned)
+        }
+        if (isHeld) androidx.compose.foundation.layout.Column(
+            Modifier.fillMaxSize().background(Color(0xD9121212)).padding(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            CardAction(if (clip.isPinned) "Unpin" else "Pin", onPin)
-            CardAction("Delete", onDelete)
+            CardAction(if (clip.isPinned) "Unfavourite" else "Favourite", Palette.textBright, onFavourite)
+            CardAction("Delete", clearRed, onDelete)
         }
     }
 }
 
 @Composable
-private fun CardAction(label: String, onTap: () -> Unit) {
+private fun CardAction(label: String, ink: Color, onTap: () -> Unit) {
     Box(
         Modifier
+            .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
             .background(clipFill)
             .pointerInput(label) { detectTapGestures { onTap() } }
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(vertical = 6.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        BasicText(label, style = TextStyle(color = Palette.textBright, fontSize = 13.sp, fontWeight = FontWeight.Medium))
+        BasicText(label, style = TextStyle(color = ink, fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1)
     }
 }
 
@@ -319,9 +342,22 @@ private fun KeysMark() {
 }
 
 @Composable
-private fun PinMark(modifier: Modifier) {
-    Canvas(modifier.size(10.dp)) {
-        drawCircle(Palette.textBright, size.width * 0.32f, Offset(size.width * 0.5f, size.height * 0.38f))
-        drawLine(Palette.textBright, Offset(size.width * 0.5f, size.height * 0.6f), Offset(size.width * 0.5f, size.height), 1.4.dp.toPx(), StrokeCap.Round)
+private fun StarMark(isFavourite: Boolean) {
+    Canvas(Modifier.size(13.dp)) {
+        val centre = Offset(size.width / 2f, size.height * 0.54f)
+        val outer = size.width / 2f
+        val inner = outer * 0.45f
+        val star = androidx.compose.ui.graphics.Path().apply {
+            for (point in 0 until 10) {
+                val radius = if (point % 2 == 0) outer else inner
+                val angle = Math.toRadians(-90.0 + point * 36.0)
+                val x = centre.x + radius * kotlin.math.cos(angle).toFloat()
+                val y = centre.y + radius * kotlin.math.sin(angle).toFloat()
+                if (point == 0) moveTo(x, y) else lineTo(x, y)
+            }
+            close()
+        }
+        if (isFavourite) drawPath(star, Palette.textBright)
+        else drawPath(star, Palette.textMuted, style = Stroke(1.2.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
     }
 }

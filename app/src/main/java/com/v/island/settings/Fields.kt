@@ -21,7 +21,7 @@ sealed class Field(val screen: Screen, val group: String, val section: String?) 
     class Vibration(screen: Screen, group: String, section: String?, val key: String, val strengthKey: String, val name: String) : Field(screen, group, section)
     class Special(screen: Screen, group: String, section: String?, val kind: Kind, val name: String = "") : Field(screen, group, section)
 
-    enum class Kind { CONNECTIONS, LEARNED_WORDS, SHORTCUTS, ALTERNATES, SYMBOL_PAGES, KEY_PREVIEW }
+    enum class Kind { CONNECTIONS, LEARNED_WORDS, SHORTCUTS, KEYBOARD_TRY, ALTERNATES, SYMBOL_PAGES, KEY_PREVIEW }
 }
 
 // Mirrors Faces.stack: the index a font preference holds has to mean the same face on every side.
@@ -49,7 +49,20 @@ val KEY_FEELS = listOf("Off", "Tick", "Soft tick", "Click", "Double", "Triple", 
 // Mirrors Dashboard.CONNECTIONS and Preferences.CONNECTIONS_DEFAULT.
 val CONNECTIONS = listOf("hotspot" to "Hotspot", "plane" to "Flight", "mobile" to "Mobile", "gps" to "Location", "wifi" to "Wi-Fi", "bluetooth" to "Bluetooth", "nfc" to "NFC", "usb" to "USB", "quickshare" to "Quick Share")
 
-val ALTERNATE_CHOICES: List<String> = "1234567890!?.,:;'\"-_()[]{}<>/\\|@#$%^&*+=~`€£¥¢₩₹₿°§¶µ©®™±×÷≠≈≤≥∞√π‰¹²³½¼¾«»„“”‚‘’…•·–—¿¡ßæøåœçñéèêëáàâíìîóòôúùûÿ←→↑↓♥★✓".codePoints().toArray().map { String(Character.toChars(it)) }
+// The choosable characters stood in one unsorted run, so a symbol had to be hunted for; they are grouped by kind.
+val CHARACTER_GROUPS: List<Pair<String, List<String>>> = listOf(
+    "Digits" to "1234567890",
+    "Punctuation" to ".,:;!?¿¡…'\"-_–—·•/\\|&@#*",
+    "Brackets" to "()[]{}<>«»‹›",
+    "Quotes and accents" to "“”„‚‘’`´^¨~",
+    "Maths" to "+−=≠≈±×÷%‰≤≥∞√∑∏∫∆π∂∅∈∩∪¬",
+    "Currency" to "\$€£¥¢₩₹₿₽₺₴₱₦",
+    "Superscripts and fractions" to "¹²³⁴⁰ⁿ½⅓⅔¼¾⅛°′″",
+    "Marks" to "§¶©®™℠†‡µ№℃℉",
+    "Arrows" to "←→↑↓↔↕↖↗↘↙⇐⇒⇔↩↪",
+    "Shapes" to "★☆♥♡♦♣♠●○■□▲△▼▽◆◇✓✔✗✘✦",
+    "Letters" to "ßæøåœçñéèêëáàâäíìîïóòôöúùûüÿšžđ",
+).map { (name, characters) -> name to characters.codePoints().toArray().map { String(Character.toChars(it)) } }
 
 // Mirrors KeyCap in keyboard/Keyboard.kt: the limits keep a dragged character on its key.
 val POSITION_LIMITS = mapOf(
@@ -133,6 +146,7 @@ val FIELDS: List<Field> = run {
         Field.Vibration(Screen.KEYBOARD, "Vibration", null, "keyboardVibrationFunction", "keyboardVibrationFunctionStrength", "Function keys"),
         Field.Vibration(Screen.KEYBOARD, "Vibration", null, "keyboardVibrationSwipe", "keyboardVibrationSwipeStrength", "Swipe down"),
         Field.Vibration(Screen.KEYBOARD, "Vibration", null, "keyboardVibrationTwoFingers", "keyboardVibrationTwoFingersStrength", "Two-finger copy and paste"),
+        Field.Special(Screen.KEYBOARD, "Keys", null, Field.Kind.KEYBOARD_TRY),
         Field.Special(Screen.KEYBOARD, "Keys", null, Field.Kind.ALTERNATES, "Second characters"),
         Field.Special(Screen.KEYBOARD, "Keys", null, Field.Kind.SYMBOL_PAGES, "Symbol keys"),
         Field.Special(Screen.KEYBOARD, "Keys", null, Field.Kind.KEY_PREVIEW),
