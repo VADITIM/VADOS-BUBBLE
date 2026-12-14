@@ -1,3 +1,11 @@
+# 0.35.0
+
+- The weather line starts its sweep at half the entrance, ahead of the other readings.
+- The dashboard battery has no bolt; charging shows as livelier bubbles that grow, sway, catch a highlight and burst at the fill's edge. Its cap stays white on a cable.
+- Temperature sits under the battery on the right; on a cable the time to full and the wattage stand above it, one per row, right-aligned.
+- The clear/restore mods button at the top right is gone.
+- The connection buttons are centred on the sliders.
+
 # 0.34.1
 
 - The battery percentage is sized to the cell and cut out of it by a thin gap, instead of a large number painted with a fat coloured outline.

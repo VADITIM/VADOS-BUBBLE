@@ -418,7 +418,6 @@ fun DashboardPanel(dashboard: Dashboard) {
             SystemSection(dashboard, geometry, appearance)
             if (!geometry.isWide) Divider(dashboard, geometry.secondDivider, geometry.width, appearance)
             KnobRow(dashboard, geometry, appearance)
-            ModsToggle(dashboard, geometry)
         }
     }
 }
@@ -465,27 +464,6 @@ private fun WideDivider(dashboard: Dashboard, geometry: PanelGeometry, appearanc
     )
 }
 
-@Composable
-private fun ModsToggle(dashboard: Dashboard, geometry: PanelGeometry) {
-    val bubble = Island.bubble
-    val isCleared = bubble.clearedMods.isNotEmpty()
-    if (!isCleared && !bubble.hasPresentMods) return
-    val shown = appearing(dashboard, 160, isSoloSensitive = false)
-    Box(
-        Modifier
-            .offset { IntOffset(((geometry.width - MODS_SIZE) * Island.density).roundToInt(), (MODS_TOP * Island.density).roundToInt()) }
-            .size(MODS_SIZE.dp)
-            .graphicsLayer { alpha = shown * 0.32f }
-            .control(dashboard, "mods", 0.9f) { dashboard.toggleMods() }
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.05f))
-            .border(1.dp, Palette.border, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        GlyphIcon(if (isCleared) Glyphs.modsRestore else Glyphs.modsClear, Palette.textBright, Modifier.size((MODS_SIZE * 0.6f).dp))
-    }
-}
-
 private fun Modifier.resized(growth: Offset, isEndAnchored: Boolean): Modifier = layout { measurable, constraints ->
     val wide = (constraints.maxWidth + growth.x * density).roundToInt().coerceAtLeast(0)
     val tall = (constraints.maxHeight + growth.y * density).roundToInt().coerceAtLeast(0)
@@ -496,6 +474,11 @@ private fun Modifier.resized(growth: Offset, isEndAnchored: Boolean): Modifier =
 private fun Modifier.below(gap: Float): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
     layout(placeable.width, 0) { placeable.place(0, gap.dp.roundToPx()) }
+}
+
+private fun Modifier.above(gap: Float): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+    layout(placeable.width, 0) { placeable.place(0, -placeable.height - gap.dp.roundToPx()) }
 }
 
 private fun Modifier.shifted(group: DashboardGroup): Modifier = offset {
@@ -571,13 +554,13 @@ private fun HeldReveal(dashboard: Dashboard, text: String, style: TextStyle, bar
             if (!isGlyphFirst) glyph()
         }
     }
-    if (dashboard.areReadingsHeld) Box(Modifier.graphicsLayer { alpha = 0f }) { line() }
+    if (dashboard.isWeatherHeld) Box(Modifier.graphicsLayer { alpha = 0f }) { line() }
     else Reveal(text, bar) { line() }
 }
 
 @Composable
 private fun WeatherLine(dashboard: Dashboard, appearance: Appearance) {
-    val shown = appearing(dashboard, 80)
+    val shown = appearing(dashboard, 40)
     val weather = dashboard.weather
     val accent = LocalAccent.current
     Row(
@@ -613,15 +596,14 @@ private fun BatteryBubble(dashboard: Dashboard, geometry: PanelGeometry, appeara
         when {
             isLow -> BATTERY_LOW_EDGE
             isSaving -> Palette.toggles.getValue("saver")
-            isPlugged -> StatusBubble.CHARGING_COLOUR
             else -> Color.White
         },
         tween(500),
         label = "edge",
     )
     val share = (percent.coerceAtLeast(0)) / 100f
-    val boltPop = animateFloatAsState(if (isPlugged) 1f else 0f, BOLT_POP, label = "bolt")
     Box(modifier.pop(dashboard, geometry.vitalsCentre, geometry.height, PopKind.Top)) {
+    ChargeCaption(dashboard, appearance, Modifier.align(Alignment.TopEnd).fillMaxWidth())
     BatteryCaption(dashboard, appearance, Modifier.align(Alignment.BottomCenter).fillMaxWidth())
     Row(
         Modifier
@@ -633,7 +615,7 @@ private fun BatteryBubble(dashboard: Dashboard, geometry: PanelGeometry, appeara
             Box(
                 Modifier
                     .matchParentSize()
-                    .padding(vertical = BOLT_OVERHANG.dp)
+                    .padding(vertical = CELL_INSET.dp)
                     .drawWithContent {
                         val outline = BATTERY_OUTLINE.dp.toPx()
                         val well = CELL_SHAPE.createOutline(size, layoutDirection, this)
@@ -656,25 +638,6 @@ private fun BatteryBubble(dashboard: Dashboard, geometry: PanelGeometry, appeara
                 BatteryInk(dashboard, appearance, share, inkOf(colour.value, INK_WELL_SATURATION, INK_WELL_VALUE), isOverFill = false)
                 BatteryInk(dashboard, appearance, share, inkOf(colour.value, INK_FILL_SATURATION, INK_FILL_VALUE), isOverFill = true)
             }
-            if (boltPop.value > 0.01f) {
-                Canvas(Modifier.matchParentSize()) {
-                    val boltWide = BOLT_WIDE.dp.toPx()
-                    val left = size.width - BOLT_RIGHT.dp.toPx() - boltWide
-                    val bolt = androidx.compose.ui.graphics.Path().apply {
-                        moveTo(left + boltWide * 0.70f, 0f)
-                        lineTo(left + boltWide * 0.04f, size.height * 0.58f)
-                        lineTo(left + boltWide * 0.46f, size.height * 0.56f)
-                        lineTo(left + boltWide * 0.30f, size.height)
-                        lineTo(left + boltWide * 0.96f, size.height * 0.42f)
-                        lineTo(left + boltWide * 0.54f, size.height * 0.44f)
-                        close()
-                    }
-                    scale(boltPop.value, Offset(left + boltWide / 2f, size.height / 2f)) {
-                        drawPath(bolt, Color.Black, style = Stroke(4.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round), blendMode = androidx.compose.ui.graphics.BlendMode.Clear)
-                        drawPath(bolt, Color.White)
-                    }
-                }
-            }
         }
         Box(
             Modifier
@@ -689,23 +652,28 @@ private fun BatteryBubble(dashboard: Dashboard, geometry: PanelGeometry, appeara
 
 @Composable
 private fun BatteryCaption(dashboard: Dashboard, appearance: Appearance, modifier: Modifier) {
-    val charge = Island.charge
     val vitals = dashboard.vitals
-    val parts = mutableListOf(if (vitals == null) "--°C" else String.format(java.util.Locale.ROOT, "%.1f°C", vitals.celsius))
-    if (charge?.isPlugged == true) {
-        if (vitals != null) parts += String.format(java.util.Locale.ROOT, "%.1f W", vitals.watts)
-        if (charge.remainingMinutes >= 0) parts += remainingCharge(charge.remainingMinutes)
-    }
     ScrambleText(
-        parts.joinToString("  ·  "),
+        if (vitals == null) "--°C" else String.format(java.util.Locale.ROOT, "%.1f°C", vitals.celsius),
         type(0.6f, Palette.textBright, Faces.mono, appearance.statsScale, lineHeight = 1f),
         200,
-        modifier
-            .below(CAPTION_GAP),
+        modifier.below(CAPTION_GAP),
         Alignment.End,
         isAway = !dashboard.isOpen,
         isScrambledOnChange = false,
     )
+}
+
+@Composable
+private fun ChargeCaption(dashboard: Dashboard, appearance: Appearance, modifier: Modifier) {
+    val charge = Island.charge
+    if (charge?.isPlugged != true) return
+    val vitals = dashboard.vitals
+    val style = type(0.6f, Palette.textBright, Faces.mono, appearance.statsScale, lineHeight = 1f)
+    Column(modifier.above(CAPTION_GAP), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(CAPTION_LINE_GAP.dp)) {
+        if (charge.remainingMinutes >= 0) ScrambleText(remainingCharge(charge.remainingMinutes), style, 200, Modifier.fillMaxWidth(), Alignment.End, isAway = !dashboard.isOpen, isScrambledOnChange = false)
+        ScrambleText(if (vitals == null) "-- W" else String.format(java.util.Locale.ROOT, "%.1f W", vitals.watts), style, 200, Modifier.fillMaxWidth(), Alignment.End, isAway = !dashboard.isOpen, isScrambledOnChange = false)
+    }
 }
 
 private fun inkOf(colour: Color, saturation: Float, value: Float): Color {
@@ -726,9 +694,8 @@ private val MERGE_EASE = CubicBezierEasing(0.2f, 1f, 0.35f, 1f)
 private val FILL_SHAPE = SquircleShape(25.dp)
 private val RING_SHAPE = SquircleShape(29.dp)
 private const val BATTERY_OUTLINE = 2f
-private const val BOLT_OVERHANG = 4f
-private const val BOLT_WIDE = 44f
-private const val BOLT_RIGHT = 12f
+private const val CELL_INSET = 4f
+private const val CAPTION_LINE_GAP = 3f
 private const val CAPTION_GAP = 5f
 private const val INK_WELL_SATURATION = 1.25f
 private const val INK_WELL_VALUE = 0.9f
@@ -746,20 +713,20 @@ private fun BoxScope.ChargeBubbles(share: Float) {
         val tall = size.height - inset * 2f
         clipRect(inset, inset, inset + wide, inset + tall) {
             CHARGE_BUBBLES.forEach { bubble ->
-                val at = ((time.value / 1000f - bubble.delay) % bubble.seconds + bubble.seconds) % bubble.seconds / bubble.seconds
+                val seconds = time.value / 1000f - bubble.delay
+                val at = (seconds % bubble.seconds + bubble.seconds) % bubble.seconds / bubble.seconds
                 val rise = CHARGE_RISE.transform(at)
-                val opacity = when {
-                    at < 0.15f -> at / 0.15f
-                    at > 0.8f -> (1f - at) / 0.2f
-                    else -> 1f
-                }
-                val wobblePhase = ((time.value / 1000f - bubble.delay) % (bubble.seconds / 3f)) / (bubble.seconds / 3f)
-                val wobble = if (((time.value / 1000f - bubble.delay) / (bubble.seconds / 3f)).toInt() % 2 == 0) wobblePhase else 1f - wobblePhase
-                val radius = bubble.size.dp.toPx() / 2f * (0.6f + 0.4f * wobble)
-                val x = inset - bubble.size.dp.toPx() + (wide + bubble.size.dp.toPx() * 2f) * rise
-                val y = inset + tall * bubble.top + (-2f + 4f * wobble) * density
-                drawCircle(Color.White.copy(alpha = 0.55f * opacity), radius, Offset(x, y))
-                drawCircle(Color.White.copy(alpha = 0.35f * opacity), radius, Offset(x, y), style = Stroke(1.dp.toPx()))
+                val burst = ((at - CHARGE_BURST_AT) / (1f - CHARGE_BURST_AT)).coerceIn(0f, 1f)
+                val opacity = min(at / 0.12f, 1f) * (1f - burst)
+                val base = bubble.size.dp.toPx() / 2f
+                val radius = base * (0.5f + 0.5f * rise) * (1f + 0.7f * burst)
+                val sway = kotlin.math.sin((seconds / bubble.seconds * CHARGE_SWAYS + bubble.top * 7f) * 2f * PI.toFloat())
+                val x = inset - base * 2f + (wide + base) * rise
+                val y = inset + tall * bubble.top + sway * CHARGE_SWAY.dp.toPx() * (1f - rise * 0.5f)
+                val centre = Offset(x, y)
+                drawCircle(Color.White.copy(alpha = 0.16f * opacity), radius, centre)
+                drawCircle(Color.White.copy(alpha = 0.6f * opacity), radius, centre, style = Stroke(1.2.dp.toPx() * (1f - burst * 0.6f)))
+                drawCircle(Color.White.copy(alpha = 0.9f * opacity * (1f - burst)), radius * 0.26f, Offset(x - radius * 0.38f, y - radius * 0.38f))
             }
         }
     }
@@ -912,7 +879,6 @@ private fun SystemSection(dashboard: Dashboard, geometry: PanelGeometry, appeara
         Column(
             (if (geometry.isWide) Modifier.shifted(DashboardGroup.Connections).padding(start = ((gridScale - 1f) * geometry.gridWide / 2f).dp, end = ((gridScale - 1f) * geometry.gridWide / 2f + WIDE_GRID_SHIFT - Dashboard.GAP).dp).width(geometry.gridWide.dp)
             else Modifier.weight(1f).shifted(DashboardGroup.Connections))
-                .offset(y = (-GRID_RISE / 2f).dp)
                 .requiredHeight((GRID_TALL + GRID_RISE).dp)
                 .graphicsLayer {
                     scaleX = gridScale
@@ -1008,7 +974,7 @@ private fun Connections(dashboard: Dashboard, geometry: PanelGeometry, appearanc
                         },
                     horizontalArrangement = Arrangement.spacedBy(geometry.gridSpread.dp),
                 ) {
-                    val centre = geometry.gridTop - GRID_RISE + restTop + (row - rows.first) * pitch + geometry.gridRow / 2f
+                    val centre = geometry.gridTop - GRID_RISE / 2f + restTop + (row - rows.first) * pitch + geometry.gridRow / 2f
                     for (column in 0 until 2) {
                         val index = row * 2 + column
                         if (!isLooping && index >= names.size) break
@@ -1670,19 +1636,24 @@ fun dateText(format: Int, calendar: java.util.Calendar): String {
 
 private class ChargeBubble(val top: Float, val size: Float, val delay: Float, val seconds: Float)
 
-/* Mirrors the eight .charge-bubble spans in the retired pill.html: their rows, sizes, delays and periods. */
 private val CHARGE_BUBBLES = listOf(
-    ChargeBubble(0.22f, 5f, 0f, 2.2f),
-    ChargeBubble(0.64f, 4f, 0.5f, 2.6f),
-    ChargeBubble(0.40f, 7f, 0.9f, 2.0f),
-    ChargeBubble(0.78f, 5f, 1.4f, 2.4f),
-    ChargeBubble(0.30f, 4f, 1.8f, 2.8f),
-    ChargeBubble(0.55f, 6f, 0.3f, 2.3f),
-    ChargeBubble(0.15f, 3f, 1.1f, 2.5f),
-    ChargeBubble(0.70f, 8f, 2.0f, 2.1f),
+    ChargeBubble(0.22f, 6f, 0f, 2.2f),
+    ChargeBubble(0.64f, 5f, 0.5f, 2.6f),
+    ChargeBubble(0.40f, 9f, 0.9f, 2.0f),
+    ChargeBubble(0.78f, 6f, 1.4f, 2.4f),
+    ChargeBubble(0.30f, 5f, 1.8f, 2.8f),
+    ChargeBubble(0.55f, 8f, 0.3f, 2.3f),
+    ChargeBubble(0.15f, 4f, 1.1f, 2.5f),
+    ChargeBubble(0.70f, 10f, 2.0f, 2.1f),
+    ChargeBubble(0.48f, 4f, 1.6f, 1.8f),
+    ChargeBubble(0.86f, 4f, 0.7f, 2.7f),
+    ChargeBubble(0.34f, 3f, 2.3f, 1.9f),
 )
 private val CHARGE_RISE: Easing = CubicBezierEasing(0.45f, 0f, 0.7f, 1f)
 private const val CHARGE_LOOP = 1_000_000f
+private const val CHARGE_BURST_AT = 0.86f
+private const val CHARGE_SWAYS = 2.5f
+private const val CHARGE_SWAY = 2.5f
 
 private val LEVELS = listOf("brightness", "volume", "callVolume")
 private val WAITING = mapOf("bluetooth" to "nothing paired", "wifi" to "not connected", "hotspot" to "nobody joined", "mobile" to "standby")
@@ -1757,8 +1728,6 @@ private const val KNOB_LIFT_SHARE = 0.55f
 private const val WIDE_KNOB_ROOM = 28f
 private const val WIDE_DIVIDER_ROOM = 10f
 private const val WIDE_DIVIDER_SHARE = 0.46f
-private const val MODS_SIZE = 22f
-private const val MODS_TOP = -18f
 private const val RING_RADIUS = 30f
 private const val RING_CENTER = 39f
 private const val RING_ADVANCE = 5.6f

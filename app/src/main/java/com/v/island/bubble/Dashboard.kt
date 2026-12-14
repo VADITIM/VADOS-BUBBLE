@@ -35,6 +35,7 @@ class Dashboard {
     var generation by mutableIntStateOf(0)
         private set
     var areReadingsHeld by mutableStateOf(false)
+    var isWeatherHeld by mutableStateOf(false)
         private set
     var toggles by mutableStateOf(Toggles.NONE)
         private set
@@ -94,6 +95,7 @@ class Dashboard {
         Island.now.enterPanel()
         generation += 1
         areReadingsHeld = true
+        isWeatherHeld = true
         Island.actions.requestVitals()
         Island.actions.requestWeather()
         Island.actions.requestToggles()
@@ -106,7 +108,9 @@ class Dashboard {
             }
         }
         enterJob = Island.scope.launch {
-            delay(ENTER_SPAN.toLong())
+            delay(ENTER_SPAN / 2L)
+            isWeatherHeld = false
+            delay(ENTER_SPAN - ENTER_SPAN / 2L)
             areReadingsHeld = false
             releaseToggles()
         }
@@ -125,6 +129,7 @@ class Dashboard {
         glideJob?.cancel()
         connectionGlideJob?.cancel()
         areReadingsHeld = false
+        isWeatherHeld = false
         draggedLevels.clear()
         leaveJob = Island.scope.launch {
             delay(maxOf(Durations.GROW, DROPPED).toLong() + 40)
@@ -295,12 +300,6 @@ class Dashboard {
         }
         val control = nearest
         if (control != null) control.onTap() else close()
-    }
-
-    fun toggleMods() {
-        Haptics.play(Haptic.Tap)
-        val bubble = Island.bubble
-        if (bubble.clearedMods.isNotEmpty()) bubble.restoreMods() else bubble.clearMods()
     }
 
     companion object {
