@@ -1,7 +1,10 @@
 package com.v.island
 
 import android.Manifest
-import android.app.Activity
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import com.v.island.settings.SettingsApp
+import com.v.island.settings.SettingsModel
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -13,7 +16,6 @@ import android.os.VibrationEffect
 import android.os.VibratorManager
 import android.provider.Settings
 import android.webkit.JavascriptInterface
-import android.view.WindowInsets
 import android.webkit.WebView
 import com.v.island.bubble.Island
 import com.v.island.bubble.NowBubble
@@ -35,10 +37,11 @@ import org.json.JSONObject
 
 
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
 
     private val preferences by lazy { Preferences.of(this) }
     private lateinit var webView: WebView
+    private lateinit var settingsModel: SettingsModel
     private var insetTop = 0f
     private var insetBottom = 0f
 
@@ -64,32 +67,32 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         Tuning.attach(this)
 
+        settingsModel = SettingsModel(Panel()).also { it.load(state()) }
+        setContent {
+            SettingsApp(settingsModel, motionPage = ::motionPage, onInsets = { top, bottom ->
+                insetTop = top
+                insetBottom = bottom
+            })
+        }
+    }
+
+    // The Motion screen's previews are still drawn by panel.html, shown alone in its motion-only mode until they are ported (compose-rebuild.md item 7).
+    private fun motionPage(): WebView {
+        if (::webView.isInitialized) return webView
         webView = WebView(this).apply {
             setBackgroundColor(Color.parseColor("#181818"))
             settings.javaScriptEnabled = true
             overScrollMode = WebView.OVER_SCROLL_NEVER
             addJavascriptInterface(Panel(), "Panel")
-            
-            
             webChromeClient = object : android.webkit.WebChromeClient() {
                 override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
                     android.util.Log.i("IslandPanel", "${message.message()} @${message.lineNumber()}")
                     return true
                 }
             }
-            loadUrl("file:///android_asset/panel.html")
+            loadUrl("file:///android_asset/panel.html?only=motion")
         }
-        setContentView(webView)
-        // The navigation moved to the top, where targetSdk 36's edge-to-edge puts it under the status bar, and env(safe-area-inset-*) is not guaranteed to reach a WebView, so the bars' real sizes are handed to the page.
-        webView.setOnApplyWindowInsetsListener { view, insets ->
-            val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-            val density = resources.displayMetrics.density
-            insetTop = bars.top / density
-            insetBottom = bars.bottom / density
-            webView.evaluateJavascript("window.onInsets?.($insetTop, $insetBottom)", null)
-            view.onApplyWindowInsets(insets)
-        }
-
+        return webView
     }
 
     // Samsung needs three manual steps without secure-settings access (enable in the list, confirm, pick as default); each tap does the next one that is still open.
@@ -122,6 +125,7 @@ class MainActivity : Activity() {
     }
 
     private fun repaint() {
+        if (::settingsModel.isInitialized) settingsModel.load(state())
         if (::webView.isInitialized) {
             webView.evaluateJavascript("window.onStateChanged(${state()})", null)
         }
@@ -360,12 +364,12 @@ class MainActivity : Activity() {
         fun toggleBubbles() = runOnUiThread {
             if (!BubbleService.isRunning) {
                 requestAccessibility()
-                webView.postDelayed({ repaint() }, 400)
+                window.decorView.postDelayed({ repaint() }, 400)
                 return@runOnUiThread
             }
             BubbleService.stopBubbles()
             
-            webView.postDelayed({ repaint() }, 400)
+            window.decorView.postDelayed({ repaint() }, 400)
         }
 
         

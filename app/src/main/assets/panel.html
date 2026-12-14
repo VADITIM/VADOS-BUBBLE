@@ -1065,6 +1065,8 @@
     border-color: var(--section-color);
     color: var(--ground);
   }
+  .embedded .topbar { display: none; }
+  .embedded .screen { padding-top: calc(var(--inset-top-safe) + 1.2rem); }
   .tune-reset { justify-self: center; width: auto !important; min-height: 2.5rem !important; }
 </style>
 
@@ -3513,6 +3515,14 @@
   buildSubnav(screens[0]);
   screens[0].classList.add('active');
   applyPositionalStagger(screens[0]);
+  if (new URLSearchParams(location.search).get('only') === 'motion') {
+    document.body.classList.add('embedded');
+    screens[activeIndex].classList.remove('active');
+    activeIndex = screens.findIndex(screen => screen.dataset.screen === 'motion');
+    document.documentElement.style.setProperty('--section-color', screens[activeIndex].dataset.accent);
+    screens[activeIndex].classList.add('active');
+    applyPositionalStagger(screens[activeIndex]);
+  }
   requestAnimationFrame(() => requestAnimationFrame(() => {
     for (const group of document.querySelectorAll('.group')) group.classList.add('deferred');
   }));

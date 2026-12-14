@@ -117,6 +117,8 @@ It is attached from `BubbleApplication`, `MainActivity.onResume` and `KeyboardSe
 
 ## The control panel
 
+Since 0.31.0 the panel is Compose, in `settings/`: `SettingsApp.kt` (the screens, the bottom nav and the section cut), `Fields.kt` (the `FIELDS` and `STATES` tables, ported one to one), `Sections.kt` (each screen and field kind), `Controls.kt` (cards, toggles, segments, the property editor) and `Kit.kt` (the gallery's tempo, ink, glass and pressable, mirrored from VADOS-GALLERY). `SettingsModel` reads `MainActivity.state()` and writes back through the same `Panel` methods the page called, so nothing in the bridge changed. Only the Motion screen is still `panel.html`, loaded with `?only=motion` into a WebView that hides the page's own navigation; everything below describes that page.
+
 `panel.html` is six screens and stays one file — it has no imports and nothing to gain from the
 module split `pill.html` needed. Three rules decide its shape and are the ones to keep:
 

@@ -2,6 +2,12 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
+## 0.31: Gallery navigation, one bar for numbers (0.31.0)
+
+- The settings app is Compose with VADOS Gallery's bottom navigation, screen cut and card cascade; the Motion screen still shows the old page inside it.
+- Every number is a property box driven by one bar on the left with + above, − below and a reset beside the picked name.
+- Making the keyboard the default walks Samsung's enable, confirm and pick steps one tap at a time without secure-settings access (0.30.2).
+
 ## 0.30: One-press defaults (0.30.0–0.30.1)
 
 - System › Access sets the app as the default launcher and keyboard in one press, through Shizuku or the system's one-tap prompt (0.30.0).

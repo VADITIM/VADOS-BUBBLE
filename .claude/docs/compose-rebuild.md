@@ -60,5 +60,5 @@ Not ported yet, in order:
 4. Messaging bubbles and the pull out of the Clock
 5. Landscape: the corner double tap, the Now bubble in the landscape panel, and the summoned panels in a portrait fullscreen app
 6. Morphs between faces, pop stagger per part, label masks, minute tick on the clock
-7. The control panel (`panel.html`, `MainActivity`) — still a WebView; then `dna.css`, `fonts/` and `icons/` leave `assets/`
+7. The control panel (`panel.html`, `MainActivity`) — Compose since 0.31.0 (`settings/`), except the Motion screen, which still shows `panel.html?only=motion` until its previews are ported; then `dna.css`, `fonts/` and `icons/` leave `assets/`
 8. Watchers emitting typed models directly instead of JSON, and bitmaps instead of data URIs
