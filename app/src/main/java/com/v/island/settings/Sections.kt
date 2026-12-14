@@ -234,7 +234,7 @@ private fun ColourField(field: Field.Colour, model: SettingsModel, isOpen: Boole
             SettingName(field.name, Modifier.weight(1f).padding(horizontal = 12.dp))
             SettingValue(hexOf(rgb))
         }
-        androidx.compose.animation.AnimatedVisibility(isOpen) {
+        androidx.compose.animation.AnimatedVisibility(isOpen, enter = OPEN_DOWN, exit = CLOSE_UP) {
             Column(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ColorWheel(hsv[0], hsv[1], hsv[2], onPick = { hue, saturation ->
                     model.set(field.key, rgbOf(floatArrayOf(hue, saturation, if (hsv[2] < 0.05f) 1f else hsv[2])))

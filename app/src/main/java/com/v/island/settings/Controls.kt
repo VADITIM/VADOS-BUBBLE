@@ -1,6 +1,10 @@
 package com.v.island.settings
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -218,6 +222,10 @@ fun ChipStrip(labels: List<String>, chosen: Int, styleOf: (Int) -> TextStyle = {
     }
 }
 
+// The unscoped AnimatedVisibility defaults to expandIn from the bottom end, which grew an opened body diagonally out of its top-left corner; it unrolls down from its own top instead.
+val OPEN_DOWN = fadeIn() + expandVertically(expandFrom = Alignment.Top)
+val CLOSE_UP = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top)
+
 // A head that opens a body under it, one open per card at a time: the font, vibration and key rows.
 @Composable
 fun ExpandRow(label: String, value: String, isOpen: Boolean, onToggle: () -> Unit, body: @Composable ColumnScope.() -> Unit) {
@@ -226,7 +234,7 @@ fun ExpandRow(label: String, value: String, isOpen: Boolean, onToggle: () -> Uni
             SettingName(label, Modifier.weight(1f).padding(end = 12.dp))
             FadingText(value, Type.value.copy(color = if (isOpen) LocalAccent.current else Ink.textMuted), Modifier.weight(1f, fill = false))
         }
-        androidx.compose.animation.AnimatedVisibility(isOpen) {
+        androidx.compose.animation.AnimatedVisibility(isOpen, enter = OPEN_DOWN, exit = CLOSE_UP) {
             Column(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { body() }
         }
     }

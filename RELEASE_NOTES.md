@@ -1,3 +1,7 @@
+# 0.33.1
+
+- Rows that open a body under them (colour wheels, the keyboard's font, vibration and key rows) unroll downwards from their own top instead of growing out of the top-left corner.
+
 # 0.33.0
 
 - Each settings screen swipes left and right through its groups (General: Main, Colour, Clock and status …), one group per page.
