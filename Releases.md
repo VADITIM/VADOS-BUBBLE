@@ -2,9 +2,10 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
-## 0.30: One-press defaults (0.30.0)
+## 0.30: One-press defaults (0.30.0–0.30.1)
 
 - System › Access sets the app as the default launcher and keyboard in one press, through Shizuku or the system's one-tap prompt (0.30.0).
+- The status battery wears one exclamation mark at 20 % and two at 10 %, the way it wears the bolt on a cable (0.30.1).
 
 ## 0.29: Everything kept, screenshot paste (0.29.0–0.29.9)
 

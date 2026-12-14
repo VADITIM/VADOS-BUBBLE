@@ -452,6 +452,8 @@ private fun MiniBattery(charge: Charge, modGlyph: Float, target: Color) {
     val colour by androidx.compose.animation.animateColorAsState(target, tween(300), label = "batteryColour")
     val fill = animateFloatAsState(charge.percent / 100f, tween(500), label = "charge")
     val bolt = animateFloatAsState(if (charge.isPlugged) 1f else 0f, BOLT_POP, label = "bolt")
+    val warning = animateFloatAsState(if (!charge.isPlugged && charge.percent <= LOW_MARK) 1f else 0f, BOLT_POP, label = "warning")
+    val critical = animateFloatAsState(if (!charge.isPlugged && charge.percent <= CRITICAL_MARK) 1f else 0f, BOLT_POP, label = "critical")
     Canvas(Modifier.size((modGlyph * 1.25f).dp, (modGlyph * 0.92f).dp).graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)) {
         val outline = 1.5.dp.toPx()
         val tall = size.height * 0.66f
@@ -470,6 +472,20 @@ private fun MiniBattery(charge: Charge, modGlyph: Float, target: Color) {
             Size((well * fill.value).coerceIn(well * 0.08f, well), tall - inset * 2f),
             CornerRadius((corner - inset).coerceAtLeast(1.dp.toPx())),
         )
+        val markGap = tall * 0.42f
+        val marks = listOf(bodyWide / 2f - markGap / 2f * critical.value to warning.value, bodyWide / 2f + markGap / 2f * critical.value to critical.value)
+        marks.forEach { (centre, pop) ->
+            if (pop <= 0.01f) return@forEach
+            val stem = tall * 0.2f
+            scale(pop, Offset(centre, size.height / 2f)) {
+                val bar = Path().apply {
+                    addRoundRect(androidx.compose.ui.geometry.RoundRect(centre - stem / 2f, size.height * 0.06f, centre + stem / 2f, size.height * 0.64f, CornerRadius(stem / 2f)))
+                    addOval(Rect(Offset(centre, size.height * 0.85f), stem * 0.62f))
+                }
+                drawPath(bar, Color.Black, style = Stroke(2.5.dp.toPx(), join = StrokeJoin.Round), blendMode = BlendMode.Clear)
+                drawPath(bar, Palette.textBright)
+            }
+        }
         if (bolt.value <= 0.01f) return@Canvas
         val boltWide = tall * 0.78f
         val left = bodyWide / 2f - boltWide / 2f
@@ -494,6 +510,10 @@ private fun isBarePill() = !Island.appearance.hasSidePills
 private fun bareGrow() = if (isBarePill()) Island.appearance.bareScale else 1f
 
 private const val BARE_BATTERY = 1.2f
+
+private const val LOW_MARK = 20
+
+private const val CRITICAL_MARK = 10
 
 val BOLT_POP = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.45f, stiffness = 420f)
 
