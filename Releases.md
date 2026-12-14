@@ -2,9 +2,10 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
-## 0.34: Battery percentage (0.34.0)
+## 0.34: Battery percentage (0.34.0–0.34.1)
 
 - A Battery percentage toggle in Clock and Status writes the level across the status battery in place of the bolt and exclamation marks: white, orange at 20 %, red at 10 %.
+- 0.34.1: the number is sized to the cell and cut out by a thin gap rather than drawn huge with a coloured outline.
 
 ## 0.33: Swiped groups (0.33.0–0.33.2)
 

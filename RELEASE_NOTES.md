@@ -1,3 +1,7 @@
+# 0.34.1
+
+- The battery percentage is sized to the cell and cut out of it by a thin gap, instead of a large number painted with a fat coloured outline.
+
 # 0.34.0
 
 - Clock and Status has a Battery percentage toggle: the status battery writes its level across the cell instead of the bolt and exclamation marks, white, orange at 20 % and red at 10 %.
