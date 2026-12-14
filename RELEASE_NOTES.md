@@ -1,3 +1,9 @@
+# 0.35.1
+
+- Cards slid off the side of the lock screen no longer swing back into view while the unlock swipe shrinks the list.
+- The unlock swipe stays smooth with many notifications: cards out of view no longer follow the pull, and cards no longer repaint their text on every frame.
+- The cards follow the pull on a stiffer, steadier spring and lag less behind the finger the further they stand from the bubble.
+
 # 0.35.0
 
 - The weather line starts its sweep at half the entrance, ahead of the other readings.

@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -91,7 +92,8 @@ class LockSwipe {
 
     val scale: Float get() = 1f - drive * SHRINK + bounce * BOUNCE_SCALE
 
-    val fade: Float get() = 1f - beyond
+    /* Every card read the pull's travel in its draw, so all of them repainted their text on every frame of the pull though their fade only moves past the snap; they are told only when the fade itself changes. */
+    val fade: Float by derivedStateOf { 1f - beyond }
 
     fun rise(share: Float): Float = lift * share + bounce * BOUNCE_RISE
 
@@ -102,7 +104,7 @@ class LockSwipe {
     }
 
     /* The pill stood whole and full width while it was drawn back, so the shot began from a pill rather than a drop; its readings go and it folds toward its glyph with the pull. */
-    val nowFace: Float get() = if (isNowTaken) takenFace else 1f - Sling.smoothly((travel / (THRESHOLD * FACE_SPAN)).coerceIn(0f, 1f))
+    val nowFace: Float by derivedStateOf { if (isNowTaken) takenFace else 1f - Sling.smoothly((travel / (THRESHOLD * FACE_SPAN)).coerceIn(0f, 1f)) }
 
     val nowFold: Float get() = if (isNowTaken) 0f else Sling.smoothly(progress) * NOW_FOLD
 
@@ -211,9 +213,9 @@ class LockSwipe {
         const val TENSION_HELD = 0.55f
         const val CARD_REACH = 0.85f
         const val CARD_REACH_SPAN = 180f
-        const val CARD_STIFFNESS = 420f
-        const val CARD_DAMPING = 0.72f
-        const val CARD_LAG_REACH = 260f
+        const val CARD_STIFFNESS = 680f
+        const val CARD_DAMPING = 0.8f
+        const val CARD_LAG_REACH = 480f
         const val CARD_FLOOR = 0.2f
         const val CARD_STRETCH = 0.1f
         const val CARD_STRETCH_SPEED = 1600f
@@ -238,22 +240,23 @@ class CardPull {
 
     val scale: Float get() = 1f - (1f - LockSwipe.CARD_FLOOR) * share
 
-    suspend fun follow(restDistance: () -> Float) {
+    suspend fun follow(restDistance: () -> Float, isPulled: () -> Boolean) {
         val swipe = Island.lockSwipe
         var last = withFrameNanos { it }
         while (true) {
-            if (swipe.travel <= 0f && (!Island.isCovered || abs(rise) < LockSwipe.CARD_RESTING && abs(velocity) < LockSwipe.CARD_RESTING)) {
+            /* Every card ran its spring through the whole pull, the ones slid out of the band too, so a long list spent each frame on cards nobody could see; a card out of the band rests. */
+            if ((swipe.travel <= 0f || !isPulled()) && (!Island.isCovered || abs(rise) < LockSwipe.CARD_RESTING && abs(velocity) < LockSwipe.CARD_RESTING)) {
                 rise = 0f
                 velocity = 0f
                 stretch = 0f
-                snapshotFlow { swipe.travel }.first { it > 0f }
+                snapshotFlow { swipe.travel > 0f && isPulled() }.first { it }
                 last = withFrameNanos { it }
             }
             val now = withFrameNanos { it }
             val step = ((now - last) / 1_000_000_000f).coerceAtMost(LockSwipe.CARD_LONGEST_STEP)
             last = now
             if (rise == 0f) distance = restDistance().coerceAtLeast(0f)
-            val target = distance * swipe.reach + swipe.bounce * LockSwipe.BOUNCE_RISE
+            val target = if (isPulled()) distance * swipe.reach + swipe.bounce * LockSwipe.BOUNCE_RISE else 0f
             val stiffness = LockSwipe.CARD_STIFFNESS / (1f + distance / LockSwipe.CARD_LAG_REACH)
             velocity += (stiffness * (target - rise) - 2f * LockSwipe.CARD_DAMPING * sqrt(stiffness) * velocity) * step
             rise += velocity * step

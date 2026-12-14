@@ -579,7 +579,7 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, isLast: Bool
     }
     val snap = remember { Animatable(0f) }
     fun offset() = if (isDragging) held + snap.value * trashSide else drag.value
-    LaunchedEffect(Unit) { pull.follow { baseTop + cardHeight / 2f - Island.appearance.grab - Island.appearance.compactHeight / 2f } }
+    LaunchedEffect(Unit) { pull.follow({ baseTop + cardHeight / 2f - Island.appearance.grab - Island.appearance.compactHeight / 2f }, { isInBand }) }
     Box(
         Modifier.fillMaxWidth()
             .layout { measurable, constraints ->
@@ -607,6 +607,10 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, isLast: Bool
                     translationY = (shape.top - baseTop - (rest.top - baseTop) * scaleY) * density
                 } else cardPulled(pull)
                 alpha = 1f - swap
+                /* Cards leaving or entering the band faded where they stood; they slide out past the screen's side and back in, out to the left over the clock and to the right at the sensor, as a list running on past its window would. */
+                /* The pull's shrink was drawn around cards already slid off past the screen's side, so it drew them back in over the clock and the sensor; the slide out of the band is laid on after the shrink. */
+                val bandSlide = bandSide(baseTop + cardHeight / 2f) * (1f - band) * Island.screenWidth * density
+                translationX += if (Island.lockFocus.cardId == group.id) bandSlide * (1f - Island.lockFocus.progress.coerceIn(0f, 1f)) else bandSlide
             }
             .graphicsLayer {
                 val focus = Island.lockFocus
@@ -617,13 +621,9 @@ private fun NotificationRow(bubble: MainBubble, group: NoticeGroup, isLast: Bool
                 scaleY = scaleX
                 alpha = rise.value.coerceIn(0f, 1f)
                 if (Island.wakeDim > 0f && group.entries.none { it.key == Island.wakeNotice }) alpha *= 1f - Island.wakeDim * Island.WAKE_DIM_ALPHA
-                /* Cards leaving or entering the band faded where they stood; they slide out past the screen's side and back in, out to the left over the clock and to the right at the sensor, as a list running on past its window would. */
-                val bandSlide = bandSide(baseTop + cardHeight / 2f) * (1f - band) * Island.screenWidth * density
                 if (focus.cardId == group.id) {
                     translationY += (lockFocusTop() - baseTop) * focus.progress * density
-                    translationX = bandSlide * (1f - focus.progress.coerceIn(0f, 1f))
                 } else {
-                    translationX = bandSlide
                     /* The cards stepping back for a held one only faded and shrank where they stood; they sink toward the bottom as they fade. */
                     translationY += FOCUS_SINK * focus.progress * density
                     alpha *= (1f - focus.progress).coerceIn(0f, 1f)
