@@ -503,7 +503,7 @@ private fun MiniBattery(charge: Charge, modGlyph: Float, target: Color, isPercen
         }
         if (percent.value > 0.01f) {
             val fontPixels = tall * PERCENT_HEIGHT
-            val layout = measurer.measure(charge.percent.toString(), TextStyle(fontFamily = font, fontWeight = FontWeight.Bold, fontSize = fontPixels.toSp()))
+            val layout = measurer.measure(charge.percent.toString(), TextStyle(fontFamily = font, fontWeight = FontWeight.Medium, fontSize = fontPixels.toSp()))
             val fit = minOf(1f, bodyWide * PERCENT_FIT / layout.size.width)
             val topLeft = Offset(bodyWide / 2f - layout.size.width / 2f, size.height / 2f + fontPixels * DIGIT_HEIGHT / 2f - layout.firstBaseline)
             scale(percent.value * fit, Offset(bodyWide / 2f, size.height / 2f)) {
@@ -541,9 +541,9 @@ private const val LOW_MARK = 20
 
 private const val CRITICAL_MARK = 10
 
-private const val PERCENT_HEIGHT = 1.15f
+private const val PERCENT_HEIGHT = 0.9f
 
-private const val PERCENT_FIT = 0.86f
+private const val PERCENT_FIT = 0.72f
 
 private const val DIGIT_HEIGHT = 0.72f
 

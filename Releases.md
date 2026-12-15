@@ -2,11 +2,12 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
-## 0.36: Settings rows with icons and a favourites clipboard (0.36.0)
+## 0.36: Settings rows with icons and a favourites clipboard (0.36.0–0.36.1)
 
 - Settings numbers are compact rows, one per line: icon, name, value at the far right. Opening rows keep their value at the far right too.
 - Keyboard → Keys can open and close the keyboard in place; character positions move only after a hold; choosable characters are grouped by kind, with many more symbols.
 - The clipboard is a three-column grid of taller clips with a favourite star on each, favourites on top behind a divider, a hold for Favourite or Delete, and a red Clear all at the bottom.
+- 0.36.1: the status battery percentage is smaller and medium weight instead of bold.
 
 ## 0.35: Dashboard battery without the bolt (0.35.0–0.35.3)
 

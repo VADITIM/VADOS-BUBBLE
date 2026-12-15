@@ -1,3 +1,7 @@
+# 0.36.1
+
+- The battery percentage in the status pill is smaller and lighter, so it sits inside the battery with room around it.
+
 # 0.36.0
 
 - Settings numbers sit one per row as compact rows: an icon on the left, the name beside it, the value at the far right.
