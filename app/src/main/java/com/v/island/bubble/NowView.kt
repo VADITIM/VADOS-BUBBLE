@@ -95,7 +95,7 @@ fun NowView(now: NowBubble) {
 
     /* The proxy stood at the rest box for the whole flight out of Main while followNow ignored every touch until Rest, so a home pull begun there never reached the launcher. */
     val isTouchable = now.phase == NowPhase.Rest && (Island.media != null || now.hasTabs) && !(isCovered && Island.lockFocus.isFocused) &&
-        now.homeShare == 0f && now.appShare == 0f && !(now.isOnHome && now.home?.isVeiled == true)
+        now.homeShare == 0f && now.appShare == 0f && !(now.isOnHome && now.home?.isVeiled == true) && !now.isLentToSheet
     SideEffect {
         if (isTouchable) Island.regions[Region.Now] = now.rest() else Island.regions.remove(Region.Now)
     }
@@ -156,7 +156,7 @@ fun NowView(now: NowBubble) {
         val frame = frame()
         val rect = frame.rect
         val density = Island.density
-        BlobShape(Rect(rect.left * density, rect.top * density, rect.right * density, rect.bottom * density), frame.corner * density, Palette.border, if (now.homeShare > 0f || now.appShare != 0f) 0f else now.opacity * homeShown())
+        BlobShape(Rect(rect.left * density, rect.top * density, rect.right * density, rect.bottom * density), frame.corner * density, Palette.border, if (now.homeShare > 0f || now.appShare != 0f || now.isLentToSheet) 0f else now.opacity * homeShown())
     }
 
     Box(
@@ -169,7 +169,7 @@ fun NowView(now: NowBubble) {
             }
             .layoutAt { frame().rect }
             .graphicsLayer {
-                alpha = now.opacity * homeShown() * now.appShown
+                alpha = if (now.isLentToSheet) 0f else now.opacity * homeShown() * now.appShown
                 clip = true
                 shape = RoundedCornerShape(frame().corner.dp)
             }
@@ -260,7 +260,7 @@ fun NowView(now: NowBubble) {
             )
         }
     }
-    if (now.isCompact && !now.isTabFace && !now.isNoticeFace && media != null) EdgeWave(now, media, { now.opacity * faceShown() * homeShown() }) { frame().rect }
+    if (now.isCompact && !now.isTabFace && !now.isNoticeFace && media != null) EdgeWave(now, media, { if (now.isLentToSheet) 0f else now.opacity * faceShown() * homeShown() }) { frame().rect }
     if (now.isTabbed) TabDots(now, Modifier.graphicsLayer { alpha = faceShown() * homeShown() }.layout { measurable, constraints ->
         val placeable = measurable.measure(Constraints())
         layout(constraints.maxWidth, constraints.maxHeight) {

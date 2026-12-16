@@ -52,6 +52,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -164,9 +165,29 @@ private const val EDIT_SCRIM = 0.4f
 private const val EDIT_SATURATION = 1.7f
 private const val EDIT_ABOVE_PILL = 18f
 private const val SHEET_SCRIM = 0.3f
-private const val SHEET_DAMPING = 0.78f
+private const val SHEET_DAMPING = 0.62f
 private const val SHEET_STIFFNESS = 420f
 private const val SHEET_LEAVE = 200
+private const val SHEET_ENTRIES_AFTER = 120L
+private const val SHEET_ENTRIES_SPAN = 900f
+private const val SHEET_ENTRY_STAGGER = 55f
+private const val SHEET_ENTRY_TIME = 320f
+private const val SHEET_ENTRY_RISE = 14f
+private const val SHEET_ENTRY_SCALE = 0.94f
+private val SHEET_TITLE_GAP = 12.dp
+private val SHEET_HANDLE_ROOM = 22.dp
+private val SHEET_HANDLE_WIDTH = 38.dp
+private val SHEET_HANDLE_HEIGHT = 4.dp
+private const val SHEET_PULL_DISMISS = 90f
+private const val SHEET_PULL_RESIST = 0.25f
+private val PICKER_READING = 64.dp
+/* Mirrors the picker row: a 72dp preview, 10dp padding above and below, and the 8dp gap between rows. */
+private val PICKER_ROW = 100.dp
+private const val PICKER_DAMPING = 0.72f
+private const val PICKER_STIFFNESS = 380f
+private const val PICKER_GROW = 260L
+private const val PICKER_STAGGER = 45L
+private const val PICKER_STAGGERED = 8
 private val PICKER_HEIGHT = 520.dp
 private val SEGMENT_HEIGHT = 44.dp
 private val SEGMENT_INSET = 4.dp
@@ -1095,25 +1116,39 @@ private fun FolderView(state: HomeState, folder: FolderTile) {
 }
 
 /* The launcher settings and the widget picker slid up as sheets of their own over a home blurred from edge to edge; each grows out of the Now pill into an expanded pill standing on the pill's foot, and only what stands behind it is blurred. */
+/* The sheet was a second pill laid over the Now pill, which showed through it on the way back; the Now pill is lent to the sheet and hidden while it is out, the sheet settles with a small bounce, and its parts come in one after another under a name standing above it. */
 @Composable
-private fun HomeSheet(isShown: Boolean, backdrop: Backdrop, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+private fun HomeSheet(isShown: Boolean, backdrop: Backdrop, glyph: Glyph, title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     val presence = remember { Animatable(0f) }
+    val entries = remember { Animatable(0f) }
+    val pulled = remember { Animatable(0f) }
     var isComposed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     /* A sheet was composed only while it was asked for, so closing it cut it from the screen in one frame; it is kept until its leave has played. */
     LaunchedEffect(isShown) {
         if (isShown) {
             isComposed = true
+            Island.now.isLentToSheet = true
+            pulled.snapTo(0f)
+            entries.snapTo(0f)
+            launch {
+                delay(SHEET_ENTRIES_AFTER)
+                entries.animateTo(SHEET_ENTRIES_SPAN, tween(SHEET_ENTRIES_SPAN.toInt(), easing = androidx.compose.animation.core.LinearEasing))
+            }
             presence.animateTo(1f, spring(SHEET_DAMPING, SHEET_STIFFNESS))
         } else if (isComposed) {
             presence.animateTo(0f, tween(SHEET_LEAVE, easing = Curves.powerTwoIn))
             isComposed = false
+            Island.now.isLentToSheet = false
         }
     }
+    DisposableEffect(Unit) { onDispose { Island.now.isLentToSheet = false } }
     if (!isComposed) return
     val wallpaper = rememberWallpaper()
     val pill = remember(isShown) { Island.now.rest() }
     val placed = remember { arrayOf(Rect.Zero) }
     val blurred = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    fun contentShown() = ((presence.value - SHEET_CONTENT_AT) / (1f - SHEET_CONTENT_AT)).coerceIn(0f, 1f)
     Box(
         Modifier
             .fillMaxSize()
@@ -1126,35 +1161,111 @@ private fun HomeSheet(isShown: Boolean, backdrop: Backdrop, onDismiss: () -> Uni
                 .fillMaxWidth()
                 .padding(horizontal = NowBubble.INSET.dp)
                 .padding(bottom = (Island.screenHeight - pill.bottom).coerceAtLeast(0f).dp)
-                .onGloballyPositioned { placed[0] = it.boundsInRoot() }
-                .graphicsLayer {
-                    val share = presence.value.coerceIn(0f, 1f)
-                    shape = SheetMorph(pill, placed[0], share, Island.density)
-                    clip = true
-                }
-                .drawBehind {
-                    val origin = placed[0].topLeft
-                    blurred.renderEffect = BlurEffect(SHEET_BLUR.toPx(), SHEET_BLUR.toPx(), TileMode.Clamp)
-                    backdrop.frame
-                    val screen = androidx.compose.ui.geometry.Size(Island.screenWidth * density, Island.screenHeight * density)
-                    // Reading density inside record asked the recording scope, whose density is itself, so opening a sheet overflowed the stack; the screen is measured before recording.
-                    blurred.record {
-                        translate(-origin.x, -origin.y) {
-                            wallpaper?.let { image -> drawWallpaper(image, screen) }
-                            backdrop.layer?.let { source -> translate(backdrop.origin.x, backdrop.origin.y) { drawLayer(source) } }
-                        }
-                    }
-                    drawLayer(blurred)
-                    drawRect(Island.appearance.pillFill)
-                }
-                .pointerInput(Unit) { detectTapGestures { } },
+                .graphicsLayer { translationY = pulled.value * density },
         ) {
-            Column(
+            Row(
+                Modifier
+                    .padding(start = 8.dp, bottom = SHEET_TITLE_GAP)
+                    .graphicsLayer {
+                        val shown = sheetEntry(entries.value, 0) * contentShown()
+                        alpha = shown
+                        translationY = (1f - shown) * SHEET_ENTRY_RISE * density
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                GlyphIcon(glyph, Palette.textBright, Modifier.size(22.dp))
+                BasicText(title, Modifier.padding(start = 12.dp), style = type(1f, Palette.textBright, Faces.mono))
+            }
+            Box(
                 Modifier
                     .fillMaxWidth()
-                    .graphicsLayer { alpha = ((presence.value - SHEET_CONTENT_AT) / (1f - SHEET_CONTENT_AT)).coerceIn(0f, 1f) }
-                    .padding(top = 14.dp, bottom = 20.dp),
-            ) { content() }
+                    .onGloballyPositioned { placed[0] = it.boundsInRoot() }
+                    .graphicsLayer {
+                        val share = presence.value
+                        shape = SheetMorph(pill, placed[0], share, Island.density)
+                        clip = true
+                    }
+                    .drawBehind {
+                        val origin = placed[0].topLeft
+                        blurred.renderEffect = BlurEffect(SHEET_BLUR.toPx(), SHEET_BLUR.toPx(), TileMode.Clamp)
+                        backdrop.frame
+                        val screen = androidx.compose.ui.geometry.Size(Island.screenWidth * density, Island.screenHeight * density)
+                        // Reading density inside record asked the recording scope, whose density is itself, so opening a sheet overflowed the stack; the screen is measured before recording.
+                        blurred.record {
+                            translate(-origin.x, -origin.y) {
+                                wallpaper?.let { image -> drawWallpaper(image, screen) }
+                                backdrop.layer?.let { source -> translate(backdrop.origin.x, backdrop.origin.y) { drawLayer(source) } }
+                            }
+                        }
+                        drawLayer(blurred)
+                        drawRect(Island.appearance.pillFill)
+                    }
+                    .pointerInput(Unit) { detectTapGestures { } },
+            ) {
+                StaggeredColumn(
+                    { entries.value },
+                    Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer { alpha = contentShown() }
+                        .padding(top = SHEET_HANDLE_ROOM, bottom = 20.dp),
+                    content,
+                )
+                Box(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(SHEET_HANDLE_ROOM)
+                        .then(if (isShown) Modifier.pointerInput(Unit) {
+                            detectVerticalDragGestures(
+                                onDragEnd = {
+                                    if (pulled.value > SHEET_PULL_DISMISS) onDismiss()
+                                    scope.launch { pulled.animateTo(0f, spring(SHEET_DAMPING, SHEET_STIFFNESS)) }
+                                },
+                                onDragCancel = { scope.launch { pulled.animateTo(0f, spring(SHEET_DAMPING, SHEET_STIFFNESS)) } },
+                            ) { change, drag ->
+                                change.consume()
+                                val next = pulled.value + drag / density
+                                scope.launch { pulled.snapTo(if (next < 0f) next * SHEET_PULL_RESIST else next) }
+                            }
+                        } else Modifier),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier
+                            .graphicsLayer { alpha = contentShown() }
+                            .size(SHEET_HANDLE_WIDTH, SHEET_HANDLE_HEIGHT)
+                            .clip(CircleShape)
+                            .background(Palette.textMuted),
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun sheetEntry(milliseconds: Float, index: Int): Float =
+    androidx.compose.animation.core.FastOutSlowInEasing.transform(((milliseconds - index * SHEET_ENTRY_STAGGER) / SHEET_ENTRY_TIME).coerceIn(0f, 1f))
+
+/* Lays its children out as a column, each rising in after the one above it. */
+@Composable
+private fun StaggeredColumn(milliseconds: () -> Float, modifier: Modifier, content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content, modifier) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = constraints.maxWidth, minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity)
+        val placeables = measurables.map { it.measure(loose) }
+        val tall = placeables.sumOf { it.height }
+        layout(constraints.maxWidth, tall.coerceIn(constraints.minHeight, constraints.maxHeight)) {
+            var top = 0
+            placeables.forEachIndexed { index, placeable ->
+                placeable.placeWithLayer(0, top) {
+                    val shown = sheetEntry(milliseconds(), index + 1)
+                    alpha = shown
+                    translationY = (1f - shown) * SHEET_ENTRY_RISE * density
+                    val scale = SHEET_ENTRY_SCALE + (1f - SHEET_ENTRY_SCALE) * shown
+                    scaleX = scale
+                    scaleY = scale
+                }
+                top += placeable.height
+            }
         }
     }
 }
@@ -1205,17 +1316,8 @@ private fun rememberWallpaper(): ImageBitmap? {
 }
 
 @Composable
-private fun SheetTitle(glyph: Glyph, title: String) {
-    Row(Modifier.padding(start = 22.dp, end = 22.dp, top = 6.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        GlyphIcon(glyph, Palette.textBright, Modifier.size(22.dp))
-        BasicText(title, Modifier.padding(start = 12.dp), style = type(1f, Palette.textBright, Faces.mono))
-    }
-}
-
-@Composable
 private fun SettingsSheet(state: HomeState, backdrop: Backdrop) {
-    HomeSheet(state.isShowingSettings, backdrop, { state.isShowingSettings = false }) {
-        SheetTitle(HomeGlyphs.tune, "Launcher")
+    HomeSheet(state.isShowingSettings, backdrop, HomeGlyphs.tune, "Launcher", { state.isShowingSettings = false }) {
         GridChoice("Home grid", GridSize.PAGES, state.settings.home, state::setHomeGrid)
         GridChoice("App drawer", GridSize.PAGES, state.settings.drawer, state.settings::chooseDrawer)
         GridChoice("Folders", GridSize.FOLDERS, state.settings.folder, state.settings::chooseFolder)
@@ -1235,8 +1337,7 @@ private fun SettingsSheet(state: HomeState, backdrop: Backdrop) {
 @Composable
 private fun WallpaperSheet(state: HomeState, backdrop: Backdrop) {
     val context = LocalContext.current
-    HomeSheet(state.isPickingWallpaper, backdrop, { state.isPickingWallpaper = false }) {
-        SheetTitle(HomeGlyphs.wallpaper, "Wallpaper")
+    HomeSheet(state.isPickingWallpaper, backdrop, HomeGlyphs.wallpaper, "Wallpaper", { state.isPickingWallpaper = false }) {
         rememberWallpaper()?.let { image ->
             Image(
                 image,
@@ -1661,8 +1762,7 @@ private fun ResizeHandle(state: HomeState, tileId: Long, edge: Edge, limits: Spa
 
 @Composable
 private fun WidgetPicker(state: HomeState, backdrop: Backdrop) {
-    HomeSheet(state.isPickingWidget, backdrop, { state.isPickingWidget = false }) {
-        SheetTitle(HomeGlyphs.widgets, "Widgets")
+    HomeSheet(state.isPickingWidget, backdrop, HomeGlyphs.widgets, "Widgets", { state.isPickingWidget = false }) {
         WidgetChoices(state)
     }
 }
@@ -1673,15 +1773,34 @@ private fun WidgetChoices(state: HomeState) {
         value = withContext(kotlinx.coroutines.Dispatchers.IO) { state.widgets.choices() }
     }
     val list = choices
+    /* The picker jumped from its reading line to the whole list in one frame and every widget stood there at once; its height eases to the list's, and then the widgets come in one after another. */
+    val wanted = if (list == null) PICKER_READING else minOf(PICKER_HEIGHT, PICKER_ROW * list.size + 8.dp)
+    val tall by androidx.compose.animation.core.animateDpAsState(wanted, spring(PICKER_DAMPING, PICKER_STIFFNESS), label = "pickerTall")
     if (list == null) {
-        BasicText("Reading widgets…", Modifier.padding(22.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
+        Box(Modifier.fillMaxWidth().height(tall)) {
+            BasicText("Reading widgets…", Modifier.padding(22.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
+        }
         return
     }
-    LazyColumn(Modifier.fillMaxWidth().heightIn(max = PICKER_HEIGHT).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(list, key = { it.provider.provider.flattenToString() + it.provider.profile.hashCode() }) { choice ->
+    val readAt = remember { android.os.SystemClock.uptimeMillis() }
+    LazyColumn(Modifier.fillMaxWidth().height(tall).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        itemsIndexed(list, key = { _, choice -> choice.provider.provider.flattenToString() + choice.provider.profile.hashCode() }) { index, choice ->
             val (width, height) = state.widgets.span(choice.provider, state.cellSize.width, state.cellSize.height, state.grid)
+            val shown = remember { Animatable(0f) }
+            LaunchedEffect(Unit) {
+                val wait = PICKER_GROW + index.coerceAtMost(PICKER_STAGGERED) * PICKER_STAGGER - (android.os.SystemClock.uptimeMillis() - readAt)
+                if (wait > 0) delay(wait)
+                shown.animateTo(1f, spring(PICKER_DAMPING, PICKER_STIFFNESS))
+            }
             Row(
                 Modifier
+                    .graphicsLayer {
+                        alpha = shown.value.coerceIn(0f, 1f)
+                        translationY = (1f - shown.value) * SHEET_ENTRY_RISE * density
+                        val scale = SHEET_ENTRY_SCALE + (1f - SHEET_ENTRY_SCALE) * shown.value
+                        scaleX = scale
+                        scaleY = scale
+                    }
                     .padding(horizontal = 12.dp)
                     .fillMaxWidth()
                     .pressable(pressedScale = 0.97f) {

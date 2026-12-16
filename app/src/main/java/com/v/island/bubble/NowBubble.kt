@@ -54,6 +54,7 @@ class NowBubble {
         private set
     var isInMenu by mutableStateOf(false)
         private set
+    var isLentToSheet by mutableStateOf(false)
     var notice by mutableStateOf<Notice?>(null)
         private set
     var isLockOpen by mutableStateOf(false)

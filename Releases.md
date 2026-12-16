@@ -2,9 +2,10 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
-## 0.43: The Now pill in the Notifications menu (0.43.0)
+## 0.43: The Now pill in the Notifications menu and the launcher sheets (0.43.0–0.43.1)
 
 - The Now pill joins the Notifications menu, slung out of Main away from home, with the system notices as icons under it; a tapped notice widens the pill and shows on its face, and a tap on the pill opens it.
+- The launcher sheets are the Now pill itself, settling with a bounce, their name above them and a drag bar on top; their parts and the widgets come in one after another, and the Widgets sheet eases its height (0.43.1).
 
 ## 0.42: Chrome-style settings, undone (0.42.0–0.42.1)
 
