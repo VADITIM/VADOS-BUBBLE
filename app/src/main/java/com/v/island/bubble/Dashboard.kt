@@ -88,11 +88,15 @@ class Dashboard {
         if (isOpen) stretch = drag
     }
 
+    /* Pulling the Dashboard down moved its sections and left the Now pill standing; the pill is pulled down as far as the sections. */
+    val pulledDown: Float get() = if (stretch > 0f) STRETCH_DOWN * (1f - kotlin.math.exp(-stretch / STRETCH_DOWN)) else 0f
+
     fun open() {
         if (isOpen || Island.isStageHidden) return
         enterJob?.cancel()
         leaveJob?.cancel()
         isLeaving = false
+        stretch = 0f
         Island.status.retireAnnouncement()
         Island.bubble.toClosedIfExtended()
         Island.clock.closePanel()
@@ -350,6 +354,7 @@ class Dashboard {
         const val KNOB_STILL = 0.02f
         const val QUICK_GRACE = 12f
         const val PUSH_DISMISS = 64f
+        const val STRETCH_DOWN = 70f
         const val PUSH_THROW = 0.5f
         const val PUSH_STRAY = 40f
         const val PAIRED_SWAP = 5000L

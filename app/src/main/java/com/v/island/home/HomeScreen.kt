@@ -115,6 +115,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.viewinterop.AndroidView
 import com.v.island.bubble.Island
+import com.v.island.settings.Backdrop
+import com.v.island.settings.backdropSource
+import com.v.island.bubble.NowBubble
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.unit.LayoutDirection
 import com.v.island.bubble.fadeEnd
 import com.v.island.Tuning
 import com.v.island.bubble.type
@@ -146,15 +155,15 @@ private val EDGE = 28.dp
 private val RECEDE_SHRINK get() = Tuning.recedeShrink.value
 /* Mirrors the blur the drawer and search drew when HomeActivity owned it. */
 private const val DRAWER_BLUR = 9f
-private const val SHEET_WINDOW_BLUR = 60f
-private val SHEET_BLUR = 18.dp
+private val SHEET_BLUR = 24.dp
+private const val SHEET_CONTENT_AT = 0.45f
+private const val WALLPAPER_SHRINK = 4
+private val WALLPAPER_PREVIEW = 150.dp
+private const val EDIT_SCRIM = 0.4f
 private const val SHEET_SCRIM = 0.3f
 private const val SHEET_DAMPING = 0.78f
 private const val SHEET_STIFFNESS = 420f
 private const val SHEET_LEAVE = 200
-private const val SHEET_DROP = 0.6f
-private const val SHEET_SHRINK = 0.94f
-private val SHEET_CORNER = 34.dp
 private val PICKER_HEIGHT = 520.dp
 private val SEGMENT_HEIGHT = 44.dp
 private val SEGMENT_INSET = 4.dp
@@ -239,7 +248,7 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit, 
         if (state.catalog.isLoaded) state.onCatalogLoaded()
     }
     LaunchedEffect(Unit) {
-        snapshotFlow { max(max(state.drawer.value, state.search.value).coerceIn(0f, 1f) * DRAWER_BLUR, state.sheetVeil * SHEET_WINDOW_BLUR) }.collect { onBlur(it) }
+        snapshotFlow { max(state.drawer.value, state.search.value).coerceIn(0f, 1f) * DRAWER_BLUR }.collect { onBlur(it) }
     }
     LaunchedEffect(Unit) {
         snapshotFlow { max(max(state.search.value, state.recede.value).coerceIn(0f, 1f) * Tuning.wallpaperZoom.value, state.entryZoom) }.collect { onZoom(it) }
@@ -297,15 +306,8 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit, 
             .fillMaxSize()
             .pointerInput(Unit) { pullGestures(state) },
     ) {
-        /* The launcher settings and the widget picker stood on a thin dim over sharp icons, which read through the glass as clutter; home blurs behind a sheet as it rises. */
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    val veil = state.sheetVeil
-                    renderEffect = if (veil > 0f) BlurEffect(veil * SHEET_BLUR.toPx(), veil * SHEET_BLUR.toPx(), TileMode.Decal) else null
-                },
-        ) {
+        val backdrop = remember { Backdrop() }
+        Box(Modifier.fillMaxSize().backdropSource(backdrop)) {
             Box(
                 Modifier
                     .fillMaxSize()
@@ -330,8 +332,9 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit, 
         RemoveZone(state)
         EditBar(state)
         TileMenuHost(state)
-        SettingsSheet(state)
-        WidgetPicker(state)
+        SettingsSheet(state, backdrop)
+        WidgetPicker(state, backdrop)
+        WallpaperSheet(state, backdrop)
         DragLayer(state)
     }
 }
@@ -380,7 +383,7 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.pullGest
         },
         onVerticalDrag = { change, amount ->
             tracker.addPosition(change.uptimeMillis, change.position)
-            if (state.drag != null || state.menu != null || state.isPickingWidget || state.isShowingSettings || state.openFolderId != null) return@detectVerticalDragGestures
+            if (state.drag != null || state.menu != null || state.isPickingWidget || state.isShowingSettings || state.isPickingWallpaper || state.openFolderId != null) return@detectVerticalDragGestures
             val current = pull ?: startPull(amount)?.also {
                 pull = it
                 state.isEditing = false
@@ -1042,8 +1045,9 @@ private fun FolderView(state: HomeState, folder: FolderTile) {
     }
 }
 
+/* The launcher settings and the widget picker slid up as sheets of their own over a home blurred from edge to edge; each grows out of the Now pill into an expanded pill standing on the pill's foot, and only what stands behind it is blurred. */
 @Composable
-private fun HomeSheet(isShown: Boolean, onDismiss: () -> Unit, onVeil: (Float) -> Unit, content: @Composable ColumnScope.() -> Unit) {
+private fun HomeSheet(isShown: Boolean, backdrop: Backdrop, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val presence = remember { Animatable(0f) }
     var isComposed by remember { mutableStateOf(false) }
     /* A sheet was composed only while it was asked for, so closing it cut it from the screen in one frame; it is kept until its leave has played. */
@@ -1056,38 +1060,94 @@ private fun HomeSheet(isShown: Boolean, onDismiss: () -> Unit, onVeil: (Float) -
             isComposed = false
         }
     }
-    LaunchedEffect(Unit) { snapshotFlow { presence.value.coerceIn(0f, 1f) }.collect { onVeil(it) } }
-    DisposableEffect(Unit) { onDispose { onVeil(0f) } }
     if (!isComposed) return
+    val wallpaper = rememberWallpaper()
+    val pill = remember(isShown) { Island.now.rest() }
+    val placed = remember { arrayOf(Rect.Zero) }
+    val blurred = androidx.compose.ui.graphics.rememberGraphicsLayer()
     Box(
         Modifier
             .fillMaxSize()
-            .graphicsLayer { alpha = presence.value.coerceIn(0f, 1f) }
-            .background(Color.Black.copy(alpha = SHEET_SCRIM))
+            .drawBehind { drawRect(Color.Black.copy(alpha = SHEET_SCRIM * presence.value.coerceIn(0f, 1f))) }
             .then(if (isShown) Modifier.pointerInput(Unit) { detectTapGestures { onDismiss() } } else Modifier),
         contentAlignment = Alignment.BottomCenter,
     ) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp)
-                .navigationBarsPadding()
-                .padding(bottom = 10.dp)
+                .padding(horizontal = NowBubble.INSET.dp)
+                .padding(bottom = (Island.screenHeight - pill.bottom).coerceAtLeast(0f).dp)
+                .onGloballyPositioned { placed[0] = it.boundsInRoot() }
                 .graphicsLayer {
-                    val shown = presence.value
-                    translationY = (1f - shown) * size.height * SHEET_DROP
-                    scaleX = SHEET_SHRINK + (1f - SHEET_SHRINK) * shown
-                    scaleY = scaleX
-                    transformOrigin = TransformOrigin(0.5f, 1f)
+                    val share = presence.value.coerceIn(0f, 1f)
+                    shape = SheetMorph(pill, placed[0], share, Island.density)
+                    clip = true
                 }
-                .glass(SquircleShape(SHEET_CORNER))
-                .pointerInput(Unit) { detectTapGestures { } }
-                .padding(bottom = 20.dp),
+                .drawBehind {
+                    val origin = placed[0].topLeft
+                    blurred.renderEffect = BlurEffect(SHEET_BLUR.toPx(), SHEET_BLUR.toPx(), TileMode.Clamp)
+                    backdrop.frame
+                    blurred.record {
+                        translate(-origin.x, -origin.y) {
+                            wallpaper?.let { image ->
+                                val screen = androidx.compose.ui.geometry.Size(Island.screenWidth * density, Island.screenHeight * density)
+                                val scale = max(screen.width / image.width, screen.height / image.height)
+                                val width = image.width * scale
+                                val height = image.height * scale
+                                drawImage(
+                                    image,
+                                    dstOffset = androidx.compose.ui.unit.IntOffset(((screen.width - width) / 2f).roundToInt(), ((screen.height - height) / 2f).roundToInt()),
+                                    dstSize = androidx.compose.ui.unit.IntSize(width.roundToInt(), height.roundToInt()),
+                                )
+                            }
+                            backdrop.layer?.let { source -> translate(backdrop.origin.x, backdrop.origin.y) { drawLayer(source) } }
+                        }
+                    }
+                    drawLayer(blurred)
+                    drawRect(Island.appearance.pillFill)
+                }
+                .pointerInput(Unit) { detectTapGestures { } },
         ) {
-            Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp, bottom = 8.dp).size(36.dp, 4.dp).clip(CircleShape).background(Palette.borderControl))
-            content()
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer { alpha = ((presence.value - SHEET_CONTENT_AT) / (1f - SHEET_CONTENT_AT)).coerceIn(0f, 1f) }
+                    .padding(top = 14.dp, bottom = 20.dp),
+            ) { content() }
         }
     }
+}
+
+/* The sheet's outline, from the Now pill it grows out of to the whole sheet, in the sheet's own pixels. */
+private class SheetMorph(val pill: Rect, val sheet: Rect, val share: Float, val density: Float) : Shape {
+    override fun createOutline(size: androidx.compose.ui.geometry.Size, layoutDirection: LayoutDirection, density: androidx.compose.ui.unit.Density): androidx.compose.ui.graphics.Outline {
+        fun mix(start: Float, end: Float) = start + (end - start) * share
+        val left = mix(pill.left * this.density - sheet.left, 0f)
+        val top = mix(pill.top * this.density - sheet.top, 0f)
+        val right = mix(pill.right * this.density - sheet.left, size.width)
+        val bottom = mix(pill.bottom * this.density - sheet.top, size.height)
+        val radius = mix(pill.height * this.density / 2f, NowBubble.RADIUS * this.density)
+        return androidx.compose.ui.graphics.Outline.Rounded(androidx.compose.ui.geometry.RoundRect(left, top, right, bottom, androidx.compose.ui.geometry.CornerRadius(radius)))
+    }
+}
+
+/* Mirrors the wallpaper the window shows behind home, which home never draws itself, so the sheet's glass can blur it too. */
+@Composable
+private fun rememberWallpaper(): ImageBitmap? {
+    val context = LocalContext.current
+    return produceState<ImageBitmap?>(null) {
+        value = withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val drawable = android.app.WallpaperManager.getInstance(context).drawable ?: return@runCatching null
+                val width = (drawable.intrinsicWidth / WALLPAPER_SHRINK).coerceAtLeast(1)
+                val height = (drawable.intrinsicHeight / WALLPAPER_SHRINK).coerceAtLeast(1)
+                val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+                drawable.setBounds(0, 0, width, height)
+                drawable.draw(android.graphics.Canvas(bitmap))
+                bitmap.asImageBitmap()
+            }.getOrNull()
+        }
+    }.value
 }
 
 @Composable
@@ -1099,9 +1159,8 @@ private fun SheetTitle(glyph: Glyph, title: String) {
 }
 
 @Composable
-private fun SettingsSheet(state: HomeState) {
-    val context = LocalContext.current
-    HomeSheet(state.isShowingSettings, { state.isShowingSettings = false }, { state.settingsVeil = it }) {
+private fun SettingsSheet(state: HomeState, backdrop: Backdrop) {
+    HomeSheet(state.isShowingSettings, backdrop, { state.isShowingSettings = false }) {
         SheetTitle(HomeGlyphs.tune, "Launcher")
         GridChoice("Home grid", GridSize.PAGES, state.settings.home, state::setHomeGrid)
         GridChoice("App drawer", GridSize.PAGES, state.settings.drawer, state.settings::chooseDrawer)
@@ -1113,14 +1172,36 @@ private fun SettingsSheet(state: HomeState) {
             }
             SheetAction(HomeGlyphs.wallpaper, "Wallpaper", Modifier.weight(1f)) {
                 state.isShowingSettings = false
-                openWallpaper(context)
+                state.isPickingWallpaper = true
             }
         }
     }
 }
 
-private fun openWallpaper(context: android.content.Context) {
-    runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper")) }
+@Composable
+private fun WallpaperSheet(state: HomeState, backdrop: Backdrop) {
+    val context = LocalContext.current
+    HomeSheet(state.isPickingWallpaper, backdrop, { state.isPickingWallpaper = false }) {
+        SheetTitle(HomeGlyphs.wallpaper, "Wallpaper")
+        rememberWallpaper()?.let { image ->
+            Image(
+                image,
+                null,
+                Modifier.padding(start = 18.dp, end = 18.dp, top = 16.dp).fillMaxWidth().height(WALLPAPER_PREVIEW).clip(SquircleShape(20.dp)),
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            )
+        }
+        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SheetAction(HomeGlyphs.wallpaper, "Choose", Modifier.weight(1f)) {
+                state.isPickingWallpaper = false
+                runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper")) }
+            }
+            SheetAction(HomeGlyphs.widgets, "Live", Modifier.weight(1f)) {
+                state.isPickingWallpaper = false
+                runCatching { context.startActivity(Intent(android.app.WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)) }
+            }
+        }
+    }
 }
 
 @Composable
@@ -1190,7 +1271,9 @@ private fun RemoveZone(state: HomeState) {
 
 @Composable
 private fun EditBar(state: HomeState) {
-    val context = LocalContext.current
+    /* Holding home started editing without dimming it, where holding an app darkens home under its menu; editing darkens home a little more than a menu does. */
+    val dim = animateFloatAsState(if (state.isEditing && state.drag == null) EDIT_SCRIM else 0f, tween(Durations.PRESS_DOWN), label = "editDim")
+    Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = dim.value)) })
     AnimatedVisibility(
         state.isEditing && state.drag == null,
         Modifier.fillMaxSize(),
@@ -1206,7 +1289,7 @@ private fun EditBar(state: HomeState) {
                     },
                     MenuOption(HomeGlyphs.wallpaper, "Wallpaper") {
                         state.isEditing = false
-                        openWallpaper(context)
+                        state.isPickingWallpaper = true
                     },
                     MenuOption(HomeGlyphs.tune, "Launcher") {
                         state.isEditing = false
@@ -1503,8 +1586,8 @@ private fun ResizeHandle(state: HomeState, tileId: Long, edge: Edge, limits: Spa
 }
 
 @Composable
-private fun WidgetPicker(state: HomeState) {
-    HomeSheet(state.isPickingWidget, { state.isPickingWidget = false }, { state.pickerVeil = it }) {
+private fun WidgetPicker(state: HomeState, backdrop: Backdrop) {
+    HomeSheet(state.isPickingWidget, backdrop, { state.isPickingWidget = false }) {
         SheetTitle(HomeGlyphs.widgets, "Widgets")
         WidgetChoices(state)
     }

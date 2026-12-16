@@ -3,6 +3,7 @@ package com.v.island.bubble
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -83,6 +84,7 @@ fun NowView(now: NowBubble) {
     val radius = animateFloatAsState(now.restRadius, if (isStanding) tween(NowBubble.GROW) else snap<Float>(), label = "nowRadius")
     val bottom = animateFloatAsState(now.restBottom, if (isStanding && !now.isSnappingBack) tween(NowBubble.GROW, easing = Curves.grow) else snap<Float>(), label = "nowBottom")
     val press = animateFloatAsState(if (now.isPressing) 1.03f else 1f, tween(320, easing = Curves.split), label = "nowPress")
+    val pulled = animateFloatAsState(if (now.isInPanel) Island.dashboard.pulledDown else 0f, spring(dampingRatio = 0.8f, stiffness = 400f), label = "nowPulled")
     /* The unlock swipe lifted and faded the pill with the clock, so it read as leaving rather than as a sling being drawn; the pull draws it back and the flight home takes it over from there. */
     val swipe = Island.lockSwipe
     val veil = animateFloatAsState(if (now.isOnHome && now.home?.isVeiled == true) 0f else 1f, tween(VEIL_FADE, easing = Curves.split), label = "nowVeil")
@@ -111,7 +113,7 @@ fun NowView(now: NowBubble) {
         val anchor = now.anchor
         val half = NowBubble.BALL / 2f
         val anchorX = Island.screenWidth / 2f + now.restShift - wide / 2f + anchor.x + now.poseX + draw.x
-        val anchorY = bottom.value - tall + anchor.y + now.poseY + draw.y
+        val anchorY = bottom.value + pulled.value - tall + anchor.y + now.poseY + draw.y
         val left = -anchor.x + (anchor.x - half) * share
         val top = -anchor.y + (anchor.y - half) * share
         val right = wide - anchor.x + (half - wide + anchor.x) * share

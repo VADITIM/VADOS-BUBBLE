@@ -140,9 +140,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     var isPickingWidget by mutableStateOf(false)
     var isShowingSettings by mutableStateOf(false)
     var resizingId by mutableStateOf<Long?>(null)
-    var settingsVeil by mutableFloatStateOf(0f)
-    var pickerVeil by mutableFloatStateOf(0f)
-    val sheetVeil get() = max(settingsVeil, pickerVeil)
+    var isPickingWallpaper by mutableStateOf(false)
     var menuBounds = Rect.Zero
     var isPulling by mutableStateOf(false)
     var pullCount by mutableStateOf(0)
@@ -158,7 +156,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     override var nowBottom by mutableFloatStateOf(0f)
     override val searchShare get() = search.value
     /* A lift let go without moving opens the tile menu, and counting it veiled faded the Remove face out instead of letting it turn back into the Now pill. */
-    override val isVeiled get() = isShowingSettings || isPickingWidget || openFolderId != null || drag != null && drag?.payload !is Payload.Placed
+    override val isVeiled get() = isShowingSettings || isPickingWidget || isPickingWallpaper || openFolderId != null || drag != null && drag?.payload !is Payload.Placed
     var isChatOpen = false
     var keyboardInset: () -> Float = { 0f }
     var barInset: () -> Float = { 0f }
@@ -474,6 +472,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         resizingId = null
         isPickingWidget = false
         isShowingSettings = false
+        isPickingWallpaper = false
         Island.now.closeHome()
         openFolderId = null
         drawerSide = 1f
@@ -495,6 +494,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         resizingId = null
         isPickingWidget = false
         isShowingSettings = false
+        isPickingWallpaper = false
         Island.now.closeHome()
         openFolderId = null
         scope.launch { search.snapTo(0f) }
@@ -524,7 +524,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     }
 
     val isAtRest get() = drawer.value == 0f && search.value == 0f && menu == null && resizingId == null && !isEditing && !isPickingWidget &&
-        !isShowingSettings && !Island.now.isHomeOpen && openFolderId == null
+        !isShowingSettings && !isPickingWallpaper && !Island.now.isHomeOpen && openFolderId == null
 
     private fun commit(next: List<Tile>) {
         tiles = next.reflowed(grid).withoutEmptyPages()

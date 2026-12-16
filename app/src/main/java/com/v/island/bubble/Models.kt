@@ -169,6 +169,13 @@ data class Vitals(val alarmMilliseconds: Long, val bootMilliseconds: Long, val r
 @Immutable
 data class Weather(val celsius: Double, val sky: String, val condition: String, val wind: Double = -1.0) {
     val windText: String get() = if (wind < 0.0 || wind.isNaN()) "" else "${wind.roundToInt()} km/h"
+    val windGlyph: Glyph get() = when {
+        wind < 6.0 -> Glyphs.windCalm
+        wind < 20.0 -> Glyphs.windBreeze
+        wind < 39.0 -> Glyphs.wind
+        wind < 62.0 -> Glyphs.windStrong
+        else -> Glyphs.windStorm
+    }
 }
 
 object Payloads {

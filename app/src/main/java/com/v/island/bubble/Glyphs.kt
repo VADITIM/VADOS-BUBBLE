@@ -56,7 +56,11 @@ object Glyphs {
     val vibrate = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M9.5 4h5a1.5 1.5 0 0 1 1.5 1.5v13a1.5 1.5 0 0 1-1.5 1.5h-5A1.5 1.5 0 0 1 8 18.5v-13A1.5 1.5 0 0 1 9.5 4zM4.5 9v6M19.5 9v6", LayerKind.Stroke, 2f)))
     val dataSaver = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M12 3a9 9 0 1 0 9 9M16 3.9a9 9 0 0 1 4.1 4.1", LayerKind.Stroke, 2f), GlyphLayer("M12 8v8M8 12h8", LayerKind.Stroke, 2f)))
     val alwaysOn = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M8 2.5h8a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2z", LayerKind.Stroke, 1.8f), GlyphLayer("M9.5 9h5v2h-5zM10.5 12.5h3v1.5h-3z", LayerKind.Fill, 0f)))
+    val windCalm = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M3 12h13a3 3 0 1 0-3-3", LayerKind.Stroke, 2f)))
+    val windBreeze = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M3 9h10a3 3 0 1 0-3-3M3 14h14a3 3 0 1 1-3 3", LayerKind.Stroke, 2f)))
     val wind = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7", LayerKind.Stroke, 2f)))
+    val windStrong = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M2 7h11a3 3 0 1 0-3-3M2 11.5h17a3 3 0 1 1-3 3M2 16h8M13 16h3M2 20h5", LayerKind.Stroke, 2f)))
+    val windStorm = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M3 4h18M5 8h14M7 12h10M9 16h6M11 20h2", LayerKind.Stroke, 2f)))
     val leaf = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M4.5 19.5C4.5 10.5 10 4.5 19.5 4.5C19.5 14 13.5 19.5 4.5 19.5ZM4.5 19.5L12.5 11.5", LayerKind.Stroke, 2.4f)))
     val skipNext = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z", LayerKind.Fill, 0f)))
 }

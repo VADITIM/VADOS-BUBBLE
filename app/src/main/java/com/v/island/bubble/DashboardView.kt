@@ -19,6 +19,8 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -155,64 +157,16 @@ private class PopRoll {
     val jitter = Random.nextInt(Dashboard.JITTER + 1)
 }
 
+/* The finger's pull, as each section follows it: those nearer the side the finger leads from follow tighter, the rest trail. */
 @Composable
-private fun Modifier.pop(dashboard: Dashboard, centre: Float, panelTall: Float, kind: PopKind): Modifier {
-    val generation = dashboard.generation
-    val reach = (panelTall / 2f).coerceAtLeast(1f)
-    val fromCentre = ((centre - panelTall / 2f) / reach).coerceIn(-1f, 1f)
-    val rank = ((1f - abs(fromCentre)) * Dashboard.RANK_STEPS).roundToInt()
-    val side = if (fromCentre < 0f) -1f else 1f
-    val roll = remember(generation) { PopRoll() }
-    val isBornSettled = remember { dashboard.isOpen && !dashboard.areReadingsHeld }
-    val bornGeneration = remember { generation }
-    val pull = (fromCentre * Dashboard.PULL + side * Dashboard.PULL_FLOOR) * if (kind == PopKind.Knob) roll.strength else 1f
-    val progress = remember { Animatable(if (isBornSettled) 1f else 0f) }
-    var isLeaving by remember { mutableStateOf(false) }
-    val shownTurn = remember { floatArrayOf(0f, 0f) }
-    LaunchedEffect(generation) {
-        if (isBornSettled && generation == bornGeneration) return@LaunchedEffect
-        if (dashboard.isOpen) {
-            shownTurn[1] = if (progress.value > 0.001f) shownTurn[0] + 360f else 0f
-            isLeaving = false
-            progress.snapTo(0f)
-            val jitter = if (kind == PopKind.Turning) roll.jitter else 0
-            delay((rank * Dashboard.STAGGER + jitter).toLong())
-            if (kind == PopKind.Top) {
-                progress.animateTo(1f, tween(TOP_FADE, easing = Curves.enter))
-                return@LaunchedEffect
-            }
-            progress.animateTo(1f, if (kind == PopKind.Knob) tween(roll.throwMilliseconds, easing = roll.throwEase) else tween(Dashboard.POP, easing = Curves.sling))
-        } else {
-            shownTurn[1] = shownTurn[0] - (1f - progress.value) * 180f
-            isLeaving = true
-            if (kind == PopKind.Top) {
-                progress.animateTo(0f, tween(TOP_LEAVE, easing = Curves.leave))
-                return@LaunchedEffect
-            }
-            delay(((Dashboard.RANK_STEPS - rank) * Dashboard.DROP_STAGGER).toLong())
-            progress.animateTo(0f, tween(Dashboard.COLLAPSE, easing = Curves.leave))
-        }
-    }
-    val solo = remember { Animatable(1f) }
-    val soloRank = remember(dashboard.soloGeneration) { Random.nextInt(Dashboard.SOLO_RANKS + 1) }
-    LaunchedEffect(dashboard.isSoloOut) {
-        if (kind == PopKind.Level) return@LaunchedEffect
-        if (dashboard.isSoloOut) {
-            delay(soloRank * SOLO_SHRINK_STEP)
-            solo.animateTo(0f, tween(SOLO_SHRINK, easing = Curves.leave))
-        } else if (solo.value < 1f) {
-            delay(soloRank * SOLO_SWELL_STEP)
-            solo.animateTo(1f, tween(SOLO_SWELL, easing = Curves.sling))
-        }
-    }
-    val turnsIn = kind == PopKind.Turning || kind == PopKind.Knob
+private fun rememberStretch(dashboard: Dashboard, centre: Float, panelTall: Float): androidx.compose.runtime.FloatState {
     val stretch = remember { mutableFloatStateOf(0f) }
     val place = rememberUpdatedState(centre / panelTall.coerceAtLeast(1f))
     /* Every move of the finger restarted each section's spring, and a spring restarted every frame never leaves its first frame, so the sections stood still until the finger let go; one spring per section chases the drag frame by frame instead. */
     LaunchedEffect(dashboard) {
         fun leadOf(drag: Float) = if (drag >= 0f) 1f - place.value.coerceIn(0f, 1f) else place.value.coerceIn(0f, 1f)
         fun goalOf(drag: Float): Float {
-            val reach = if (drag > 0f) STRETCH_DOWN * (1f - exp(-drag / STRETCH_DOWN)) else drag
+            val reach = if (drag > 0f) Dashboard.STRETCH_DOWN * (1f - exp(-drag / Dashboard.STRETCH_DOWN)) else drag
             return reach * (STRETCH_TRAIL + (1f - STRETCH_TRAIL) * leadOf(drag))
         }
         var velocity = 0f
@@ -237,19 +191,76 @@ private fun Modifier.pop(dashboard: Dashboard, centre: Float, panelTall: Float, 
             }
         }
     }
+    return stretch
+}
+
+private fun outOf(shown: Float) = (-shown / STRETCH_OUT).coerceIn(0f, 1f)
+
+@Composable
+private fun Modifier.pop(dashboard: Dashboard, centre: Float, panelTall: Float, kind: PopKind): Modifier {
+    val generation = dashboard.generation
+    val reach = (panelTall / 2f).coerceAtLeast(1f)
+    val fromCentre = ((centre - panelTall / 2f) / reach).coerceIn(-1f, 1f)
+    val rank = ((1f - abs(fromCentre)) * Dashboard.RANK_STEPS).roundToInt()
+    val side = if (fromCentre < 0f) -1f else 1f
+    val roll = remember(generation) { PopRoll() }
+    val isBornSettled = remember { dashboard.isOpen && !dashboard.areReadingsHeld }
+    val bornGeneration = remember { generation }
+    val pull = (fromCentre * Dashboard.PULL + side * Dashboard.PULL_FLOOR) * if (kind == PopKind.Knob) roll.strength else 1f
+    val progress = remember { Animatable(if (isBornSettled) 1f else 0f) }
+    val stretch = rememberStretch(dashboard, centre, panelTall)
+    var isLeaving by remember { mutableStateOf(false) }
+    val shownTurn = remember { floatArrayOf(0f, 0f) }
+    LaunchedEffect(generation) {
+        if (isBornSettled && generation == bornGeneration) return@LaunchedEffect
+        if (dashboard.isOpen) {
+            shownTurn[1] = if (progress.value > 0.001f) shownTurn[0] + 360f else 0f
+            isLeaving = false
+            progress.snapTo(0f)
+            val jitter = if (kind == PopKind.Turning) roll.jitter else 0
+            delay((rank * Dashboard.STAGGER + jitter).toLong())
+            if (kind == PopKind.Top) {
+                progress.animateTo(1f, tween(TOP_FADE, easing = Curves.enter))
+                return@LaunchedEffect
+            }
+            progress.animateTo(1f, if (kind == PopKind.Knob) tween(roll.throwMilliseconds, easing = roll.throwEase) else tween(Dashboard.POP, easing = Curves.sling))
+        } else {
+            /* Pushing the Dashboard up shrank and faded every section on a formula of its own, and the leave that followed started again from full size; the push plays the leave itself, which carries on from where the finger let go. */
+            progress.snapTo(progress.value * (1f - outOf(stretch.floatValue)))
+            shownTurn[1] = shownTurn[0] - (1f - progress.value) * 180f
+            isLeaving = true
+            if (kind == PopKind.Top) {
+                progress.animateTo(0f, tween(TOP_LEAVE, easing = Curves.leave))
+                return@LaunchedEffect
+            }
+            delay(((Dashboard.RANK_STEPS - rank) * Dashboard.DROP_STAGGER).toLong())
+            progress.animateTo(0f, tween(Dashboard.COLLAPSE, easing = Curves.leave))
+        }
+    }
+    val solo = remember { Animatable(1f) }
+    val soloRank = remember(dashboard.soloGeneration) { Random.nextInt(Dashboard.SOLO_RANKS + 1) }
+    LaunchedEffect(dashboard.isSoloOut) {
+        if (kind == PopKind.Level) return@LaunchedEffect
+        if (dashboard.isSoloOut) {
+            delay(soloRank * SOLO_SHRINK_STEP)
+            solo.animateTo(0f, tween(SOLO_SHRINK, easing = Curves.leave))
+        } else if (solo.value < 1f) {
+            delay(soloRank * SOLO_SWELL_STEP)
+            solo.animateTo(1f, tween(SOLO_SWELL, easing = Curves.sling))
+        }
+    }
+    val turnsIn = kind == PopKind.Turning || kind == PopKind.Knob
     return graphicsLayer {
-        val shown = stretch.floatValue
-        val out = (-shown / STRETCH_OUT).coerceIn(0f, 1f)
-        translationY = shown * density
-        alpha = 1f - out
-        scaleX = 1f - STRETCH_OUT_SHRINK * out
-        scaleY = scaleX
+        /* The connection buttons slid down inside their own clipped window when the Dashboard was pulled down and faded out at its foot; the window is pulled down instead. */
+        if (kind != PopKind.Turning) translationY = stretch.floatValue.coerceAtLeast(0f) * density
     }.graphicsLayer {
-        val value = progress.value
+        val out = if (isLeaving) 0f else outOf(stretch.floatValue)
+        val isGoing = isLeaving || out > 0f
+        val value = progress.value * (1f - out)
         val soloValue = solo.value
         val rest = 1f - value
         // The battery and stats were thrown in from past the screen top with an overshoot, so they flew over the clock and each other; they slide in from past the screen top without overshoot, already near full size.
-        if (kind == PopKind.Top && !isLeaving) {
+        if (kind == PopKind.Top && !isGoing) {
             alpha = (value * TOP_FADE_SHARE).coerceIn(0f, 1f) * soloValue
             translationY += -(centre + TOP_DROP) * rest * density
             scaleX = (TOP_SCALE + (1f - TOP_SCALE) * value) * soloValue
@@ -266,10 +277,10 @@ private fun Modifier.pop(dashboard: Dashboard, centre: Float, panelTall: Float, 
         val scale = value * soloValue
         scaleX = scale
         scaleY = scale
-        if (isLeaving) {
-            alpha = value.coerceIn(0f, 1f)
+        if (isGoing) {
+            alpha = value.coerceIn(0f, 1f) * soloValue
             // Leaving switched the spin to a new formula from zero, so a half-entered or overshot control snapped back to its original rotation; the turn it had is carried into the exit.
-            rotationZ = if (turnsIn) rest * 180f + shownTurn[1] else 0f
+            rotationZ = if (turnsIn) rest * 180f + (if (isLeaving) shownTurn[1] else 0f) else 0f
             shownTurn[0] = rotationZ
             translationY += if (kind == PopKind.Turning) 0f else rest * pull * 0.6f * density
         } else {
@@ -596,24 +607,32 @@ private fun TransferRow(dashboard: Dashboard, geometry: PanelGeometry, appearanc
 
 /* The glyph beside a held reading stood there alone before the sweep showed the reading it belongs to; the two keep their room unseen and are swept in as one. */
 @Composable
-private fun HeldReveal(dashboard: Dashboard, text: String, above: String?, style: TextStyle, bar: Color, glyph: @Composable () -> Unit) {
-    val line = @Composable {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.2.dp)) {
-            Column {
-                if (above != null) BasicText(above, style = style, maxLines = 1, softWrap = false, modifier = Modifier.standingAbove())
-                BasicText(text, style = style, maxLines = 1, softWrap = false)
-            }
-            glyph()
-        }
-    }
-    if (dashboard.isWeatherHeld) Box(Modifier.graphicsLayer { alpha = 0f }) { line() }
-    else Reveal(text, bar) { line() }
+private fun HeldReveal(dashboard: Dashboard, key: String, bar: Color, modifier: Modifier, line: @Composable () -> Unit) {
+    if (dashboard.isWeatherHeld) Box(modifier.graphicsLayer { alpha = 0f }) { line() }
+    else Reveal(key, bar, modifier = modifier) { line() }
 }
 
-/* Mirrors the lock screen's weather line: the temperature stands over the condition without the line growing, so nothing under it moves. */
-fun Modifier.standingAbove(): Modifier = layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints)
-    layout(placeable.width, 0) { placeable.place(0, -placeable.height) }
+/* The weather glyph stood right of the reading and the line sat off centre to clear the punch hole; the reading is centred under the hole, its glyph left of it and the wind right of it. */
+@Composable
+fun CentredLine(gap: Dp, leading: @Composable () -> Unit, middle: @Composable () -> Unit, trailing: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(
+        content = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) { leading() }
+            middle()
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) { trailing() }
+        },
+    ) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val (left, centre, right) = measurables.map { it.measure(loose) }
+        val space = gap.roundToPx()
+        val side = maxOf(left.width, right.width) + space
+        val height = maxOf(left.height, centre.height, right.height)
+        layout(side * 2 + centre.width, height) {
+            left.place(side - space - left.width, (height - left.height) / 2)
+            centre.place(side, (height - centre.height) / 2)
+            right.place(side + centre.width + space, (height - right.height) / 2)
+        }
+    }
 }
 
 @Composable
@@ -621,30 +640,41 @@ private fun WeatherLine(dashboard: Dashboard, appearance: Appearance) {
     val shown = appearing(dashboard, 40)
     val weather = dashboard.weather
     val accent = LocalAccent.current
-    Row(
-        Modifier.fillMaxWidth().height(WEATHER_TALL.dp).shifted(DashboardGroup.Weather).offset(x = WEATHER_RIGHT.dp).graphicsLayer { alpha = shown },
-        horizontalArrangement = Arrangement.spacedBy(7.2.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
+    Box(
+        Modifier.fillMaxWidth().height(WEATHER_TALL.dp).shifted(DashboardGroup.Weather).graphicsLayer { alpha = shown },
+        contentAlignment = Alignment.TopCenter,
     ) {
         val style = type(0.66f, Color.White, Faces.mono, appearance.statsScale, lineHeight = 1f)
-        /* The temperature led the condition on one line under the punch hole; it stands above the condition, and the line sits a little right of the hole. */
         val degrees = if (weather == null) "--°C" else "${weather.celsius.roundToInt()}°C"
-        val hasCondition = !weather?.condition.isNullOrEmpty()
-        HeldReveal(dashboard, if (hasCondition) weather!!.condition else degrees, if (hasCondition) degrees else null, style, accent) {
-            GlyphIcon(
-                when (weather?.sky) {
-                    "clear" -> Glyphs.weatherClear
-                    "rain" -> Glyphs.weatherRain
-                    else -> Glyphs.weatherCloud
+        val condition = weather?.condition.orEmpty()
+        HeldReveal(dashboard, condition.ifEmpty { degrees }, accent, Modifier.wrapContentHeight(Alignment.Top, unbounded = true)) {
+            CentredLine(
+                7.2.dp,
+                leading = {
+                    GlyphIcon(
+                        when (weather?.sky) {
+                            "clear" -> Glyphs.weatherClear
+                            "rain" -> Glyphs.weatherRain
+                            else -> Glyphs.weatherCloud
+                        },
+                        Color.White,
+                        Modifier.size(16.dp),
+                    )
                 },
-                Color.White,
-                Modifier.size(16.dp),
+                middle = {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        BasicText(degrees, style = style, maxLines = 1, softWrap = false)
+                        if (condition.isNotEmpty()) BasicText(condition, style = style, maxLines = 1, softWrap = false)
+                    }
+                },
+                trailing = {
+                    if (weather != null && weather.windText.isNotEmpty()) {
+                        BasicText("·", style = style)
+                        BasicText(weather.windText, style = style, maxLines = 1, softWrap = false)
+                        GlyphIcon(weather.windGlyph, Color.White, Modifier.size(16.dp))
+                    }
+                },
             )
-            weather?.windText?.takeIf { it.isNotEmpty() }?.let { wind ->
-                BasicText("·", style = style)
-                BasicText(wind, style = style, maxLines = 1, softWrap = false)
-                GlyphIcon(Glyphs.wind, Color.White, Modifier.size(16.dp))
-            }
         }
     }
 }
@@ -915,10 +945,12 @@ private fun Connections(dashboard: Dashboard, geometry: PanelGeometry, appearanc
     val firstRow by remember(pitch) { derivedStateOf { floor(-dashboard.connectionShift / pitch).toInt() } }
     val rows = if (isLooping) firstRow..firstRow + (windowTall / pitch).toInt() + 1 else 0 until rowCount
     val restTop = if (isLooping) 0f else (windowTall - rowCount * pitch + Dashboard.GAP) / 2f
+    val stretch = rememberStretch(dashboard, geometry.gridTop - GRID_RISE / 2f + windowTall / 2f, geometry.height)
     Box(
         Modifier
             .fillMaxWidth()
             .requiredHeight(windowTall.dp)
+            .graphicsLayer { translationY = stretch.floatValue.coerceAtLeast(0f) * density }
             .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
             .drawWithContent {
                 val fade = (CONNECTION_FADE.dp.toPx() / size.height).coerceIn(0f, 0.5f)
@@ -1712,14 +1744,12 @@ private const val SOLO_SWELL_STEP = 16L
 private const val STATS_SHARE = 0.27f
 private const val TOGGLE_SHARE = 0.275f
 /* A pull on the open Dashboard moved nothing until it closed it, so it read as a switch rather than a sheet in the hand; every section follows the drag on its own spring, the side the drag runs from leading and the far side trailing. */
-private const val STRETCH_DOWN = 70f
 private const val STRETCH_TRAIL = 0.55f
 private const val STRETCH_DAMPING = 0.6f
 private const val STRETCH_REST = 0.05f
 private const val STRETCH_STEP_LIMIT = 1f / 30f
 /* A push up moved the sections without taking them anywhere, and they only left once the finger let go; each fades and shrinks with its own share of the push, as the lock screen's cards do under the unlock. */
 private const val STRETCH_OUT = 140f
-private const val STRETCH_OUT_SHRINK = 0.2f
 private const val STRETCH_STIFF = 900f
 private const val STRETCH_SOFT = 170f
 private const val SYSTEM_RAISE = -8f
@@ -1727,8 +1757,6 @@ private const val SYSTEM_RAISE_SHARE = 0.05f
 private const val STATS_DROP = 4f
 private const val STATS_INSET = 10f
 private const val WEATHER_TALL = 17.6f
-/* Mirrors WEATHER_RIGHT in LockFace.kt. */
-private const val WEATHER_RIGHT = 28f
 private const val VITALS_TALL = 80f
 private const val TRANSFER_TALL = 50f
 private const val SIDE_WIDE = 150f
