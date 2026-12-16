@@ -161,6 +161,8 @@ private const val SHEET_CONTENT_AT = 0.45f
 private const val WALLPAPER_SHRINK = 4
 private val WALLPAPER_PREVIEW = 150.dp
 private const val EDIT_SCRIM = 0.4f
+private const val EDIT_SATURATION = 1.7f
+private const val EDIT_ABOVE_PILL = 18f
 private const val SHEET_SCRIM = 0.3f
 private const val SHEET_DAMPING = 0.78f
 private const val SHEET_STIFFNESS = 420f
@@ -331,7 +333,7 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit, 
         if (isSearchShown || state.drag?.payload is Payload.Found) SearchPanel(state, assistant)
         shownFolder?.let { FolderView(state, it) }
         RemoveZone(state)
-        EditBar(state)
+        EditBar(state, backdrop)
         TileMenuHost(state)
         SettingsSheet(state, backdrop)
         WidgetPicker(state, backdrop)
@@ -1134,19 +1136,11 @@ private fun HomeSheet(isShown: Boolean, backdrop: Backdrop, onDismiss: () -> Uni
                     val origin = placed[0].topLeft
                     blurred.renderEffect = BlurEffect(SHEET_BLUR.toPx(), SHEET_BLUR.toPx(), TileMode.Clamp)
                     backdrop.frame
+                    val screen = androidx.compose.ui.geometry.Size(Island.screenWidth * density, Island.screenHeight * density)
+                    // Reading density inside record asked the recording scope, whose density is itself, so opening a sheet overflowed the stack; the screen is measured before recording.
                     blurred.record {
                         translate(-origin.x, -origin.y) {
-                            wallpaper?.let { image ->
-                                val screen = androidx.compose.ui.geometry.Size(Island.screenWidth * density, Island.screenHeight * density)
-                                val scale = max(screen.width / image.width, screen.height / image.height)
-                                val width = image.width * scale
-                                val height = image.height * scale
-                                drawImage(
-                                    image,
-                                    dstOffset = androidx.compose.ui.unit.IntOffset(((screen.width - width) / 2f).roundToInt(), ((screen.height - height) / 2f).roundToInt()),
-                                    dstSize = androidx.compose.ui.unit.IntSize(width.roundToInt(), height.roundToInt()),
-                                )
-                            }
+                            wallpaper?.let { image -> drawWallpaper(image, screen) }
                             backdrop.layer?.let { source -> translate(backdrop.origin.x, backdrop.origin.y) { drawLayer(source) } }
                         }
                     }
@@ -1176,6 +1170,19 @@ private class SheetMorph(val pill: Rect, val sheet: Rect, val share: Float, val 
         val radius = mix(pill.height * this.density / 2f, NowBubble.RADIUS * this.density)
         return androidx.compose.ui.graphics.Outline.Rounded(androidx.compose.ui.geometry.RoundRect(left, top, right, bottom, androidx.compose.ui.geometry.CornerRadius(radius)))
     }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawWallpaper(image: ImageBitmap, screen: androidx.compose.ui.geometry.Size, alpha: Float = 1f, colorFilter: androidx.compose.ui.graphics.ColorFilter? = null) {
+    val scale = max(screen.width / image.width, screen.height / image.height)
+    val width = image.width * scale
+    val height = image.height * scale
+    drawImage(
+        image,
+        dstOffset = androidx.compose.ui.unit.IntOffset(((screen.width - width) / 2f).roundToInt(), ((screen.height - height) / 2f).roundToInt()),
+        dstSize = androidx.compose.ui.unit.IntSize(width.roundToInt(), height.roundToInt()),
+        alpha = alpha,
+        colorFilter = colorFilter,
+    )
 }
 
 /* Mirrors the wallpaper the window shows behind home, which home never draws itself, so the sheet's glass can blur it too. */
@@ -1317,17 +1324,37 @@ private fun RemoveZone(state: HomeState) {
 }
 
 @Composable
-private fun EditBar(state: HomeState) {
+private fun EditBar(state: HomeState, backdrop: Backdrop) {
     /* Holding home started editing without dimming it, where holding an app darkens home under its menu; editing darkens home a little more than a menu does. */
-    val dim = animateFloatAsState(if (state.isEditing && state.drag == null) EDIT_SCRIM else 0f, tween(Durations.PRESS_DOWN), label = "editDim")
-    Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = dim.value)) })
+    val dim = animateFloatAsState(if (state.isEditing && state.drag == null) 1f else 0f, tween(Durations.PRESS_DOWN), label = "editDim")
+    val wallpaper = rememberWallpaper()
+    val saturated = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    val saturation = remember { androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(EDIT_SATURATION) }) }
+    /* The scrim greyed the wallpaper out under the edit actions; home is drawn again under it with its colours deepened. */
+    Box(
+        Modifier.fillMaxSize().drawBehind {
+            val shown = dim.value
+            if (shown <= 0f) return@drawBehind
+            backdrop.frame
+            val screen = androidx.compose.ui.geometry.Size(Island.screenWidth * density, Island.screenHeight * density)
+            wallpaper?.let { image -> drawWallpaper(image, screen, shown, saturation) }
+            backdrop.layer?.let { source ->
+                saturated.colorFilter = saturation
+                saturated.alpha = shown
+                saturated.record { translate(backdrop.origin.x, backdrop.origin.y) { drawLayer(source) } }
+                drawLayer(saturated)
+            }
+            drawRect(Color.Black.copy(alpha = EDIT_SCRIM * shown))
+        },
+    )
     AnimatedVisibility(
         state.isEditing && state.drag == null,
         Modifier.fillMaxSize(),
         enter = fadeIn(tween(Durations.PRESS_DOWN)),
         exit = fadeOut(tween(Durations.POP_OUT)) + scaleOut(tween(Durations.POP_OUT), targetScale = 0.9f),
     ) {
-        Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = DOCK_HEIGHT + DOCK_LIFT + 44.dp), contentAlignment = Alignment.BottomCenter) {
+        /* The edit actions stood far above the Now pill, with the page between them; they stand just over it. */
+        Box(Modifier.fillMaxSize().padding(bottom = (Island.screenHeight - Island.now.rest().top + EDIT_ABOVE_PILL).coerceAtLeast(0f).dp), contentAlignment = Alignment.BottomCenter) {
             Row(horizontalArrangement = Arrangement.spacedBy(EDIT_GAP)) {
                 val actions = listOf(
                     MenuOption(HomeGlyphs.widgets, "Widgets") {

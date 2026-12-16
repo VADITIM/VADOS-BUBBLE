@@ -1,3 +1,6 @@
-# 0.42.1
+# 0.42.2
 
-- The Chrome-style settings restyle of 0.42.0 is undone: the settings app is back to its previous look, header subtitles included.
+- Opening Widgets, Wallpaper or Launcher from the home edit buttons no longer crashes the launcher.
+- The edit buttons stand just above the Now pill, and home under them keeps deeper colours instead of greying out.
+- The Dashboard can be pulled up or down from anywhere outside the sliders and the scrolling connections, not only from the toggles, after the toggle row has been swiped.
+- The empty part of the status battery is a dark well.

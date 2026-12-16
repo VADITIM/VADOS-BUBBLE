@@ -5,6 +5,7 @@ What changed in each feature version. Planned work is in `.claude/docs/roadmap.m
 ## 0.42: Chrome-style settings, undone (0.42.0–0.42.1)
 
 - The settings app was restyled after Chrome's menu (0.42.0) and put back to its previous look (0.42.1).
+- The home edit buttons no longer crash the launcher's sheets, stand just above the Now pill over a more saturated home, the Dashboard pulls from anywhere eligible, and the empty battery is a dark well (0.42.2).
 
 ## 0.41: Navigation mode, network bars and more tiles (0.41.0–0.41.2)
 

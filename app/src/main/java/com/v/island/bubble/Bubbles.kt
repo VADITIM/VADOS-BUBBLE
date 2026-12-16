@@ -506,7 +506,7 @@ private fun MiniBattery(charge: Charge, modGlyph: Float, target: Color, isPercen
         val well = bodyWide - inset * 2f
         val filled = (well * fill.value).coerceIn(well * 0.08f, well)
         drawRoundRect(
-            Palette.textBright.copy(alpha = GHOST_ALPHA),
+            Color.Black.copy(alpha = BATTERY_EMPTY_ALPHA),
             Offset(inset, top + inset),
             Size(well, tall - inset * 2f),
             CornerRadius((corner - inset).coerceAtLeast(1.dp.toPx())),
@@ -922,3 +922,5 @@ private const val PAIRED_BAR_SPACE = 1f
 /* The bar stood beside the glyph's box and pushed the rune right of where a bare Bluetooth mark stands; it is drawn inside the empty quarter the rune leaves on its left. */
 private const val PAIRED_GLYPH_MARGIN = 0.25f
 private const val PAIRED_EMPTY_ALPHA = 0.28f
+/* The empty share of the battery was a faint white that read as charge left on a light wallpaper; it is a dark well. */
+private const val BATTERY_EMPTY_ALPHA = 0.55f

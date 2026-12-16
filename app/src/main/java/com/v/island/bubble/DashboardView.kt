@@ -361,6 +361,9 @@ private fun Modifier.control(
 
 private suspend fun PointerInputScope.ground(dashboard: Dashboard) = awaitEachGesture {
     val down = awaitFirstDown(requireUnconsumed = false)
+    // A swipe of the toggle or connection row stayed marked until that row was touched again, so every pull that started anywhere else was refused; each touch starts unmarked.
+    dashboard.isKnobSwiped = false
+    dashboard.isConnectionSwiped = false
     val isFromControl = dashboard.isControlTouch
     val isFromLevel = dashboard.isLevelTouch || dashboard.isConnectionTouch
     var isStretching = false
