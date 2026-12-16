@@ -202,6 +202,9 @@ class KeyLook(read: (String) -> Int) {
     val pressedFill = pressTint.compositeOver(keyFill)
     val character = colorOf(read(Preferences.KEYBOARD_CHARACTER_COLOR), 100)
     val alternate = colorOf(read(Preferences.KEYBOARD_ALTERNATE_COLOR), 100)
+    val function = colorOf(read(Preferences.KEYBOARD_FUNCTION_COLOR), 100)
+    val clipboard = colorOf(read(Preferences.KEYBOARD_CLIPBOARD_COLOR), 100)
+    val suggestion = colorOf(read(Preferences.KEYBOARD_SUGGESTION_COLOR), 100)
     val outline = colorOf(read(Preferences.KEYBOARD_OUTLINE_COLOR), read(Preferences.KEYBOARD_OUTLINE_ALPHA))
     val panelFill = panelTint.copy(alpha = (100 - read(Preferences.KEYBOARD_TRANSPARENCY)) / 100f)
     private val shiftWeight = read(Preferences.KEYBOARD_SHIFT_WIDTH) / 10f
@@ -353,10 +356,10 @@ private fun KeyCap(key: Key, state: KeyboardState, modifier: Modifier) {
                     style = TextStyle(color = lerp(look.alternate, look.character, pull), fontSize = 22.sp),
                 )
             }
-            is Key.Switch -> BasicText(key.label, style = TextStyle(color = look.character, fontSize = 14.sp, fontWeight = FontWeight.Medium))
-            Key.Shift -> ShiftMark(state.shift, state.isShiftHeld, look.character)
-            Key.Backspace -> BackspaceMark(look.character)
-            Key.Enter -> EnterMark(look.character)
+            is Key.Switch -> BasicText(key.label, style = TextStyle(color = look.function, fontSize = 14.sp, fontWeight = FontWeight.Medium))
+            Key.Shift -> ShiftMark(state.shift, state.isShiftHeld, look.function)
+            Key.Backspace -> BackspaceMark(look.function)
+            Key.Enter -> EnterMark(look.function)
             Key.Space, is Key.Gap -> Unit
         }
     }

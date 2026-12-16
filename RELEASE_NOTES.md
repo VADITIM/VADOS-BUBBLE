@@ -1,3 +1,8 @@
+# 0.40.0
+
+- Keyboard → Colours has three more colours: function keys, the clipboard icon and the most probable word.
+- Every Keyboard tab starts with its own Try keyboard card, a single button that opens and closes the keyboard without a text field.
+
 # 0.39.0
 
 - Widgets are rounded for real: the system's padding is gone, so the widget's own card fills the rounded corner instead of standing inside it square.

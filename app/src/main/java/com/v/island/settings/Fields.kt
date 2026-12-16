@@ -21,7 +21,7 @@ sealed class Field(val screen: Screen, val group: String, val section: String?) 
     class Vibration(screen: Screen, group: String, section: String?, val key: String, val strengthKey: String, val name: String) : Field(screen, group, section)
     class Special(screen: Screen, group: String, section: String?, val kind: Kind, val name: String = "") : Field(screen, group, section)
 
-    enum class Kind { CONNECTIONS, LEARNED_WORDS, SHORTCUTS, KEYBOARD_TRY, ALTERNATES, SYMBOL_PAGES, KEY_PREVIEW }
+    enum class Kind { CONNECTIONS, LEARNED_WORDS, SHORTCUTS, ALTERNATES, SYMBOL_PAGES, KEY_PREVIEW }
 }
 
 // Mirrors Faces.stack: the index a font preference holds has to mean the same face on every side.
@@ -146,7 +146,6 @@ val FIELDS: List<Field> = run {
         Field.Vibration(Screen.KEYBOARD, "Vibration", null, "keyboardVibrationFunction", "keyboardVibrationFunctionStrength", "Function keys"),
         Field.Vibration(Screen.KEYBOARD, "Vibration", null, "keyboardVibrationSwipe", "keyboardVibrationSwipeStrength", "Swipe down"),
         Field.Vibration(Screen.KEYBOARD, "Vibration", null, "keyboardVibrationTwoFingers", "keyboardVibrationTwoFingersStrength", "Two-finger copy and paste"),
-        Field.Special(Screen.KEYBOARD, "Keys", null, Field.Kind.KEYBOARD_TRY),
         Field.Special(Screen.KEYBOARD, "Keys", null, Field.Kind.ALTERNATES, "Second characters"),
         Field.Special(Screen.KEYBOARD, "Keys", null, Field.Kind.SYMBOL_PAGES, "Symbol keys"),
         Field.Special(Screen.KEYBOARD, "Keys", null, Field.Kind.KEY_PREVIEW),
@@ -160,6 +159,9 @@ val FIELDS: List<Field> = run {
         Field.Colour(Screen.KEYBOARD, "Colours", null, "keyboardKeyColor", "Keys", "keyboardKeyAlpha"),
         Field.Colour(Screen.KEYBOARD, "Colours", null, "keyboardCharacterColor", "Characters"),
         Field.Colour(Screen.KEYBOARD, "Colours", null, "keyboardAlternateColor", "Second characters"),
+        Field.Colour(Screen.KEYBOARD, "Colours", null, "keyboardFunctionColor", "Function keys"),
+        Field.Colour(Screen.KEYBOARD, "Colours", null, "keyboardClipboardColor", "Clipboard icon"),
+        Field.Colour(Screen.KEYBOARD, "Colours", null, "keyboardSuggestionColor", "Most probable word"),
         Field.Colour(Screen.KEYBOARD, "Colours", null, "keyboardOutlineColor", "Tap outline", "keyboardOutlineAlpha"),
         // Mirrors KEYBOARD_TRANSPARENCY in Preferences.kt and panelTint in keyboard/Keyboard.kt.
         Field.Number(Screen.KEYBOARD, "Colours", "Panel", "keyboardTransparency", "Transparency", 0, 100, unit = "%"),

@@ -104,6 +104,9 @@ object Preferences {
     const val KEYBOARD_KEY_ALPHA = "keyboardKeyAlpha"
     const val KEYBOARD_CHARACTER_COLOR = "keyboardCharacterColor"
     const val KEYBOARD_ALTERNATE_COLOR = "keyboardAlternateColor"
+    const val KEYBOARD_FUNCTION_COLOR = "keyboardFunctionColor"
+    const val KEYBOARD_CLIPBOARD_COLOR = "keyboardClipboardColor"
+    const val KEYBOARD_SUGGESTION_COLOR = "keyboardSuggestionColor"
     const val KEYBOARD_OUTLINE_COLOR = "keyboardOutlineColor"
     const val KEYBOARD_OUTLINE_ALPHA = "keyboardOutlineAlpha"
     // Mirrors the Typing and Keys fields in settings/Fields.kt: auto capitalisation on or off, and the function keys' widths in tenths of a letter key, read by KeyLook in keyboard/Keyboard.kt.
@@ -235,6 +238,9 @@ object Preferences {
         KEYBOARD_KEY_ALPHA to 9,
         KEYBOARD_CHARACTER_COLOR to 0xF0F0F0,
         KEYBOARD_ALTERNATE_COLOR to 0x9A9A9A,
+        KEYBOARD_FUNCTION_COLOR to 0xF0F0F0,
+        KEYBOARD_CLIPBOARD_COLOR to 0xF0F0F0,
+        KEYBOARD_SUGGESTION_COLOR to 0xF0F0F0,
         KEYBOARD_OUTLINE_COLOR to 0xFFFFFF,
         KEYBOARD_OUTLINE_ALPHA to 50,
         KEYBOARD_AUTO_CAPITALISE to 1,
