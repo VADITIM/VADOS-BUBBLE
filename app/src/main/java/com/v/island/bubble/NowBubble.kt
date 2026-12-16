@@ -74,6 +74,9 @@ class NowBubble {
         return homeBottom - compact - Island.appearance.shift(DashboardGroup.Now).y
     }
 
+    /* Lifting the idle pill lifted the whole Dashboard with it and left a gap under the weather; the sections keep their old drop and only the pill stands higher. */
+    val panelDrop: Float get() = if (dashboardDrop == 0f) 0f else dashboardDrop + COMPACT_HEIGHT
+
     var poseX by mutableFloatStateOf(0f)
         private set
     var poseY by mutableFloatStateOf(0f)
@@ -172,9 +175,9 @@ class NowBubble {
     }
 
     val restBottom: Float get() = when {
+        /* Lifting the idle pill lifted the open one with it, since it grows up from the idle pill's foot; open on home, the lock screen or in the Dashboard it stands at the screen's foot, as far in from it as from the sides. */
+        stand.isOpen && (stand.isOnLock || stand.isOnHome || stand.isInPanel && dashboardDrop != 0f) -> Island.screenHeight - INSET
         stand.isInPanel -> Island.dashboard.nowBottom + Island.appearance.shift(DashboardGroup.Now).y + dashboardDrop
-        /* Lifting the idle pill lifted the open one with it, since it grows up from the idle pill's foot; open on home or the lock screen it stands at the screen's foot, as far in from it as from the sides. */
-        stand.isOpen && (stand.isOnLock || stand.isOnHome) -> Island.screenHeight - INSET
         stand.isOnLock -> lockBottom(stand.isOpen)
         stand.isOnHome -> home?.nowBottom?.takeIf { it > 0f } ?: (Island.screenHeight - BOTTOM)
         else -> Island.screenHeight - BOTTOM

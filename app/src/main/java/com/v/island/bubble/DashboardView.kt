@@ -57,6 +57,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -459,7 +460,7 @@ fun DashboardPanel(dashboard: Dashboard) {
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (isHidden) 0f else 1f }.then(if (isOpen) Modifier.pointerInput(dashboard) { ground(dashboard) } else Modifier)) {
         Box(
             Modifier
-                .offset { IntOffset((geometry.left * Island.density).roundToInt(), ((geometry.top + Island.now.dashboardDrop) * Island.density).roundToInt()) }
+                .offset { IntOffset((geometry.left * Island.density).roundToInt(), ((geometry.top + Island.now.panelDrop) * Island.density).roundToInt()) }
                 .size(geometry.width.dp, geometry.height.dp),
         ) {
             StatsSection(dashboard, geometry, appearance)
@@ -533,7 +534,7 @@ private fun Modifier.above(gap: Float): Modifier = layout { measurable, constrai
 
 private fun Modifier.shifted(group: DashboardGroup): Modifier = offset {
     val shift = Island.appearance.shift(group)
-    val lift = if (group == DashboardGroup.Weather) Island.now.dashboardDrop else 0f
+    val lift = if (group == DashboardGroup.Weather) Island.now.panelDrop else 0f
     IntOffset((shift.x * Island.density).roundToInt(), ((shift.y - lift) * Island.density).roundToInt())
 }.recorded(group)
 
@@ -1007,6 +1008,30 @@ private fun ringReading(dashboard: Dashboard, name: String): String {
     }
 }
 
+/* A Wi-Fi bar gained or lost swapped the whole glyph in one frame; the new glyph sweeps over the old one from left to right. */
+@Composable
+private fun SweptGlyph(glyph: Glyph, color: Color, modifier: Modifier) {
+    var shown by remember { mutableStateOf(glyph) }
+    var previous by remember { mutableStateOf<Glyph?>(null) }
+    val sweep = remember { Animatable(1f) }
+    LaunchedEffect(glyph) {
+        if (glyph === shown) return@LaunchedEffect
+        previous = shown
+        shown = glyph
+        sweep.snapTo(0f)
+        sweep.animateTo(1f, tween(GLYPH_SWEEP, easing = Curves.sweep))
+        previous = null
+    }
+    Box(modifier) {
+        previous?.let { old ->
+            GlyphIcon(old, color, Modifier.fillMaxSize().drawWithContent { clipRect(left = size.width * sweep.value) { this@drawWithContent.drawContent() } })
+        }
+        GlyphIcon(shown, color, Modifier.fillMaxSize().drawWithContent { clipRect(right = size.width * sweep.value) { this@drawWithContent.drawContent() } })
+    }
+}
+
+private const val GLYPH_SWEEP = 360
+
 private fun modeGlyph(name: String, isOn: Boolean): Glyph = when (name) {
     "hotspot" -> Glyphs.hotspot
     "plane" -> Glyphs.plane
@@ -1052,7 +1077,7 @@ private fun ModeButton(dashboard: Dashboard, name: String, slot: String, centre:
                 .background(appearance.pillFill, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            GlyphIcon(modeGlyph(name, turn.shownOn), colour.value, Modifier.size((GRID_ICON * 0.62f).dp).graphicsLayer { scaleX = turn.iconScale; scaleY = turn.iconScale })
+            SweptGlyph(modeGlyph(name, turn.shownOn), colour.value, Modifier.size((GRID_ICON * 0.62f).dp).graphicsLayer { scaleX = turn.iconScale; scaleY = turn.iconScale })
         }
         Ring(
             if (isSearching) "" else reading,
