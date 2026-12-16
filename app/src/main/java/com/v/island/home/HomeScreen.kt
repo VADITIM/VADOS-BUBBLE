@@ -85,6 +85,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
@@ -162,13 +164,15 @@ private const val SHEET_CONTENT_AT = 0.45f
 private const val WALLPAPER_SHRINK = 4
 private val WALLPAPER_PREVIEW = 150.dp
 private const val EDIT_SCRIM = 0.4f
-private const val EDIT_SATURATION = 1.7f
 private const val EDIT_ABOVE_PILL = 18f
 private const val SHEET_SCRIM = 0.3f
 private const val SHEET_DAMPING = 0.62f
 private const val SHEET_STIFFNESS = 420f
 private const val SHEET_POP = 0.35f
-private const val SHEET_LEAVE = 200
+private const val SHEET_LEAVE = 320
+private const val SHEET_LEAVE_SHORTEST = 0.4f
+private const val SHEET_FACE_OUT = 130
+private const val SHEET_FACE_IN = 200
 private const val SHEET_ENTRIES_AFTER = 120L
 private const val SHEET_ENTRIES_SPAN = 900f
 private const val SHEET_ENTRY_STAGGER = 55f
@@ -355,7 +359,7 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit, 
         if (isSearchShown || state.drag?.payload is Payload.Found) SearchPanel(state, assistant)
         shownFolder?.let { FolderView(state, it) }
         RemoveZone(state)
-        EditBar(state, backdrop)
+        EditBar(state)
         TileMenuHost(state)
         SettingsSheet(state, backdrop)
         WidgetPicker(state, backdrop)
@@ -1117,53 +1121,97 @@ private fun FolderView(state: HomeState, folder: FolderTile) {
 }
 
 /* The launcher settings and the widget picker slid up as sheets of their own over a home blurred from edge to edge; each grows out of the Now pill into an expanded pill standing on the pill's foot, and only what stands behind it is blurred. */
-/* The sheet was a second pill laid over the Now pill, which showed through it on the way back; the Now pill is lent to the sheet and hidden while it is out, the sheet settles with a small bounce, and its parts come in one after another under a name standing above it. */
+/* The sheet faded the Now pill out and grew from a pill of its own at the screen's foot, so on the way back it shrank to a second pill there while the real one faded in elsewhere and they read as several pills; the pill's face leaves first, its body becomes the sheet where it is drawn, and the sheet shrinks back into that same box before the face returns. */
 @Composable
 private fun HomeSheet(isShown: Boolean, backdrop: Backdrop, glyph: Glyph, title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     val presence = remember { Animatable(0f) }
     val entries = remember { Animatable(0f) }
-    val pulled = remember { Animatable(0f) }
+    val face = remember { Animatable(1f) }
     var isComposed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val now = Island.now
     /* A sheet was composed only while it was asked for, so closing it cut it from the screen in one frame; it is kept until its leave has played. */
     LaunchedEffect(isShown) {
         if (isShown) {
             isComposed = true
-            Island.now.isLentToSheet = true
-            pulled.snapTo(0f)
             entries.snapTo(0f)
+            if (!now.isLentToSheet) {
+                presence.snapTo(0f)
+                face.snapTo(now.sheetFace)
+                face.animateTo(0f, tween(SHEET_FACE_OUT, easing = Curves.leave)) { now.sheetFace = value }
+                now.isLentToSheet = true
+            }
             launch {
                 delay(SHEET_ENTRIES_AFTER)
                 entries.animateTo(SHEET_ENTRIES_SPAN, tween(SHEET_ENTRIES_SPAN.toInt(), easing = androidx.compose.animation.core.LinearEasing))
             }
             presence.animateTo(1f, spring(SHEET_DAMPING, SHEET_STIFFNESS))
         } else if (isComposed) {
-            presence.animateTo(0f, tween(SHEET_LEAVE, easing = Curves.powerTwoIn))
+            val left = presence.value.coerceIn(SHEET_LEAVE_SHORTEST, 1f)
+            presence.animateTo(0f, tween((SHEET_LEAVE * left).toInt(), easing = Curves.sweep))
+            now.isLentToSheet = false
             isComposed = false
-            Island.now.isLentToSheet = false
+            face.snapTo(now.sheetFace)
+            face.animateTo(1f, tween(SHEET_FACE_IN, easing = Curves.powerTwoOut)) { now.sheetFace = value }
         }
     }
-    DisposableEffect(Unit) { onDispose { Island.now.isLentToSheet = false } }
+    DisposableEffect(Unit) {
+        onDispose {
+            now.isLentToSheet = false
+            now.sheetFace = 1f
+        }
+    }
     if (!isComposed) return
     val wallpaper = rememberWallpaper()
-    val pill = remember(isShown) { Island.now.rest() }
     val placed = remember { arrayOf(Rect.Zero) }
+    val stage = remember { arrayOf(Offset.Zero) }
     val blurred = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    fun share() = presence.value.coerceIn(0f, 1f)
+    fun swell() = 1f + (presence.value - 1f).coerceAtLeast(0f) * SHEET_POP
+    fun pill(): Rect = now.frameRect.takeIf { it != Rect.Zero } ?: now.rest()
     fun contentShown() = ((presence.value - SHEET_CONTENT_AT) / (1f - SHEET_CONTENT_AT)).coerceIn(0f, 1f)
+    /* Dragging the handle carried the whole sheet down the screen; it plays the sheet back toward the Now pill under the finger instead, its top edge following the finger. */
+    fun pullSpan() = ((pill().top * Island.density - placed[0].top) / Island.density).coerceAtLeast(SHEET_PULL_DISMISS * 2f)
     Box(
         Modifier
             .fillMaxSize()
-            .drawBehind { drawRect(Color.Black.copy(alpha = SHEET_SCRIM * presence.value.coerceIn(0f, 1f))) }
+            .onGloballyPositioned { stage[0] = it.boundsInRoot().topLeft }
+            .drawBehind { drawRect(Color.Black.copy(alpha = SHEET_SCRIM * share())) }
             .then(if (isShown) Modifier.pointerInput(Unit) { detectTapGestures { onDismiss() } } else Modifier),
         contentAlignment = Alignment.BottomCenter,
     ) {
+        /* The bounce carried the outline past the sheet's own bounds, where neither glass nor fill is drawn, so the sheet looked cut while it settled; the glass is drawn over the whole screen and clipped to the outline, wherever the outline stands. */
+        Box(
+            Modifier
+                .matchParentSize()
+                .graphicsLayer {
+                    val outline = sheetOutline(pill(), placed[0], share(), Island.density).swollen(swell(), placed[0])
+                    shape = RoundRectShape(outline.translate(-stage[0]))
+                    clip = true
+                    alpha = if (now.isLentToSheet && placed[0] != Rect.Zero) 1f else 0f
+                }
+                .drawBehind {
+                    blurred.renderEffect = BlurEffect(SHEET_BLUR.toPx(), SHEET_BLUR.toPx(), TileMode.Clamp)
+                    backdrop.frame
+                    val screen = androidx.compose.ui.geometry.Size(Island.screenWidth * density, Island.screenHeight * density)
+                    val origin = stage[0]
+                    // Reading density inside record asked the recording scope, whose density is itself, so opening a sheet overflowed the stack; the screen is measured before recording.
+                    blurred.record {
+                        translate(-origin.x, -origin.y) {
+                            wallpaper?.let { image -> drawWallpaper(image, screen) }
+                            backdrop.layer?.let { source -> translate(backdrop.origin.x, backdrop.origin.y) { drawLayer(source) } }
+                        }
+                    }
+                    drawLayer(blurred)
+                    drawRect(Island.appearance.pillFill)
+                },
+        )
         Column(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = NowBubble.INSET.dp)
                 // The sheet stood on the Now pill's resting foot, which is higher while the pill is small than while it is open, so the same sheet opened at two heights; it stands at the screen's foot as the open pill does.
-                .padding(bottom = NowBubble.INSET.dp)
-                .graphicsLayer { translationY = pulled.value * density },
+                .padding(bottom = NowBubble.INSET.dp),
         ) {
             Row(
                 Modifier
@@ -1183,28 +1231,13 @@ private fun HomeSheet(isShown: Boolean, backdrop: Backdrop, glyph: Glyph, title:
                     .fillMaxWidth()
                     .onGloballyPositioned { placed[0] = it.boundsInRoot() }
                     .graphicsLayer {
-                        // The bounce carried the outline past the sheet's own bounds, where neither glass nor fill is drawn, so the sheet looked cut while it settled; the outline stops at the sheet and the overshoot swells the whole sheet from its foot.
-                        shape = SheetMorph(pill, placed[0], presence.value.coerceAtMost(1f), Island.density)
+                        val sheet = placed[0]
+                        shape = RoundRectShape(sheetOutline(pill(), sheet, share(), Island.density).translate(-sheet.topLeft))
                         clip = true
-                        val swell = 1f + (presence.value - 1f).coerceAtLeast(0f) * SHEET_POP
+                        val swell = swell()
                         scaleX = swell
                         scaleY = swell
                         transformOrigin = TransformOrigin(0.5f, 1f)
-                    }
-                    .drawBehind {
-                        val origin = placed[0].topLeft
-                        blurred.renderEffect = BlurEffect(SHEET_BLUR.toPx(), SHEET_BLUR.toPx(), TileMode.Clamp)
-                        backdrop.frame
-                        val screen = androidx.compose.ui.geometry.Size(Island.screenWidth * density, Island.screenHeight * density)
-                        // Reading density inside record asked the recording scope, whose density is itself, so opening a sheet overflowed the stack; the screen is measured before recording.
-                        blurred.record {
-                            translate(-origin.x, -origin.y) {
-                                wallpaper?.let { image -> drawWallpaper(image, screen) }
-                                backdrop.layer?.let { source -> translate(backdrop.origin.x, backdrop.origin.y) { drawLayer(source) } }
-                            }
-                        }
-                        drawLayer(blurred)
-                        drawRect(Island.appearance.pillFill)
                     }
                     .pointerInput(Unit) { detectTapGestures { } },
             ) {
@@ -1222,16 +1255,19 @@ private fun HomeSheet(isShown: Boolean, backdrop: Backdrop, glyph: Glyph, title:
                         .fillMaxWidth()
                         .height(SHEET_HANDLE_ROOM)
                         .then(if (isShown) Modifier.pointerInput(Unit) {
+                            var pull = 0f
                             detectVerticalDragGestures(
+                                onDragStart = { pull = 0f },
                                 onDragEnd = {
-                                    if (pulled.value > SHEET_PULL_DISMISS) onDismiss()
-                                    scope.launch { pulled.animateTo(0f, spring(SHEET_DAMPING, SHEET_STIFFNESS)) }
+                                    if (pull > SHEET_PULL_DISMISS) onDismiss()
+                                    else scope.launch { presence.animateTo(1f, spring(SHEET_DAMPING, SHEET_STIFFNESS)) }
                                 },
-                                onDragCancel = { scope.launch { pulled.animateTo(0f, spring(SHEET_DAMPING, SHEET_STIFFNESS)) } },
+                                onDragCancel = { scope.launch { presence.animateTo(1f, spring(SHEET_DAMPING, SHEET_STIFFNESS)) } },
                             ) { change, drag ->
                                 change.consume()
-                                val next = pulled.value + drag / density
-                                scope.launch { pulled.snapTo(if (next < 0f) next * SHEET_PULL_RESIST else next) }
+                                pull += drag / density
+                                val travel = if (pull < 0f) pull * SHEET_PULL_RESIST else pull
+                                scope.launch { presence.snapTo((1f - travel / pullSpan()).coerceAtLeast(0f)) }
                             }
                         } else Modifier),
                     contentAlignment = Alignment.Center,
@@ -1276,21 +1312,30 @@ private fun StaggeredColumn(milliseconds: () -> Float, modifier: Modifier, conte
     }
 }
 
-/* The sheet's outline, from the Now pill it grows out of to the whole sheet, in the sheet's own pixels. */
-/* The outline grew from wherever the Now pill stood, which is higher while the pill is small, so a sheet opened over a closed pill rose from up there; it always grows from the sheet's own foot. */
-private class SheetMorph(val pill: Rect, val sheet: Rect, val share: Float, val density: Float) : Shape {
-    override fun createOutline(size: androidx.compose.ui.geometry.Size, layoutDirection: LayoutDirection, density: androidx.compose.ui.unit.Density): androidx.compose.ui.graphics.Outline {
-        fun mix(start: Float, end: Float) = start + (end - start) * share
-        val left = mix(pill.left * this.density - sheet.left, 0f)
-        val top = mix(size.height - pill.height * this.density, 0f)
-        val right = mix(pill.right * this.density - sheet.left, size.width)
-        val bottom = size.height
-        val radius = mix(pill.height * this.density / 2f, NowBubble.RADIUS * this.density)
-        return androidx.compose.ui.graphics.Outline.Rounded(androidx.compose.ui.geometry.RoundRect(left, top, right, bottom, androidx.compose.ui.geometry.CornerRadius(radius)))
-    }
+/* The sheet's outline in root pixels, from the Now pill's drawn box to the whole sheet. */
+private fun sheetOutline(pill: Rect, sheet: Rect, share: Float, density: Float): RoundRect {
+    fun mix(start: Float, end: Float) = start + (end - start) * share
+    return RoundRect(
+        mix(pill.left * density, sheet.left), mix(pill.top * density, sheet.top),
+        mix(pill.right * density, sheet.right), mix(pill.bottom * density, sheet.bottom),
+        CornerRadius(mix(pill.height * density / 2f, NowBubble.RADIUS * density)),
+    )
 }
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawWallpaper(image: ImageBitmap, screen: androidx.compose.ui.geometry.Size, alpha: Float = 1f, colorFilter: androidx.compose.ui.graphics.ColorFilter? = null) {
+private fun RoundRect.swollen(swell: Float, sheet: Rect): RoundRect {
+    if (swell == 1f) return this
+    val centre = sheet.center.x
+    val foot = sheet.bottom
+    return RoundRect(centre + (left - centre) * swell, foot + (top - foot) * swell, centre + (right - centre) * swell, foot + (bottom - foot) * swell, CornerRadius(topLeftCornerRadius.x * swell))
+}
+
+private fun RoundRect.translate(by: Offset) = RoundRect(left + by.x, top + by.y, right + by.x, bottom + by.y, topLeftCornerRadius)
+
+private class RoundRectShape(val box: RoundRect) : Shape {
+    override fun createOutline(size: androidx.compose.ui.geometry.Size, layoutDirection: LayoutDirection, density: androidx.compose.ui.unit.Density) = androidx.compose.ui.graphics.Outline.Rounded(box)
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawWallpaper(image: ImageBitmap, screen: androidx.compose.ui.geometry.Size) {
     val scale = max(screen.width / image.width, screen.height / image.height)
     val width = image.width * scale
     val height = image.height * scale
@@ -1298,8 +1343,6 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawWallpaper(image
         image,
         dstOffset = androidx.compose.ui.unit.IntOffset(((screen.width - width) / 2f).roundToInt(), ((screen.height - height) / 2f).roundToInt()),
         dstSize = androidx.compose.ui.unit.IntSize(width.roundToInt(), height.roundToInt()),
-        alpha = alpha,
-        colorFilter = colorFilter,
     )
 }
 
@@ -1432,27 +1475,13 @@ private fun RemoveZone(state: HomeState) {
 }
 
 @Composable
-private fun EditBar(state: HomeState, backdrop: Backdrop) {
+private fun EditBar(state: HomeState) {
     /* Holding home started editing without dimming it, where holding an app darkens home under its menu; editing darkens home a little more than a menu does. */
     val dim = animateFloatAsState(if (state.isEditing && state.drag == null) 1f else 0f, tween(Durations.PRESS_DOWN), label = "editDim")
-    val wallpaper = rememberWallpaper()
-    val saturated = androidx.compose.ui.graphics.rememberGraphicsLayer()
-    val saturation = remember { androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(EDIT_SATURATION) }) }
-    /* The scrim greyed the wallpaper out under the edit actions; home is drawn again under it with its colours deepened. */
+    /* The darkening drew the wallpaper and home again from the backdrop's lower-resolution copy with their colours deepened, so home looked re-rendered and softer behind the actions; it is one plain dark layer over home, under the actions. */
     Box(
         Modifier.fillMaxSize().drawBehind {
-            val shown = dim.value
-            if (shown <= 0f) return@drawBehind
-            backdrop.frame
-            val screen = androidx.compose.ui.geometry.Size(Island.screenWidth * density, Island.screenHeight * density)
-            wallpaper?.let { image -> drawWallpaper(image, screen, shown, saturation) }
-            backdrop.layer?.let { source ->
-                saturated.colorFilter = saturation
-                saturated.alpha = shown
-                saturated.record { translate(backdrop.origin.x, backdrop.origin.y) { drawLayer(source) } }
-                drawLayer(saturated)
-            }
-            drawRect(Color.Black.copy(alpha = EDIT_SCRIM * shown))
+            drawRect(Color.Black.copy(alpha = EDIT_SCRIM * dim.value))
         },
     )
     AnimatedVisibility(

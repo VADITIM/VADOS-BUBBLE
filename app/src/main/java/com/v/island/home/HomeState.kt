@@ -176,7 +176,8 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     override var nowBottom by mutableFloatStateOf(0f)
     override val searchShare get() = search.value
     /* A lift let go without moving opens the tile menu, and counting it veiled faded the Remove face out instead of letting it turn back into the Now pill. */
-    override val isVeiled get() = isShowingSettings || isPickingWidget || isPickingWallpaper || openFolderId != null || drag != null && drag?.payload !is Payload.Placed
+    /* The sheets veiled the Now pill, so it faded out on its own clock while the sheet grew from it and faded back in beside the shrinking sheet; a sheet hands the pill over itself. */
+    override val isVeiled get() = openFolderId != null || drag != null && drag?.payload !is Payload.Placed
     var isChatOpen = false
     var keyboardInset: () -> Float = { 0f }
     var barInset: () -> Float = { 0f }

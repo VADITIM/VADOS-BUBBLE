@@ -2,6 +2,11 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
+## 0.46: Launcher sheets grow out of the Now pill (0.46.0)
+
+- Editing home darkens it with a plain overlay instead of redrawing it.
+- The launcher sheets hand the Now pill over in phases, face out, body grown, parts in, and shrink back into it on close or as the drag bar is pulled.
+
 ## 0.45: Settings arrows and per-state Dashboard positions (0.45.0–0.45.1)
 
 - Expandable settings rows carry a turning down arrow, the page subtitles are gone, and the Connections picker stands two to a row as in the Dashboard.

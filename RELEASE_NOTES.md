@@ -1,3 +1,10 @@
+# 0.46.0
+
+- Holding home to edit darkens it with a plain overlay instead of redrawing the wallpaper and home in lower quality; only the Widgets, Wallpaper and Launcher buttons stand over it.
+- The Launcher, Wallpaper and Widgets sheets grow out of the Now pill: its face leaves first, its body expands into the sheet, then the sheet's parts come in.
+- Closing a sheet shrinks it back into the Now pill where it stands, without overshooting, and the pill's face returns; it no longer reads as several pills stacked.
+- Dragging the bar at the top of a sheet plays it back toward the Now pill under your finger instead of sliding the sheet down; let go far enough and it closes into the pill.
+
 # 0.45.1
 
 - The Notifications menu's system notice icons stand centred and a little lower, and no longer push the Now pill up.

@@ -95,7 +95,7 @@ fun NowView(now: NowBubble) {
 
     /* The proxy stood at the rest box for the whole flight out of Main while followNow ignored every touch until Rest, so a home pull begun there never reached the launcher. */
     val isTouchable = now.phase == NowPhase.Rest && (Island.media != null || now.hasTabs) && !(isCovered && Island.lockFocus.isFocused) &&
-        now.homeShare == 0f && now.appShare == 0f && !(now.isOnHome && now.home?.isVeiled == true) && !now.isLentToSheet
+        now.homeShare == 0f && now.appShare == 0f && !(now.isOnHome && now.home?.isVeiled == true) && !now.isLentToSheet && now.sheetFace == 1f
     SideEffect {
         if (isTouchable) Island.regions[Region.Now] = now.rest() else Island.regions.remove(Region.Now)
     }
@@ -210,7 +210,7 @@ fun NowView(now: NowBubble) {
         }) {
             Box(Modifier.fillMaxSize().graphicsLayer {
                 translationX = now.tabShift * density
-                alpha = now.tabShown.coerceIn(0f, 1f) * faceShown()
+                alpha = now.tabShown.coerceIn(0f, 1f) * faceShown() * now.sheetFace
                 val scale = TAB_FACE_SCALE + (1f - TAB_FACE_SCALE) * now.tabShown
                 scaleX = scale
                 scaleY = scale
@@ -262,7 +262,7 @@ fun NowView(now: NowBubble) {
             )
         }
     }
-    if (now.isCompact && !now.isTabFace && !now.isNoticeFace && media != null) EdgeWave(now, media, { if (now.isLentToSheet) 0f else now.opacity * faceShown() * homeShown() }) { frame().rect }
+    if (now.isCompact && !now.isTabFace && !now.isNoticeFace && media != null) EdgeWave(now, media, { if (now.isLentToSheet) 0f else now.opacity * faceShown() * homeShown() * now.sheetFace }) { frame().rect }
     if (now.isTabbed) TabDots(now, Modifier.graphicsLayer { alpha = faceShown() * homeShown() }.layout { measurable, constraints ->
         val placeable = measurable.measure(Constraints())
         layout(constraints.maxWidth, constraints.maxHeight) {
