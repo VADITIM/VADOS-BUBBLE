@@ -1073,7 +1073,7 @@ class MainBubble {
     fun systemHeight() = if (systemNotices.isEmpty()) 0f else SYSTEM_PAD * 2f + minOf(systemNotices.size, SYSTEM_SHOWN) * SYSTEM_ROW
 
     /* The system notices stood stacked above the clear button, taking a row of the screen the cards could have had; the last one sits on the clear button's line and the notices are cut short around it and the count. */
-    fun systemTop() = clearTop() + CLEAR_SIZE / 2f + SYSTEM_ROW / 2f + SYSTEM_PAD - systemHeight()
+    fun systemTop() = clearTop() + CLEAR_SIZE / 2f + SYSTEM_ROW / 2f + SYSTEM_PAD + SYSTEM_DROP - systemHeight()
 
     fun systemOffset() = if (systemNotices.isEmpty()) 0f else clearTop() - systemTop()
 
@@ -1088,7 +1088,8 @@ class MainBubble {
         return LOCK_FLOOR - LOCK_GAP
     }
 
-    fun nowTop(): Float = if (Island.now.isShowing && Island.now.frameRect != androidx.compose.ui.geometry.Rect.Zero) Island.now.rest().top - NOW_GAP else Float.MAX_VALUE
+    /* The menu, its clear button and its system notices jumped to the Now pill's new rest while the pill eased open or shut on its own curve, each on a different clock; they stand on the pill's drawn top, frame by frame. */
+    fun nowTop(): Float = if (Island.now.isShowing && Island.now.frameRect != androidx.compose.ui.geometry.Rect.Zero) Island.now.standingTop - NOW_GAP else Float.MAX_VALUE
 
     fun listCeiling() = if (isLockList) LOCK_CEILING else NOTIFICATIONS_TOP
 
@@ -1867,6 +1868,7 @@ class MainBubble {
         const val SYSTEM_ROW = 42f
         private const val SYSTEM_SHOWN = 3
         const val SYSTEM_PAD = 10f
+        private const val SYSTEM_DROP = 6f
         const val CLEAR_GAP = 12f
         /* Mirrors the top transition on #notifications-clear in pill.css. */
         const val CLEAR_TOP_MILLISECONDS = 460

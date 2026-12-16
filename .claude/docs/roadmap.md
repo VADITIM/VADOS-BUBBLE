@@ -595,6 +595,7 @@ from the user before work starts; the questions are at the end of this phase.
       `IslandNotificationListener.kt`, `Models.kt` (`Notice`), `NotificationsFace.kt`,
       `MainBubble.kt` (an `openLink` beside `groupAction`). Contracts: state. After W5, since
       W5 moves where the actions appear. Sonnet.
+- [ ] **W7. System notices centred and lower; the Now pill under the menu.** Asked 2026-12-16. Built in 0.40.1, unverified on the phone. The system notices are inset by the clear column on both sides and drop `SYSTEM_DROP` 6 below the clear button's line, still above `NOW_GAP`. A tap on the Now pill while the menu is open plays no haptic. Opening or closing the pill under the menu jumped the menu and the clear button to the pill's new rest while the notices eased on `CLEAR_TOP_MILLISECONDS` and the pill grew on `NowBubble.GROW`: `nowTop()` now reads the pill's drawn top (`NowBubble.standingTop`, set where `frameRect` is), so all three follow it frame by frame, and `SystemPill` eases only its rise over the clear button. `MainBubble.kt`, `Bubbles.kt`, `NowBubble.kt`, `NowView.kt`. Contracts: motion, window (`Region.System` follows the centred inset). Opus.
 
 ### W·4 — behaviour: the Alert enters like the menu (one session)
 

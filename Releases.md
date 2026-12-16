@@ -2,10 +2,11 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
-## 0.40: Keyboard colours and Try keyboard on every tab (0.40.0)
+## 0.40: Keyboard colours and Try keyboard on every tab (0.40.0–0.40.1)
 
 - Function keys, the clipboard icon and the most probable word each take their own colour.
 - Each Keyboard tab has a Try keyboard card that opens the keyboard without a text field.
+- 0.40.1: the Notifications menu's system notices are centred and a little lower; tapping the Now pill under the menu does not vibrate; the menu follows the Now pill opening and shutting frame by frame instead of jumping.
 
 ## 0.39: Launcher widgets, menus and sheets (0.39.0)
 

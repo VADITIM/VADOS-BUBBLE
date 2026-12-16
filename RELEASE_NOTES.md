@@ -1,3 +1,9 @@
+# 0.40.1
+
+- The Notifications menu's system notices are centred and sit a little lower, still clear of the Now pill.
+- Tapping the Now pill while the Notifications menu is open no longer vibrates.
+- Opening or closing the Now pill under the Notifications menu no longer jerks the menu: the cards, the clear button and the system notices move with the pill frame by frame.
+
 # 0.40.0
 
 - Keyboard → Colours has three more colours: function keys, the clipboard icon and the most probable word.

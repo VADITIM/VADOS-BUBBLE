@@ -680,19 +680,20 @@ fun SystemPill(bubble: MainBubble) {
     val restTop = bubble.systemTop()
     /* A notch bitten around the count and clear bubbles read as broken glass; the count stands on the clear button and every notice stops a gap short of that column. */
     val trim = if (bubble.groups.isNotEmpty()) MainBubble.CLEAR_SIZE + CORNER_INSET + COUNT_GAP else 12f
-    val settled = animateFloatAsState(restTop, tween(MainBubble.CLEAR_TOP_MILLISECONDS, easing = Curves.grow), label = "systemTop")
+    /* The block eased to every new top on a clock of its own, so it lagged the menu and the clear button while the Now pill opened or shut beneath them; only its rise over the clear button eases, and it stands on the floor as it moves. */
+    val rise = animateFloatAsState(restTop - bubble.clearTop(), tween(MainBubble.CLEAR_TOP_MILLISECONDS, easing = Curves.grow), label = "systemRise")
     val left = Island.screenWidth / 2f - MainBubble.GROWN_WIDTH / 2f
     val content = animateFloatAsState(if (isShown) 1f else 0f, if (isShown) tween(240, 60, Curves.split) else tween(160, easing = Curves.leave), label = "systemContent")
     SideEffect {
-        if (isShown) Island.regions[Region.System] = Rect(left, restTop, left + MainBubble.GROWN_WIDTH - trim + 12f, restTop + height)
+        if (isShown) Island.regions[Region.System] = Rect(left + trim - 12f, restTop, left + MainBubble.GROWN_WIDTH - trim + 12f, restTop + height)
         else Island.regions.remove(Region.System)
     }
     if (content.value <= 0.01f && !isShown) return
     Column(
         Modifier
-            .offset { IntOffset((left * Island.density).roundToInt(), (settled.value * Island.density).roundToInt()) }
+            .offset { IntOffset((left * Island.density).roundToInt(), ((bubble.clearTop() + rise.value) * Island.density).roundToInt()) }
             .size(MainBubble.GROWN_WIDTH.dp, height.dp)
-            .padding(start = 12.dp, end = trim.dp, top = MainBubble.SYSTEM_PAD.dp, bottom = MainBubble.SYSTEM_PAD.dp)
+            .padding(start = trim.dp, end = trim.dp, top = MainBubble.SYSTEM_PAD.dp, bottom = MainBubble.SYSTEM_PAD.dp)
             .verticalScroll(androidx.compose.foundation.rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(SYSTEM_SEAM.dp),
     ) {

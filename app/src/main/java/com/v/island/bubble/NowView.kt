@@ -161,6 +161,7 @@ fun NowView(now: NowBubble) {
                 val rect = frame().rect
                 /* The lock cards cut their notch at the pill's resting box, so an expanding or lifted pill ran over them; they follow the box it is drawn in. */
                 now.frameRect = rect
+                now.standingTop = bottom.value - height.value
                 IntOffset((rect.left * Island.density).roundToInt(), (rect.top * Island.density).roundToInt())
             }
             .layoutAt { frame().rect }
@@ -546,7 +547,7 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.followNo
                 }
                 isPlayPull -> skip.dropPull(scope)
                 axis == PlayerAxis.None && !isHeld && travel <= NowBubble.HOLD_BLOCK && !Island.wasCancelled -> {
-                    Haptics.play(Haptic.Tap)
+                    if (Island.bubble.size != com.v.island.bubble.Size.Notifications) Haptics.play(Haptic.Tap)
                     if (!Island.hasMediaSession && Island.media != Media.NONE && !now.isTabFace) Island.actions.mediaControl("play") else now.toggle()
                 }
             }
