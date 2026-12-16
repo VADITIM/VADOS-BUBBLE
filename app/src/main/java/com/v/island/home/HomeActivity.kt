@@ -59,6 +59,7 @@ class HomeActivity : ComponentActivity() {
                     it.onAddWidget = ::addWidget
                     it.onConfigureWidget = ::reconfigure
                     state = it
+                    it.healWidgets()
                     unplacedWidget.takeIf { id -> id != NO_WIDGET }?.let { id -> window.decorView.post { place(id) } }
                 }
             }
@@ -69,6 +70,7 @@ class HomeActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         widgets.host.startListening()
+        state?.healWidgets()
     }
 
     override fun onResume() {

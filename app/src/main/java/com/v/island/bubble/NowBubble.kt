@@ -173,6 +173,8 @@ class NowBubble {
 
     val restBottom: Float get() = when {
         stand.isInPanel -> Island.dashboard.nowBottom + Island.appearance.shift(DashboardGroup.Now).y + dashboardDrop
+        /* Lifting the idle pill lifted the open one with it, since it grows up from the idle pill's foot; open on home or the lock screen it stands at the screen's foot, as far in from it as from the sides. */
+        stand.isOpen && (stand.isOnLock || stand.isOnHome) -> Island.screenHeight - INSET
         stand.isOnLock -> lockBottom(stand.isOpen)
         stand.isOnHome -> home?.nowBottom?.takeIf { it > 0f } ?: (Island.screenHeight - BOTTOM)
         else -> Island.screenHeight - BOTTOM

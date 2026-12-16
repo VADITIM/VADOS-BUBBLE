@@ -85,7 +85,7 @@ data class AppTile(override val id: Long, override val cell: Cell, val key: Stri
     override fun at(cell: Cell) = copy(cell = cell)
 }
 
-data class WidgetTile(override val id: Long, override val cell: Cell, val widgetId: Int) : Tile {
+data class WidgetTile(override val id: Long, override val cell: Cell, val widgetId: Int, val provider: String? = null) : Tile {
     override fun at(cell: Cell) = copy(cell = cell)
 }
 
@@ -144,7 +144,7 @@ object HomeStore {
             val item = array.getJSONObject(index)
             val cell = Cell(item.getInt("page"), item.getInt("column"), item.getInt("row"), item.getInt("width"), item.getInt("height"))
             when {
-                item.has("widget") -> WidgetTile(item.getLong("id"), cell, item.getInt("widget"))
+                item.has("widget") -> WidgetTile(item.getLong("id"), cell, item.getInt("widget"), item.optString("provider").takeIf { it.isNotEmpty() })
                 item.has("folder") -> {
                     val apps = item.getJSONArray("apps")
                     FolderTile(item.getLong("id"), cell, item.getString("folder"), (0 until apps.length()).map { apps.getString(it) })
@@ -166,7 +166,10 @@ object HomeStore {
                 put("height", tile.cell.height)
                 when (tile) {
                     is AppTile -> put("app", tile.key)
-                    is WidgetTile -> put("widget", tile.widgetId)
+                    is WidgetTile -> {
+                        put("widget", tile.widgetId)
+                        tile.provider?.let { put("provider", it) }
+                    }
                     is FolderTile -> {
                         put("folder", tile.name)
                         put("apps", JSONArray(tile.keys))

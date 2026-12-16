@@ -173,8 +173,7 @@ private const val MENU_DAMPING = 0.6f
 private const val MENU_STIFFNESS = 1100f
 private const val MENU_STAGGER = 28L
 private const val MENU_LEAVE = 130
-private const val EDIT_STAGGER = 40L
-private val EDIT_RISE = 18.dp
+private val EDIT_GAP = 6.dp
 private val HANDLE_REACH = 40.dp
 private val HANDLE_LONG = 26.dp
 private val HANDLE_THIN = 6.dp
@@ -216,8 +215,10 @@ private const val RING_FADE = 40f
 private val FOLDER_CELL = 92.dp
 private val DOTS_HEIGHT = 18.dp
 
-/* The open Now pill grows up out of the dock to 124dp, so it covered the grid's lowest row; the grid and its dots stand above the open pill's top. */
-private val NOW_OPEN_LIFT = 50.dp
+/* Home's grid started under the bar and ended above the open Now pill while the drawer's started under its menu button and ended lower, so the two sides' rows stood at different heights and the drawer's last row sat on the dots; both share one box, the dots stand just above the idle pill and the grid just above them. */
+private val GRID_TOP = BAR_ROOM + 28.dp
+private val DOTS_BOTTOM = NOW_TOP + 10.dp
+private val GRID_BOTTOM = DOTS_BOTTOM + DOTS_HEIGHT
 private const val DOT_STAGGER = 45L
 private const val MORE_FROM = ARRIVE_DELAY + SWEEP_SPREAD + SWEEP_LENGTH
 private const val MARK_ALPHA = 0.22f
@@ -321,7 +322,7 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit, 
                     },
             ) { HomeLayer(state, pager) }
             if (isDrawerShown) DrawerLayer(state, drawerPages, drawerPager, mark)
-            PageDots(state, pager, drawerPager, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = DOCK_HEIGHT + DOCK_LIFT + 20.dp + NOW_OPEN_LIFT))
+            PageDots(state, pager, drawerPager, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = DOTS_BOTTOM))
             NowDock(state, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
         }
         if (isSearchShown || state.drag?.payload is Payload.Found) SearchPanel(state, assistant)
@@ -532,7 +533,7 @@ private fun HomeLayer(state: HomeState, pager: PagerState) {
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
-        Spacer(Modifier.height(BAR_ROOM))
+        Spacer(Modifier.height(GRID_TOP))
         val density = LocalDensity.current
         val overflow = rememberSwipeOverflow(state)
         HorizontalPager(
@@ -549,7 +550,7 @@ private fun HomeLayer(state: HomeState, pager: PagerState) {
                 .overflowing(overflow),
             beyondViewportPageCount = 8,
         ) { page -> Box(Modifier.padding(vertical = overflow)) { HomePage(state, page) } }
-        Spacer(Modifier.height(DOTS_HEIGHT + DOCK_HEIGHT + DOCK_LIFT + 20.dp + NOW_OPEN_LIFT))
+        Spacer(Modifier.height(GRID_BOTTOM))
     }
 }
 
@@ -845,7 +846,7 @@ private fun DrawerLayer(state: HomeState, pages: List<List<App>>, pager: PagerSt
     ) {
         val isMoreShown by remember { derivedStateOf { state.drawer.value >= MORE_FROM } }
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().height(BAR_ROOM + 20.dp).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.Bottom) {
+            Row(Modifier.fillMaxWidth().height(GRID_TOP).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.Bottom) {
                 MoreGlyph(isMoreShown, Modifier.size(40.dp).graphicsLayer { alpha = 1f - state.search.value.coerceIn(0f, 1f) }.clip(CircleShape).pressable(pressedScale = 0.85f) { state.isShowingSettings = true })
             }
             val overflow = rememberSwipeOverflow(state)
@@ -854,7 +855,6 @@ private fun DrawerLayer(state: HomeState, pages: List<List<App>>, pager: PagerSt
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(top = 8.dp)
                     .overflowing(overflow)
                     .graphicsLayer {
                         val missing = 1f - state.drawer.value.coerceIn(0f, 1f)
@@ -899,7 +899,7 @@ private fun DrawerLayer(state: HomeState, pages: List<List<App>>, pager: PagerSt
                     }
                 }
             }
-            Spacer(Modifier.height(DOTS_HEIGHT + DOCK_HEIGHT + DOCK_LIFT + 20.dp))
+            Spacer(Modifier.height(GRID_BOTTOM))
         }
     }
 }
@@ -1198,7 +1198,7 @@ private fun EditBar(state: HomeState) {
         exit = fadeOut(tween(Durations.POP_OUT)) + scaleOut(tween(Durations.POP_OUT), targetScale = 0.9f),
     ) {
         Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = DOCK_HEIGHT + DOCK_LIFT + 44.dp), contentAlignment = Alignment.BottomCenter) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(EDIT_GAP)) {
                 val actions = listOf(
                     MenuOption(HomeGlyphs.widgets, "Widgets") {
                         state.isEditing = false
@@ -1213,29 +1213,31 @@ private fun EditBar(state: HomeState) {
                         state.isShowingSettings = true
                     },
                 )
+                /* The edit actions were glass pills rising in one after another; they are circles in the Now pill's fill with their name running round them as on the icons, and they spread out of the middle to either side. */
                 actions.forEachIndexed { order, option ->
                     val appear = remember { Animatable(0f) }
-                    LaunchedEffect(Unit) {
-                        delay(order * EDIT_STAGGER)
-                        appear.animateTo(1f, spring(MENU_DAMPING, MENU_STIFFNESS))
-                    }
-                    Row(
-                        Modifier
-                            .graphicsLayer {
-                                val shown = appear.value
-                                alpha = shown.coerceIn(0f, 1f)
-                                scaleX = MENU_SHRINK + (1f - MENU_SHRINK) * shown
-                                scaleY = scaleX
-                                translationY = (1f - shown) * EDIT_RISE.toPx()
-                            }
-                            .pressable(pressedScale = 0.92f, onClick = option.action)
-                            .glass(CircleShape, PILL_FILL)
-                            .height(PILL_HEIGHT)
-                            .padding(start = 16.dp, end = 20.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    LaunchedEffect(Unit) { appear.animateTo(1f, spring(MENU_DAMPING, MENU_STIFFNESS)) }
+                    val gap = EDIT_GAP
+                    Box(
+                        Modifier.graphicsLayer {
+                            val shown = appear.value
+                            alpha = shown.coerceIn(0f, 1f)
+                            scaleX = MENU_SHRINK + (1f - MENU_SHRINK) * shown
+                            scaleY = scaleX
+                            translationX = -(order - (actions.size - 1) / 2f) * (size.width + gap.toPx()) * (1f - shown)
+                        },
+                        contentAlignment = Alignment.Center,
                     ) {
-                        GlyphIcon(option.glyph, Palette.textBright, Modifier.size(19.dp))
-                        BasicText(option.label, Modifier.padding(start = 10.dp), style = type(0.78f, Palette.textBright, Faces.mono))
+                        Box(
+                            Modifier
+                                .size(ICON)
+                                .pressable(pressedScale = 0.92f, onClick = option.action)
+                                .glass(CircleShape, Island.appearance.pillFill),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            GlyphIcon(option.glyph, Palette.textBright, Modifier.size(22.dp))
+                        }
+                        RingLabel(option.label)
                     }
                 }
             }

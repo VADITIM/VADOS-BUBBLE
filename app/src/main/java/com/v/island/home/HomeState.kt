@@ -395,9 +395,28 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
             val size = cellSize
             val (width, height) = widgets.span(provider, size.width, size.height, grid)
             val cell = tiles.firstFreeAnywhere(width, height, grid, pager.currentPage)
-            commit(tiles + WidgetTile(newId(), cell, widgetId))
+            commit(tiles + WidgetTile(newId(), cell, widgetId, provider.provider.flattenToString()))
             pager.animateScrollToPage(cell.page)
         }
+    }
+
+    /* The system dropped this host's widget ids while home kept the tiles, and a tile knew only its id, so every widget came back as "Couldn't add widget" for good; a tile keeps its provider and a lost id is bound afresh to it, and a lost tile that never learnt its provider is let go. */
+    fun healWidgets() {
+        val bound = widgets.host.appWidgetIds.toSet()
+        var isChanged = false
+        val healed = tiles.mapNotNull { tile ->
+            if (tile !is WidgetTile) return@mapNotNull tile
+            if (tile.widgetId in bound) {
+                val provider = widgets.info(tile.widgetId)?.provider?.flattenToString()
+                if (tile.provider != null || provider == null) return@mapNotNull tile
+                isChanged = true
+                return@mapNotNull tile.copy(provider = provider)
+            }
+            isChanged = true
+            val component = tile.provider?.let { android.content.ComponentName.unflattenFromString(it) } ?: return@mapNotNull null
+            widgets.rebind(component)?.let { tile.copy(widgetId = it) }
+        }
+        if (isChanged) commit(healed)
     }
 
     fun resizeWidget(tileId: Long, cell: Cell) {

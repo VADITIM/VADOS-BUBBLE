@@ -98,6 +98,10 @@ import androidx.compose.animation.core.spring
 import kotlin.math.exp
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.mutableFloatStateOf
+import kotlinx.coroutines.flow.first
+import kotlin.math.sqrt
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -202,17 +206,45 @@ private fun Modifier.pop(dashboard: Dashboard, centre: Float, panelTall: Float, 
         }
     }
     val turnsIn = kind == PopKind.Turning || kind == PopKind.Knob
-    val stretch = remember { Animatable(0f) }
+    val stretch = remember { mutableFloatStateOf(0f) }
     val place = rememberUpdatedState(centre / panelTall.coerceAtLeast(1f))
+    /* Every move of the finger restarted each section's spring, and a spring restarted every frame never leaves its first frame, so the sections stood still until the finger let go; one spring per section chases the drag frame by frame instead. */
     LaunchedEffect(dashboard) {
-        snapshotFlow { dashboard.stretch }.collectLatest { drag ->
-            val lead = if (drag >= 0f) 1f - place.value.coerceIn(0f, 1f) else place.value.coerceIn(0f, 1f)
+        fun leadOf(drag: Float) = if (drag >= 0f) 1f - place.value.coerceIn(0f, 1f) else place.value.coerceIn(0f, 1f)
+        fun goalOf(drag: Float): Float {
             val reach = if (drag > 0f) STRETCH_DOWN * (1f - exp(-drag / STRETCH_DOWN)) else drag
-            stretch.animateTo(reach * (STRETCH_TRAIL + (1f - STRETCH_TRAIL) * lead), spring(STRETCH_DAMPING, STRETCH_SOFT + (STRETCH_STIFF - STRETCH_SOFT) * lead))
+            return reach * (STRETCH_TRAIL + (1f - STRETCH_TRAIL) * leadOf(drag))
+        }
+        var velocity = 0f
+        while (true) {
+            snapshotFlow { goalOf(dashboard.stretch) }.first { it != stretch.floatValue }
+            var last = withFrameNanos { it }
+            while (true) {
+                val now = withFrameNanos { it }
+                val step = ((now - last) / 1_000_000_000f).coerceAtMost(STRETCH_STEP_LIMIT)
+                last = now
+                val drag = dashboard.stretch
+                val goal = goalOf(drag)
+                val stiffness = STRETCH_SOFT + (STRETCH_STIFF - STRETCH_SOFT) * leadOf(drag)
+                val shown = stretch.floatValue
+                velocity += (stiffness * (goal - shown) - 2f * STRETCH_DAMPING * sqrt(stiffness) * velocity) * step
+                stretch.floatValue = shown + velocity * step
+                if (abs(goal - stretch.floatValue) < STRETCH_REST && abs(velocity) < STRETCH_REST) {
+                    stretch.floatValue = goal
+                    velocity = 0f
+                    break
+                }
+            }
         }
     }
     return graphicsLayer {
-        translationY = stretch.value * density
+        val shown = stretch.floatValue
+        val out = (-shown / STRETCH_OUT).coerceIn(0f, 1f)
+        translationY = shown * density
+        alpha = 1f - out
+        scaleX = 1f - STRETCH_OUT_SHRINK * out
+        scaleY = scaleX
+    }.graphicsLayer {
         val value = progress.value
         val soloValue = solo.value
         val rest = 1f - value
@@ -1640,7 +1672,12 @@ private const val TOGGLE_SHARE = 0.275f
 /* A pull on the open Dashboard moved nothing until it closed it, so it read as a switch rather than a sheet in the hand; every section follows the drag on its own spring, the side the drag runs from leading and the far side trailing. */
 private const val STRETCH_DOWN = 70f
 private const val STRETCH_TRAIL = 0.55f
-private const val STRETCH_DAMPING = 0.8f
+private const val STRETCH_DAMPING = 0.6f
+private const val STRETCH_REST = 0.05f
+private const val STRETCH_STEP_LIMIT = 1f / 30f
+/* A push up moved the sections without taking them anywhere, and they only left once the finger let go; each fades and shrinks with its own share of the push, as the lock screen's cards do under the unlock. */
+private const val STRETCH_OUT = 140f
+private const val STRETCH_OUT_SHRINK = 0.2f
 private const val STRETCH_STIFF = 900f
 private const val STRETCH_SOFT = 170f
 private const val SYSTEM_RAISE = -8f

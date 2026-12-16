@@ -69,6 +69,13 @@ class HomeWidgets(private val context: Context) {
         views[widgetId]?.updateAppWidgetSize(Bundle(), listOf(SizeF(widthDp, heightDp)))
     }
 
+    fun rebind(provider: android.content.ComponentName): Int? {
+        val widgetId = host.allocateAppWidgetId()
+        if (manager.bindAppWidgetIdIfAllowed(widgetId, provider)) return widgetId
+        host.deleteAppWidgetId(widgetId)
+        return null
+    }
+
     fun delete(widgetId: Int) {
         views.remove(widgetId)
         host.deleteAppWidgetId(widgetId)

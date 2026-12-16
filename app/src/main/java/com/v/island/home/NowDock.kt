@@ -31,6 +31,8 @@ import kotlin.math.max
 val DOCK_HEIGHT = 84.dp
 /* Mirrors NowBubble.COMPACT_HEIGHT: the idle Now pill and its corners stand one small pill higher than the dock's old foot. */
 val DOCK_LIFT = NowBubble.COMPACT_HEIGHT.dp
+private val DOCK_FOOT = 12.dp
+val NOW_TOP = DOCK_FOOT + DOCK_LIFT + DOCK_HEIGHT / 2 + (NowBubble.COMPACT_HEIGHT / 2f).dp
 private val CORNER = 76.dp
 
 /* The dock drew a pill of its own that only looked like the Now pill; the overlay's own Now pill stands in the gap between the corners, so it is the Dashboard's and the lock screen's, tabs and all. */
@@ -41,7 +43,7 @@ fun NowDock(state: HomeState, modifier: Modifier = Modifier) {
     Row(
         modifier
             .padding(horizontal = 14.dp)
-            .padding(top = 8.dp, bottom = 12.dp + DOCK_LIFT)
+            .padding(top = 8.dp, bottom = DOCK_FOOT + DOCK_LIFT)
             .fillMaxWidth()
             .height(DOCK_HEIGHT)
             .onGloballyPositioned {
