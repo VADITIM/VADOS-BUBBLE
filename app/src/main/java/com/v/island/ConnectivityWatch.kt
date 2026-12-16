@@ -76,6 +76,7 @@ object ConnectivityWatch {
     private var wifiLevel = -1
     private var isWifiOnline = true
     private var generation = ""
+    private var displayOverride = android.telephony.TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NONE
     private var signal = -1
     private var ssid = ""
     private var isUsbConnected = false
@@ -198,6 +199,7 @@ object ConnectivityWatch {
             }
 
             override fun onDisplayInfoChanged(info: android.telephony.TelephonyDisplayInfo) {
+                displayOverride = info.overrideNetworkType
                 generation = runCatching { nameOfNetwork(telephony.dataNetworkType) }.getOrDefault(generation)
                 publish()
             }
@@ -421,7 +423,14 @@ object ConnectivityWatch {
     private fun readSsid(): String =
         ShizukuShell.run(WIFI_SSID)?.substringAfter('"', "")?.substringBefore('"').orEmpty()
 
-    private fun nameOfNetwork(type: Int): String = when (type) {
+    // Non-standalone 5G reports its data type as LTE and carries the NR part only in the display override, so the pill said 4G while the phone was on 5G.
+    private fun nameOfNetwork(type: Int): String = when {
+        displayOverride == android.telephony.TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA ||
+            displayOverride == android.telephony.TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_ADVANCED -> "5G"
+        else -> nameOfNetworkType(type)
+    }
+
+    private fun nameOfNetworkType(type: Int): String = when (type) {
         android.telephony.TelephonyManager.NETWORK_TYPE_NR -> "5G"
         android.telephony.TelephonyManager.NETWORK_TYPE_LTE -> "4G"
         android.telephony.TelephonyManager.NETWORK_TYPE_HSPAP,

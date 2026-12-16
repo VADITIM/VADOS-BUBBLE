@@ -177,6 +177,8 @@ class Dashboard {
     fun isOn(name: String): Boolean = when (name) {
         "hotspot" -> Island.connectivity?.isHotspot == true
         "recording" -> Island.recording != null
+        "torch" -> (Island.torch?.step ?: 0) > 0
+        in OPENERS -> false
         else -> toggles.switches[name] == true
     }
 
@@ -184,11 +186,15 @@ class Dashboard {
 
     fun press(name: String) {
         if (!isAvailable(name)) return
+        if (name in OPENERS) {
+            openSettings(name)
+            return
+        }
         val next = !isOn(name)
         toggles = toggles.copy(switches = toggles.switches + (name to next))
         turns[name] = (turns[name] ?: 0) + 1
         Haptics.play(Haptic.Toggle)
-        Island.actions.setToggle(name, next)
+        if (name == "torch") Island.actions.setTorch(if (next) Island.torch?.steps ?: 1 else 0) else Island.actions.setToggle(name, next)
         if (name == "recording") close()
     }
 
@@ -342,9 +348,9 @@ class Dashboard {
         const val KNOB_SIZE = 56f
         const val KNOB_ROW_GAP = 12f
         const val KNOB_COPIES = 3
-        val KNOBS = listOf("augenkomfort", "modus", "dim", "recording", "rotate", "mic", "saver", "comdirect")
+        val KNOBS = listOf("augenkomfort", "modus", "dim", "recording", "rotate", "mic", "saver", "comdirect", "torch", "dnd", "dark", "aod", "nfc", "qr", "wificalling", "securewifi", "calltext", "batteryprotection", "performance", "powershare")
         /* Mirrors CONNECTIONS in settings/Fields.kt and Preferences.CONNECTIONS_DEFAULT: every connection button there is, in its default order. */
-        val CONNECTIONS = listOf("hotspot", "plane", "mobile", "gps", "wifi", "bluetooth", "nfc", "usb", "quickshare", "sound", "dnd", "rotate", "saver", "dark", "augenkomfort", "dim", "datasaver", "aod", "5g", "3g", "2g")
+        val CONNECTIONS = listOf("hotspot", "plane", "mobile", "gps", "wifi", "bluetooth", "nfc", "usb", "quickshare", "sound", "dnd", "rotate", "saver", "dark", "augenkomfort", "dim", "datasaver", "aod", "audiobroadcast", "linkwindows", "multicontrol", "musicshare", "nearby", "dex")
         /* The row's loop was measured off the fixed list of toggles, so a row of chosen ones and apps wrapped at the wrong place; it is measured off the row as set. */
         val knobCycle: Float get() = Island.appearance.toggles.size * (KNOB_SIZE + KNOB_ROW_GAP)
         const val KNOB_DRAG_SLOP = 8f
@@ -360,7 +366,9 @@ class Dashboard {
         const val PAIRED_SWAP = 5000L
         const val BATTERY_FOLLOW = 1000L
         const val COMDIRECT = "de.comdirect.app"
-        private val ALWAYS_AVAILABLE = setOf("usb", "hotspot", "recording", "comdirect")
+        /* Mirrors openConnectionSettings in BubbleService.kt: One UI keeps these tiles' switches to itself, so the button opens the tile's own screen. */
+        val OPENERS = setOf("qr", "wificalling", "securewifi", "calltext", "batteryprotection", "performance", "powershare", "audiobroadcast", "linkwindows", "musicshare", "nearby", "dex")
+        private val ALWAYS_AVAILABLE = setOf("usb", "hotspot", "recording", "comdirect", "torch") + OPENERS
         private val HOLD_OPENS = mapOf("gps" to "com.life360.android.safetymapd", "quickshare" to "com.samsung.android.app.sharelive")
         /* Half smoothstep and half straight: the ends of a bar are where a person fine-tunes, so they get more travel per percent than the middle. */
         private const val LEVEL_EASE = 0.6f

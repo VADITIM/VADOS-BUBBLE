@@ -55,9 +55,20 @@ object Palette {
         "dnd" to Color(0xFFAF52DE),
         "datasaver" to Color(0xFF32D74B),
         "aod" to Color(0xFFE5E5EA),
-        "5g" to Color(0xFF64D2FF),
-        "3g" to Color(0xFF5AC8FA),
-        "2g" to Color(0xFF7D7AFF),
+        "torch" to Color(0xFFFFD60A),
+        "qr" to Color(0xFFE5E5EA),
+        "wificalling" to Color(0xFF0A84FF),
+        "securewifi" to Color(0xFF30D158),
+        "calltext" to Color(0xFF64D2FF),
+        "batteryprotection" to Color(0xFF30D158),
+        "performance" to Color(0xFFFF9F0A),
+        "powershare" to Color(0xFF32D74B),
+        "audiobroadcast" to Color(0xFF5E5CE6),
+        "linkwindows" to Color(0xFF0A84FF),
+        "multicontrol" to Color(0xFF64D2FF),
+        "musicshare" to Color(0xFFFF375F),
+        "nearby" to Color(0xFF40C8E0),
+        "dex" to Color(0xFF8E8CFF),
     )
 
     fun parse(css: String?, fallback: Color): Color {

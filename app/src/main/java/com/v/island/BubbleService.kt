@@ -1015,7 +1015,6 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
             "bluetooth" -> android.provider.Settings.ACTION_BLUETOOTH_SETTINGS
             "wifi" -> android.provider.Settings.ACTION_WIFI_SETTINGS
             "mobile" -> android.provider.Settings.ACTION_DATA_ROAMING_SETTINGS
-            "5g", "3g", "2g" -> android.provider.Settings.ACTION_NETWORK_OPERATOR_SETTINGS
             "plane" -> android.provider.Settings.ACTION_AIRPLANE_MODE_SETTINGS
             "hotspot" -> "com.android.settings.WIFI_TETHER_SETTINGS"
             "usb" -> "android.settings.USB_SETTINGS"
@@ -1030,6 +1029,22 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
             "alarm" -> android.provider.AlarmClock.ACTION_SHOW_ALARMS
             else -> android.provider.Settings.ACTION_SETTINGS
         }
+        val screen = when (kind) {
+            "qr" -> Intent("com.sec.android.app.camera.action.SCAN_QR_CODE")
+            "wificalling" -> Intent("com.samsung.android.unifiedwfc.LAUNCH_UNIFIED_WFC")
+            "securewifi" -> Intent("com.samsung.android.fast.ACTION_SECURE_WIFI")
+            "calltext" -> Intent("com.android.settings.action.IA_SETTINGS").setPackage("com.samsung.android.mdecservice")
+            "batteryprotection" -> Intent("com.samsung.android.sm.ACTION_BATTERY_PROTECTION")
+            "performance" -> Intent("com.samsung.android.sm.ACTION_PERFORMANCE_OPTIMIZATION")
+            "powershare" -> Intent("com.samsung.android.sm.ACTION_POWER_SHARE_START_DETAIL_ACTIVITY")
+            "audiobroadcast" -> Intent("com.samsung.settings.BLUETOOTH_AURACAST")
+            "linkwindows" -> Intent("com.android.settings.action.IA_SETTINGS").setPackage("com.samsung.android.mdx")
+            "multicontrol" -> Intent("com.android.settings.action.IA_SETTINGS").setPackage("com.samsung.android.inputshare")
+            "nearby" -> Intent("com.android.settings.NEARBY_SCANNING_SETTING")
+            "musicshare", "dex" -> Intent("com.android.settings.ADVANCED_CONNECTED_DEVICE_SETTINGS")
+            else -> null
+        }
+        if (screen != null && startOrFalse(screen)) return
         if (kind == "battery" && startOrFalse(Intent(Intent.ACTION_MAIN).setClassName("com.samsung.android.lool", "com.samsung.android.sm.battery.ui.BatteryActivity"))) return
         if (kind == "vitals" && startOrFalse(Intent("com.samsung.android.sm.ACTION_DASHBOARD").setPackage("com.samsung.android.lool"))) return
         if (!startOrFalse(Intent(action))) startOrFalse(Intent(android.provider.Settings.ACTION_SETTINGS))

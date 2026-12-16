@@ -47,10 +47,10 @@ fun familyOf(index: Int): Int = FONT_FAMILIES.indexOfFirst { index >= it.start &
 val KEY_FEELS = listOf("Off", "Tick", "Soft tick", "Click", "Double", "Triple", "Bubble", "Rise", "Fall", "Spin", "Thud")
 
 // Mirrors Dashboard.CONNECTIONS and Preferences.CONNECTIONS_DEFAULT.
-val CONNECTIONS = listOf("hotspot" to "Hotspot", "plane" to "Flight", "mobile" to "Mobile", "gps" to "Location", "wifi" to "Wi-Fi", "bluetooth" to "Bluetooth", "nfc" to "NFC", "usb" to "USB", "quickshare" to "Quick Share", "sound" to "Sound", "dnd" to "Do not disturb", "rotate" to "Auto rotate", "saver" to "Power saving", "dark" to "Dark mode", "augenkomfort" to "Eye comfort", "dim" to "Extra dim", "datasaver" to "Data saver", "aod" to "Always On Display", "5g" to "5G", "3g" to "3G", "2g" to "2G")
+val CONNECTIONS = listOf("hotspot" to "Hotspot", "plane" to "Flight", "mobile" to "Mobile", "gps" to "Location", "wifi" to "Wi-Fi", "bluetooth" to "Bluetooth", "nfc" to "NFC", "usb" to "USB", "quickshare" to "Quick Share", "sound" to "Sound", "dnd" to "Do not disturb", "rotate" to "Auto rotate", "saver" to "Power saving", "dark" to "Dark mode", "augenkomfort" to "Eye comfort", "dim" to "Extra dim", "datasaver" to "Data saver", "aod" to "Always On Display", "audiobroadcast" to "Audio broadcast", "linkwindows" to "Link to Windows", "multicontrol" to "Multi control", "musicshare" to "Music Share", "nearby" to "Nearby devices", "dex" to "Wireless DeX")
 
 // Mirrors Dashboard.KNOBS and Preferences.TOGGLES_DEFAULT.
-val TOGGLES = listOf("augenkomfort" to "Eye comfort", "modus" to "Modes", "dim" to "Extra dim", "recording" to "Screen recorder", "rotate" to "Auto rotate", "mic" to "Microphone", "saver" to "Power saving", "comdirect" to "comdirect")
+val TOGGLES = listOf("augenkomfort" to "Eye comfort", "modus" to "Modes", "dim" to "Extra dim", "recording" to "Screen recorder", "rotate" to "Auto rotate", "mic" to "Microphone", "saver" to "Power saving", "comdirect" to "comdirect", "torch" to "Torch", "dnd" to "Do not disturb", "dark" to "Dark mode", "aod" to "Always On Display", "nfc" to "NFC", "qr" to "Scan QR code", "wificalling" to "Wi-Fi Calling", "securewifi" to "Secure Wi-Fi", "calltext" to "Call & text on other devices", "batteryprotection" to "Battery protection", "performance" to "Performance profile", "powershare" to "Wireless power sharing")
 
 // The choosable characters stood in one unsorted run, so a symbol had to be hunted for; they are grouped by kind.
 val CHARACTER_GROUPS: List<Pair<String, List<String>>> = listOf(

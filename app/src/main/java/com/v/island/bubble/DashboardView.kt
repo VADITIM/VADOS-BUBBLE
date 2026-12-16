@@ -1029,7 +1029,7 @@ private fun ringReading(dashboard: Dashboard, name: String): String {
         "dim" -> if (switches["dim"] == true) "extra dim" else ""
         "datasaver" -> if (switches["datasaver"] == true) "saving data" else ""
         "aod" -> if (switches["aod"] == true) "always on" else ""
-        "5g", "3g", "2g" -> if (switches[name] == true) "allowed" else ""
+        "multicontrol" -> if (switches["multicontrol"] == true) "multi control" else ""
         else -> ""
     }
 }
@@ -1066,9 +1066,12 @@ fun connectionGlyph(name: String): Glyph = when (name) {
     "dim" -> Glyphs.dim
     "datasaver" -> Glyphs.dataSaver
     "aod" -> Glyphs.alwaysOn
-    "5g" -> Glyphs.network5g
-    "3g" -> Glyphs.network3g
-    "2g" -> Glyphs.network2g
+    "audiobroadcast" -> Glyphs.audioBroadcast
+    "linkwindows" -> Glyphs.linkWindows
+    "multicontrol" -> Glyphs.multiControl
+    "musicshare" -> Glyphs.musicShare
+    "nearby" -> Glyphs.nearbyDevices
+    "dex" -> Glyphs.dex
     else -> Glyphs.usb
 }
 
@@ -1623,6 +1626,18 @@ fun knobGlyph(name: String, isOn: Boolean): Glyph = when (name) {
     "rotate" -> Glyphs.rotate
     "mic" -> if (isOn) Glyphs.mic else Glyphs.offMic
     "saver" -> Glyphs.saver
+    "torch" -> if (isOn) Glyphs.torch else Glyphs.torchOff
+    "dnd" -> Glyphs.zen
+    "dark" -> Glyphs.darkMode
+    "aod" -> Glyphs.alwaysOn
+    "nfc" -> Glyphs.nfc
+    "qr" -> Glyphs.qrCode
+    "wificalling" -> Glyphs.wifiCalling
+    "securewifi" -> Glyphs.secureWifi
+    "calltext" -> Glyphs.callText
+    "batteryprotection" -> Glyphs.batteryProtection
+    "performance" -> Glyphs.performance
+    "powershare" -> Glyphs.powerShare
     else -> Glyphs.comdirect
 }
 

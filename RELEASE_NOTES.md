@@ -1,6 +1,6 @@
-# 0.41.1
+# 0.41.2
 
-- The Dashboard's connections can add 5G, 3G and 2G buttons, each allowing or barring its radio types through `cmd phone`.
-- The mobile bars follow the real signal level in the status pill and on the Mobile button, sweeping top to bottom when it changes, beside the generation.
-- Missing Wi-Fi and mobile bars and the empty part of the status battery stand faded grey instead of gone.
-- The weather reads top to bottom: temperature, sky glyph and condition, wind glyph and speed; it sits a little higher, and Settings can show it in Fahrenheit.
+- The 5G, 3G and 2G buttons are gone; the status pill and the Mobile button show the generation the phone is on, and non-standalone 5G now reads 5G instead of 4G.
+- The Toggles row can add Torch, Do not disturb, Dark mode, Always On Display, NFC, Scan QR code, Wi-Fi Calling, Secure Wi-Fi, Call & text on other devices, Battery protection, Performance profile and Wireless power sharing.
+- The connections can add Audio broadcast, Link to Windows, Multi control, Music Share, Nearby devices and Wireless DeX.
+- Torch and Multi control switch directly; the One UI tiles whose switch the system keeps to itself open their own screen.

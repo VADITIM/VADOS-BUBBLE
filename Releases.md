@@ -2,10 +2,11 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
-## 0.41: Navigation mode and network bars (0.41.0–0.41.1)
+## 0.41: Navigation mode, network bars and more tiles (0.41.0–0.41.2)
 
 - Settings, General, Behaviour switches between One UI gestures, three buttons and three buttons with the bar hidden, through Shizuku; a hidden bar comes back when the bubble service stops.
 - 5G, 3G and 2G connection buttons, live mobile signal bars, faded missing bars and battery, and a stacked weather with Fahrenheit (0.41.1).
+- The live generation replaces the 5G/3G/2G buttons, with non-standalone 5G read from the display override; twelve more toggles and six more connections from One UI's tiles (0.41.2).
 
 ## 0.40: Moving Dashboard, Now pill and notification center (0.40.0–0.40.10)
 
