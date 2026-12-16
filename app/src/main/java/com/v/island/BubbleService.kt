@@ -1132,9 +1132,12 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
 
     override fun transferAction(index: Int) = IslandNotificationListener.transferAction(index)
 
-    override fun readNotifications(): List<Notice> = Payloads.notices(IslandNotificationListener.shade())
+    override fun readNotifications(): List<Notice> =
+        if (com.v.island.home.LauncherSettings.isDebugOn(this)) com.v.island.home.DebugNotices.read() else Payloads.notices(IslandNotificationListener.shade())
 
-    override fun dismissNotification(key: String) = IslandNotificationListener.dismiss(key)
+    override fun dismissNotification(key: String) {
+        if (!com.v.island.home.DebugNotices.dismiss(key)) IslandNotificationListener.dismiss(key)
+    }
 
     override fun mediaControl(action: String) = MediaControl.command(action)
 

@@ -2,6 +2,13 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
+## 0.48: Wallpaper preview, Home and Lock wallpapers, debug notifications (0.48.0)
+
+- The picked wallpaper is previewed full screen exactly as it will be set, with Cancel and Set pills at the bottom.
+- The Wallpaper sheet switches between the Home and Lock wallpapers and can link them.
+- Debug mode shows six made-up notifications in the Notifications menu.
+- The Notifications menu darkens the screen behind it like the Dashboard.
+
 ## 0.47: Launcher debug mode and the wallpaper image app (0.47.0–0.47.1)
 
 - A debug mode fills home and the drawer with made-up apps on their own layout, for recording the launcher.

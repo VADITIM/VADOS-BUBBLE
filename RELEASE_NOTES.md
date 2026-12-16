@@ -1,3 +1,10 @@
+# 0.48.0
+
+- Choosing a wallpaper no longer goes through the system's crop screen, which showed the image shifted left and moved it again once set: the picked image is shown full screen exactly as it will stand, with Cancel and Set as pills at the bottom and no dark band.
+- The Wallpaper sheet is as tall as the Widgets sheet and fills with the wallpaper itself. At its top, Home and Lock switch between the two wallpapers, sliding the view to that side, and Choose changes only the one shown. The link between them makes the lock screen use the home wallpaper, and Choose then sets both.
+- Debug mode also fills the Notifications menu with six made-up notifications, each from a different made-up app, in place of your own.
+- The Notifications menu darkens the screen behind it as the Dashboard does.
+
 # 0.47.1
 
 - Pushing the Dashboard up no longer waits for you to let go: past a short push it plays its whole leave by itself.

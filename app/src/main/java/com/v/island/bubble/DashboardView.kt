@@ -425,13 +425,17 @@ fun DashboardScrim(dashboard: Dashboard) {
     val bubble = Island.bubble
     val isFocused = bubble.size == Size.AlertCentre || bubble.size == Size.Notifications && !Island.isCovered
     val focus = animateFloatAsState(if (isFocused) 1f else 0f, tween(FOCUS_RAMP, easing = FastOutSlowInEasing), label = "focus")
+    /* The Dashboard darkened the screen behind it and the Notifications menu left it bright; the open menu darkens it the same way. */
+    val isMenuOpen = bubble.size == Size.Notifications && !Island.isCovered
+    val menuDim = animateFloatAsState(if (isMenuOpen) 1f else 0f, tween(FOCUS_RAMP, easing = FastOutSlowInEasing), label = "menuDim")
     Canvas(Modifier.fillMaxSize()) {
         val stepped = (maxOf(frost.value, focus.value) * FROST_STEPS).roundToInt() / FROST_STEPS.toFloat()
         if (stepped != Island.frost) {
             Island.frost = stepped
             Island.onBlobsDrawn()
         }
-        if (opacity.value > 0f) drawRect(SCRIM.copy(alpha = SCRIM.alpha * opacity.value))
+        val dim = maxOf(opacity.value, menuDim.value)
+        if (dim > 0f) drawRect(SCRIM.copy(alpha = SCRIM.alpha * dim))
     }
 }
 

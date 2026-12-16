@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import com.v.island.bubble.Island
 import com.v.island.vas.Haptics
 import kotlin.math.roundToInt
@@ -43,7 +44,7 @@ class HomeActivity : ComponentActivity() {
     }
 
     private val pickWallpaper = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        result.data?.data?.let(::setWallpaper)
+        result.data?.data?.let(::previewWallpaper)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,7 +53,7 @@ class HomeActivity : ComponentActivity() {
         Haptics.attach(this)
         com.v.island.Tuning.attach(this)
         registerReceiver(lockWatch, IntentFilter(Intent.ACTION_USER_PRESENT).apply { addAction(Intent.ACTION_SCREEN_OFF) }, RECEIVER_NOT_EXPORTED)
-        onBackPressedDispatcher.addCallback(this) { }
+        onBackPressedDispatcher.addCallback(this) { state?.wallpaperPreview = null }
         catalog = AppCatalog(applicationContext).also { it.start() }
         widgets = HomeWidgets(this)
         assistant = Assistant(applicationContext, lifecycleScope)
@@ -63,6 +64,7 @@ class HomeActivity : ComponentActivity() {
                     it.onAddWidget = ::addWidget
                     it.onConfigureWidget = ::reconfigure
                     it.onChooseWallpaper = ::chooseWallpaper
+                    it.onSetWallpaper = ::setWallpaper
                     state = it
                     it.healWidgets()
                     unplacedWidget.takeIf { id -> id != NO_WIDGET }?.let { id -> window.decorView.post { place(id) } }
@@ -191,12 +193,35 @@ class HomeActivity : ComponentActivity() {
             .onFailure { Log.w("IslandBubble", "image app refused: $it") }
     }
 
-    private fun setWallpaper(image: android.net.Uri) {
-        val manager = WallpaperManager.getInstance(this)
-        val crop = runCatching { manager.getCropAndSetWallpaperIntent(image).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }.getOrNull()
-        if (crop != null && runCatching { startActivity(crop) }.isSuccess) return
-        runCatching { contentResolver.openInputStream(image)?.use { manager.setStream(it) } }
-            .onFailure { Log.w("IslandBubble", "wallpaper refused: $it") }
+    /* The system's crop screen showed the image shifted left and the wallpaper moved again once set, with its buttons on a dark band; the image is cut to the screen here, shown as it will stand, and set exactly as shown. */
+    private fun previewWallpaper(image: android.net.Uri) {
+        val screen = windowManager.maximumWindowMetrics.bounds
+        lifecycleScope.launch {
+            val cut = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { coverCut(image, screen.width(), screen.height()) }
+            state?.wallpaperPreview = cut
+        }
+    }
+
+    private fun coverCut(image: android.net.Uri, width: Int, height: Int): android.graphics.Bitmap? = runCatching {
+        val decoded = android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(contentResolver, image)) { decoder, info, _ ->
+            val scale = maxOf(width / info.size.width.toFloat(), height / info.size.height.toFloat())
+            decoder.setTargetSize(kotlin.math.ceil(info.size.width * scale).toInt().coerceAtLeast(width), kotlin.math.ceil(info.size.height * scale).toInt().coerceAtLeast(height))
+            decoder.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+        android.graphics.Bitmap.createBitmap(decoded, (decoded.width - width) / 2, (decoded.height - height) / 2, width, height)
+    }.onFailure { Log.w("IslandBubble", "wallpaper unreadable: $it") }.getOrNull()
+
+    private fun setWallpaper(image: android.graphics.Bitmap, which: Int) {
+        lifecycleScope.launch {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { WallpaperManager.getInstance(this@HomeActivity).setBitmap(image, null, true, which) }
+                    .onFailure { Log.w("IslandBubble", "wallpaper refused: $it") }
+            }
+            state?.let {
+                it.wallpaperPreview = null
+                it.wallpaperGeneration += 1
+            }
+        }
     }
 
     private fun addWidget(provider: AppWidgetProviderInfo) {

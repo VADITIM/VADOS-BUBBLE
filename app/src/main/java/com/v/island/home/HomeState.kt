@@ -11,6 +11,7 @@ import androidx.compose.animation.core.VectorConverter
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -73,6 +74,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         isSeeded = stored != null
         tiles = stored ?: emptyList()
         catalog.isFake = isOn
+        DebugNotices.restore()
     }
 
     /* The pulls stopped at the default visibility threshold, a hundredth of the travel, so the field's landing jumped its last few dp in one frame and read as a late bounce. */
@@ -174,6 +176,10 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     var isShowingSettings by mutableStateOf(false)
     var resizingId by mutableStateOf<Long?>(null)
     var isPickingWallpaper by mutableStateOf(false)
+    var isLockWallpaperShown by mutableStateOf(false)
+    var wallpaperPreview by mutableStateOf<android.graphics.Bitmap?>(null)
+    var wallpaperTarget = android.app.WallpaperManager.FLAG_SYSTEM
+    var wallpaperGeneration by mutableIntStateOf(0)
     var menuBounds = Rect.Zero
     var isPulling by mutableStateOf(false)
     var pullCount by mutableStateOf(0)
@@ -228,6 +234,32 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     var onAddWidget: (AppWidgetProviderInfo) -> Unit = {}
     var onConfigureWidget: (Int) -> Unit = {}
     var onChooseWallpaper: (String) -> Unit = {}
+    var onSetWallpaper: (android.graphics.Bitmap, Int) -> Unit = { _, _ -> }
+
+    fun linkWallpapers(isOn: Boolean) {
+        settings.linkWallpapers(isOn)
+        if (!isOn) return
+        scope.launch {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val manager = android.app.WallpaperManager.getInstance(context)
+                    val home = manager.getDrawable(android.app.WallpaperManager.FLAG_SYSTEM) as? android.graphics.drawable.BitmapDrawable ?: return@runCatching
+                    manager.setBitmap(home.bitmap, null, true, android.app.WallpaperManager.FLAG_LOCK)
+                }.onFailure { android.util.Log.w("IslandBubble", "lock wallpaper refused: $it") }
+            }
+            wallpaperGeneration += 1
+        }
+    }
+
+    fun chooseWallpaper() {
+        wallpaperTarget = when {
+            settings.isWallpaperLinked -> android.app.WallpaperManager.FLAG_SYSTEM or android.app.WallpaperManager.FLAG_LOCK
+            isLockWallpaperShown -> android.app.WallpaperManager.FLAG_LOCK
+            else -> android.app.WallpaperManager.FLAG_SYSTEM
+        }
+        isPickingWallpaper = false
+        onChooseWallpaper(settings.chosenImageApp)
+    }
 
     val pageCount get() = tiles.lastPage() + 1 + if (drag != null) 1 else 0
     val cellSize get() = Size(gridBounds.width / grid.columns, gridBounds.height / grid.rows)

@@ -60,6 +60,14 @@ class LauncherSettings(context: Context) {
         store.edit().putBoolean(DEBUG_MODE, isOn).apply()
     }
 
+    var isWallpaperLinked by mutableStateOf(store.getBoolean(WALLPAPER_LINKED, android.app.WallpaperManager.getInstance(context).getWallpaperId(android.app.WallpaperManager.FLAG_LOCK) < 0))
+        private set
+
+    fun linkWallpapers(isOn: Boolean) {
+        isWallpaperLinked = isOn
+        store.edit().putBoolean(WALLPAPER_LINKED, isOn).apply()
+    }
+
     var imageApp by mutableStateOf(store.getString(IMAGE_APP, null))
         private set
 
@@ -72,13 +80,16 @@ class LauncherSettings(context: Context) {
 
     private fun save(key: String, size: GridSize) = store.edit().putString(key, "${size.columns}x${size.rows}").apply()
 
-    private companion object {
-        const val DEBUG_MODE = "debugMode"
-        const val IMAGE_APP = "imageApp"
-        const val DEFAULT_IMAGE_APP = "com.vaditim.gallery"
-        const val HOME_GRID = "homeGrid"
-        const val DRAWER_GRID = "drawerGrid"
-        const val FOLDER_GRID = "folderGrid"
+    companion object {
+        fun isDebugOn(context: Context) = context.getSharedPreferences(HomeStore.STORE, Context.MODE_PRIVATE).getBoolean(DEBUG_MODE, false)
+
+        private const val DEBUG_MODE = "debugMode"
+        private const val IMAGE_APP = "imageApp"
+        private const val WALLPAPER_LINKED = "wallpaperLinked"
+        private const val DEFAULT_IMAGE_APP = "com.vaditim.gallery"
+        private const val HOME_GRID = "homeGrid"
+        private const val DRAWER_GRID = "drawerGrid"
+        private const val FOLDER_GRID = "folderGrid"
     }
 }
 

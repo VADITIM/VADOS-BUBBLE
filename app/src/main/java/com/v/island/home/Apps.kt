@@ -153,7 +153,7 @@ class AppCatalog(private val context: Context) {
         return position == needle.length
     }
 
-    private companion object {
+    companion object {
         const val USAGE_STORE = "home_usage"
         const val ICON_PIXELS = 168
         const val FAKE_DOCK = 4
@@ -163,6 +163,24 @@ class AppCatalog(private val context: Context) {
             "Meadow", "Nova", "Orbit", "Pebble", "Quill", "Ripple", "Summit", "Tide", "Umbra", "Vista", "Willow", "Zephyr",
             "Amber", "Bloom", "Cinder", "Dune", "Ember", "Flint", "Grove", "Haze", "Ivy", "Jade", "Koi", "Lark",
         )
+
+        fun fakeIcon(name: String, order: Int): ImageBitmap {
+            val bitmap = Bitmap.createBitmap(ICON_PIXELS, ICON_PIXELS, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.HSVToColor(floatArrayOf(order * FAKE_HUE_STEP % 360f, 0.55f, 0.82f))
+            }
+            val side = ICON_PIXELS.toFloat()
+            canvas.drawRoundRect(0f, 0f, side, side, side * 0.3f, side * 0.3f, fill)
+            val letter = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.WHITE
+                textSize = side * 0.46f
+                textAlign = android.graphics.Paint.Align.CENTER
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+            }
+            canvas.drawText(name.take(1), side / 2f, side / 2f - (letter.descent() + letter.ascent()) / 2f, letter)
+            return bitmap.asImageBitmap()
+        }
     }
 
     private fun fakeApps(): List<App> {
@@ -170,24 +188,6 @@ class AppCatalog(private val context: Context) {
         return FAKE_NAMES.mapIndexed { order, name ->
             App(name, ComponentName(FAKE_PACKAGE, "$FAKE_PACKAGE.$order"), user, 0L, fakeIcon(name, order))
         }.sortedBy { it.label.lowercase() }
-    }
-
-    private fun fakeIcon(name: String, order: Int): ImageBitmap {
-        val bitmap = Bitmap.createBitmap(ICON_PIXELS, ICON_PIXELS, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.HSVToColor(floatArrayOf(order * FAKE_HUE_STEP % 360f, 0.55f, 0.82f))
-        }
-        val side = ICON_PIXELS.toFloat()
-        canvas.drawRoundRect(0f, 0f, side, side, side * 0.3f, side * 0.3f, fill)
-        val letter = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE
-            textSize = side * 0.46f
-            textAlign = android.graphics.Paint.Align.CENTER
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-        }
-        canvas.drawText(name.take(1), side / 2f, side / 2f - (letter.descent() + letter.ascent()) / 2f, letter)
-        return bitmap.asImageBitmap()
     }
 
     private fun bitmapOf(drawable: Drawable): ImageBitmap {

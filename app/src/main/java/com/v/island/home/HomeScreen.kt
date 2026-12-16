@@ -85,6 +85,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
@@ -162,7 +163,15 @@ private const val DRAWER_BLUR = 9f
 private val SHEET_BLUR = 24.dp
 private const val SHEET_CONTENT_AT = 0.45f
 private const val WALLPAPER_SHRINK = 4
-private val WALLPAPER_PREVIEW = 150.dp
+private val WALLPAPER_GAP = 14.dp
+private val WALLPAPER_FRAME_GAP = 16.dp
+private val WALLPAPER_LINK = 36.dp
+private val WALLPAPER_BRIDGE = 8.dp
+private const val WALLPAPER_ASIDE = 0.45f
+private const val WALLPAPER_ASIDE_SCALE = 0.9f
+private const val WALLPAPER_FADE = 220
+private const val WALLPAPER_ABOVE_PILL = 14f
+private val SHEET_ACTION_HEIGHT = 54.dp
 private const val EDIT_SCRIM = 0.4f
 private const val EDIT_ABOVE_PILL = 18f
 private const val SHEET_SCRIM = 0.3f
@@ -366,6 +375,7 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit, 
         WidgetPicker(state, backdrop)
         WallpaperSheet(state, backdrop)
         DragLayer(state)
+        WallpaperPreview(state)
     }
 }
 
@@ -413,7 +423,7 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.pullGest
         },
         onVerticalDrag = { change, amount ->
             tracker.addPosition(change.uptimeMillis, change.position)
-            if (state.drag != null || state.menu != null || state.isPickingWidget || state.isShowingSettings || state.isPickingWallpaper || state.openFolderId != null) return@detectVerticalDragGestures
+            if (state.drag != null || state.menu != null || state.isPickingWidget || state.isShowingSettings || state.isPickingWallpaper || state.wallpaperPreview != null || state.openFolderId != null) return@detectVerticalDragGestures
             val current = pull ?: startPull(amount)?.also {
                 pull = it
                 state.isEditing = false
@@ -1349,12 +1359,13 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawWallpaper(image
 
 /* Mirrors the wallpaper the window shows behind home, which home never draws itself, so the sheet's glass can blur it too. */
 @Composable
-private fun rememberWallpaper(): ImageBitmap? {
+private fun rememberWallpaper(which: Int = android.app.WallpaperManager.FLAG_SYSTEM, generation: Int = 0): ImageBitmap? {
     val context = LocalContext.current
-    return produceState<ImageBitmap?>(null) {
+    return produceState<ImageBitmap?>(null, which, generation) {
         value = withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching {
-                val drawable = android.app.WallpaperManager.getInstance(context).drawable ?: return@runCatching null
+                val manager = android.app.WallpaperManager.getInstance(context)
+                val drawable = manager.getDrawable(which) ?: manager.drawable ?: return@runCatching null
                 val width = (drawable.intrinsicWidth / WALLPAPER_SHRINK).coerceAtLeast(1)
                 val height = (drawable.intrinsicHeight / WALLPAPER_SHRINK).coerceAtLeast(1)
                 val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
@@ -1391,24 +1402,155 @@ private fun SettingsSheet(state: HomeState, backdrop: Backdrop) {
 private fun WallpaperSheet(state: HomeState, backdrop: Backdrop) {
     val context = LocalContext.current
     HomeSheet(state.isPickingWallpaper, backdrop, HomeGlyphs.wallpaper, "Wallpaper", { state.isPickingWallpaper = false }) {
-        rememberWallpaper()?.let { image ->
-            Image(
-                image,
-                null,
-                Modifier.padding(start = 18.dp, end = 18.dp, top = 16.dp).fillMaxWidth().height(WALLPAPER_PREVIEW).clip(SquircleShape(20.dp)),
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            )
-        }
-        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SheetAction(HomeGlyphs.wallpaper, "Choose", Modifier.weight(1f)) {
-                state.isPickingWallpaper = false
-                state.onChooseWallpaper(state.settings.chosenImageApp)
-            }
+        WallpaperSides(state)
+        WallpaperFrames(state)
+        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = WALLPAPER_GAP), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SheetAction(HomeGlyphs.wallpaper, "Choose", Modifier.weight(1f)) { state.chooseWallpaper() }
             SheetAction(HomeGlyphs.widgets, "Live", Modifier.weight(1f)) {
                 state.isPickingWallpaper = false
                 runCatching { context.startActivity(Intent(android.app.WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)) }
             }
         }
+    }
+}
+
+@Composable
+private fun WallpaperSides(state: HomeState) {
+    val isLinked = state.settings.isWallpaperLinked
+    val bridge by animateColorAsState(if (isLinked) Palette.textBright else Palette.border, tween(Durations.CONTENT_DROP), label = "wallpaperBridge")
+    Row(Modifier.padding(horizontal = 18.dp).fillMaxWidth().height(SEGMENT_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
+        WallpaperSide("Home", !state.isLockWallpaperShown, Modifier.weight(1f)) { state.isLockWallpaperShown = false }
+        Box(Modifier.size(WALLPAPER_BRIDGE, 2.dp).background(bridge))
+        val fill by animateColorAsState(if (isLinked) Palette.textBright else Palette.sunkenDeep, tween(Durations.CONTENT_DROP), label = "wallpaperLink")
+        val ink by animateColorAsState(if (isLinked) Palette.panelSolid else Palette.textMuted, tween(Durations.CONTENT_DROP), label = "wallpaperLinkInk")
+        Box(
+            Modifier
+                .size(WALLPAPER_LINK)
+                .pressable(pressedScale = 0.88f, haptic = Haptic.Toggle) { state.linkWallpapers(!isLinked) }
+                .clip(CircleShape)
+                .background(fill)
+                .border(1.dp, Palette.border, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            GlyphIcon(HomeGlyphs.link, ink, Modifier.size(18.dp))
+        }
+        Box(Modifier.size(WALLPAPER_BRIDGE, 2.dp).background(bridge))
+        WallpaperSide("Lock", state.isLockWallpaperShown, Modifier.weight(1f)) { state.isLockWallpaperShown = true }
+    }
+}
+
+@Composable
+private fun WallpaperSide(label: String, isChosen: Boolean, modifier: Modifier, onChoose: () -> Unit) {
+    val fill by animateColorAsState(if (isChosen) Palette.textBright else Palette.sunkenDeep, tween(Durations.CONTENT_DROP), label = "wallpaperSide")
+    val ink by animateColorAsState(if (isChosen) Palette.panelSolid else Palette.textBody, tween(Durations.CONTENT_DROP), label = "wallpaperSideInk")
+    Box(
+        modifier
+            .fillMaxHeight()
+            .pressable(pressedScale = 0.94f, haptic = Haptic.Toggle, onClick = onChoose)
+            .clip(CircleShape)
+            .background(fill)
+            .border(1.dp, Palette.border, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicText(label, style = type(0.72f, ink, Faces.mono))
+    }
+}
+
+@Composable
+private fun WallpaperFrames(state: HomeState) {
+    val home = rememberWallpaper(android.app.WallpaperManager.FLAG_SYSTEM, state.wallpaperGeneration)
+    val lock = rememberWallpaper(android.app.WallpaperManager.FLAG_LOCK, state.wallpaperGeneration)
+    val slide by animateFloatAsState(if (state.isLockWallpaperShown) 1f else 0f, spring(SEGMENT_DAMPING, SEGMENT_STIFFNESS), label = "wallpaperSlide")
+    val clock = remember { java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")) }
+    BoxWithConstraints(
+        Modifier
+            .padding(top = WALLPAPER_GAP)
+            .fillMaxWidth()
+            .height(PICKER_HEIGHT - SEGMENT_HEIGHT - SHEET_ACTION_HEIGHT - WALLPAPER_GAP * 2)
+            .clipToBounds(),
+        contentAlignment = Alignment.Center,
+    ) {
+        val tall = maxHeight
+        val wide = tall * (Island.screenWidth / Island.screenHeight)
+        val step = wide + WALLPAPER_FRAME_GAP
+        listOf(home, if (state.settings.isWallpaperLinked) home else lock).forEachIndexed { index, image ->
+            Box(
+                Modifier
+                    .size(wide, tall)
+                    .graphicsLayer {
+                        val place = index - slide
+                        val near = 1f - abs(place).coerceIn(0f, 1f)
+                        translationX = place * step.toPx()
+                        alpha = WALLPAPER_ASIDE + (1f - WALLPAPER_ASIDE) * near
+                        val scale = WALLPAPER_ASIDE_SCALE + (1f - WALLPAPER_ASIDE_SCALE) * near
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .clip(SquircleShape(22.dp))
+                    .background(Palette.sunkenDeep)
+                    .border(1.dp, Palette.border, SquircleShape(22.dp)),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                image?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
+                if (index == 1) BasicText(clock, Modifier.padding(top = 36.dp), style = type(1.6f, Color.White, Faces.mono))
+            }
+        }
+    }
+}
+
+/* The system's crop screen showed the image shifted left behind a dark band of buttons, and the wallpaper moved once set; the image stands here exactly as it will be set, with its buttons as pills over it. */
+@Composable
+private fun WallpaperPreview(state: HomeState) {
+    val image = state.wallpaperPreview
+    var held by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var isSetting by remember { mutableStateOf(false) }
+    LaunchedEffect(image) {
+        if (image != null) {
+            held = image
+            isSetting = false
+        }
+    }
+    val shown by animateFloatAsState(if (image != null) 1f else 0f, tween(WALLPAPER_FADE), label = "wallpaperPreview", finishedListener = { if (it == 0f) held = null })
+    val picture = remember(held) { held?.asImageBitmap() } ?: return
+    val pill = Island.now.frameRect.takeIf { it != Rect.Zero } ?: Island.now.rest()
+    Box(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = shown }
+            .pointerInput(Unit) { detectTapGestures { } },
+    ) {
+        Image(picture, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        Row(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = (Island.screenHeight - pill.top + WALLPAPER_ABOVE_PILL).dp)
+                .padding(horizontal = 24.dp)
+                .fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            PreviewPill("Cancel", isBright = false, Modifier.weight(1f)) { state.wallpaperPreview = null }
+            PreviewPill("Set", isBright = true, Modifier.weight(1f)) {
+                val chosen = image ?: return@PreviewPill
+                if (isSetting) return@PreviewPill
+                isSetting = true
+                state.onSetWallpaper(chosen, state.wallpaperTarget)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewPill(label: String, isBright: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier
+            .pressable(pressedScale = MENU_PRESSED, onClick = onClick)
+            .height(PILL_HEIGHT)
+            .clip(CircleShape)
+            .background(if (isBright) Palette.textBright else PILL_FILL)
+            .border(1.dp, Palette.border, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicText(label, style = type(0.8f, if (isBright) Palette.panelSolid else Palette.textBright, Faces.mono))
     }
 }
 
@@ -1482,7 +1624,7 @@ private fun SheetAction(glyph: Glyph, label: String, modifier: Modifier, onClick
     Row(
         modifier
             .pressable(pressedScale = 0.95f, onClick = onClick)
-            .height(54.dp)
+            .height(SHEET_ACTION_HEIGHT)
             .clip(SquircleShape(20.dp))
             .background(Palette.raised)
             .border(1.dp, Palette.borderStrong, SquircleShape(20.dp)),
