@@ -2,6 +2,12 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
+## 0.37: Rounded icons and a fuller status bar (0.37.0)
+
+- Notifications rise in counted from the lowest card present, so a short list arrives at once.
+- No slashed wifi on the dashboard; Bluetooth, USB, hotspot and focus mode each take their own status slot, Bluetooth at the far left, its device charge a two-pill bar beside it.
+- Every icon is drawn with rounded corners.
+
 ## 0.36: Settings rows with icons and a favourites clipboard (0.36.0)
 
 - Settings numbers are compact rows, one per line: icon, name, value at the far right. Opening rows keep their value at the far right too.

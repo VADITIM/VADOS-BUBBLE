@@ -1024,7 +1024,7 @@ private fun modeGlyph(name: String, isOn: Boolean): Glyph = when (name) {
     "plane" -> Glyphs.plane
     "mobile" -> Glyphs.mobile
     "gps" -> Glyphs.gps
-    "wifi" -> if (isOn) Island.status.wifiGlyph(Island.connectivity) else Glyphs.wifiOff
+    "wifi" -> if (isOn) Island.status.wifiGlyph(Island.connectivity) else Glyphs.wifi
     "bluetooth" -> Glyphs.bluetooth
     "nfc" -> Glyphs.nfc
     "quickshare" -> Glyphs.quickShare

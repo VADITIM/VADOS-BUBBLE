@@ -1,3 +1,11 @@
+# 0.37.0
+
+- Notifications rise in counted from the lowest card that is there, so one or two cards no longer wait as long as a full menu.
+- The dashboard's wifi button has no slash through it when wifi is off.
+- The status bar shows every connection mark at once: Bluetooth always at the far left, then USB, hotspot and focus mode, the link and the battery.
+- A paired device's charge is a thin bar left of the Bluetooth glyph: two rounded pills with a small gap, grey for what is empty above, the charge in colour below.
+- Every icon is rounded: filled glyphs, the charging bolt and the play button lose their sharp corners.
+
 # 0.36.0
 
 - Settings numbers sit one per row as compact rows: an icon on the left, the name beside it, the value at the far right.

@@ -195,10 +195,11 @@ fun TimerGlyph(timer: Timer?, accent: Color, diameter: Float) {
         drawCircle(accent, radius = size.minDimension / 2f - ring / 2f, style = Stroke(ring))
         rotate(step * 30f) {
             val handWidth = 2.dp.toPx()
-            drawRect(
+            drawRoundRect(
                 accent,
                 topLeft = Offset(size.width / 2f - handWidth / 2f, size.height * 0.15f),
                 size = Size(handWidth, size.height * 0.35f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(handWidth / 2f),
             )
         }
     }

@@ -96,15 +96,13 @@ class StatusBubble {
     fun slots(): List<StatusSlot> {
         val attached = Island.connectivity
         val shown = mutableListOf<StatusSlot>()
-        if (attached?.isUsb == true) shown += StatusSlot.Mark("usb", StatusIcon.Usb, Glyphs.usb)
-        when (modus()) {
-            "hotspot" -> shown += StatusSlot.Mark("modus", StatusIcon.Hotspot, Glyphs.hotspot)
-            "bluetooth" -> {
-                val charge = attached?.paired?.charge ?: -1
-                shown += if (charge >= 0) StatusSlot.Paired("modus", charge) else StatusSlot.Mark("modus", StatusIcon.Bluetooth, Glyphs.bluetooth)
-            }
-            "zen" -> shown += StatusSlot.Mark("modus", StatusIcon.Zen, zenGlyph(attached!!))
+        /* Hotspot, Bluetooth and a Zen mode shared one slot, so the bar never showed more than three marks and a paired device hid behind a hotspot; each has its own, Bluetooth always at the far left. */
+        attached?.paired?.let { paired ->
+            shown += if (paired.charge >= 0) StatusSlot.Paired("bluetooth", paired.charge) else StatusSlot.Mark("bluetooth", StatusIcon.Bluetooth, Glyphs.bluetooth)
         }
+        if (attached?.isUsb == true) shown += StatusSlot.Mark("usb", StatusIcon.Usb, Glyphs.usb)
+        if (attached?.isHotspot == true) shown += StatusSlot.Mark("hotspot", StatusIcon.Hotspot, Glyphs.hotspot)
+        if (attached?.isZen == true) shown += StatusSlot.Mark("zen", StatusIcon.Zen, zenGlyph(attached))
         when (attached?.link) {
             "wifi" -> shown += StatusSlot.Mark("link", StatusIcon.Wifi, wifiGlyph(attached))
             "ethernet" -> shown += StatusSlot.Mark("link", StatusIcon.Ethernet, Glyphs.ethernet)
