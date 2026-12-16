@@ -2,6 +2,11 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
+## 0.47: Launcher debug mode and the wallpaper image app (0.47.0)
+
+- A debug mode fills home and the drawer with made-up apps on their own layout, for recording the launcher.
+- The wallpaper is searched for in a chosen image app, VADOS Gallery by default.
+
 ## 0.46: Launcher sheets grow out of the Now pill (0.46.0–0.46.1)
 
 - Editing home darkens it with a plain overlay instead of redrawing it.

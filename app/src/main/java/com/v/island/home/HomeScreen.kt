@@ -196,6 +196,7 @@ private const val PICKER_STAGGERED = 8
 private val PICKER_HEIGHT = 520.dp
 private val SEGMENT_HEIGHT = 44.dp
 private val SEGMENT_INSET = 4.dp
+private val IMAGE_APP_ROW = 44.dp
 private const val SEGMENT_DAMPING = 0.72f
 private const val SEGMENT_STIFFNESS = 520f
 private val PILL_HEIGHT = 46.dp
@@ -1371,6 +1372,8 @@ private fun SettingsSheet(state: HomeState, backdrop: Backdrop) {
         GridChoice("Home grid", GridSize.PAGES, state.settings.home, state::setHomeGrid)
         GridChoice("App drawer", GridSize.PAGES, state.settings.drawer, state.settings::chooseDrawer)
         GridChoice("Folders", GridSize.FOLDERS, state.settings.folder, state.settings::chooseFolder)
+        ImageAppChoice(state)
+        SegmentChoice("Debug mode, made-up apps", listOf("Off", "On"), if (state.settings.isDebug) 1 else 0) { state.setDebug(it == 1) }
         Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 24.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SheetAction(HomeGlyphs.widgets, "Widgets", Modifier.weight(1f)) {
                 state.isShowingSettings = false
@@ -1399,7 +1402,7 @@ private fun WallpaperSheet(state: HomeState, backdrop: Backdrop) {
         Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SheetAction(HomeGlyphs.wallpaper, "Choose", Modifier.weight(1f)) {
                 state.isPickingWallpaper = false
-                runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper")) }
+                state.onChooseWallpaper(state.settings.chosenImageApp)
             }
             SheetAction(HomeGlyphs.widgets, "Live", Modifier.weight(1f)) {
                 state.isPickingWallpaper = false
@@ -1410,9 +1413,12 @@ private fun WallpaperSheet(state: HomeState, backdrop: Backdrop) {
 }
 
 @Composable
-private fun GridChoice(label: String, choices: List<GridSize>, chosen: GridSize, onChoose: (GridSize) -> Unit) {
+private fun GridChoice(label: String, choices: List<GridSize>, chosen: GridSize, onChoose: (GridSize) -> Unit) =
+    SegmentChoice(label, choices.map { it.label }, choices.indexOf(chosen).coerceAtLeast(0)) { onChoose(choices[it]) }
+
+@Composable
+private fun SegmentChoice(label: String, choices: List<String>, index: Int, onChoose: (Int) -> Unit) {
     BasicText(label, Modifier.padding(start = 24.dp, top = 18.dp, bottom = 8.dp), style = type(0.62f, Palette.textMuted, Faces.mono))
-    val index = choices.indexOf(chosen).coerceAtLeast(0)
     val slide by animateFloatAsState(index.toFloat(), spring(SEGMENT_DAMPING, SEGMENT_STIFFNESS), label = "segment")
     BoxWithConstraints(
         Modifier
@@ -1434,11 +1440,38 @@ private fun GridChoice(label: String, choices: List<GridSize>, chosen: GridSize,
                 .background(Palette.textBright),
         )
         Row(Modifier.fillMaxSize()) {
-            choices.forEachIndexed { position, size ->
+            choices.forEachIndexed { position, choice ->
                 val ink by animateColorAsState(if (position == index) Palette.panelSolid else Palette.textBody, tween(Durations.CONTENT_DROP), label = "segmentInk")
-                Box(Modifier.weight(1f).fillMaxHeight().pressable(pressedScale = 0.9f, haptic = Haptic.Toggle) { onChoose(size) }, contentAlignment = Alignment.Center) {
-                    BasicText(size.label, style = type(0.72f, ink, Faces.mono))
+                Box(Modifier.weight(1f).fillMaxHeight().pressable(pressedScale = 0.9f, haptic = Haptic.Toggle) { onChoose(position) }, contentAlignment = Alignment.Center) {
+                    BasicText(choice, style = type(0.72f, ink, Faces.mono))
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ImageAppChoice(state: HomeState) {
+    val context = LocalContext.current
+    val apps = remember {
+        val manager = context.packageManager
+        manager.queryIntentActivities(Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), 0)
+            .distinctBy { it.activityInfo.packageName }
+            .map { it.activityInfo.packageName to it.loadLabel(manager).toString() }
+    }
+    BasicText("Image app for wallpapers", Modifier.padding(start = 24.dp, top = 18.dp, bottom = 8.dp), style = type(0.62f, Palette.textMuted, Faces.mono))
+    val chosen = state.settings.chosenImageApp
+    val shown = if (apps.none { it.first == chosen }) listOf(chosen to "VADOS Gallery, cannot pick yet") + apps else apps
+    Column(Modifier.padding(horizontal = 18.dp).fillMaxWidth().clip(SquircleShape(20.dp)).background(Palette.sunkenDeep).border(1.dp, Palette.border, SquircleShape(20.dp))) {
+        shown.forEach { (packageName, label) ->
+            val isChosen = packageName == chosen
+            val ink by animateColorAsState(if (isChosen) Palette.textBright else Palette.textBody, tween(Durations.CONTENT_DROP), label = "imageAppInk")
+            Row(
+                Modifier.fillMaxWidth().height(IMAGE_APP_ROW).pressable(pressedScale = 0.97f, haptic = Haptic.Toggle) { state.settings.chooseImageApp(packageName) }.padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicText(label, Modifier.weight(1f), style = type(0.72f, ink, Faces.mono))
+                if (isChosen) Box(Modifier.size(8.dp).clip(CircleShape).background(Palette.textBright))
             }
         }
     }

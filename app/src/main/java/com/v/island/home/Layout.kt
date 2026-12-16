@@ -52,9 +52,30 @@ class LauncherSettings(context: Context) {
         save(FOLDER_GRID, size)
     }
 
+    var isDebug by mutableStateOf(store.getBoolean(DEBUG_MODE, false))
+        private set
+
+    fun chooseDebug(isOn: Boolean) {
+        isDebug = isOn
+        store.edit().putBoolean(DEBUG_MODE, isOn).apply()
+    }
+
+    var imageApp by mutableStateOf(store.getString(IMAGE_APP, null))
+        private set
+
+    val chosenImageApp: String get() = imageApp ?: DEFAULT_IMAGE_APP
+
+    fun chooseImageApp(packageName: String?) {
+        imageApp = packageName
+        store.edit().putString(IMAGE_APP, packageName).apply()
+    }
+
     private fun save(key: String, size: GridSize) = store.edit().putString(key, "${size.columns}x${size.rows}").apply()
 
     private companion object {
+        const val DEBUG_MODE = "debugMode"
+        const val IMAGE_APP = "imageApp"
+        const val DEFAULT_IMAGE_APP = "com.vaditim.gallery"
         const val HOME_GRID = "homeGrid"
         const val DRAWER_GRID = "drawerGrid"
         const val FOLDER_GRID = "folderGrid"
@@ -136,9 +157,10 @@ fun List<Tile>.reflowed(grid: GridSize): List<Tile> {
 object HomeStore {
     const val STORE = "home"
     private const val TILES = "tiles"
+    private const val DEBUG_TILES = "debugTiles"
 
-    fun read(context: Context): List<Tile>? {
-        val json = context.getSharedPreferences(STORE, Context.MODE_PRIVATE).getString(TILES, null) ?: return null
+    fun read(context: Context, isDebug: Boolean): List<Tile>? {
+        val json = context.getSharedPreferences(STORE, Context.MODE_PRIVATE).getString(if (isDebug) DEBUG_TILES else TILES, null) ?: return null
         val array = JSONArray(json)
         return (0 until array.length()).map { index ->
             val item = array.getJSONObject(index)
@@ -154,7 +176,7 @@ object HomeStore {
         }
     }
 
-    fun write(context: Context, tiles: List<Tile>) {
+    fun write(context: Context, tiles: List<Tile>, isDebug: Boolean) {
         val array = JSONArray()
         tiles.forEach { tile ->
             array.put(JSONObject().apply {
@@ -177,6 +199,6 @@ object HomeStore {
                 }
             })
         }
-        context.getSharedPreferences(STORE, Context.MODE_PRIVATE).edit().putString(TILES, array.toString()).apply()
+        context.getSharedPreferences(STORE, Context.MODE_PRIVATE).edit().putString(if (isDebug) DEBUG_TILES else TILES, array.toString()).apply()
     }
 }

@@ -58,9 +58,22 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     val settings = LauncherSettings(context)
     val grid get() = settings.home
 
-    var tiles by mutableStateOf(HomeStore.read(context) ?: emptyList())
+    init {
+        catalog.isFake = settings.isDebug
+    }
+
+    var tiles by mutableStateOf(HomeStore.read(context, settings.isDebug) ?: emptyList())
         private set
-    private val isSeeded = HomeStore.read(context) != null
+    private var isSeeded = HomeStore.read(context, settings.isDebug) != null
+
+    fun setDebug(isOn: Boolean) {
+        if (isOn == settings.isDebug) return
+        settings.chooseDebug(isOn)
+        val stored = HomeStore.read(context, isOn)
+        isSeeded = stored != null
+        tiles = stored ?: emptyList()
+        catalog.isFake = isOn
+    }
 
     /* The pulls stopped at the default visibility threshold, a hundredth of the travel, so the field's landing jumped its last few dp in one frame and read as a late bounce. */
     val drawer = Animatable(0f, visibilityThreshold = SETTLED)
@@ -214,6 +227,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
 
     var onAddWidget: (AppWidgetProviderInfo) -> Unit = {}
     var onConfigureWidget: (Int) -> Unit = {}
+    var onChooseWallpaper: (String) -> Unit = {}
 
     val pageCount get() = tiles.lastPage() + 1 + if (drag != null) 1 else 0
     val cellSize get() = Size(gridBounds.width / grid.columns, gridBounds.height / grid.rows)
@@ -223,9 +237,11 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
             val seeds = catalog.defaultDock()
             val corners = listOfNotNull(seeds.firstOrNull(), seeds.drop(1).lastOrNull())
             val rest = seeds - corners.toSet()
+            val page = if (catalog.isFake) (catalog.apps - seeds.toSet()).take(grid.columns * FAKE_ROWS) else emptyList()
             commit(
                 corners.mapIndexed { index, app -> AppTile(newId() + index, Cell(DOCK, index, 0), app.key) } +
-                    rest.mapIndexed { index, app -> AppTile(newId() + 10 + index, Cell(0, index, 0), app.key) },
+                    rest.mapIndexed { index, app -> AppTile(newId() + 10 + index, Cell(0, index, 0), app.key) } +
+                    page.mapIndexed { index, app -> AppTile(newId() + 100 + index, Cell(0, index % grid.columns, 1 + index / grid.columns), app.key) },
             )
         } else {
             commit(tiles.mapNotNull(::withoutMissingApps))
@@ -549,7 +565,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
 
     private fun commit(next: List<Tile>) {
         tiles = next.reflowed(grid).withoutEmptyPages()
-        HomeStore.write(context, tiles)
+        HomeStore.write(context, tiles, settings.isDebug)
     }
 
     private fun newId() = System.nanoTime()
@@ -577,6 +593,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         const val FIELD_GAP = 16f
         const val REMOVE_REACH = 24f
         const val SETTLED = 0.0005f
+        const val FAKE_ROWS = 3
         const val FIELD_SIDE = 18f
         const val FIELD_HEIGHT = 54f
         const val FRAME = 16L

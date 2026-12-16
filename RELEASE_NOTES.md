@@ -1,3 +1,8 @@
+# 0.47.0
+
+- Launcher settings has a Debug mode: home and the app drawer show made-up apps on a home of their own, so the launcher can be recorded without your apps or layout. Turning it off brings your home back untouched.
+- Wallpaper → Choose searches for the image in an image app you pick in Launcher settings, VADOS Gallery by default, then lets you crop and set it.
+
 # 0.46.1
 
 - The Now pill keeps the place it has on home when the Notifications menu opens, with or without system notices; the notice icons sit in the room under it.

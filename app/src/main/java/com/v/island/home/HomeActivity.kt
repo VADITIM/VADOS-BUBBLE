@@ -42,6 +42,10 @@ class HomeActivity : ComponentActivity() {
         if (result.resultCode == RESULT_OK) configure(widgetId) else discard(widgetId)
     }
 
+    private val pickWallpaper = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        result.data?.data?.let(::setWallpaper)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
@@ -58,6 +62,7 @@ class HomeActivity : ComponentActivity() {
                 HomeState(applicationContext, catalog, widgets, scope).also {
                     it.onAddWidget = ::addWidget
                     it.onConfigureWidget = ::reconfigure
+                    it.onChooseWallpaper = ::chooseWallpaper
                     state = it
                     it.healWidgets()
                     unplacedWidget.takeIf { id -> id != NO_WIDGET }?.let { id -> window.decorView.post { place(id) } }
@@ -176,6 +181,22 @@ class HomeActivity : ComponentActivity() {
         val method = zoomOut ?: return
         runCatching { method.invoke(WallpaperManager.getInstance(this), token, amount) }
             .onFailure { Log.w("IslandBubble", "wallpaper zoom refused: $it") }
+    }
+
+    /* Choose went to the system's wallpaper chooser, which offers only the wallpaper apps; the image is searched for in the image app picked in the launcher settings, and the chooser asks only when that app cannot pick. */
+    private fun chooseWallpaper(packageName: String) {
+        val pick = Intent(Intent.ACTION_GET_CONTENT).setType("image/*").setPackage(packageName)
+        if (pick.resolveActivity(packageManager) == null) pick.setPackage(null)
+        runCatching { pickWallpaper.launch(if (pick.`package` == null) Intent.createChooser(pick, "Wallpaper") else pick) }
+            .onFailure { Log.w("IslandBubble", "image app refused: $it") }
+    }
+
+    private fun setWallpaper(image: android.net.Uri) {
+        val manager = WallpaperManager.getInstance(this)
+        val crop = runCatching { manager.getCropAndSetWallpaperIntent(image).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }.getOrNull()
+        if (crop != null && runCatching { startActivity(crop) }.isSuccess) return
+        runCatching { contentResolver.openInputStream(image)?.use { manager.setStream(it) } }
+            .onFailure { Log.w("IslandBubble", "wallpaper refused: $it") }
     }
 
     private fun addWidget(provider: AppWidgetProviderInfo) {

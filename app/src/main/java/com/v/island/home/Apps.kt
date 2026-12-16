@@ -34,7 +34,10 @@ import kotlinx.coroutines.withContext
 class App(val label: String, val component: ComponentName, val user: UserHandle, serial: Long, val icon: ImageBitmap) {
     val key = "${component.flattenToString()}|$serial"
     val packageName: String get() = component.packageName
+    val isFake: Boolean get() = packageName == FAKE_PACKAGE
 }
+
+private const val FAKE_PACKAGE = "com.v.island.fake"
 
 class AppCatalog(private val context: Context) {
     private val launcherApps = context.getSystemService(LauncherApps::class.java)
@@ -42,11 +45,16 @@ class AppCatalog(private val context: Context) {
     private val usage = context.getSharedPreferences(USAGE_STORE, Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var index: Map<String, App> = emptyMap()
+    private var installed by mutableStateOf<List<App>>(emptyList())
+    private val fakes: List<App> by lazy { fakeApps() }
+    private val fakeIndex: Map<String, App> by lazy { fakes.associateBy { it.key } }
 
-    var apps by mutableStateOf<List<App>>(emptyList())
-        private set
-    var isLoaded by mutableStateOf(false)
-        private set
+    /* Recording the launcher showed every installed app and the real home; debug mode swaps in made-up apps with their own home, so nothing real is on screen. */
+    var isFake by mutableStateOf(false)
+
+    val apps: List<App> get() = if (isFake) fakes else installed
+    private var hasLoaded by mutableStateOf(false)
+    val isLoaded: Boolean get() = isFake || hasLoaded
 
     private val callback = object : LauncherApps.Callback() {
         override fun onPackageRemoved(packageName: String, user: UserHandle) = reload()
@@ -70,12 +78,12 @@ class AppCatalog(private val context: Context) {
         scope.launch {
             val loaded = withContext(Dispatchers.IO) { load() }
             index = loaded.associateBy { it.key }
-            apps = loaded
-            isLoaded = true
+            installed = loaded
+            hasLoaded = true
         }
     }
 
-    fun find(key: String): App? = index[key]
+    fun find(key: String): App? = if (isFake) fakeIndex[key] else index[key]
 
     private fun load(): List<App> = launcherApps.profiles.flatMap { user ->
         val serial = userManager.getSerialNumberForUser(user)
@@ -85,6 +93,7 @@ class AppCatalog(private val context: Context) {
     }.sortedBy { it.label.lowercase() }
 
     fun launch(app: App, source: View, bounds: Rect) {
+        if (app.isFake) return
         usage.edit().putInt(app.key, usage.getInt(app.key, 0) + 1).apply()
         val width = bounds.width().coerceAtLeast(1)
         val height = (width * BURST_ASPECT).toInt()
@@ -95,10 +104,12 @@ class AppCatalog(private val context: Context) {
     }
 
     fun showDetails(app: App) {
+        if (app.isFake) return
         runCatching { launcherApps.startAppDetailsActivity(app.component, app.user, null, null) }
     }
 
     fun uninstall(app: App) {
+        if (app.isFake) return
         runCatching { context.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
@@ -123,6 +134,7 @@ class AppCatalog(private val context: Context) {
     fun byLabel(label: String): App? = matching(label).firstOrNull()
 
     fun defaultDock(): List<App> {
+        if (isFake) return fakes.take(FAKE_DOCK)
         val mySerial = userManager.getSerialNumberForUser(Process.myUserHandle())
         return listOf(
             Intent(Intent.ACTION_DIAL),
@@ -144,6 +156,38 @@ class AppCatalog(private val context: Context) {
     private companion object {
         const val USAGE_STORE = "home_usage"
         const val ICON_PIXELS = 168
+        const val FAKE_DOCK = 4
+        const val FAKE_HUE_STEP = 47f
+        val FAKE_NAMES = listOf(
+            "Atlas", "Beacon", "Canvas", "Drift", "Echo", "Fable", "Glide", "Harbor", "Iris", "Juno", "Kite", "Lumen",
+            "Meadow", "Nova", "Orbit", "Pebble", "Quill", "Ripple", "Summit", "Tide", "Umbra", "Vista", "Willow", "Zephyr",
+            "Amber", "Bloom", "Cinder", "Dune", "Ember", "Flint", "Grove", "Haze", "Ivy", "Jade", "Koi", "Lark",
+        )
+    }
+
+    private fun fakeApps(): List<App> {
+        val user = Process.myUserHandle()
+        return FAKE_NAMES.mapIndexed { order, name ->
+            App(name, ComponentName(FAKE_PACKAGE, "$FAKE_PACKAGE.$order"), user, 0L, fakeIcon(name, order))
+        }.sortedBy { it.label.lowercase() }
+    }
+
+    private fun fakeIcon(name: String, order: Int): ImageBitmap {
+        val bitmap = Bitmap.createBitmap(ICON_PIXELS, ICON_PIXELS, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.HSVToColor(floatArrayOf(order * FAKE_HUE_STEP % 360f, 0.55f, 0.82f))
+        }
+        val side = ICON_PIXELS.toFloat()
+        canvas.drawRoundRect(0f, 0f, side, side, side * 0.3f, side * 0.3f, fill)
+        val letter = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textSize = side * 0.46f
+            textAlign = android.graphics.Paint.Align.CENTER
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
+        canvas.drawText(name.take(1), side / 2f, side / 2f - (letter.descent() + letter.ascent()) / 2f, letter)
+        return bitmap.asImageBitmap()
     }
 
     private fun bitmapOf(drawable: Drawable): ImageBitmap {
