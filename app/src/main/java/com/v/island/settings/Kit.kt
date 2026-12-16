@@ -52,8 +52,6 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -85,44 +83,43 @@ object Tempo {
     const val SWEEP_LEAVE_MS = 300
 }
 
-// The settings app left the gallery's mono and Audiowide look for Chrome's menu: a violet-tinted dark ground, lighter grouped cards, sans type in sentence case.
+// Mirrors com.vaditim.gallery.vas.Palette in VADOS-GALLERY, with the nav glass darkest, then the ground, and each card layer in front of it lighter, so depth reads as light.
 object Ink {
-    val ground = Color(0xFF1B1A1F)
-    val surface = Color(0xFF232127)
+    val ground = Color(0xFF131313)
+    val surface = Color(0xFF1B1B1B)
     val pressedWash = Color(0x1FFFFFFF)
-    val glass = Color(0xFF141317)
-    val card = Color(0xFF27252C)
-    val raised = Color(0xFF322F38)
-    val onAccent = Color(0xFF141317)
-    val border = Color(0xFF2F2D35)
-    val borderStrong = Color(0xFF3C3943)
-    val borderControl = Color(0xFF5A5662)
-    val textBright = Color(0xFFEDE8F0)
-    val textBody = Color(0xFFD9D4DD)
-    val textMuted = Color(0xFFB8B3BD)
-    val textLabel = Color(0xFFA9A4AE)
-    val textFaint = Color(0xFF77737C)
+    val glass = Color(0xFF0A0A0A)
+    val card = Color(0xFF151515)
+    val raised = Color(0xFF1F1F1F)
+    val onAccent = Color(0xFF0E0E0E)
+    val border = Color(0xFF2E2E2E)
+    val borderStrong = Color(0xFF3B3B3B)
+    val borderControl = Color(0xFF5A5A5A)
+    val textBright = Color(0xFFF0F0F0)
+    val textBody = Color(0xFFD8D8D8)
+    val textMuted = Color(0xFFBDBDBD)
+    val textLabel = Color(0xFFB0B0B0)
+    val textFaint = Color(0xFF707070)
     val danger = Color(0xFFFF6B6B)
     val granted = Color(0xFF2FDE75)
 }
 
 object Type {
-    private val sans = FontFamily.Default
-    val microLabel = TextStyle(fontFamily = sans, fontSize = 11.sp, color = Ink.textLabel)
-    val title = TextStyle(fontFamily = sans, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = Ink.textBright)
-    val groupTitle = TextStyle(fontFamily = sans, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Ink.textBright)
-    val navigation = TextStyle(fontFamily = sans, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-    val cardHeader = TextStyle(fontFamily = sans, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink.textBright)
-    val cardTitle = TextStyle(fontFamily = sans, fontSize = 14.sp, color = Ink.textBright)
-    val label = TextStyle(fontFamily = sans, fontSize = 13.sp, color = Ink.textBody)
-    val value = TextStyle(fontFamily = sans, fontSize = 13.sp, color = Ink.textMuted)
-    val bigValue = TextStyle(fontFamily = sans, fontSize = 22.sp, fontWeight = FontWeight.Medium, color = Ink.textBright)
+    val microLabel = TextStyle(fontFamily = Faces.mono, fontSize = 10.sp, letterSpacing = 3.sp, color = Ink.textLabel)
+    val title = TextStyle(fontFamily = Faces.audiowide, fontSize = 28.sp, letterSpacing = 0.5.sp, color = Ink.textBright)
+    val groupTitle = TextStyle(fontFamily = Faces.audiowide, fontSize = 20.sp, letterSpacing = 0.5.sp, color = Ink.textBright)
+    val navigation = TextStyle(fontFamily = Faces.mono, fontSize = 11.sp, letterSpacing = 2.sp)
+    val cardHeader = TextStyle(fontFamily = Faces.audiowide, fontSize = 18.sp, letterSpacing = 0.5.sp, color = Ink.textBright)
+    val cardTitle = TextStyle(fontFamily = Faces.audiowide, fontSize = 14.sp, letterSpacing = 0.5.sp, color = Ink.textBright)
+    val label = TextStyle(fontFamily = Faces.mono, fontSize = 12.sp, letterSpacing = 1.5.sp, color = Ink.textBody)
+    val value = TextStyle(fontFamily = Faces.mono, fontSize = 13.sp, color = Ink.textMuted)
+    val bigValue = TextStyle(fontFamily = Faces.mono, fontSize = 22.sp, color = Ink.textBright)
 }
 
 object Shapes {
-    val panel = SquircleShape(18.dp)
-    val field = SquircleShape(14.dp)
-    val box = SquircleShape(10.dp)
+    val panel = SquircleShape(22.dp)
+    val field = SquircleShape(18.dp)
+    val box = SquircleShape(14.dp)
     val capsule = RoundedCornerShape(percent = 50)
 }
 

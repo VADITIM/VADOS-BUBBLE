@@ -72,19 +72,22 @@ val CARD_INSET = 16.dp
 val ROW_PADDING = 13.dp
 private val VALUE_WIDEST = 150.dp
 
+// Mirrors SettingsCard in VADOS-GALLERY's SettingsSheet.kt.
 @Composable
 fun SettingsCard(label: String?, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.entrance().fillMaxWidth()) {
-        if (label != null) FadingText(label, Type.cardHeader, Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 8.dp))
-        Column(Modifier.fillMaxWidth().clip(Shapes.field).background(Ink.card).padding(vertical = 4.dp)) { content() }
+    Column(
+        Modifier
+            .entrance()
+            .fillMaxWidth()
+            .clip(Shapes.field)
+            .background(Ink.card)
+            .border(1.dp, Ink.border, Shapes.field)
+            .padding(bottom = 4.dp),
+    ) {
+        if (label != null) FadingText(label, Type.cardHeader.copy(color = LocalAccent.current), Modifier.padding(start = CARD_INSET, end = CARD_INSET, top = 16.dp, bottom = 4.dp))
+        content()
     }
 }
-
-@Composable
-fun RowGlyph(path: String) = StrokeGlyph(path, Ink.textBody, ROW_GLYPH)
-
-private val ROW_GLYPH = 18.dp
-private val ROW_GLYPH_GAP = 14.dp
 
 @Composable
 fun SettingName(text: String, modifier: Modifier = Modifier) = FadingText(text, Type.cardTitle, modifier)
@@ -92,8 +95,9 @@ fun SettingName(text: String, modifier: Modifier = Modifier) = FadingText(text, 
 @Composable
 fun SettingValue(text: String) = BasicText(text, style = Type.value.copy(color = Ink.textBright), maxLines = 1)
 
+// Mirrors SettingsToggle in VADOS-GALLERY's SettingsSheet.kt.
 @Composable
-fun SettingsToggle(label: String, isOn: Boolean, glyph: String = glyphOf(label, "", Glyphs.TOGGLE), onChange: (Boolean) -> Unit) {
+fun SettingsToggle(label: String, isOn: Boolean, onChange: (Boolean) -> Unit) {
     val accent = LocalAccent.current
     val travel by animateFloatAsState(if (isOn) 1f else 0f, tween(Tempo.STATE_MS, easing = Tempo.backOut), label = "toggle-travel")
     val track by animateColorAsState(if (isOn) accent else Ink.raised, tween(Tempo.STATE_MS), label = "toggle-track")
@@ -103,25 +107,26 @@ fun SettingsToggle(label: String, isOn: Boolean, glyph: String = glyphOf(label, 
         Modifier.fillMaxWidth().pressable(pressedScale = 0.98f) { onChange(!isOn) }.padding(horizontal = CARD_INSET, vertical = ROW_PADDING),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RowGlyph(glyph)
-        SettingName(label, Modifier.weight(1f).padding(start = ROW_GLYPH_GAP, end = 12.dp))
+        SettingName(label, Modifier.weight(1f).padding(end = 12.dp))
         Box(Modifier.size(width = 50.dp, height = 30.dp).clip(Shapes.capsule).background(track).border(1.dp, edge, Shapes.capsule), contentAlignment = Alignment.CenterStart) {
             Box(Modifier.offset(x = 4.dp + (50.dp - 22.dp - 8.dp) * travel).size(22.dp).clip(Shapes.capsule).background(knob))
         }
     }
 }
 
+// Mirrors SettingsButton in VADOS-GALLERY's SettingsSheet.kt.
 @Composable
 fun SettingsButton(text: String, modifier: Modifier = Modifier, ink: Color = Ink.textBright, onClick: () -> Unit) {
     Box(
         modifier
             .pressable(pressedScale = 0.96f, onClick = onClick)
             .height(46.dp)
-            .clip(Shapes.box)
-            .border(1.dp, Ink.borderControl, Shapes.box)
+            .clip(Shapes.capsule)
+            .background(Ink.raised)
+            .border(1.dp, Ink.borderControl, Shapes.capsule)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
-    ) { BasicText(text, style = Type.navigation.copy(color = ink), maxLines = 1) }
+    ) { BasicText(text.uppercase(), style = Type.navigation.copy(color = ink), maxLines = 1) }
 }
 
 // A row whose answer is a pill: the access it names and whether it is held; tapping it asks for it.
@@ -132,12 +137,10 @@ fun StatusRow(label: String, word: String, isGood: Boolean, onClick: (() -> Unit
         Modifier.fillMaxWidth().then(if (onClick != null) Modifier.pressable(pressedScale = 0.98f, onClick = onClick) else Modifier).padding(horizontal = CARD_INSET, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RowGlyph(glyphOf(label, "", Glyphs.SYSTEM))
-        SettingName(label, Modifier.weight(1f).padding(start = ROW_GLYPH_GAP, end = 12.dp))
-        Box(Modifier.clip(Shapes.capsule).background(ink.copy(alpha = 0.2f)).padding(horizontal = 12.dp, vertical = 5.dp)) {
-            BasicText(word.replaceFirstChar { it.uppercase() }, style = Type.navigation.copy(color = ink))
+        SettingName(label, Modifier.weight(1f).padding(end = 12.dp))
+        Box(Modifier.clip(Shapes.capsule).background(ink.copy(alpha = 0.14f)).border(1.dp, ink.copy(alpha = 0.5f), Shapes.capsule).padding(horizontal = 12.dp, vertical = 6.dp)) {
+            BasicText(word.uppercase(), style = Type.navigation.copy(color = ink, fontSize = Type.microLabel.fontSize))
         }
-        if (onClick != null) Box(Modifier.padding(start = 8.dp)) { StrokeGlyph(Glyphs.CHEVRON, Ink.textMuted, 16.dp) }
     }
 }
 
@@ -200,7 +203,7 @@ fun Segments(options: List<String>, chosen: Int, onChoose: (Int) -> Unit) {
         Row(Modifier.fillMaxWidth().fillMaxHeight()) {
             options.forEachIndexed { index, option ->
                 val ink by animateColorAsState(if (index == nearest) Ink.onAccent else Ink.textMuted, tween(Tempo.PRESS_MS), label = "segment-ink")
-                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) { BasicText(option, style = Type.navigation.copy(color = ink), maxLines = 1) }
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) { BasicText(option.uppercase(), style = Type.navigation.copy(color = ink), maxLines = 1) }
             }
         }
     }
@@ -227,15 +230,12 @@ val CLOSE_UP = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top)
 
 // A head that opens a body under it, one open per card at a time: the font, vibration and key rows.
 @Composable
-fun ExpandRow(label: String, value: String, isOpen: Boolean, onToggle: () -> Unit, glyph: String = glyphOf(label, "", Glyphs.LIST), body: @Composable ColumnScope.() -> Unit) {
-    val turn by animateFloatAsState(if (isOpen) 90f else 0f, tween(Tempo.STATE_MS, easing = Tempo.powerTwoOut), label = "chevron")
+fun ExpandRow(label: String, value: String, isOpen: Boolean, onToggle: () -> Unit, body: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().pressable(pressedScale = 0.98f, onClick = onToggle).padding(horizontal = CARD_INSET, vertical = ROW_PADDING), verticalAlignment = Alignment.CenterVertically) {
             /* The value was weighted against the name, so it took half the row, cut the name and stood short of the edge; the name takes what the value leaves and the value sits at the far right. */
-            RowGlyph(glyph)
-            SettingName(label, Modifier.weight(1f).padding(start = ROW_GLYPH_GAP, end = 12.dp))
+            SettingName(label, Modifier.weight(1f).padding(end = 12.dp))
             FadingText(value, Type.value.copy(color = if (isOpen) LocalAccent.current else Ink.textMuted), Modifier.widthIn(max = VALUE_WIDEST))
-            Box(Modifier.padding(start = 8.dp).graphicsLayer { rotationZ = turn }) { StrokeGlyph(Glyphs.CHEVRON, Ink.textMuted, 16.dp) }
         }
         androidx.compose.animation.AnimatedVisibility(isOpen, enter = OPEN_DOWN, exit = CLOSE_UP) {
             Column(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { body() }
@@ -314,9 +314,9 @@ fun PropertyEditor(properties: List<Property>, stage: (@Composable (Modifier) ->
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 StrokeGlyph(Glyphs.RESET, resetInk, 16.dp)
-                BasicText("Reset", style = Type.label.copy(color = resetInk))
+                BasicText("RESET", style = Type.label.copy(color = resetInk))
             }
-            Box(Modifier.weight(1f).padding(start = 12.dp)) { LabelReveal(picked.name, Type.label.copy(color = Ink.textBright)) }
+            Box(Modifier.weight(1f).padding(start = 12.dp)) { LabelReveal(picked.name.uppercase(), Type.label.copy(color = Ink.textBright)) }
         }
     }
 }
@@ -345,7 +345,7 @@ private fun PropertyRow(property: Property, isSelected: Boolean, onSelect: () ->
 }
 
 // Rows of bare numbers could only be told apart by reading each name; every row leads with a glyph read off its name, or its unit when the name says nothing.
-fun glyphOf(name: String, unit: String, fallback: String = Glyphs.GENERAL): String {
+private fun glyphOf(name: String, unit: String): String {
     val lower = name.lowercase()
     return when {
         "shift" in lower -> Glyphs.SHIFT
@@ -371,15 +371,7 @@ fun glyphOf(name: String, unit: String, fallback: String = Glyphs.GENERAL): Stri
         "size" in lower || "scale" in lower -> Glyphs.SIZE
         unit == "s" || unit == "ms" || "delay" in lower || "duration" in lower || "stands" in lower -> Glyphs.TIME
         unit == "dp" || unit == "px" -> Glyphs.WIDTH
-        "colour" in lower || "color" in lower || "accent" in lower -> Glyphs.COLOUR
-        "font" in lower || "type" in lower -> Glyphs.FONT
-        "vibrat" in lower || "haptic" in lower || "feel" in lower -> Glyphs.VIBRATION
-        "keyboard" in lower || "key" in lower -> Glyphs.KEYBOARD
-        "shizuku" in lower || "access" in lower || "files" in lower -> Glyphs.SYSTEM
-        "notification" in lower -> Glyphs.BELL
-        "launcher" in lower -> Glyphs.DASHBOARD
-        "status" in lower || "service" in lower -> Glyphs.STATUS
-        else -> fallback
+        else -> Glyphs.GENERAL
     }
 }
 

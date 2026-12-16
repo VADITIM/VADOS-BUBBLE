@@ -206,7 +206,7 @@ private fun FontField(field: Field.Font, model: SettingsModel, isOpen: Boolean, 
     val size = model.value(field.sizeKey)
     val family = FONT_FAMILIES[familyOf(face)]
     val variant = family.variants.getOrElse(face - family.start) { "" }
-    ExpandRow(field.name, (if (family.variants.size > 1) "${family.name} · $variant" else family.name) + " · $size%", isOpen, onToggle, Glyphs.FONT) {
+    ExpandRow(field.name, (if (family.variants.size > 1) "${family.name} · $variant" else family.name) + " · $size%", isOpen, onToggle) {
         ChipStrip(FONT_FAMILIES.map { it.name }, familyOf(face), styleOf = { Type.value.copy(fontFamily = Faces.stack(FONT_FAMILIES[it].start)) }) { model.set(field.key, FONT_FAMILIES[it].start) }
         if (family.variants.size > 1) {
             ChipStrip(family.variants, face - family.start, styleOf = { Type.value.copy(fontFamily = Faces.stack(family.start + it)) }) { model.set(field.key, family.start + it) }
@@ -219,7 +219,7 @@ private fun FontField(field: Field.Font, model: SettingsModel, isOpen: Boolean, 
 private fun VibrationField(field: Field.Vibration, model: SettingsModel, isOpen: Boolean, onToggle: () -> Unit) {
     val feel = model.value(field.key)
     val strength = model.value(field.strengthKey)
-    ExpandRow(field.name, if (feel == 0) "Off" else "${KEY_FEELS.getOrElse(feel) { "" }} · $strength%", isOpen, onToggle, Glyphs.VIBRATION) {
+    ExpandRow(field.name, if (feel == 0) "Off" else "${KEY_FEELS.getOrElse(feel) { "" }} · $strength%", isOpen, onToggle) {
         ChipStrip(KEY_FEELS, feel) {
             model.set(field.key, it)
             model.panel.previewKeyFeel(it, model.value(field.strengthKey))
@@ -561,7 +561,7 @@ private fun CharacterBoard(rows: List<List<Pair<String, String>>>, selected: Pai
         }
         val groups = (if (hasNone) listOf("None" to listOf("")) else emptyList()) + CHARACTER_GROUPS
         groups.forEach { (name, characters) ->
-            BasicText(name, style = Type.microLabel, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+            BasicText(name.uppercase(), style = Type.microLabel, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
             characters.chunked(CHOICE_COLUMNS).forEach { line ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     line.forEach { character ->
