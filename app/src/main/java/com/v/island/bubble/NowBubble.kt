@@ -208,7 +208,9 @@ class NowBubble {
         stand.isOnLock -> idleBottom
         stand.isOnHome -> home?.nowBottom?.takeIf { it > 0f } ?: idleBottom
         else -> idleBottom
-    }
+    } + if (isOpenInPanel) Island.appearance.shift(DashboardGroup.NowOpen).y else 0f
+
+    val isOpenInPanel: Boolean get() = stand.isInPanel && stand.isOpen
 
     /* The launcher's search field is the home pill pulled up and widened, so the field and the pill are one element: both draw this box for the same pull. */
     fun homeMorph(share: Float): Rect {
@@ -230,7 +232,11 @@ class NowBubble {
 
     fun appMorphCorner(share: Float): Float = restRadius + (SCREEN_RADIUS - restRadius) * share.coerceIn(0f, 1f)
 
-    val restShift: Float get() = if (stand.isInPanel) Island.appearance.shift(DashboardGroup.Now).x else 0f
+    val restShift: Float get() = when {
+        isOpenInPanel -> Island.appearance.shift(DashboardGroup.NowOpen).x
+        stand.isInPanel -> Island.appearance.shift(DashboardGroup.Now).x
+        else -> 0f
+    }
 
     /* Folding into the leading glyph made a tab change pinch the pill towards its left end; a tab change folds it towards its middle, the flights still by the glyph. */
     val anchor: Offset get() = when {

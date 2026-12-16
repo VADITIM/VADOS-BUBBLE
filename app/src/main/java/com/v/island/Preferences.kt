@@ -168,8 +168,12 @@ object Preferences {
     const val SHIFT_SLIDERS_Y = "shiftSlidersY"
     const val SHIFT_NOW_X = "shiftNowX"
     const val SHIFT_NOW_Y = "shiftNowY"
+    const val SHIFT_NOW_OPEN_X = "shiftNowOpenX"
+    const val SHIFT_NOW_OPEN_Y = "shiftNowOpenY"
     const val SHIFT_TOGGLES_X = "shiftTogglesX"
     const val SHIFT_TOGGLES_CLOSED_Y = "shiftTogglesClosedY"
+    const val SHIFT_TOGGLES_OPEN_X = "shiftTogglesOpenX"
+    const val SHIFT_TOGGLES_OPEN_Y = "shiftTogglesOpenY"
     const val SHIFT_TOGGLES_CALL_CLOSED_Y = "shiftTogglesCallClosedY"
     // Mirrors SIZES in tools/dashboard-layout/index.html: dp added to the Battery pill's width and height.
     const val SIZE_BATTERY_WIDTH = "sizeBatteryWidth"
@@ -300,8 +304,12 @@ object Preferences {
         SHIFT_SLIDERS_Y to 0,
         SHIFT_NOW_X to 0,
         SHIFT_NOW_Y to 102,
+        SHIFT_NOW_OPEN_X to 0,
+        SHIFT_NOW_OPEN_Y to 0,
         SHIFT_TOGGLES_X to 0,
         SHIFT_TOGGLES_CLOSED_Y to -96,
+        SHIFT_TOGGLES_OPEN_X to 0,
+        SHIFT_TOGGLES_OPEN_Y to -96,
         SHIFT_TOGGLES_CALL_CLOSED_Y to -87,
         SIZE_BATTERY_WIDTH to -8,
         SIZE_BATTERY_HEIGHT to 0,

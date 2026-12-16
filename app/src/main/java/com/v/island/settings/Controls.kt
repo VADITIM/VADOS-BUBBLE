@@ -236,11 +236,19 @@ fun ExpandRow(label: String, value: String, isOpen: Boolean, onToggle: () -> Uni
             /* The value was weighted against the name, so it took half the row, cut the name and stood short of the edge; the name takes what the value leaves and the value sits at the far right. */
             SettingName(label, Modifier.weight(1f).padding(end = 12.dp))
             FadingText(value, Type.value.copy(color = if (isOpen) LocalAccent.current else Ink.textMuted), Modifier.widthIn(max = VALUE_WIDEST))
+            ExpandArrow(isOpen)
         }
         androidx.compose.animation.AnimatedVisibility(isOpen, enter = OPEN_DOWN, exit = CLOSE_UP) {
             Column(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { body() }
         }
     }
+}
+
+@Composable
+fun ExpandArrow(isOpen: Boolean) {
+    val turn by animateFloatAsState(if (isOpen) 180f else 0f, androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 380f), label = "expand-arrow")
+    val ink by animateColorAsState(if (isOpen) LocalAccent.current else Ink.textMuted, tween(Tempo.STATE_MS), label = "expand-arrow-ink")
+    Box(Modifier.padding(start = 10.dp).graphicsLayer { rotationZ = turn }) { StrokeGlyph(Glyphs.ARROW_DOWN, ink, 18.dp) }
 }
 
 // A number a setting holds, as the property editor shows and moves it.

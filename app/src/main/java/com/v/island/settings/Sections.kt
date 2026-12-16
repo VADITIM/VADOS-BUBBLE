@@ -254,6 +254,7 @@ private fun ColourField(field: Field.Colour, model: SettingsModel, isOpen: Boole
             Box(Modifier.size(26.dp).clip(Shapes.capsule).background(swatch.copy(alpha = field.alphaKey?.let { model.value(it) / 100f } ?: 1f)).border(1.dp, Ink.borderControl, Shapes.capsule))
             SettingName(field.name, Modifier.weight(1f).padding(horizontal = 12.dp))
             SettingValue(hexOf(rgb))
+            ExpandArrow(isOpen)
         }
         androidx.compose.animation.AnimatedVisibility(isOpen, enter = OPEN_DOWN, exit = CLOSE_UP) {
             Column(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -313,6 +314,7 @@ private fun ConnectionsField(model: SettingsModel) {
         labelOf = { name -> CONNECTIONS.first { it.first == name }.second },
         glyphOf = { com.v.island.bubble.connectionGlyph(it) },
         onSave = model::saveConnections,
+        columns = CONNECTION_COLUMNS,
     )
 }
 
@@ -369,6 +371,7 @@ private fun OrderedPicker(
     labelOf: (String) -> String,
     glyphOf: (String) -> com.v.island.bubble.Glyph?,
     onSave: (List<String>) -> Unit,
+    columns: Int = PICKER_COLUMNS,
     extra: @Composable () -> Unit = {},
 ) {
     val currentShown by rememberUpdatedState(shown)
@@ -380,7 +383,7 @@ private fun OrderedPicker(
             SettingName("Shown", Modifier.weight(1f))
             BasicText("${shown.size} · tap hides, hold moves", style = Type.value)
         }
-        shown.chunked(PICKER_COLUMNS).forEach { row ->
+        shown.chunked(columns).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(PICKER_GAP)) {
                 row.forEach { entry ->
                     key(entry) {
@@ -406,7 +409,7 @@ private fun OrderedPicker(
                                             val list = currentShown.toMutableList()
                                             val from = list.indexOf(entry)
                                             val gap = PICKER_GAP.toPx()
-                                            val to = (from + (drag.x / (cell.x + gap)).roundToInt() + (drag.y / (cell.y + gap)).roundToInt() * PICKER_COLUMNS).coerceIn(0, list.size - 1)
+                                            val to = (from + (drag.x / (cell.x + gap)).roundToInt() + (drag.y / (cell.y + gap)).roundToInt() * columns).coerceIn(0, list.size - 1)
                                             list.removeAt(from)
                                             list.add(to, entry)
                                             onSave(list)
@@ -418,18 +421,18 @@ private fun OrderedPicker(
                         ) { onSave(currentShown - entry) }
                     }
                 }
-                repeat(PICKER_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
         if (hidden.isNotEmpty()) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.border))
             SettingName("Add")
-            hidden.chunked(PICKER_COLUMNS).forEach { row ->
+            hidden.chunked(columns).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(PICKER_GAP)) {
                     row.forEach { entry ->
                         key(entry) { PickerTile(entry, labelOf(entry), glyphOf(entry), false, Modifier.weight(1f)) { onSave(currentShown + entry) } }
                     }
-                    repeat(PICKER_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -460,6 +463,8 @@ private fun PickerTile(entry: String, label: String, glyph: com.v.island.bubble.
 }
 
 private const val PICKER_COLUMNS = 4
+// Mirrors the two connections a row in Connections in bubble/DashboardView.kt.
+private const val CONNECTION_COLUMNS = 2
 private const val APP_ROWS = 40
 private val PICKER_GAP = 8.dp
 private val PICKER_CIRCLE = 52.dp

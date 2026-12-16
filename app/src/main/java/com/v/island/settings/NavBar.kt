@@ -203,6 +203,7 @@ object Glyphs {
     const val DEBUG = "M12 7a4 4 0 0 1 4 4v4a4 4 0 0 1-8 0v-4a4 4 0 0 1 4-4zM12 11v8M4 13h4M16 13h4M5 8l3 2M19 8l-3 2M5 19l3-2M19 19l-3-2M10 5L9 3M14 5l1-2"
     const val PLUS = "M12 5v14M5 12h14"
     const val MINUS = "M5 12h14"
+    const val ARROW_DOWN = "M6 9l6 6 6-6"
     const val RESET = "M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"
     const val HEIGHT = "M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"
     const val WIDTH = "M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"

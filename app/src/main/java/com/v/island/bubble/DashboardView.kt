@@ -610,9 +610,9 @@ private fun TransferRow(dashboard: Dashboard, geometry: PanelGeometry, appearanc
 
 /* The glyph beside a held reading stood there alone before the sweep showed the reading it belongs to; the two keep their room unseen and are swept in as one. */
 @Composable
-private fun HeldReveal(dashboard: Dashboard, key: String, bar: Color, modifier: Modifier, line: @Composable () -> Unit) {
+private fun HeldReveal(dashboard: Dashboard, key: String, bar: Color, modifier: Modifier, delayMilliseconds: Int = 0, line: @Composable () -> Unit) {
     if (dashboard.isWeatherHeld) Box(modifier.graphicsLayer { alpha = 0f }) { line() }
-    else Reveal(key, bar, modifier = modifier) { line() }
+    else Reveal(key, bar, delayMilliseconds, modifier = modifier) { line() }
 }
 
 @Composable
@@ -627,12 +627,11 @@ private fun WeatherLine(dashboard: Dashboard, appearance: Appearance) {
         val style = type(0.66f, Color.White, Faces.mono, appearance.statsScale, lineHeight = 1f)
         val degrees = weather?.degrees(appearance.isFahrenheit) ?: if (appearance.isFahrenheit) "--°F" else "--°C"
         val condition = weather?.condition.orEmpty()
-        HeldReveal(dashboard, condition.ifEmpty { degrees }, accent, Modifier.wrapContentHeight(Alignment.Top, unbounded = true)) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(WEATHER_ROW_GAP.dp)) {
-                BasicText(degrees, style = style, maxLines = 1, softWrap = false)
-                if (weather != null) WeatherRow(skyGlyph(weather.sky), condition, style, Color.White, Modifier.size(WEATHER_GLYPH.dp))
-                if (weather != null && weather.windText.isNotEmpty()) WeatherRow(weather.windGlyph, weather.windText, style, Color.White, Modifier.size(WEATHER_GLYPH.dp))
-            }
+        /* The three rows swept in under one bar as a single block; each row has its own bar, a little after the one above it. */
+        Column(Modifier.wrapContentHeight(Alignment.Top, unbounded = true), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(WEATHER_ROW_GAP.dp)) {
+            HeldReveal(dashboard, degrees, accent, Modifier) { BasicText(degrees, style = style, maxLines = 1, softWrap = false) }
+            if (weather != null) HeldReveal(dashboard, condition, accent, Modifier, WEATHER_ROW_STAGGER) { WeatherRow(skyGlyph(weather.sky), condition, style, Color.White, Modifier.size(WEATHER_GLYPH.dp)) }
+            if (weather != null && weather.windText.isNotEmpty()) HeldReveal(dashboard, weather.windText, accent, Modifier, WEATHER_ROW_STAGGER * 2) { WeatherRow(weather.windGlyph, weather.windText, style, Color.White, Modifier.size(WEATHER_GLYPH.dp)) }
         }
     }
 }
@@ -1495,9 +1494,10 @@ private fun KnobRow(dashboard: Dashboard, geometry: PanelGeometry, appearance: A
     val windowWide = geometry.knobWide
     /* The toggles rose out of the way of an expanded Now pill, which now opens at the screen's foot and leaves them nothing to make room for; they hold one height, and a call's extra slider has its own. */
     val isCall = dashboard.toggles.isCall || Island.appearance.isCallSliderShown
-    val togglesX = Island.appearance.shift(DashboardGroup.Toggles).x
+    val state = if (Island.now.isOpenInPanel) DashboardGroup.TogglesOpen else DashboardGroup.Toggles
+    val togglesX by animateFloatAsState(Island.appearance.shift(state).x, tween(NowBubble.GROW, easing = Curves.bubble), label = "togglesX")
     val togglesY = animateFloatAsState(
-        if (isCall) Island.appearance.togglesCallY else Island.appearance.shift(DashboardGroup.Toggles).y,
+        if (isCall) Island.appearance.togglesCallY else Island.appearance.shift(state).y,
         tween(NowBubble.GROW, easing = Curves.bubble),
         label = "togglesY",
     )
@@ -1764,6 +1764,7 @@ private const val WEATHER_TALL = 17.6f
 private const val WEATHER_RAISE = 6f
 private const val WEATHER_GLYPH = 15f
 private const val WEATHER_ROW_GAP = 2f
+private const val WEATHER_ROW_STAGGER = 70
 private const val WEATHER_ROW_SPACE = 6f
 private const val VITALS_TALL = 80f
 private const val TRANSFER_TALL = 50f

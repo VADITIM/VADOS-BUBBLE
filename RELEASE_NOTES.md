@@ -1,3 +1,11 @@
+# 0.45.0
+
+- Settings rows that open show a down arrow at their far right, which turns over as the row opens and closes.
+- The subtitles under each settings page's title (such as "Typing, keys and feel") are gone.
+- The Dashboard's weather rows each sweep in on their own, slightly one after another, instead of under one bar.
+- The Dashboard's Connections picker in settings lays its buttons two to a row, as the Dashboard does.
+- Dashboard → Position adds X and Y for the toggle buttons and the Now pill while the Now pill is expanded, and lists weather, connection buttons, sliders, toggle buttons, Now and battery in that order.
+
 # 0.44.0
 
 - Keyboard → Colours has three more colours: function keys, the clipboard icon and the most probable word.

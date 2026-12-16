@@ -2,13 +2,13 @@ package com.v.island.settings
 
 import androidx.compose.ui.graphics.Color
 
-enum class Screen(val title: String, val kicker: String, val accent: Color, val glyph: String) {
-    SYSTEM("System", "Access and service", Color(0xFF0040FF), Glyphs.SYSTEM),
-    GENERAL("General", "Colour, bubbles and behaviour", Color(0xFF5BFD5B), Glyphs.GENERAL),
-    DASHBOARD("Dashboard", "The panel under the bar", Color(0xFF00C8FF), Glyphs.DASHBOARD),
-    KEYBOARD("Keyboard", "Typing, keys and feel", Color(0xFFB26BFF), Glyphs.KEYBOARD),
-    MOTION("Motion", "Tap a preview to replay it", Color(0xFFFF4A12), Glyphs.MOTION),
-    DEBUG("Debug", "Bubble and fake traffic", Color(0xFFFFB020), Glyphs.DEBUG),
+enum class Screen(val title: String, val accent: Color, val glyph: String) {
+    SYSTEM("System", Color(0xFF0040FF), Glyphs.SYSTEM),
+    GENERAL("General", Color(0xFF5BFD5B), Glyphs.GENERAL),
+    DASHBOARD("Dashboard", Color(0xFF00C8FF), Glyphs.DASHBOARD),
+    KEYBOARD("Keyboard", Color(0xFFB26BFF), Glyphs.KEYBOARD),
+    MOTION("Motion", Color(0xFFFF4A12), Glyphs.MOTION),
+    DEBUG("Debug", Color(0xFFFFB020), Glyphs.DEBUG),
 }
 
 sealed class Field(val screen: Screen, val group: String, val section: String?) {
@@ -146,16 +146,18 @@ val FIELDS: List<Field> = run {
         Field.Special(Screen.DASHBOARD, "Connections", null, Field.Kind.CONNECTIONS, "Connections"),
         Field.Special(Screen.DASHBOARD, "Toggles", null, Field.Kind.TOGGLES, "Toggles"),
         // Mirrors DashboardGroup in bubble/Appearance.kt and the SHIFT_ and SIZE_BATTERY keys in Preferences.kt.
+        *shift("Weather", "shiftWeatherX", "shiftWeatherY"),
+        *shift("Connection buttons", "shiftConnectionsX", "shiftConnectionsY"),
+        *shift("Sliders", "shiftSlidersX", "shiftSlidersY"),
+        *shift("Toggle buttons", "shiftTogglesX", "shiftTogglesClosedY"),
+        Field.Number(Screen.DASHBOARD, "Position", "Toggle buttons", "shiftTogglesCallClosedY", "Y in a call", -300, 300, unit = "dp"),
+        *shift("Toggle buttons, Now pill expanded", "shiftTogglesOpenX", "shiftTogglesOpenY"),
+        *shift("Now pill", "shiftNowX", "shiftNowY"),
+        *shift("Now pill expanded", "shiftNowOpenX", "shiftNowOpenY"),
         *shift("Battery", "shiftBatteryX", "shiftBatteryY"),
         Field.Number(Screen.DASHBOARD, "Position", "Battery", "sizeBatteryWidth", "Width", -120, 120, unit = "dp"),
         Field.Number(Screen.DASHBOARD, "Position", "Battery", "sizeBatteryHeight", "Height", -120, 120, unit = "dp"),
-        *shift("Weather", "shiftWeatherX", "shiftWeatherY"),
         *shift("Data usage", "shiftDataX", "shiftDataY"),
-        *shift("Connections", "shiftConnectionsX", "shiftConnectionsY"),
-        *shift("Sliders", "shiftSlidersX", "shiftSlidersY"),
-        *shift("Now pill", "shiftNowX", "shiftNowY"),
-        *shift("Toggles", "shiftTogglesX", "shiftTogglesClosedY"),
-        Field.Number(Screen.DASHBOARD, "Position", "Toggles", "shiftTogglesCallClosedY", "Y in a call", -300, 300, unit = "dp"),
         Field.Font(Screen.DASHBOARD, "Type", null, "fontBattery", "fontSizeBattery", "Battery"),
         Field.Font(Screen.DASHBOARD, "Type", null, "fontStats", "fontSizeStats", "Stats bubble"),
         Field.Font(Screen.DASHBOARD, "Type", null, "fontConnectors", "fontSizeConnectors", "Connector bubbles"),

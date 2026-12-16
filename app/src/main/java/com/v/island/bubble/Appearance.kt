@@ -15,7 +15,9 @@ enum class DashboardGroup(val xKey: String, val yKey: String) {
     Connections(Preferences.SHIFT_CONNECTIONS_X, Preferences.SHIFT_CONNECTIONS_Y),
     Sliders(Preferences.SHIFT_SLIDERS_X, Preferences.SHIFT_SLIDERS_Y),
     Now(Preferences.SHIFT_NOW_X, Preferences.SHIFT_NOW_Y),
+    NowOpen(Preferences.SHIFT_NOW_OPEN_X, Preferences.SHIFT_NOW_OPEN_Y),
     Toggles(Preferences.SHIFT_TOGGLES_X, Preferences.SHIFT_TOGGLES_CLOSED_Y),
+    TogglesOpen(Preferences.SHIFT_TOGGLES_OPEN_X, Preferences.SHIFT_TOGGLES_OPEN_Y),
 }
 
 @Immutable
