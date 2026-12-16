@@ -188,7 +188,7 @@ fun DrawScope.drawPlayPause(isPausing: Boolean) {
             lineTo(unit * 0.38f, unit * 0.7f)
             close()
         }
-        drawPath(path, Color.White)
+        drawRoundedFill(path, Color.White, unit * 0.06f)
     }
 }
 

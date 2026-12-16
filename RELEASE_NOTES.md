@@ -1,6 +1,44 @@
-# 0.36.1
+# 0.39.1
 
 - The battery percentage in the status pill is smaller and lighter, so it sits inside the battery with room around it.
+
+# 0.39.0
+
+- Widgets are rounded for real: the system's padding is gone, so the widget's own card fills the rounded corner instead of standing inside it square.
+- A widget no longer turns into an empty gap when its app was not ready (after a restart or an update), and one being set up is not lost if the launcher restarts behind its setup screen.
+- Widgets can be resized: hold one, let go, Resize, then drag the handles; it snaps to cells.
+- Widget settings in a widget's menu reopens its own setup, where its transparency lives.
+- The hold menu is a stack of rounded capsules with icons that pops out of the finger, downward or upward depending on where there is room, and stays clear of the Now pill so every button takes its tap.
+- The edit bar's Widgets, Wallpaper and Launcher are rounded capsules with icons that pop in one after the other.
+- Launcher settings and the widget picker blur home behind them, rise and also leave with an animation; grid choices are sliding segmented tracks.
+
+# 0.38.3
+
+- The Bluetooth charge bar no longer pushes the Bluetooth icon to the right: it is drawn in the icon's own empty left margin, so the icon stays where it stands without a device.
+
+# 0.38.2
+
+- The download panel is laid out top to bottom: file name with pause and cancel at the very top, MB and time left above the bar, and the bar, 1.5x taller, at the very bottom.
+- A long file name shrinks to fit its room (never above its old size) before it fades.
+
+# 0.38.1
+
+- The wifi icon is whole again: rounding now only touches icons made of straight lines, which left wifi's arcs broken apart.
+- A Bluetooth device's charge bar is thinner (0.6 of before) and sits right against the Bluetooth glyph.
+- The hotspot icon is redrawn clean: a round dot between two even arcs with round ends.
+
+# 0.38.0
+
+- The download/upload mod no longer turns invisible inside a widened Main: a transfer whose notification blinks out and back now plays its arrow and ring in afresh instead of staying faded out.
+- The dashboard has no transfer bar any more; the USB pill keeps its place at the right of that row.
+
+# 0.37.0
+
+- Notifications rise in counted from the lowest card that is there, so one or two cards no longer wait as long as a full menu.
+- The dashboard's wifi button has no slash through it when wifi is off.
+- The status bar shows every connection mark at once: Bluetooth always at the far left, then USB, hotspot and focus mode, the link and the battery.
+- A paired device's charge is a thin bar left of the Bluetooth glyph: two rounded pills with a small gap, grey for what is empty above, the charge in colour below.
+- Every icon is rounded: filled glyphs, the charging bolt and the play button lose their sharp corners.
 
 # 0.36.0
 

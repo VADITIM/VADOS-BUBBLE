@@ -25,6 +25,7 @@ import com.v.island.vas.Haptics
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -50,7 +51,7 @@ class Drag(val payload: Payload, val icon: ImageBitmap?, val size: Size, val gra
     val isSingleApp get() = payload !is Payload.Placed || payload.tile is AppTile
 }
 
-class Menu(val app: App?, val tile: Tile?, val anchor: Rect, val folderId: Long? = null, val isFromSearch: Boolean = false)
+class Menu(val app: App?, val tile: Tile?, val anchor: Rect, val finger: Offset, val folderId: Long? = null, val isFromSearch: Boolean = false)
 
 class HomeState(private val context: Context, val catalog: AppCatalog, val widgets: HomeWidgets, private val scope: CoroutineScope) : HomeLink {
     val settings = LauncherSettings(context)
@@ -138,6 +139,11 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     var isEditing by mutableStateOf(false)
     var isPickingWidget by mutableStateOf(false)
     var isShowingSettings by mutableStateOf(false)
+    var resizingId by mutableStateOf<Long?>(null)
+    var settingsVeil by mutableFloatStateOf(0f)
+    var pickerVeil by mutableFloatStateOf(0f)
+    val sheetVeil get() = max(settingsVeil, pickerVeil)
+    var menuBounds = Rect.Zero
     var isPulling by mutableStateOf(false)
     var pullCount by mutableStateOf(0)
     var openFolderId by mutableStateOf<Long?>(null)
@@ -188,6 +194,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     }
 
     var onAddWidget: (AppWidgetProviderInfo) -> Unit = {}
+    var onConfigureWidget: (Int) -> Unit = {}
 
     val pageCount get() = tiles.lastPage() + 1 + if (drag != null) 1 else 0
     val cellSize get() = Size(gridBounds.width / grid.columns, gridBounds.height / grid.rows)
@@ -227,6 +234,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     fun lift(payload: Payload, icon: ImageBitmap?, size: Size, grab: Offset, pointer: Offset) {
         Haptics.play(Haptic.Expand)
         menu = null
+        resizingId = null
         Island.now.closeHome()
         Island.now.interruptArrival()
         drag = Drag(payload, icon, size, grab, pointer)
@@ -279,12 +287,13 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         drag = null
         val payload = current.payload
         val anchor = Rect(current.pointer - current.grab, current.size)
+        val finger = current.pointer
         if (current.travelled < MENU_TRAVEL) {
             menu = when (payload) {
-                is Payload.Placed -> Menu((payload.tile as? AppTile)?.let { catalog.find(it.key) }, payload.tile, anchor)
-                is Payload.Fresh -> Menu(payload.app, null, anchor)
-                is Payload.Foldered -> Menu(payload.app, null, anchor, payload.folderId)
-                is Payload.Found -> Menu(payload.app, null, anchor, isFromSearch = true)
+                is Payload.Placed -> Menu((payload.tile as? AppTile)?.let { catalog.find(it.key) }, payload.tile, anchor, finger)
+                is Payload.Fresh -> Menu(payload.app, null, anchor, finger)
+                is Payload.Foldered -> Menu(payload.app, null, anchor, finger, payload.folderId)
+                is Payload.Found -> Menu(payload.app, null, anchor, finger, isFromSearch = true)
             }
             return
         }
@@ -379,12 +388,23 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         Haptics.play(Haptic.Dismiss)
     }
 
+    /* A widget whose configure result landed before home had been laid out divided by an empty cell and was spread over the whole grid; it waits for the grid. */
     fun placeWidget(widgetId: Int, provider: AppWidgetProviderInfo) {
-        val size = cellSize
-        val (width, height) = widgets.span(provider, size.width, size.height, grid)
-        val cell = tiles.firstFreeAnywhere(width, height, grid, pager.currentPage)
-        commit(tiles + WidgetTile(newId(), cell, widgetId))
-        scope.launch { pager.animateScrollToPage(cell.page) }
+        scope.launch {
+            while (gridBounds.isEmpty) delay(FRAME)
+            val size = cellSize
+            val (width, height) = widgets.span(provider, size.width, size.height, grid)
+            val cell = tiles.firstFreeAnywhere(width, height, grid, pager.currentPage)
+            commit(tiles + WidgetTile(newId(), cell, widgetId))
+            pager.animateScrollToPage(cell.page)
+        }
+    }
+
+    fun resizeWidget(tileId: Long, cell: Cell) {
+        val tile = tiles.firstOrNull { it.id == tileId } ?: return
+        if (cell == tile.cell || !tiles.isFree(cell, grid, tileId)) return
+        commit(tiles.map { if (it.id == tileId) it.at(cell) else it })
+        Haptics.play(Haptic.Snap)
     }
 
     fun cancelDrag() {
@@ -432,6 +452,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     fun close() {
         menu = null
         isEditing = false
+        resizingId = null
         isPickingWidget = false
         isShowingSettings = false
         Island.now.closeHome()
@@ -452,6 +473,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     fun rest() {
         menu = null
         isEditing = false
+        resizingId = null
         isPickingWidget = false
         isShowingSettings = false
         Island.now.closeHome()
@@ -482,7 +504,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         if (isAtRest) scope.launch { pager.animateScrollToPage(0) } else close()
     }
 
-    val isAtRest get() = drawer.value == 0f && search.value == 0f && menu == null && !isEditing && !isPickingWidget &&
+    val isAtRest get() = drawer.value == 0f && search.value == 0f && menu == null && resizingId == null && !isEditing && !isPickingWidget &&
         !isShowingSettings && !Island.now.isHomeOpen && openFolderId == null
 
     private fun commit(next: List<Tile>) {
@@ -515,5 +537,6 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         const val SETTLED = 0.0005f
         const val FIELD_SIDE = 18f
         const val FIELD_HEIGHT = 54f
+        const val FRAME = 16L
     }
 }

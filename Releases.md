@@ -2,12 +2,32 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
-## 0.36: Settings rows with icons and a favourites clipboard (0.36.0–0.36.1)
+## 0.39: Launcher widgets, menus and sheets (0.39.0–0.39.1)
+
+- Widgets have truly rounded corners, survive a provider that is not ready and a launcher restart during setup, can be resized by handles and reopen their own settings.
+- The hold menu and the edit bar are icon capsules that pop out fast, the menu from the finger towards the side with room and clear of the Now pill.
+- Launcher settings and the widget picker blur home, animate in and out, and use segmented grid choices.
+- 0.39.1: the status battery percentage is smaller and medium weight instead of bold.
+
+## 0.38: Transfer only on Main (0.38.0–0.38.3)
+
+- A transfer that restarts while its face is shown plays in afresh rather than standing invisible in a wide Main.
+- The dashboard's transfer bar is gone.
+- 0.38.1: the wifi icon is whole again (only straight-edged icons are rounded); the Bluetooth charge bar is thinner and hugs the glyph; the hotspot icon is redrawn.
+- 0.38.2: the download panel puts the name and buttons at the top and a taller bar at the foot, with the reading above it; a long name shrinks to fit.
+- 0.38.3: the Bluetooth charge bar sits in the icon's own margin instead of pushing it right.
+
+## 0.37: Rounded icons and a fuller status bar (0.37.0)
+
+- Notifications rise in counted from the lowest card present, so a short list arrives at once.
+- No slashed wifi on the dashboard; Bluetooth, USB, hotspot and focus mode each take their own status slot, Bluetooth at the far left, its device charge a two-pill bar beside it.
+- Every icon is drawn with rounded corners.
+
+## 0.36: Settings rows with icons and a favourites clipboard (0.36.0)
 
 - Settings numbers are compact rows, one per line: icon, name, value at the far right. Opening rows keep their value at the far right too.
 - Keyboard → Keys can open and close the keyboard in place; character positions move only after a hold; choosable characters are grouped by kind, with many more symbols.
 - The clipboard is a three-column grid of taller clips with a favourite star on each, favourites on top behind a divider, a hold for Favourite or Delete, and a red Clear all at the bottom.
-- 0.36.1: the status battery percentage is smaller and medium weight instead of bold.
 
 ## 0.35: Dashboard battery without the bolt (0.35.0–0.35.3)
 

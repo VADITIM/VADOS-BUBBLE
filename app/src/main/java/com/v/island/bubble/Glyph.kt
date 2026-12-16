@@ -12,12 +12,18 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.PathParser
 
 enum class LayerKind { Fill, FillEvenOdd, Stroke }
 
 @Immutable
 class GlyphLayer(pathData: String, val kind: LayerKind, val strokeWidth: Float) {
+    /* Rounding every fill cut the stroke-outlines drawn as fills (wifi's arcs) into broken pieces at their short closing segments; only fills made of straight lines alone have sharp corners to round. */
+    val isPolygon = pathData.none { it in "CcQqAaSsTt" }
     val path: Path = PathParser().parsePathString(pathData).toPath().apply {
         if (kind == LayerKind.FillEvenOdd) fillType = PathFillType.EvenOdd
     }
@@ -39,10 +45,21 @@ fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier) {
                     if (layer.kind == LayerKind.Stroke) {
                         drawPath(layer.path, color, style = Stroke(layer.strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round))
                     } else {
-                        drawPath(layer.path, color)
+                        if (layer.isPolygon) drawRoundedFill(layer.path, color, GLYPH_CORNER) else drawPath(layer.path, color)
                     }
                 }
             }
         }
     }
 }
+
+/* Filled glyphs kept every sharp vertex of their source paths while the stroked ones were round; every fill is drawn with its corners rounded. */
+private val roundedPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+
+fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRoundedFill(path: Path, color: Color, corner: Float) {
+    roundedPaint.color = color.toArgb()
+    roundedPaint.pathEffect = android.graphics.CornerPathEffect(corner)
+    drawIntoCanvas { canvas -> canvas.nativeCanvas.drawPath(path.asAndroidPath(), roundedPaint) }
+}
+
+private const val GLYPH_CORNER = 1.2f

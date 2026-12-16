@@ -1235,8 +1235,10 @@ fun lockBandTop(): Float = lockClockTop() - Island.lockMenu * Island.screenHeigh
 fun lockBandBottom(): Float = MainBubble.LOCK_FLOOR + Island.lockMenu * Island.screenHeight
 
 /* The menu's cards and its system notices entered on clocks of their own; every one of them waits by its distance from the list's foot and rises on one spring. */
+/* The wait was counted from the list's fixed foot, so one or two cards at the top waited as long as a full menu's top card; it is counted from the lowest card actually standing in the list. */
 fun entryDelay(bubble: MainBubble, centre: Float): Long {
-    val foot = if (Island.bubble.isLockList) MainBubble.LOCK_FLOOR else bubble.clearTop() + MainBubble.CLEAR_SIZE
+    val floor = if (Island.bubble.isLockList) MainBubble.LOCK_FLOOR else bubble.clearTop() + MainBubble.CLEAR_SIZE
+    val foot = (bubble.rowBounds.values + bubble.systemBounds.values).map { it.center.y }.filter { it <= floor }.maxOrNull() ?: floor
     return ROW_ENTER_DELAY + ((foot - centre).coerceAtLeast(0f) / LOCK_STAGGER_SPAN * ROW_STAGGER).toLong()
 }
 

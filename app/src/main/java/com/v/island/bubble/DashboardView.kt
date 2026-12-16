@@ -539,7 +539,7 @@ private fun StatsSection(dashboard: Dashboard, geometry: PanelGeometry, appearan
 @Composable
 private fun TransferRow(dashboard: Dashboard, geometry: PanelGeometry, appearance: Appearance, modifier: Modifier) {
     Row(modifier.shifted(DashboardGroup.Data).height(TRANSFER_TALL.dp), horizontalArrangement = Arrangement.spacedBy(Dashboard.GAP.dp)) {
-        TransferStrip(dashboard, appearance, Modifier.weight(1f).fillMaxHeight())
+        Spacer(Modifier.weight(1f))
         if (Island.connectivity?.isUsb == true) UsbBubble(dashboard, geometry, appearance, Modifier.width(SIDE_WIDE.dp).fillMaxHeight())
     }
 }
@@ -769,68 +769,6 @@ private fun remainingCharge(minutes: Int): String = when {
 }
 
 @Composable
-private fun TransferStrip(dashboard: Dashboard, appearance: Appearance, modifier: Modifier) {
-    val shown = appearing(dashboard, 200)
-    val transfer = Island.transfer
-    val accent = LocalAccent.current
-    val isDone = transfer != null && (transfer.state == TransferState.Done || transfer.total > 0 && transfer.done >= transfer.total)
-    val share = when {
-        transfer == null -> 0f
-        isDone || transfer.total <= 0 -> 1f
-        else -> transfer.done.toFloat() / transfer.total
-    }
-    val fill = animateFloatAsState(share, tween(320, easing = Curves.grow), label = "transfer")
-    val mono = type(0.66f, Color.White, Faces.mono, appearance.statsScale, lineHeight = 1f)
-    Column(
-        modifier.graphicsLayer { alpha = shown }.padding(horizontal = 3.2.dp),
-        verticalArrangement = Arrangement.spacedBy(4.8.dp, Alignment.CenterVertically),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.2.dp)) {
-            if (transfer != null) {
-                GlyphIcon(if (isDone) Glyphs.transferDone else if (transfer.isUpload) Glyphs.upload else Glyphs.download, Color.White, Modifier.size(15.dp))
-                BasicText(if (isDone) "Done" else "${(share * 100f).roundToInt()}%", style = mono)
-            }
-        }
-        if (transfer != null) {
-            Canvas(Modifier.fillMaxWidth().height(7.dp)) {
-                val corner = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx())
-                drawRoundRect(Palette.sunken, cornerRadius = corner)
-                drawRoundRect(if (transfer.isUpload) Palette.upload else Palette.download, size = size.copy(width = size.width * fill.value.coerceIn(0f, 1f)), cornerRadius = corner)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.6.dp, Alignment.End)) {
-                val hold = transfer.actions.firstOrNull { HOLD_WORDS.containsMatchIn(it.title) }
-                if (!isDone && hold != null) {
-                    TransferButton(dashboard, "transfer-hold", if (transfer.isPaused) Glyphs.transferResume else Glyphs.transferHold) {
-                        Haptics.play(Haptic.Tap)
-                        Island.actions.transferAction(hold.index)
-                    }
-                }
-                if (!isDone) {
-                    TransferButton(dashboard, "transfer-stop", Glyphs.transferStop) {
-                        Haptics.play(Haptic.Tap)
-                        val stop = transfer.actions.firstOrNull { STOP_WORDS.containsMatchIn(it.title) }
-                        if (stop != null) Island.actions.transferAction(stop.index) else Island.actions.dismissNotification(transfer.key)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TransferButton(dashboard: Dashboard, id: String, glyph: Glyph, onTap: () -> Unit) {
-    Box(
-        Modifier
-            .size(30.dp, 16.dp)
-            .control(dashboard, id, 0.95f, onTap = onTap)
-            .border(1.dp, Palette.borderControl, RoundedCornerShape(8.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        GlyphIcon(glyph, Palette.textBody, Modifier.size(10.dp))
-    }
-}
-
-@Composable
 private fun UsbBubble(dashboard: Dashboard, geometry: PanelGeometry, appearance: Appearance, modifier: Modifier) {
     val accent = Palette.toggles.getValue("usb")
     val isOn = dashboard.isOn("usb")
@@ -1024,7 +962,7 @@ private fun modeGlyph(name: String, isOn: Boolean): Glyph = when (name) {
     "plane" -> Glyphs.plane
     "mobile" -> Glyphs.mobile
     "gps" -> Glyphs.gps
-    "wifi" -> if (isOn) Island.status.wifiGlyph(Island.connectivity) else Glyphs.wifiOff
+    "wifi" -> if (isOn) Island.status.wifiGlyph(Island.connectivity) else Glyphs.wifi
     "bluetooth" -> Glyphs.bluetooth
     "nfc" -> Glyphs.nfc
     "quickshare" -> Glyphs.quickShare
@@ -1657,8 +1595,6 @@ private const val CHARGE_SWAY = 2.5f
 
 private val LEVELS = listOf("brightness", "volume", "callVolume")
 private val WAITING = mapOf("bluetooth" to "nothing paired", "wifi" to "not connected", "hotspot" to "nobody joined", "mobile" to "standby")
-private val HOLD_WORDS = MainBubble.TRANSFER_HOLD_WORDS
-private val STOP_WORDS = MainBubble.TRANSFER_STOP_WORDS
 
 private val SCRIM = Color(6, 6, 8).copy(alpha = 0.42f)
 private val BATTERY_WELL = Color(10, 9, 13).copy(alpha = 0.85f)

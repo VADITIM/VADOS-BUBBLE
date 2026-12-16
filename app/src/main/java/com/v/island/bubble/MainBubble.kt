@@ -208,6 +208,8 @@ class MainBubble {
         private set
     var transferShown by mutableStateOf<Transfer?>(null)
         private set
+    var transferRound by mutableIntStateOf(0)
+        private set
     var yieldTravel by mutableFloatStateOf(0f)
         private set
     private var yielded: Mod? = null
@@ -266,6 +268,7 @@ class MainBubble {
     }
 
     private fun beginTransfer(incoming: Transfer) {
+        transferRound++
         transferShown = incoming
         transferPace = null
         transferLeft = null
