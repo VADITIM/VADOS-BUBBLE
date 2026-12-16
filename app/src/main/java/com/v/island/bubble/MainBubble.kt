@@ -1074,8 +1074,8 @@ class MainBubble {
 
     fun systemTop() = if (isLockList) clearTop() + CLEAR_SIZE / 2f + SYSTEM_ROW / 2f + SYSTEM_PAD - systemHeight() else Island.screenHeight - SYSTEM_ICON_FOOT - systemHeight()
 
-    /* Lowering the icons dragged the Now pill down with them, since it stood a gap above them; the pill keeps its place and the icons sit lower under it. */
-    fun nowMenuBottom(): Float = if (systemNotices.isEmpty()) Island.screenHeight - SYSTEM_FOOT else Island.screenHeight - SYSTEM_FOOT - SYSTEM_ICONS - SYSTEM_GAP
+    /* The pill's menu rest was measured up from the screen's foot over the icons, so opening the menu moved it off the place it stands on home; it keeps that place, and the icons sit in the room under it. */
+    fun nowMenuBottom(): Float = if (systemNotices.isEmpty()) Island.now.idleBottom else minOf(Island.now.idleBottom, systemTop() - SYSTEM_GAP)
 
     fun listBottom(): Float = if (isLockList) clearTop() else menuFoot()
 
@@ -1914,7 +1914,6 @@ class MainBubble {
         private const val RUBBER_DAMPING = 0.82f
         private const val RUBBER_STIFFNESS = 420f
         private const val CENTRE_GLIDE = 380
-        const val SYSTEM_FOOT = 28f
         private const val SYSTEM_ICON_FOOT = 14f
         const val NOW_GAP = 12f
         const val OUTSIDE_LATCH = 120L

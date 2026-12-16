@@ -1,3 +1,7 @@
+# 0.46.1
+
+- The Now pill keeps the place it has on home when the Notifications menu opens, with or without system notices; the notice icons sit in the room under it.
+
 # 0.46.0
 
 - Holding home to edit darkens it with a plain overlay instead of redrawing the wallpaper and home in lower quality; only the Widgets, Wallpaper and Launcher buttons stand over it.
