@@ -1,5 +1,7 @@
-# 0.40.3
+# 0.40.4
 
-- The Dashboard's sections stand back where they were before the Now pill was lifted; only the pill stands higher.
-- The open Now pill in the Dashboard stands at the screen's foot with a small margin, as on home and the lock screen.
-- A Wi-Fi bar gained or lost sweeps across the connection button from left to right instead of swapping in one frame.
+- The closed Now pill stands half a small pill lower on home, the lock screen and in the Dashboard, its dock corners with it.
+- Every mark in the status pill sweeps in from left to right when it changes, and Bluetooth and the battery keep a little more room beside their neighbours.
+- The Dashboard's toggles no longer rise when the Now pill opens.
+- The Dashboard settings have a Position group that moves every section (battery, weather, data, connections, sliders, Now pill, toggles) and sizes the battery.
+- The connection picker shows the buttons as the Dashboard does, with the hidden ones underneath to add, and offers Sound, Do not disturb, Auto rotate, Power saving, Dark mode, Eye comfort, Extra dim, Data saver and Always On Display; the default set is unchanged.

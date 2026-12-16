@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
@@ -288,28 +289,26 @@ private fun TextEntry(text: String, placeholder: String, modifier: Modifier = Mo
 }
 
 // A tap hides or shows a connection; a long press picks it up and the drop puts it where it lands.
+/* The picker was a grid of bare names where shown and hidden differed only by a border; the shown buttons stand as the Dashboard draws them, in order, and the rest wait underneath to be added. */
 @Composable
 private fun ConnectionsField(model: SettingsModel) {
     val shown = model.connections.split(',').filter { entry -> CONNECTIONS.any { it.first == entry } }
-    val order = shown + CONNECTIONS.map { it.first }.filter { it !in shown }
-    val currentOrder by rememberUpdatedState(order)
+    val hidden = CONNECTIONS.map { it.first }.filter { it !in shown }
     val currentShown by rememberUpdatedState(shown)
     var cell by remember { mutableStateOf(IntOffset(1, 1)) }
     var dragged by remember { mutableStateOf<String?>(null) }
     var drag by remember { mutableStateOf(Offset.Zero) }
-    val accent = LocalAccent.current
-    Column(Modifier.fillMaxWidth().padding(horizontal = CARD_INSET, vertical = ROW_PADDING), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = CARD_INSET, vertical = ROW_PADDING), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SettingName("Connections", Modifier.weight(1f))
-            BasicText("tap hides, hold moves", style = Type.value)
+            SettingName("Shown", Modifier.weight(1f))
+            BasicText("${shown.size} · tap hides, hold moves", style = Type.value)
         }
-        order.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        shown.chunked(CONNECTION_COLUMNS).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(CONNECTION_GAP)) {
                 row.forEach { connection ->
                     key(connection) {
-                        val isShown = connection in shown
-                        val fill by animateColorAsState(if (isShown) accent.copy(alpha = 0.16f) else Ink.raised, tween(Tempo.STATE_MS), label = "connection-fill")
-                        Box(
+                        ConnectionTile(
+                            connection, true,
                             Modifier
                                 .weight(1f)
                                 .onSizeChanged { cell = IntOffset(it.width, it.height) }
@@ -318,8 +317,8 @@ private fun ConnectionsField(model: SettingsModel) {
                                     if (dragged == connection) {
                                         translationX = drag.x
                                         translationY = drag.y
-                                        scaleX = 1.06f
-                                        scaleY = 1.06f
+                                        scaleX = 1.08f
+                                        scaleY = 1.08f
                                     }
                                 }
                                 .pointerInput(connection) {
@@ -327,34 +326,62 @@ private fun ConnectionsField(model: SettingsModel) {
                                         onDragStart = { dragged = connection; drag = Offset.Zero },
                                         onDrag = { change, amount -> change.consume(); drag += amount },
                                         onDragEnd = {
-                                            val list = currentOrder.toMutableList()
+                                            val list = currentShown.toMutableList()
                                             val from = list.indexOf(connection)
-                                            val gap = 8.dp.toPx()
-                                            val to = (from + (drag.x / (cell.x + gap)).roundToInt() + (drag.y / (cell.y + gap)).roundToInt() * 3).coerceIn(0, list.size - 1)
+                                            val gap = CONNECTION_GAP.toPx()
+                                            val to = (from + (drag.x / (cell.x + gap)).roundToInt() + (drag.y / (cell.y + gap)).roundToInt() * CONNECTION_COLUMNS).coerceIn(0, list.size - 1)
                                             list.removeAt(from)
                                             list.add(to, connection)
-                                            model.saveConnections(list.filter { it in currentShown })
+                                            model.saveConnections(list)
                                             dragged = null
                                         },
                                         onDragCancel = { dragged = null },
                                     )
-                                }
-                                .pressable {
-                                    model.saveConnections(if (isShown) currentShown - connection else currentOrder.filter { it in currentShown || it == connection })
-                                }
-                                .clip(Shapes.capsule)
-                                .background(fill)
-                                .border(1.dp, if (isShown) accent else Ink.borderStrong, Shapes.capsule)
-                                .padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center,
-                        ) { BasicText(CONNECTIONS.first { it.first == connection }.second, style = Type.value.copy(color = if (isShown) Ink.textBright else Ink.textFaint), maxLines = 1) }
+                                },
+                        ) { model.saveConnections(currentShown - connection) }
                     }
                 }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                repeat(CONNECTION_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
             }
+        }
+        if (hidden.isNotEmpty()) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.border))
+            SettingName("Add")
+            hidden.chunked(CONNECTION_COLUMNS).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(CONNECTION_GAP)) {
+                    row.forEach { connection ->
+                        key(connection) { ConnectionTile(connection, false, Modifier.weight(1f)) { model.saveConnections(currentShown + connection) } }
+                    }
+                    repeat(CONNECTION_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+        if (shown != Preferences.CONNECTIONS_DEFAULT.split(',')) {
+            SettingsButton("Reset to default", Modifier.fillMaxWidth()) { model.saveConnections(Preferences.CONNECTIONS_DEFAULT.split(',')) }
         }
     }
 }
+
+@Composable
+private fun ConnectionTile(connection: String, isShown: Boolean, modifier: Modifier, onTap: () -> Unit) {
+    val tint = com.v.island.vas.Palette.toggles[connection] ?: LocalAccent.current
+    val fill by animateColorAsState(if (isShown) tint.copy(alpha = 0.18f) else Ink.raised, tween(Tempo.STATE_MS), label = "connection-fill")
+    val ink by animateColorAsState(if (isShown) tint else Ink.textFaint, tween(Tempo.STATE_MS), label = "connection-ink")
+    Column(modifier.pressable(onClick = onTap), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(
+            Modifier.size(CONNECTION_CIRCLE).clip(CircleShape).background(fill).border(1.dp, if (isShown) tint.copy(alpha = 0.6f) else Ink.borderStrong, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            com.v.island.bubble.GlyphIcon(com.v.island.bubble.connectionGlyph(connection), ink, Modifier.size(CONNECTION_CIRCLE * 0.5f))
+            if (!isShown) BasicText("+", style = Type.value.copy(color = Ink.textMuted), modifier = Modifier.align(Alignment.TopEnd).padding(end = 6.dp))
+        }
+        FadingText(CONNECTIONS.first { it.first == connection }.second, Type.value.copy(fontSize = 11.sp, color = if (isShown) Ink.textBright else Ink.textFaint))
+    }
+}
+
+private const val CONNECTION_COLUMNS = 4
+private val CONNECTION_GAP = 8.dp
+private val CONNECTION_CIRCLE = 52.dp
 
 @Composable
 private fun LearnedWordsField(model: SettingsModel) {

@@ -75,7 +75,7 @@ class NowBubble {
     }
 
     /* Lifting the idle pill lifted the whole Dashboard with it and left a gap under the weather; the sections keep their old drop and only the pill stands higher. */
-    val panelDrop: Float get() = if (dashboardDrop == 0f) 0f else dashboardDrop + COMPACT_HEIGHT
+    val panelDrop: Float get() = if (dashboardDrop == 0f) 0f else dashboardDrop + IDLE_LIFT
 
     var poseX by mutableFloatStateOf(0f)
         private set
@@ -872,7 +872,9 @@ class NowBubble {
         val PULL_IN get() = com.v.island.Tuning.pull.whole
         val LEAVE_BEND get() = com.v.island.Tuning.leaveBend.value
         const val INSET = 16f
-        const val BOTTOM = 20f + COMPACT_HEIGHT
+        /* A whole small pill of lift stood the idle Now pill too high; it stands half a small pill above its old foot. */
+        const val IDLE_LIFT = COMPACT_HEIGHT / 2f
+        const val BOTTOM = 20f + IDLE_LIFT
         const val PANEL_GAP = 16f
         val GROW get() = com.v.island.Tuning.nowResize.whole
         const val TAB_SWIPE = 40f

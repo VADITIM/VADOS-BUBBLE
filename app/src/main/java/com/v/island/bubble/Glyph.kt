@@ -1,6 +1,18 @@
 package com.v.island.bubble
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
+import com.v.island.vas.Curves
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
@@ -52,6 +64,30 @@ fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/* A Wi-Fi bar gained or lost, in the Dashboard or the status pill, swapped the whole glyph in one frame; the new glyph sweeps over the old one from left to right. */
+@Composable
+fun SweptGlyph(glyph: Glyph, color: Color, modifier: Modifier) {
+    var shown by remember { mutableStateOf(glyph) }
+    var previous by remember { mutableStateOf<Glyph?>(null) }
+    val sweep = remember { Animatable(1f) }
+    LaunchedEffect(glyph) {
+        if (glyph === shown) return@LaunchedEffect
+        previous = shown
+        shown = glyph
+        sweep.snapTo(0f)
+        sweep.animateTo(1f, tween(GLYPH_SWEEP, easing = Curves.sweep))
+        previous = null
+    }
+    Box(modifier) {
+        previous?.let { old ->
+            GlyphIcon(old, color, Modifier.fillMaxSize().drawWithContent { clipRect(left = size.width * sweep.value) { this@drawWithContent.drawContent() } })
+        }
+        GlyphIcon(shown, color, Modifier.fillMaxSize().drawWithContent { clipRect(right = size.width * sweep.value) { this@drawWithContent.drawContent() } })
+    }
+}
+
+private const val GLYPH_SWEEP = 360
 
 /* Filled glyphs kept every sharp vertex of their source paths while the stroked ones were round; every fill is drawn with its corners rounded. */
 private val roundedPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)

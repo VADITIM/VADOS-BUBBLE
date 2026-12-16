@@ -47,7 +47,7 @@ fun familyOf(index: Int): Int = FONT_FAMILIES.indexOfFirst { index >= it.start &
 val KEY_FEELS = listOf("Off", "Tick", "Soft tick", "Click", "Double", "Triple", "Bubble", "Rise", "Fall", "Spin", "Thud")
 
 // Mirrors Dashboard.CONNECTIONS and Preferences.CONNECTIONS_DEFAULT.
-val CONNECTIONS = listOf("hotspot" to "Hotspot", "plane" to "Flight", "mobile" to "Mobile", "gps" to "Location", "wifi" to "Wi-Fi", "bluetooth" to "Bluetooth", "nfc" to "NFC", "usb" to "USB", "quickshare" to "Quick Share")
+val CONNECTIONS = listOf("hotspot" to "Hotspot", "plane" to "Flight", "mobile" to "Mobile", "gps" to "Location", "wifi" to "Wi-Fi", "bluetooth" to "Bluetooth", "nfc" to "NFC", "usb" to "USB", "quickshare" to "Quick Share", "sound" to "Sound", "dnd" to "Do not disturb", "rotate" to "Auto rotate", "saver" to "Power saving", "dark" to "Dark mode", "augenkomfort" to "Eye comfort", "dim" to "Extra dim", "datasaver" to "Data saver", "aod" to "Always On Display")
 
 // The choosable characters stood in one unsorted run, so a symbol had to be hunted for; they are grouped by kind.
 val CHARACTER_GROUPS: List<Pair<String, List<String>>> = listOf(
@@ -79,6 +79,10 @@ val STATES = listOf(
 )
 
 private fun iconSize(group: String, key: String, name: String) = Field.Number(Screen.GENERAL, group, "Status icons", key, name, 50, 200, step = 5, unit = "%")
+private fun shift(section: String, xKey: String, yKey: String) = listOf(
+    Field.Number(Screen.DASHBOARD, "Position", section, xKey, "X-Position", -300, 300, unit = "dp"),
+    Field.Number(Screen.DASHBOARD, "Position", section, yKey, "Y-Position", -300, 300, unit = "dp"),
+).toTypedArray()
 private fun keyWidth(key: String, name: String, min: Int, max: Int) = Field.Number(Screen.KEYBOARD, "Keys", "Sizes", key, name, min, max, scale = 10, unit = "keys")
 
 // Mirrors the keys in Preferences.kt.
@@ -132,6 +136,17 @@ val FIELDS: List<Field> = run {
         Field.Number(Screen.DASHBOARD, "Backdrop", null, "scrimBlurRadius", "Blur", 0, 150),
         Field.Toggle(Screen.DASHBOARD, "Backdrop", null, "quickDividers", "Dividers"),
         Field.Special(Screen.DASHBOARD, "Connections", null, Field.Kind.CONNECTIONS, "Connections"),
+        // Mirrors DashboardGroup in bubble/Appearance.kt and the SHIFT_ and SIZE_BATTERY keys in Preferences.kt.
+        *shift("Battery", "shiftBatteryX", "shiftBatteryY"),
+        Field.Number(Screen.DASHBOARD, "Position", "Battery", "sizeBatteryWidth", "Width", -120, 120, unit = "dp"),
+        Field.Number(Screen.DASHBOARD, "Position", "Battery", "sizeBatteryHeight", "Height", -120, 120, unit = "dp"),
+        *shift("Weather", "shiftWeatherX", "shiftWeatherY"),
+        *shift("Data usage", "shiftDataX", "shiftDataY"),
+        *shift("Connections", "shiftConnectionsX", "shiftConnectionsY"),
+        *shift("Sliders", "shiftSlidersX", "shiftSlidersY"),
+        *shift("Now pill", "shiftNowX", "shiftNowY"),
+        *shift("Toggles", "shiftTogglesX", "shiftTogglesClosedY"),
+        Field.Number(Screen.DASHBOARD, "Position", "Toggles", "shiftTogglesCallClosedY", "Y in a call", -300, 300, unit = "dp"),
         Field.Font(Screen.DASHBOARD, "Type", null, "fontBattery", "fontSizeBattery", "Battery"),
         Field.Font(Screen.DASHBOARD, "Type", null, "fontStats", "fontSizeStats", "Stats bubble"),
         Field.Font(Screen.DASHBOARD, "Type", null, "fontConnectors", "fontSizeConnectors", "Connector bubbles"),

@@ -42,7 +42,10 @@ object SystemToggles {
             
             
             "settings get system blue_light_filter;" +
-            "settings get global $QUICK_SHARE_VISIBILITY"
+            "settings get global $QUICK_SHARE_VISIBILITY;" +
+            "settings get secure ui_night_mode;" +
+            "settings get system aod_mode;" +
+            "cmd netpolicy get restrict-background"
 
     
 
@@ -92,6 +95,7 @@ object SystemToggles {
         readCall(answer)
         readVolume(answer)
         host?.let { answer.put("nfc", android.nfc.NfcAdapter.getDefaultAdapter(it)?.isEnabled == true) }
+        host?.getSystemService(AudioManager::class.java)?.let { answer.put("sound", it.ringerMode == AudioManager.RINGER_MODE_NORMAL) }
         
         
         val lines = ShizukuShell.run(READ_ALL)?.lines() ?: return answer
@@ -123,6 +127,10 @@ object SystemToggles {
         }
         answer.put("augenkomfort", line(11) == "1")
         answer.put("quickshare", line(12).toIntOrNull()?.let { it != 0 } ?: false)
+        answer.put("dnd", line(3).toIntOrNull()?.let { it != 0 } ?: false)
+        answer.put("dark", line(13) == "2")
+        answer.put("aod", line(14) == "1")
+        answer.put("datasaver", line(15).endsWith("enabled") && !line(15).endsWith("disabled"))
         
         
         
@@ -231,6 +239,10 @@ object SystemToggles {
         return runCatching {
             when (name) {
                 "dim" -> Settings.Secure.putInt(resolver, "reduce_bright_colors_activated", one)
+                "sound" -> {
+                    context.getSystemService(AudioManager::class.java).ringerMode = if (isOn) AudioManager.RINGER_MODE_NORMAL else AudioManager.RINGER_MODE_VIBRATE
+                    true
+                }
                 "saver" -> {
                     holdRefreshRate(context, isOn)
                     Settings.Global.putInt(resolver, "low_power", one)
@@ -305,6 +317,10 @@ object SystemToggles {
             "mic" -> return MicrophoneAccess.set(isOn)
             "nfc" -> "svc nfc " + if (isOn) "enable" else "disable"
             "quickshare" -> "settings put global $QUICK_SHARE_VISIBILITY " + quickShareVisibility(isOn)
+            "dnd" -> "cmd notification set_dnd " + if (isOn) "on" else "off"
+            "dark" -> "cmd uimode night " + if (isOn) "yes" else "no"
+            "aod" -> "settings put system aod_mode $one"
+            "datasaver" -> "cmd netpolicy set restrict-background " + if (isOn) "true" else "false"
             else -> return false
         }
         return ShizukuShell.run(command) != null

@@ -15,7 +15,7 @@ enum class DashboardGroup(val xKey: String, val yKey: String) {
     Connections(Preferences.SHIFT_CONNECTIONS_X, Preferences.SHIFT_CONNECTIONS_Y),
     Sliders(Preferences.SHIFT_SLIDERS_X, Preferences.SHIFT_SLIDERS_Y),
     Now(Preferences.SHIFT_NOW_X, Preferences.SHIFT_NOW_Y),
-    Toggles(Preferences.SHIFT_TOGGLES_X, Preferences.SHIFT_TOGGLES_Y),
+    Toggles(Preferences.SHIFT_TOGGLES_X, Preferences.SHIFT_TOGGLES_CLOSED_Y),
 }
 
 @Immutable
@@ -63,9 +63,7 @@ data class Appearance(
     val hasDividers: Boolean = false,
     val statusIconScales: Map<StatusIcon, Float> = emptyMap(),
     val dashboardShifts: Map<DashboardGroup, Offset> = emptyMap(),
-    val togglesClosedY: Float = -96f,
-    val togglesCallY: Float = -106f,
-    val togglesCallClosedY: Float = -87f,
+    val togglesCallY: Float = -87f,
     val batteryGrowth: Offset = Offset.Zero,
     val connections: List<String> = Dashboard.CONNECTIONS,
 ) {
@@ -128,9 +126,7 @@ data class Appearance(
                 hasDividers = value(Preferences.QUICK_DIVIDERS) != 0,
                 statusIconScales = StatusIcon.entries.associateWith { scale(it.sizeKey) },
                 dashboardShifts = DashboardGroup.entries.associateWith { Offset(value(it.xKey).toFloat(), value(it.yKey).toFloat()) },
-                togglesClosedY = value(Preferences.SHIFT_TOGGLES_CLOSED_Y).toFloat(),
-                togglesCallY = value(Preferences.SHIFT_TOGGLES_CALL_Y).toFloat(),
-                togglesCallClosedY = value(Preferences.SHIFT_TOGGLES_CALL_CLOSED_Y).toFloat(),
+                togglesCallY = value(Preferences.SHIFT_TOGGLES_CALL_CLOSED_Y).toFloat(),
                 batteryGrowth = Offset(value(Preferences.SIZE_BATTERY_WIDTH).toFloat(), value(Preferences.SIZE_BATTERY_HEIGHT).toFloat()),
                 connections = Preferences.connections(preferences).split(',').filter { it in Dashboard.CONNECTIONS }.distinct(),
             )

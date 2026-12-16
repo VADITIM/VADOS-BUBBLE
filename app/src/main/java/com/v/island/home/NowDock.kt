@@ -29,8 +29,8 @@ import com.v.island.vas.SquircleShape
 import kotlin.math.max
 
 val DOCK_HEIGHT = 84.dp
-/* Mirrors NowBubble.COMPACT_HEIGHT: the idle Now pill and its corners stand one small pill higher than the dock's old foot. */
-val DOCK_LIFT = NowBubble.COMPACT_HEIGHT.dp
+/* Mirrors NowBubble.IDLE_LIFT: the idle Now pill and its corners stand half a small pill higher than the dock's old foot. */
+val DOCK_LIFT = NowBubble.IDLE_LIFT.dp
 private val DOCK_FOOT = 12.dp
 val NOW_TOP = DOCK_FOOT + DOCK_LIFT + DOCK_HEIGHT / 2 + (NowBubble.COMPACT_HEIGHT / 2f).dp
 private val CORNER = 76.dp

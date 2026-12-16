@@ -51,5 +51,10 @@ object Glyphs {
     val alarm = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M22 5.72l-4.6-3.86-1.29 1.53 4.6 3.86L22 5.72zM7.88 3.39L6.6 1.86 2 5.71l1.29 1.53 4.59-3.85zM12.5 8H11v6l4.75 2.85.75-1.23-4-2.37V8zM12 4c-4.97 0-9 4.03-9 9s4.02 9 9 9c4.97 0 9-4.03 9-9s-4.03-9-9-9zm0 16c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z", LayerKind.Fill, 0f)))
     val uptime = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z", LayerKind.Fill, 0f)))
     val skipPrevious = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M6 6h2v12H6zm3.5 6l8.5 6V6z", LayerKind.Fill, 0f)))
+    val darkMode = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2v16a8 8 0 0 1 0-16z", LayerKind.FillEvenOdd, 0f)))
+    val sound = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M3 9h4l5-4v14l-5-4H3z", LayerKind.Fill, 0f), GlyphLayer("M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13", LayerKind.Stroke, 2f)))
+    val vibrate = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M9.5 4h5a1.5 1.5 0 0 1 1.5 1.5v13a1.5 1.5 0 0 1-1.5 1.5h-5A1.5 1.5 0 0 1 8 18.5v-13A1.5 1.5 0 0 1 9.5 4zM4.5 9v6M19.5 9v6", LayerKind.Stroke, 2f)))
+    val dataSaver = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M12 3a9 9 0 1 0 9 9M16 3.9a9 9 0 0 1 4.1 4.1", LayerKind.Stroke, 2f), GlyphLayer("M12 8v8M8 12h8", LayerKind.Stroke, 2f)))
+    val alwaysOn = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M8 2.5h8a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2z", LayerKind.Stroke, 1.8f), GlyphLayer("M9.5 9h5v2h-5zM10.5 12.5h3v1.5h-3z", LayerKind.Fill, 0f)))
     val skipNext = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z", LayerKind.Fill, 0f)))
 }

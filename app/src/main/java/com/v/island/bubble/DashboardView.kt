@@ -61,7 +61,6 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -1004,43 +1003,44 @@ private fun ringReading(dashboard: Dashboard, name: String): String {
         "nfc" -> if (switches["nfc"] == true) "NFC" else ""
         "usb" -> if (switches["usb"] == true) "file transfer" else ""
         "quickshare" -> if (switches["quickshare"] == true) "visible" else ""
+        "sound" -> if (switches["sound"] == true) "sound" else if (switches.containsKey("sound")) "vibrate" else ""
+        "dnd" -> if (switches["dnd"] == true) "do not disturb" else ""
+        "rotate" -> if (switches["rotate"] == true) "auto rotate" else ""
+        "saver" -> if (switches["saver"] == true) "power saving" else ""
+        "dark" -> if (switches["dark"] == true) "dark" else ""
+        "augenkomfort" -> if (switches["augenkomfort"] == true) "eye comfort" else ""
+        "dim" -> if (switches["dim"] == true) "extra dim" else ""
+        "datasaver" -> if (switches["datasaver"] == true) "saving data" else ""
+        "aod" -> if (switches["aod"] == true) "always on" else ""
         else -> ""
     }
 }
 
-/* A Wi-Fi bar gained or lost swapped the whole glyph in one frame; the new glyph sweeps over the old one from left to right. */
-@Composable
-private fun SweptGlyph(glyph: Glyph, color: Color, modifier: Modifier) {
-    var shown by remember { mutableStateOf(glyph) }
-    var previous by remember { mutableStateOf<Glyph?>(null) }
-    val sweep = remember { Animatable(1f) }
-    LaunchedEffect(glyph) {
-        if (glyph === shown) return@LaunchedEffect
-        previous = shown
-        shown = glyph
-        sweep.snapTo(0f)
-        sweep.animateTo(1f, tween(GLYPH_SWEEP, easing = Curves.sweep))
-        previous = null
-    }
-    Box(modifier) {
-        previous?.let { old ->
-            GlyphIcon(old, color, Modifier.fillMaxSize().drawWithContent { clipRect(left = size.width * sweep.value) { this@drawWithContent.drawContent() } })
-        }
-        GlyphIcon(shown, color, Modifier.fillMaxSize().drawWithContent { clipRect(right = size.width * sweep.value) { this@drawWithContent.drawContent() } })
-    }
+private fun modeGlyph(name: String, isOn: Boolean): Glyph = when {
+    name == "wifi" && isOn -> Island.status.wifiGlyph(Island.connectivity)
+    name == "sound" && !isOn -> Glyphs.vibrate
+    else -> connectionGlyph(name)
 }
 
-private const val GLYPH_SWEEP = 360
-
-private fun modeGlyph(name: String, isOn: Boolean): Glyph = when (name) {
+/* Mirrors Dashboard.CONNECTIONS: the settings picker draws every connection with the glyph its button carries. */
+fun connectionGlyph(name: String): Glyph = when (name) {
     "hotspot" -> Glyphs.hotspot
     "plane" -> Glyphs.plane
     "mobile" -> Glyphs.mobile
     "gps" -> Glyphs.gps
-    "wifi" -> if (isOn) Island.status.wifiGlyph(Island.connectivity) else Glyphs.wifi
+    "wifi" -> Glyphs.wifi
     "bluetooth" -> Glyphs.bluetooth
     "nfc" -> Glyphs.nfc
     "quickshare" -> Glyphs.quickShare
+    "sound" -> Glyphs.sound
+    "dnd" -> Glyphs.zen
+    "rotate" -> Glyphs.rotate
+    "saver" -> Glyphs.saver
+    "dark" -> Glyphs.darkMode
+    "augenkomfort" -> Glyphs.augenkomfort
+    "dim" -> Glyphs.dim
+    "datasaver" -> Glyphs.dataSaver
+    "aod" -> Glyphs.alwaysOn
     else -> Glyphs.usb
 }
 
@@ -1452,18 +1452,11 @@ private fun SpeakerGlyph(share: Float, color: Color, modifier: Modifier) {
 @Composable
 private fun KnobRow(dashboard: Dashboard, geometry: PanelGeometry, appearance: Appearance) {
     val windowWide = geometry.knobWide
-    val now = Island.now
-    /* The toggles took their expanded height only with media playing, so an expanded alarm, uptime or moon tab left them at the closed height; any expanded Now pill counts, and a call's extra slider has heights of its own. */
-    val isNowExpanded = now.isInPanel && now.isExpanded
+    /* The toggles rose out of the way of an expanded Now pill, which now opens at the screen's foot and leaves them nothing to make room for; they hold one height, and a call's extra slider has its own. */
     val isCall = dashboard.toggles.isCall || Island.appearance.isCallSliderShown
     val togglesX = Island.appearance.shift(DashboardGroup.Toggles).x
     val togglesY = animateFloatAsState(
-        when {
-            isCall && isNowExpanded -> Island.appearance.togglesCallY
-            isCall -> Island.appearance.togglesCallClosedY
-            isNowExpanded -> Island.appearance.shift(DashboardGroup.Toggles).y
-            else -> Island.appearance.togglesClosedY
-        },
+        if (isCall) Island.appearance.togglesCallY else Island.appearance.shift(DashboardGroup.Toggles).y,
         tween(NowBubble.GROW, easing = Curves.bubble),
         label = "togglesY",
     )

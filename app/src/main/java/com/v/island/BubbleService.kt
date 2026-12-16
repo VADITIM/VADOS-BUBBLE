@@ -1007,6 +1007,12 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
             "hotspot" -> "com.android.settings.WIFI_TETHER_SETTINGS"
             "usb" -> "android.settings.USB_SETTINGS"
             "nfc" -> android.provider.Settings.ACTION_NFC_SETTINGS
+            "sound" -> android.provider.Settings.ACTION_SOUND_SETTINGS
+            "dnd" -> "android.settings.ZEN_MODE_SETTINGS"
+            "dark", "rotate", "augenkomfort", "aod" -> android.provider.Settings.ACTION_DISPLAY_SETTINGS
+            "dim" -> android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS
+            "saver" -> android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS
+            "datasaver" -> android.provider.Settings.ACTION_DATA_USAGE_SETTINGS
             "battery" -> android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS
             "alarm" -> android.provider.AlarmClock.ACTION_SHOW_ALARMS
             else -> android.provider.Settings.ACTION_SETTINGS

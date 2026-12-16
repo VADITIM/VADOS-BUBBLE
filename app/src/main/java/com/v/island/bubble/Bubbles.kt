@@ -186,6 +186,7 @@ private suspend fun PointerInputScope.followTouch(
 
 private const val GRACE = 10f
 private const val TAP_SLOP = 12f
+private const val BLUETOOTH_BATTERY_ROOM = 0.75f
 
 @Composable
 fun ClockView(clock: ClockBubble) {
@@ -396,9 +397,17 @@ fun StatusView(status: StatusBubble) {
                 Modifier.wrapContentWidth(unbounded = true).onSizeChanged { if (!isCornered) status.contentWidth = it.width / Island.density },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                status.slots().forEachIndexed { index, slot ->
+                val slots = status.slots()
+                slots.forEachIndexed { index, slot ->
                     key(slot.name) {
-                        Box(Modifier.padding(start = if (index == 0) 0.dp else if (slot is StatusSlot.Battery) 4.dp else 1.dp).poppedOnWake(index)) {
+                        /* Bluetooth and the battery sat as tight against their neighbours as the other marks and read as crowded; each keeps a little more room. */
+                        val gap = when {
+                            index == 0 -> 0f
+                            slot is StatusSlot.Battery -> 4f + BLUETOOTH_BATTERY_ROOM
+                            slots[index - 1].icon == StatusIcon.Bluetooth -> 1f + BLUETOOTH_BATTERY_ROOM
+                            else -> 1f
+                        }
+                        Box(Modifier.padding(start = gap.dp).poppedOnWake(index)) {
                             StatusSlotView(slot, appearance, Island.isMainOpen || isCornered, index * 2)
                         }
                     }
@@ -427,7 +436,7 @@ private fun StatusSlotContent(slot: StatusSlot, appearance: Appearance) {
     val glyph = (appearance.sideHeight - 13f) * bareGrow() * iconScale
     val modGlyph = (appearance.sideHeight - 8f) * bareGrow() * iconScale
     when (slot) {
-        is StatusSlot.Mark -> GlyphIcon(slot.glyph, slot.tint, Modifier.size(glyph.dp))
+        is StatusSlot.Mark -> SweptGlyph(slot.glyph, slot.tint, Modifier.size(glyph.dp))
         is StatusSlot.Reading -> BasicText(slot.text, style = type(0.56f, ink, appearance.statusFont, appearance.statusScale * iconScale * bareGrow(), weight = FontWeight.Bold))
         is StatusSlot.Paired -> Box(Modifier.size(glyph.dp)) {
             val colour = StatusBubble.levelColour(slot.charge)

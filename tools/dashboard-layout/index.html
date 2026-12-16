@@ -150,8 +150,8 @@
         heading.append(reset);
         card.append(heading, ...axes.map(([label, suffix]) => axisRow(label, prefix + suffix)));
         if (prefix === "shiftToggles") {
-            card.lastChild.firstChild.textContent = "Y↑";
-            card.append(axisRow("Y↓", "shiftTogglesClosedY"), axisRow("Y↑ call", "shiftTogglesCallY"), axisRow("Y↓ call", "shiftTogglesCallClosedY"));
+            card.lastChild.remove();
+            card.append(axisRow("Y", "shiftTogglesClosedY"), axisRow("Y call", "shiftTogglesCallClosedY"));
         }
         card.addEventListener("keydown", (event) => {
             const move = moves[event.key];
@@ -180,7 +180,7 @@
     const valueOf = (key) => parseInt(inputs[key].value, 10) || 0;
     const xKeyOf = (group) => PREFIXES[group] + "X";
     const yKeyOf = (group) => group !== "Toggles" ? PREFIXES[group] + "Y"
-        : "shiftToggles" + (layout.isCall ? "Call" : "") + (layout.isNowExpanded ? "" : "Closed") + "Y";
+        : "shiftToggles" + (layout.isCall ? "Call" : "") + "ClosedY";
 
     function refreshLater() {
         clearTimeout(refreshTimer);

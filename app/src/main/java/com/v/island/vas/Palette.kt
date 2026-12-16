@@ -50,6 +50,11 @@ object Palette {
         "usb" to Color(0xFFAC8E68),
         "nfc" to Color(0xFF40C8E0),
         "quickshare" to Color(0xFFFF6482),
+        "dark" to Color(0xFF9D9BFF),
+        "sound" to Color(0xFF66D4CF),
+        "dnd" to Color(0xFFAF52DE),
+        "datasaver" to Color(0xFF32D74B),
+        "aod" to Color(0xFFE5E5EA),
     )
 
     fun parse(css: String?, fallback: Color): Color {
