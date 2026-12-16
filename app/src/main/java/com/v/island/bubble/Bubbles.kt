@@ -28,7 +28,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -426,19 +425,21 @@ private fun StatusSlotContent(slot: StatusSlot, appearance: Appearance) {
     when (slot) {
         is StatusSlot.Mark -> GlyphIcon(slot.glyph, slot.tint, Modifier.size(glyph.dp))
         is StatusSlot.Reading -> BasicText(slot.text, style = type(0.56f, ink, appearance.statusFont, appearance.statusScale * iconScale * bareGrow(), weight = FontWeight.Bold))
-        is StatusSlot.Paired -> Row(verticalAlignment = Alignment.CenterVertically) {
+        is StatusSlot.Paired -> Box(Modifier.size(glyph.dp)) {
             val colour = StatusBubble.levelColour(slot.charge)
             val share by animateFloatAsState(slot.charge.coerceIn(0, 100) / 100f, tween(500), label = "pairedCharge")
-            Canvas(Modifier.size(PAIRED_BAR_WIDTH.dp, (glyph * PAIRED_BAR_HEIGHT).dp)) {
+            GlyphIcon(Glyphs.bluetooth, ink, Modifier.size(glyph.dp))
+            Canvas(Modifier.matchParentSize()) {
+                val width = PAIRED_BAR_WIDTH.dp.toPx()
+                val tall = size.height * PAIRED_BAR_HEIGHT
+                val left = size.width * PAIRED_GLYPH_MARGIN - PAIRED_BAR_SPACE.dp.toPx() - width
+                val top = (size.height - tall) / 2f
                 val gap = PAIRED_BAR_GAP.dp.toPx()
-                val room = size.height - gap
+                val room = tall - gap
                 val full = room * share
-                val corner = CornerRadius(size.width / 2f)
-                if (room - full > 0.5f) drawRoundRect(Palette.textBright.copy(alpha = PAIRED_EMPTY_ALPHA), Offset.Zero, Size(size.width, room - full), corner)
-                if (full > 0.5f) drawRoundRect(colour, Offset(0f, size.height - full), Size(size.width, full), corner)
-            }
-            Box(Modifier.padding(start = PAIRED_BAR_SPACE.dp).size((glyph * PAIRED_GLYPH_INK).dp, glyph.dp), contentAlignment = Alignment.Center) {
-                GlyphIcon(Glyphs.bluetooth, ink, Modifier.requiredSize(glyph.dp))
+                val corner = CornerRadius(width / 2f)
+                if (room - full > 0.5f) drawRoundRect(Palette.textBright.copy(alpha = PAIRED_EMPTY_ALPHA), Offset(left, top), Size(width, room - full), corner)
+                if (full > 0.5f) drawRoundRect(colour, Offset(left, top + tall - full), Size(width, full), corner)
             }
         }
         is StatusSlot.Battery -> {
@@ -843,6 +844,6 @@ private const val PAIRED_BAR_WIDTH = 1.8f
 private const val PAIRED_BAR_HEIGHT = 0.9f
 private const val PAIRED_BAR_GAP = 1.5f
 private const val PAIRED_BAR_SPACE = 1f
-/* The bluetooth rune fills only the middle half of its 24-unit box, so the bar stood a quarter of the glyph away from it; the glyph's slot is trimmed to its ink. */
-private const val PAIRED_GLYPH_INK = 0.6f
+/* The bar stood beside the glyph's box and pushed the rune right of where a bare Bluetooth mark stands; it is drawn inside the empty quarter the rune leaves on its left. */
+private const val PAIRED_GLYPH_MARGIN = 0.25f
 private const val PAIRED_EMPTY_ALPHA = 0.28f

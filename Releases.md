@@ -2,12 +2,13 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
-## 0.38: Transfer only on Main (0.38.0–0.38.2)
+## 0.38: Transfer only on Main (0.38.0–0.38.3)
 
 - A transfer that restarts while its face is shown plays in afresh rather than standing invisible in a wide Main.
 - The dashboard's transfer bar is gone.
 - 0.38.1: the wifi icon is whole again (only straight-edged icons are rounded); the Bluetooth charge bar is thinner and hugs the glyph; the hotspot icon is redrawn.
 - 0.38.2: the download panel puts the name and buttons at the top and a taller bar at the foot, with the reading above it; a long name shrinks to fit.
+- 0.38.3: the Bluetooth charge bar sits in the icon's own margin instead of pushing it right.
 
 ## 0.37: Rounded icons and a fuller status bar (0.37.0)
 

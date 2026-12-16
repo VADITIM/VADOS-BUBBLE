@@ -1,3 +1,7 @@
+# 0.38.3
+
+- The Bluetooth charge bar no longer pushes the Bluetooth icon to the right: it is drawn in the icon's own empty left margin, so the icon stays where it stands without a device.
+
 # 0.38.2
 
 - The download panel is laid out top to bottom: file name with pause and cancel at the very top, MB and time left above the bar, and the bar, 1.5x taller, at the very bottom.
