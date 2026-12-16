@@ -2,6 +2,10 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
+## 0.42: Chrome-style settings (0.42.0)
+
+- The settings app restyled after Chrome's menu, with grouped cards, row icons and chevrons, icon-and-label section tiles and no header subtitles (0.42.0).
+
 ## 0.41: Navigation mode, network bars and more tiles (0.41.0–0.41.2)
 
 - Settings, General, Behaviour switches between One UI gestures, three buttons and three buttons with the bar hidden, through Shizuku; a hidden bar comes back when the bubble service stops.

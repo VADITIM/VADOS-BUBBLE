@@ -132,7 +132,7 @@ private fun EaseStrip(chosen: Int, onChoose: (Int) -> Unit) {
                     }
                     drawPath(curve, ink, style = Stroke(1.8.dp.toPx()))
                 }
-                BasicText(ease.label.uppercase(), style = Type.label.copy(color = ink), maxLines = 1)
+                BasicText(ease.label, style = Type.label.copy(color = ink), maxLines = 1)
             }
         }
     }

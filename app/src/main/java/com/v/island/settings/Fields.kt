@@ -2,13 +2,13 @@ package com.v.island.settings
 
 import androidx.compose.ui.graphics.Color
 
-enum class Screen(val title: String, val kicker: String, val accent: Color, val glyph: String) {
-    SYSTEM("System", "Access and service", Color(0xFF0040FF), Glyphs.SYSTEM),
-    GENERAL("General", "Colour, bubbles and behaviour", Color(0xFF5BFD5B), Glyphs.GENERAL),
-    DASHBOARD("Dashboard", "The panel under the bar", Color(0xFF00C8FF), Glyphs.DASHBOARD),
-    KEYBOARD("Keyboard", "Typing, keys and feel", Color(0xFFB26BFF), Glyphs.KEYBOARD),
-    MOTION("Motion", "Tap a preview to replay it", Color(0xFFFF4A12), Glyphs.MOTION),
-    DEBUG("Debug", "Bubble and fake traffic", Color(0xFFFFB020), Glyphs.DEBUG),
+enum class Screen(val title: String, val accent: Color, val glyph: String) {
+    SYSTEM("System", Color(0xFF0040FF), Glyphs.SYSTEM),
+    GENERAL("General", Color(0xFF5BFD5B), Glyphs.GENERAL),
+    DASHBOARD("Dashboard", Color(0xFF00C8FF), Glyphs.DASHBOARD),
+    KEYBOARD("Keyboard", Color(0xFFB26BFF), Glyphs.KEYBOARD),
+    MOTION("Motion", Color(0xFFFF4A12), Glyphs.MOTION),
+    DEBUG("Debug", Color(0xFFFFB020), Glyphs.DEBUG),
 }
 
 sealed class Field(val screen: Screen, val group: String, val section: String?) {

@@ -48,11 +48,11 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-// Mirrors SectionBar and NavBar in VADOS-GALLERY's core/ui/components/SectionBar.kt (VAS components/19-pop-bar.md).
 @Composable
 fun SectionBar(active: Screen, onSelect: (Screen) -> Unit, accentOf: (Screen) -> Color, modifier: Modifier = Modifier) {
     var inkActive by remember { mutableStateOf(active) }
@@ -62,7 +62,10 @@ fun SectionBar(active: Screen, onSelect: (Screen) -> Unit, accentOf: (Screen) ->
     }
     NavBar(Screen.entries, active, onSelect, modifier) { screen ->
         val ink by animateColorAsState(if (screen == inkActive) accentOf(screen) else Ink.textMuted, tween(Tempo.STATE_MS), label = "section-ink")
-        StrokeGlyph(screen.glyph, ink, SECTION_ICON)
+        androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+            StrokeGlyph(screen.glyph, ink, SECTION_ICON)
+            BasicText(screen.title, style = Type.navigation.copy(color = ink, fontSize = SECTION_LABEL), maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+        }
     }
 }
 
@@ -93,11 +96,11 @@ fun <T> NavBar(options: List<T>, active: T, onSelect: (T) -> Unit, modifier: Mod
     val wash = Ink.pressedWash
     Row(
         modifier
-            .glass(Shapes.capsule)
+            .glass(Shapes.panel)
             .padding(5.dp)
             .drawBehind {
                 if (left.value.isNaN()) return@drawBehind
-                drawRoundRect(wash, Offset(left.value, 0f), Size(right.value - left.value, size.height), CornerRadius(size.height / 2f))
+                drawRoundRect(wash, Offset(left.value, 0f), Size(right.value - left.value, size.height), CornerRadius(WASH_CORNER.toPx()))
             },
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -105,9 +108,11 @@ fun <T> NavBar(options: List<T>, active: T, onSelect: (T) -> Unit, modifier: Mod
             val labelScale by animateFloatAsState(if (option == active) ACTIVE_LABEL_SCALE else 1f, tween(Tempo.NAV_SLIDE_MS, easing = Tempo.backOut), label = "section-scale")
             Box(
                 Modifier
+                    .weight(1f)
                     .onPlaced { placed -> spans[option] = placed.positionInParent().x.let { it to it + placed.size.width } }
                     .pressable(onClick = { onSelect(option) })
-                    .padding(horizontal = 15.dp, vertical = 13.dp),
+                    .padding(horizontal = 2.dp, vertical = 9.dp),
+                contentAlignment = androidx.compose.ui.Alignment.Center,
             ) {
                 Box(Modifier.graphicsLayer { scaleX = labelScale; scaleY = labelScale }) { label(option) }
             }
@@ -130,7 +135,7 @@ fun GroupBar(labels: List<String>, pager: PagerState, modifier: Modifier = Modif
         scroll.animateScrollTo(((start + end) / 2f - barWidth / 2f).roundToInt().coerceAtLeast(0), tween(Tempo.NAV_SLIDE_MS, easing = Tempo.powerTwoOut))
     }
     val wash = Ink.pressedWash
-    Box(modifier.glass(Shapes.capsule).onSizeChanged { barWidth = it.width }) {
+    Box(modifier.glass(Shapes.panel).onSizeChanged { barWidth = it.width }) {
         Row(
             Modifier
                 .fadingSides(scroll)
@@ -146,7 +151,7 @@ fun GroupBar(labels: List<String>, pager: PagerState, modifier: Modifier = Modif
                     val (toLeft, toRight) = spans[to]!!
                     val left = fromLeft + (toLeft - fromLeft) * share
                     val right = fromRight + (toRight - fromRight) * share
-                    drawRoundRect(wash, Offset(left, 0f), Size(right - left, size.height), CornerRadius(size.height / 2f))
+                    drawRoundRect(wash, Offset(left, 0f), Size(right - left, size.height), CornerRadius(WASH_CORNER.toPx()))
                 },
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
@@ -160,7 +165,7 @@ fun GroupBar(labels: List<String>, pager: PagerState, modifier: Modifier = Modif
                         }
                         .pressable(onClick = { scope.launch { pager.animateScrollToPage(index, animationSpec = tween(Tempo.STATE_MS * 2, easing = Tempo.powerThreeInOut)) } })
                         .padding(horizontal = 14.dp, vertical = 11.dp),
-                ) { BasicText(label.uppercase(), style = Type.label.copy(color = ink), maxLines = 1) }
+                ) { BasicText(label, style = Type.navigation.copy(color = ink, fontSize = Type.label.fontSize), maxLines = 1) }
             }
         }
     }
@@ -178,7 +183,9 @@ private fun Modifier.fadingSides(scroll: ScrollState): Modifier = graphicsLayer 
 private val GROUP_FADE_WIDTH = 28.dp
 
 private const val ACTIVE_LABEL_SCALE = 1.06f
-private val SECTION_ICON = 22.dp
+private val SECTION_ICON = 20.dp
+private val SECTION_LABEL = 10.sp
+private val WASH_CORNER = 13.dp
 
 private val parsedGlyphs = HashMap<String, Path>()
 
@@ -201,6 +208,14 @@ object Glyphs {
     const val KEYBOARD = "M6 6h12a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-12a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3zM7 10h.01M11 10h.01M15 10h.01M8 14h8"
     const val MOTION = "M4 19C11 19 10 5 20 5"
     const val DEBUG = "M12 7a4 4 0 0 1 4 4v4a4 4 0 0 1-8 0v-4a4 4 0 0 1 4-4zM12 11v8M4 13h4M16 13h4M5 8l3 2M19 8l-3 2M5 19l3-2M19 19l-3-2M10 5L9 3M14 5l1-2"
+    const val CHEVRON = "M9 6l6 6-6 6"
+    const val TOGGLE = "M8 7h8a5 5 0 0 1 0 10H8A5 5 0 0 1 8 7zM16 10a2 2 0 1 1 0 4a2 2 0 1 1 0-4"
+    const val LIST = "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"
+    const val COLOUR = "M12 3a9 9 0 1 0 0 18c1.1 0 1.5-.8 1.5-1.5 0-1.2-1-1.6-1-2.7 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4-4-7.2-9-7.2zM7.5 12h.01M9 8h.01M14 7h.01M17 10h.01"
+    const val FONT = "M4 19l5-14h2l5 14M6.2 14h7.6M17 19v-6M17 13a2.5 2.5 0 0 1 3 2.5V19"
+    const val VIBRATION = "M8 4h8v16H8zM4 8v8M20 8v8M2 10v4M22 10v4"
+    const val BELL = "M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0"
+    const val STATUS = "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM8.5 12l2.5 2.5 4.5-5"
     const val PLUS = "M12 5v14M5 12h14"
     const val MINUS = "M5 12h14"
     const val RESET = "M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"

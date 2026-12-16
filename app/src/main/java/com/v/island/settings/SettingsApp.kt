@@ -172,10 +172,7 @@ fun SettingsApp(model: SettingsModel) {
                                     .padding(horizontal = 16.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                Column(Modifier.entrance().padding(start = 4.dp)) {
-                                    LabelReveal(shown.title.uppercase(), Type.title)
-                                    BasicText(shown.kicker.uppercase(), style = Type.microLabel, modifier = Modifier.padding(top = 6.dp))
-                                }
+                                Box(Modifier.entrance().padding(start = 4.dp)) { LabelReveal(shown.title, Type.title) }
                                 GroupContent(shown, groups[page], model)
                             }
                         }
@@ -201,6 +198,7 @@ fun SettingsApp(model: SettingsModel) {
                     }
                 }
                 SectionBar(
+                    modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
                     active = screen,
                     onSelect = { screen = it },
                     accentOf = model::accentOf,
@@ -212,5 +210,5 @@ fun SettingsApp(model: SettingsModel) {
 
 @Composable
 fun GroupTitle(text: String) {
-    BasicText(text.uppercase(), style = Type.groupTitle.copy(color = LocalAccent.current), modifier = Modifier.entrance().fillMaxWidth().padding(start = 4.dp, top = 16.dp, bottom = 2.dp))
+    BasicText(text, style = Type.groupTitle, modifier = Modifier.entrance().fillMaxWidth().padding(start = 4.dp, top = 8.dp, bottom = 2.dp))
 }
