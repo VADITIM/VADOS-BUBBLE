@@ -20,6 +20,10 @@ object NavigationMode {
         }
     }
 
+    fun hideBar() {
+        ShizukuShell.onReady { ShizukuShell.run("settings put global policy_control immersive.navigation=*") }
+    }
+
     fun showBar() {
         ShizukuShell.run("settings delete global policy_control")
     }

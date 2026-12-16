@@ -490,11 +490,9 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         applyVisibility()
         ShizukuShell.bind(this)
         ShizukuShell.watch(this)
-        // Every start of the service put the stored button mode back over the one chosen in One UI, so swipe gestures set there were undone at the next start; gestures found set at the start are taken as the choice.
-        val isSystemGestures = android.provider.Settings.Secure.getInt(contentResolver, "navigation_mode", 0) >= NavigationMode.SYSTEM_GESTURES
-        val storedNavigation = preferences.getInt(Preferences.NAVIGATION_MODE, 0)
-        if (isSystemGestures && storedNavigation != NavigationMode.GESTURES) preferences.edit().putInt(Preferences.NAVIGATION_MODE, NavigationMode.GESTURES).apply()
-        else storedNavigation.takeIf { it != NavigationMode.GESTURES }?.let(NavigationMode::apply)
+        // Every start of the service applied the stored navigation mode again, putting buttons back over the gestures chosen in One UI; the mode is only applied when it is changed in settings, and a start only hides the bar again while the system is already on buttons.
+        val isSystemButtons = android.provider.Settings.Secure.getInt(contentResolver, "navigation_mode", 0) < NavigationMode.SYSTEM_GESTURES
+        if (isSystemButtons && preferences.getInt(Preferences.NAVIGATION_MODE, 0) == NavigationMode.BUTTONS_HIDDEN) NavigationMode.hideBar()
         SystemToggles.attach(this)
         getSystemService(android.media.AudioManager::class.java)?.addOnModeChangedListener(mainExecutor) { requestToggles() }
         Payloads.media(Preferences.lastSong(this))?.let { song -> Island.post { Island.recallSong(song) } }

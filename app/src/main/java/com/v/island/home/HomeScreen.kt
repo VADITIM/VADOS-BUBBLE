@@ -167,6 +167,7 @@ private const val EDIT_ABOVE_PILL = 18f
 private const val SHEET_SCRIM = 0.3f
 private const val SHEET_DAMPING = 0.62f
 private const val SHEET_STIFFNESS = 420f
+private const val SHEET_POP = 0.35f
 private const val SHEET_LEAVE = 200
 private const val SHEET_ENTRIES_AFTER = 120L
 private const val SHEET_ENTRIES_SPAN = 900f
@@ -1182,9 +1183,13 @@ private fun HomeSheet(isShown: Boolean, backdrop: Backdrop, glyph: Glyph, title:
                     .fillMaxWidth()
                     .onGloballyPositioned { placed[0] = it.boundsInRoot() }
                     .graphicsLayer {
-                        val share = presence.value
-                        shape = SheetMorph(pill, placed[0], share, Island.density)
+                        // The bounce carried the outline past the sheet's own bounds, where neither glass nor fill is drawn, so the sheet looked cut while it settled; the outline stops at the sheet and the overshoot swells the whole sheet from its foot.
+                        shape = SheetMorph(pill, placed[0], presence.value.coerceAtMost(1f), Island.density)
                         clip = true
+                        val swell = 1f + (presence.value - 1f).coerceAtLeast(0f) * SHEET_POP
+                        scaleX = swell
+                        scaleY = swell
+                        transformOrigin = TransformOrigin(0.5f, 1f)
                     }
                     .drawBehind {
                         val origin = placed[0].topLeft
@@ -1272,13 +1277,14 @@ private fun StaggeredColumn(milliseconds: () -> Float, modifier: Modifier, conte
 }
 
 /* The sheet's outline, from the Now pill it grows out of to the whole sheet, in the sheet's own pixels. */
+/* The outline grew from wherever the Now pill stood, which is higher while the pill is small, so a sheet opened over a closed pill rose from up there; it always grows from the sheet's own foot. */
 private class SheetMorph(val pill: Rect, val sheet: Rect, val share: Float, val density: Float) : Shape {
     override fun createOutline(size: androidx.compose.ui.geometry.Size, layoutDirection: LayoutDirection, density: androidx.compose.ui.unit.Density): androidx.compose.ui.graphics.Outline {
         fun mix(start: Float, end: Float) = start + (end - start) * share
         val left = mix(pill.left * this.density - sheet.left, 0f)
-        val top = mix(pill.top * this.density - sheet.top, 0f)
+        val top = mix(size.height - pill.height * this.density, 0f)
         val right = mix(pill.right * this.density - sheet.left, size.width)
-        val bottom = mix(pill.bottom * this.density - sheet.top, size.height)
+        val bottom = size.height
         val radius = mix(pill.height * this.density / 2f, NowBubble.RADIUS * this.density)
         return androidx.compose.ui.graphics.Outline.Rounded(androidx.compose.ui.geometry.RoundRect(left, top, right, bottom, androidx.compose.ui.geometry.CornerRadius(radius)))
     }
