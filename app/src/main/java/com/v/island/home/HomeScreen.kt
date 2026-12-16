@@ -113,6 +113,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.composed
 import androidx.compose.ui.viewinterop.AndroidView
 import com.v.island.bubble.Island
 import com.v.island.settings.Backdrop
@@ -448,12 +449,12 @@ private fun EdgePaging(state: HomeState, pager: PagerState) {
     }
 }
 
-private fun popShare(progress: Float, order: Int, count: Int): Float {
+internal fun popShare(progress: Float, order: Int, count: Int): Float {
     val start = if (count > 1) POP_SPREAD * order / (count - 1) else 0f
     return ((progress - start) / (1f - POP_SPREAD)).coerceIn(0f, 1f)
 }
 
-private class Turn(val lean: Float, val spin: Float, val dip: Float) {
+internal class Turn(val lean: Float, val spin: Float, val dip: Float) {
     companion object {
         fun random(): Turn {
             val side = if (kotlin.random.Random.nextBoolean()) -1f else 1f
@@ -467,7 +468,7 @@ private class Turn(val lean: Float, val spin: Float, val dip: Float) {
 }
 
 /* Pulling down, an element is drawn part of the way to the page's centre, shrinking, fading and leaning its own way; from the threshold it swells and spins out of sight the same way. The pull moved every element in one rigid motion; each first dips by its own depth, then travels GATHER_REACH of its way before the threshold and the rest with the pop. */
-private fun GraphicsLayerScope.gather(towardCentre: Offset, rise: Float, pop: Float, turn: Turn) {
+internal fun GraphicsLayerScope.gather(towardCentre: Offset, rise: Float, pop: Float, turn: Turn) {
     val dipping = (rise / DIP_SHARE).coerceIn(0f, 1f)
     val travel = ((rise - DIP_SHARE) / (1f - DIP_SHARE)).coerceIn(0f, 1f)
     val way = GATHER_REACH * travel + (1f - GATHER_REACH) * pop
@@ -484,13 +485,13 @@ private fun GraphicsLayerScope.gather(towardCentre: Offset, rise: Float, pop: Fl
 private fun sweep(progress: Float, lag: Float, delay: Float): Float =
     ((progress - delay - lag * SWEEP_SPREAD) / SWEEP_LENGTH).coerceIn(0f, 1f)
 
-private fun sweepLag(row: Int, column: Int, rows: Int, columns: Int): Float {
+internal fun sweepLag(row: Int, column: Int, rows: Int, columns: Int): Float {
     val cells = rows * columns - 1
     return if (cells < 1) 0f else ((rows - 1 - row) * columns + (columns - 1 - column)).coerceIn(0, cells).toFloat() / cells
 }
 
 /* Home's icons rose less than the drawer's, which also rode its container's lift; every icon carries the whole rise itself, so both sides travel the same way and the drawer's own top bar stays still. */
-private fun GraphicsLayerScope.leave(progress: Float, lag: Float) {
+internal fun GraphicsLayerScope.leave(progress: Float, lag: Float) {
     translationY = -progress * (DRAWER_RISE + TILE_RISE).toPx()
     scaleX = 1f - LEAVE_SHRINK * progress
     scaleY = 1f - LEAVE_SHRINK * progress
@@ -498,7 +499,7 @@ private fun GraphicsLayerScope.leave(progress: Float, lag: Float) {
 }
 
 /* Home's icons came back flat from the drawer because the overshoot was clipped before it reached them, then bounced too far once it did; progress past 1 lifts them by a LANDING_LIFT share of the rise. */
-private fun GraphicsLayerScope.arrive(progress: Float, lag: Float) {
+internal fun GraphicsLayerScope.arrive(progress: Float, lag: Float) {
     val shown = sweep(progress, lag, ARRIVE_DELAY)
     val travel = (1f - progress).coerceAtLeast(0f) - (progress - 1f).coerceAtLeast(0f) * LANDING_LIFT
     translationY = travel * DRAWER_RISE.toPx() + (1f - shown) * ARRIVE_RISE.toPx()
@@ -506,6 +507,44 @@ private fun GraphicsLayerScope.arrive(progress: Float, lag: Float) {
     scaleY = 1f - ARRIVE_SHRINK * (1f - shown)
     alpha = shown
 }
+
+/* A sideways pull moved only the page, and at the first or last page nothing moved at all; the tiles nearest the finger are drawn after it on their own, and spring back past their place when it lets go. */
+private fun Modifier.tugging(state: HomeState): Modifier = composed {
+    val placed = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    onGloballyPositioned { placed[0] = it }.pointerInput(state) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+            var isTugging = false
+            while (true) {
+                val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (!change.pressed) break
+                val drag = change.position - down.position
+                if (!isTugging && state.drag == null && abs(drag.x) > TUG_SLOP.toPx() && abs(drag.x) > abs(drag.y)) isTugging = true
+                if (isTugging) {
+                    val coordinates = placed[0] ?: continue
+                    val most = TUG_MOST.toPx()
+                    state.tugTo(coordinates.localToRoot(change.position), Offset(most * kotlin.math.tanh(drag.x * TUG_SHARE / most), most * kotlin.math.tanh(drag.y * TUG_SHARE / most)))
+                }
+            }
+            if (isTugging) state.releaseTug()
+        }
+    }
+}
+
+internal fun GraphicsLayerScope.tugged(state: HomeState, centre: Offset) {
+    val tug = state.tug
+    if (tug == Offset.Zero) return
+    val distance = (centre - state.tugAt).getDistance() / TUG_REACH.toPx()
+    val weight = kotlin.math.exp(-distance * distance)
+    translationX += tug.x * weight
+    translationY += tug.y * weight
+}
+
+private val TUG_SLOP = 8.dp
+private val TUG_MOST = 34.dp
+private val TUG_REACH = 130.dp
+private const val TUG_SHARE = 0.4f
 
 private fun Modifier.retracting(progress: () -> Float): Modifier = graphicsLayer {
     val share = progress()
@@ -549,6 +588,7 @@ private fun HomeLayer(state: HomeState, pager: PagerState) {
                     val side = with(density) { GRID_SIDE.toPx() }
                     state.gridBounds = Rect(bounds.left + side, bounds.top, bounds.right - side, bounds.bottom)
                 }
+                .tugging(state)
                 .retracting { max(state.drawer.value, state.search.value).coerceIn(0f, 1f) }
                 .overflowing(overflow),
             beyondViewportPageCount = 8,
@@ -611,9 +651,11 @@ private fun HomePage(state: HomeState, page: Int) {
                 val turn = remember(state.pullCount) { Turn.random() }
                 val x by animateDpAsState(cellWidth * tile.cell.column, spring(HomeState.DAMPING, HomeState.STIFFNESS), label = "tileX")
                 val y by animateDpAsState(cellHeight * tile.cell.row, spring(HomeState.DAMPING, HomeState.STIFFNESS), label = "tileY")
+                val centre = remember { arrayOf(Offset.Zero) }
                 val placement = Modifier
                     .offset(x, y)
                     .size(cellWidth * tile.cell.width, cellHeight * tile.cell.height)
+                    .onGloballyPositioned { centre[0] = it.boundsInRoot().center }
                     .graphicsLayer {
                         val isDown = state.search.value > max(state.drawer.value, 0f)
                         val progress = max(state.drawer.value, state.search.value).coerceIn(0f, 1f)
@@ -636,6 +678,7 @@ private fun HomePage(state: HomeState, page: Int) {
                             scaleX *= state.iconScale + (1f - state.iconScale) * settle
                             scaleY *= state.iconScale + (1f - state.iconScale) * settle
                         }
+                        tugged(state, centre[0])
                     }
                 when (tile) {
                     is AppTile -> state.catalog.find(tile.key)?.let { AppIcon(state, it, Payload.Placed(tile), placement, hasLabel = true) }
@@ -858,6 +901,7 @@ private fun DrawerLayer(state: HomeState, pages: List<List<App>>, pager: PagerSt
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .tugging(state)
                     .overflowing(overflow)
                     .graphicsLayer {
                         val missing = 1f - state.drawer.value.coerceIn(0f, 1f)
@@ -874,10 +918,12 @@ private fun DrawerLayer(state: HomeState, pages: List<List<App>>, pager: PagerSt
                     pages[page].forEachIndexed { index, app ->
                         key(app.key) {
                             val turn = remember(state.pullCount) { Turn.random() }
+                            val centre = remember { arrayOf(Offset.Zero) }
                             Box(
                                 Modifier
                                     .offset(cellWidth * (index % grid.columns), cellHeight * (index / grid.columns))
                                     .size(cellWidth, cellHeight)
+                                    .onGloballyPositioned { centre[0] = it.boundsInRoot().center }
                                     .graphicsLayer {
                                         val down = state.search.value.coerceIn(0f, 1f)
                                         val centreX = (cellWidth * (index % grid.columns + 0.5f)).toPx()
@@ -891,6 +937,7 @@ private fun DrawerLayer(state: HomeState, pages: List<List<App>>, pager: PagerSt
                                             val drawer = state.drawer.value
                                             if (state.drawerSide > 0f) arrive(drawer, lag) else leave(1f - drawer.coerceIn(0f, 1f), lag)
                                         }
+                                        tugged(state, centre[0])
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {

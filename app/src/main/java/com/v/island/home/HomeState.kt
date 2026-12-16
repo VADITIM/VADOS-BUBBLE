@@ -7,6 +7,7 @@ import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -132,6 +133,25 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         if (isEntering) Tuning.springAt(unlockClock.value - lag * entry.iconStagger.value, entry.iconDamping.value, entry.iconStiffness.value) else 1f
 
     lateinit var pager: PagerState
+
+    var tug by mutableStateOf(Offset.Zero)
+        private set
+    var tugAt by mutableStateOf(Offset.Zero)
+        private set
+    private var tugJob: Job? = null
+
+    fun tugTo(at: Offset, drag: Offset) {
+        tugJob?.cancel()
+        tugAt = at
+        tug = drag
+    }
+
+    fun releaseTug() {
+        tugJob?.cancel()
+        tugJob = scope.launch {
+            androidx.compose.animation.core.animate(Offset.VectorConverter, tug, Offset.Zero, animationSpec = spring(TUG_DAMPING, TUG_STIFFNESS)) { value, _ -> tug = value }
+        }
+    }
 
     var drag by mutableStateOf<Drag?>(null)
         private set
@@ -534,6 +554,8 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     private fun newId() = System.nanoTime()
 
     companion object {
+        const val TUG_DAMPING = 0.35f
+        const val TUG_STIFFNESS = 520f
         val DAMPING get() = Tuning.homeDamping.value
         val LAND_DAMPING get() = Tuning.homeLandDamping.value
         val STIFFNESS get() = Tuning.homeStiffness.value

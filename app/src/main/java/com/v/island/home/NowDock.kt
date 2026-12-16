@@ -29,6 +29,9 @@ import com.v.island.bubble.Island
 import com.v.island.bubble.NowBubble
 import com.v.island.vas.SquircleShape
 import kotlin.math.max
+import kotlin.math.hypot
+import androidx.compose.runtime.remember
+import androidx.compose.ui.geometry.Offset
 
 val DOCK_HEIGHT = 84.dp
 /* Mirrors NowBubble.IDLE_LIFT: the idle Now pill and its corners stand half a small pill higher than the dock's old foot. */
@@ -40,6 +43,7 @@ val NOW_TOP = DOCK_FOOT + DOCK_LIFT + DOCK_HEIGHT / 2 + (NowBubble.COMPACT_HEIGH
 private val CORNER = 60.dp
 private val CORNER_EDGE = 6.dp
 private val CORNER_DROP = 28.dp
+private const val CORNER_LAG = 0.04f
 
 /* The dock drew a pill of its own that only looked like the Now pill; the overlay's own Now pill stands in the gap between the corners, so it is the Dashboard's and the lock screen's, tabs and all. */
 @Composable
@@ -61,22 +65,47 @@ fun NowDock(state: HomeState, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val corner = Modifier.align(Alignment.Bottom).offset(y = CORNER_DROP)
-        CornerSlot(state, 0, corner) { max(expanded, max(state.drawer.value, state.search.value)) }
+        CornerSlot(state, 0, corner) { expanded }
         Spacer(Modifier.weight(1f))
-        CornerSlot(state, 1, corner) { max(expanded, max(state.drawer.value, state.search.value)) }
+        CornerSlot(state, 1, corner) { expanded }
     }
 }
 
+/* The corner apps only shrank away as the drawer, search or the open Now pill came, while every app on the grid swept, gathered and rose with them; the corners play the grid's motions as its bottom row, shrinking away only for the open Now pill. */
 @Composable
-private fun CornerSlot(state: HomeState, column: Int, modifier: Modifier, gone: () -> Float) {
+private fun CornerSlot(state: HomeState, column: Int, modifier: Modifier, expanded: () -> Float) {
+    val turn = remember(state.pullCount) { Turn.random() }
+    val centre = remember { arrayOf(Offset.Zero) }
     BoxWithConstraints(
         modifier
             .size(CORNER)
+            .onGloballyPositioned { centre[0] = it.boundsInRoot().center }
             .graphicsLayer {
-                val share = (gone() * 1.5f - column * 0.15f).coerceIn(0f, 1f)
-                scaleX = 1f - share
-                scaleY = 1f - share
-                alpha = 1f - share
+                val grid = state.gridBounds
+                val isDown = state.search.value > max(state.drawer.value, 0f)
+                val progress = max(state.drawer.value, state.search.value).coerceIn(0f, 1f)
+                val lag = if (column == 1) 0f else CORNER_LAG
+                if (isDown) {
+                    val rise = (progress / HomeState.OPEN_SHARE).coerceIn(0f, 1f)
+                    val pop = popShare(((progress - HomeState.OPEN_SHARE) / (1f - HomeState.OPEN_SHARE)).coerceIn(0f, 1f), 0, 1)
+                    gather(grid.center - centre[0], rise, pop, turn)
+                } else if (state.drawerSide > 0f) {
+                    leave(progress, lag)
+                } else {
+                    arrive(1f - state.drawer.value, lag)
+                }
+                if (state.isEntering && grid.width > 0f) {
+                    val reach = hypot(grid.width / 2f, grid.height / 2f)
+                    val settle = state.unlockIcon((hypot(centre[0].x - grid.center.x, centre[0].y - grid.center.y) / reach).coerceAtMost(1f))
+                    translationY += (1f - settle) * state.iconRise.dp.toPx()
+                    scaleX *= state.iconScale + (1f - state.iconScale) * settle
+                    scaleY *= state.iconScale + (1f - state.iconScale) * settle
+                }
+                val share = (expanded() * 1.5f - column * 0.15f).coerceIn(0f, 1f)
+                scaleX *= 1f - share
+                scaleY *= 1f - share
+                alpha *= 1f - share
+                tugged(state, centre[0])
             },
     ) {
         val drag = state.drag
