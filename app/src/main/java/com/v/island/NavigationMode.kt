@@ -5,6 +5,8 @@ object NavigationMode {
     const val GESTURES = 0
     const val BUTTONS = 1
     const val BUTTONS_HIDDEN = 2
+    /* Mirrors Settings.Secure navigation_mode: 0 is three buttons, 1 two buttons, and 2 and up gestures (One UI writes 3 for its own). */
+    const val SYSTEM_GESTURES = 2
 
     // Samsung's navigation_bar_gesture_while_hidden alone leaves navigation_mode untouched; the navbar overlay is what SystemUI follows, and it writes navigation_mode itself.
     private const val GESTURES_OVERLAY = "com.samsung.internal.systemui.navbar.gestural_no_hint"

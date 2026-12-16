@@ -1160,7 +1160,8 @@ private fun HomeSheet(isShown: Boolean, backdrop: Backdrop, glyph: Glyph, title:
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = NowBubble.INSET.dp)
-                .padding(bottom = (Island.screenHeight - pill.bottom).coerceAtLeast(0f).dp)
+                // The sheet stood on the Now pill's resting foot, which is higher while the pill is small than while it is open, so the same sheet opened at two heights; it stands at the screen's foot as the open pill does.
+                .padding(bottom = NowBubble.INSET.dp)
                 .graphicsLayer { translationY = pulled.value * density },
         ) {
             Row(
