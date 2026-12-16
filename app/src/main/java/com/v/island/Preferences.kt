@@ -315,6 +315,14 @@ object Preferences {
     fun connections(preferences: SharedPreferences): String =
         preferences.getString(CONNECTIONS, null) ?: CONNECTIONS_DEFAULT
 
+    // Mirrors Dashboard.KNOBS and TOGGLES in settings/Fields.kt: the Dashboard's toggle row in order, comma-separated, an app opener written as `app:` and its package.
+    const val TOGGLES = "toggles"
+    const val TOGGLES_DEFAULT = "augenkomfort,modus,dim,recording,rotate,mic,saver,comdirect"
+    const val APP_TOGGLE = "app:"
+
+    fun toggles(preferences: SharedPreferences): String =
+        preferences.getString(TOGGLES, null) ?: TOGGLES_DEFAULT
+
     const val KEYBOARD_ALTERNATES = "keyboardAlternates"
 
     fun keyboardAlternates(preferences: SharedPreferences): Map<String, String> {

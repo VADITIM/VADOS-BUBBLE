@@ -1455,6 +1455,7 @@ private fun SpeakerGlyph(share: Float, color: Color, modifier: Modifier) {
 
 @Composable
 private fun KnobRow(dashboard: Dashboard, geometry: PanelGeometry, appearance: Appearance) {
+    if (appearance.toggles.isEmpty()) return
     val windowWide = geometry.knobWide
     /* The toggles rose out of the way of an expanded Now pill, which now opens at the screen's foot and leaves them nothing to make room for; they hold one height, and a call's extra slider has its own. */
     val isCall = dashboard.toggles.isCall || Island.appearance.isCallSliderShown
@@ -1523,8 +1524,8 @@ private fun KnobRow(dashboard: Dashboard, geometry: PanelGeometry, appearance: A
             horizontalArrangement = Arrangement.spacedBy(Dashboard.KNOB_ROW_GAP.dp),
         ) {
             for (copy in 0 until Dashboard.KNOB_COPIES) {
-                Dashboard.KNOBS.forEachIndexed { index, name ->
-                    Knob(dashboard, name, copy * Dashboard.KNOBS.size + index, geometry, appearance)
+                appearance.toggles.forEachIndexed { index, name ->
+                    Knob(dashboard, name, copy * appearance.toggles.size + index, geometry, appearance)
                 }
             }
         }
@@ -1534,7 +1535,8 @@ private fun KnobRow(dashboard: Dashboard, geometry: PanelGeometry, appearance: A
 @Composable
 private fun Knob(dashboard: Dashboard, name: String, slot: Int, geometry: PanelGeometry, appearance: Appearance) {
     val accent = Palette.toggles[name] ?: LocalAccent.current
-    val isOpener = name == "comdirect"
+    val app = name.removePrefix(com.v.island.Preferences.APP_TOGGLE).takeIf { it != name }
+    val isOpener = name == "comdirect" || app != null
     val isOn = !isOpener && dashboard.isOn(name)
     val isAvailable = dashboard.isAvailable(name)
     val turn = rememberTurn(dashboard, name, isOn)
@@ -1555,7 +1557,7 @@ private fun Knob(dashboard: Dashboard, name: String, slot: Int, geometry: PanelG
             .graphicsLayer { alpha = if (isAvailable) 1f else 0.4f }
             .control(dashboard, "knob-$slot", 0.94f, isEnabled = isAvailable) {
                 if (dashboard.isKnobSwiped) return@control
-                if (isOpener) dashboard.openApp(Dashboard.COMDIRECT) else dashboard.press(name)
+                if (isOpener) dashboard.openApp(app ?: Dashboard.COMDIRECT) else dashboard.press(name)
             }
             .clip(CircleShape)
             .background(appearance.pillFill)
@@ -1568,7 +1570,11 @@ private fun Knob(dashboard: Dashboard, name: String, slot: Int, geometry: PanelG
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(KNOB_ICON.dp).graphicsLayer { rotationZ = turn.rotation; scaleX = turn.iconScale; scaleY = turn.iconScale }) {
-            if (name == "recording") {
+            if (app != null) {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val icon = remember(app) { com.v.island.AppIcons.icon(context, app) }
+                if (icon != null) androidx.compose.foundation.Image(icon, null, Modifier.fillMaxSize().clip(CircleShape))
+            } else if (name == "recording") {
                 GlyphIcon(RECORDING_RING, colour.value, Modifier.fillMaxSize())
                 GlyphIcon(RECORDING_DOT, if (turn.shownOn) RECORD_RED else colour.value, Modifier.fillMaxSize())
             } else {
@@ -1578,7 +1584,9 @@ private fun Knob(dashboard: Dashboard, name: String, slot: Int, geometry: PanelG
     }
 }
 
-private fun knobGlyph(name: String, isOn: Boolean): Glyph = when (name) {
+/* Mirrors Dashboard.KNOBS: the settings picker draws every toggle with the glyph its knob carries. */
+fun knobGlyph(name: String, isOn: Boolean): Glyph = when (name) {
+    "recording" -> Glyphs.recording
     "augenkomfort" -> Glyphs.augenkomfort
     "modus" -> Glyphs.modus
     "dim" -> Glyphs.dim

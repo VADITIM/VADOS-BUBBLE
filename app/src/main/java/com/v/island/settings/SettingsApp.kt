@@ -58,6 +58,7 @@ class SettingsModel(val panel: MainActivity.Panel) {
     var access by mutableStateOf(JSONObject())
         private set
     var connections by mutableStateOf("")
+    var toggles by mutableStateOf("")
     var keyboardKeys: List<List<Pair<String, String>>> = emptyList()
         private set
     var alternates by mutableStateOf(emptyMap<String, String>())
@@ -71,6 +72,7 @@ class SettingsModel(val panel: MainActivity.Panel) {
         val defaultsJson = state.getJSONObject("defaults")
         defaults = defaultsJson.keys().asSequence().associateWith { defaultsJson.getInt(it) }
         connections = state.getString("connections")
+        toggles = state.getString("toggles")
         val keys = state.getJSONArray("keyboardKeys")
         keyboardKeys = List(keys.length()) { row -> keys.getJSONArray(row).let { line -> List(line.length()) { line.getJSONArray(it).let { pair -> pair.getString(0) to pair.getString(1) } } } }
         alternates = state.getJSONObject("keyboardAlternates").let { json -> json.keys().asSequence().associateWith { json.getString(it) } }
@@ -105,6 +107,11 @@ class SettingsModel(val panel: MainActivity.Panel) {
     fun saveConnections(order: List<String>) {
         connections = order.joinToString(",")
         panel.setConnections(connections)
+    }
+
+    fun saveToggles(order: List<String>) {
+        toggles = order.joinToString(",")
+        panel.setToggles(toggles)
     }
 
     fun accentOf(screen: Screen): Color = if (screen == Screen.GENERAL) Color(0xFF000000 or value("accentColor").toLong()) else screen.accent

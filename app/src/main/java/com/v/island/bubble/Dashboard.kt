@@ -176,7 +176,7 @@ class Dashboard {
         else -> toggles.switches[name] == true
     }
 
-    fun isAvailable(name: String): Boolean = name in ALWAYS_AVAILABLE || toggles.has(name)
+    fun isAvailable(name: String): Boolean = name in ALWAYS_AVAILABLE || name.startsWith(com.v.island.Preferences.APP_TOGGLE) || toggles.has(name)
 
     fun press(name: String) {
         if (!isAvailable(name)) return
@@ -247,8 +247,10 @@ class Dashboard {
     }
 
     fun shiftKnobs(value: Float) {
-        var shift = value % KNOB_CYCLE
-        if (shift > 0f) shift -= KNOB_CYCLE
+        val cycle = knobCycle
+        if (cycle <= 0f) return
+        var shift = value % cycle
+        if (shift > 0f) shift -= cycle
         knobShift = shift
     }
 
@@ -339,7 +341,8 @@ class Dashboard {
         val KNOBS = listOf("augenkomfort", "modus", "dim", "recording", "rotate", "mic", "saver", "comdirect")
         /* Mirrors CONNECTIONS in settings/Fields.kt and Preferences.CONNECTIONS_DEFAULT: every connection button there is, in its default order. */
         val CONNECTIONS = listOf("hotspot", "plane", "mobile", "gps", "wifi", "bluetooth", "nfc", "usb", "quickshare", "sound", "dnd", "rotate", "saver", "dark", "augenkomfort", "dim", "datasaver", "aod")
-        val KNOB_CYCLE = KNOBS.size * (KNOB_SIZE + KNOB_ROW_GAP)
+        /* The row's loop was measured off the fixed list of toggles, so a row of chosen ones and apps wrapped at the wrong place; it is measured off the row as set. */
+        val knobCycle: Float get() = Island.appearance.toggles.size * (KNOB_SIZE + KNOB_ROW_GAP)
         const val KNOB_DRAG_SLOP = 8f
         const val TAP_SLOP = 12f
         const val KNOB_FLING_CAP = 4f

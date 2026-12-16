@@ -21,7 +21,7 @@ sealed class Field(val screen: Screen, val group: String, val section: String?) 
     class Vibration(screen: Screen, group: String, section: String?, val key: String, val strengthKey: String, val name: String) : Field(screen, group, section)
     class Special(screen: Screen, group: String, section: String?, val kind: Kind, val name: String = "") : Field(screen, group, section)
 
-    enum class Kind { CONNECTIONS, LEARNED_WORDS, SHORTCUTS, KEYBOARD_TRY, ALTERNATES, SYMBOL_PAGES, KEY_PREVIEW }
+    enum class Kind { CONNECTIONS, TOGGLES, LEARNED_WORDS, SHORTCUTS, KEYBOARD_TRY, ALTERNATES, SYMBOL_PAGES, KEY_PREVIEW }
 }
 
 // Mirrors Faces.stack: the index a font preference holds has to mean the same face on every side.
@@ -48,6 +48,9 @@ val KEY_FEELS = listOf("Off", "Tick", "Soft tick", "Click", "Double", "Triple", 
 
 // Mirrors Dashboard.CONNECTIONS and Preferences.CONNECTIONS_DEFAULT.
 val CONNECTIONS = listOf("hotspot" to "Hotspot", "plane" to "Flight", "mobile" to "Mobile", "gps" to "Location", "wifi" to "Wi-Fi", "bluetooth" to "Bluetooth", "nfc" to "NFC", "usb" to "USB", "quickshare" to "Quick Share", "sound" to "Sound", "dnd" to "Do not disturb", "rotate" to "Auto rotate", "saver" to "Power saving", "dark" to "Dark mode", "augenkomfort" to "Eye comfort", "dim" to "Extra dim", "datasaver" to "Data saver", "aod" to "Always On Display")
+
+// Mirrors Dashboard.KNOBS and Preferences.TOGGLES_DEFAULT.
+val TOGGLES = listOf("augenkomfort" to "Eye comfort", "modus" to "Modes", "dim" to "Extra dim", "recording" to "Screen recorder", "rotate" to "Auto rotate", "mic" to "Microphone", "saver" to "Power saving", "comdirect" to "comdirect")
 
 // The choosable characters stood in one unsorted run, so a symbol had to be hunted for; they are grouped by kind.
 val CHARACTER_GROUPS: List<Pair<String, List<String>>> = listOf(
@@ -136,6 +139,7 @@ val FIELDS: List<Field> = run {
         Field.Number(Screen.DASHBOARD, "Backdrop", null, "scrimBlurRadius", "Blur", 0, 150),
         Field.Toggle(Screen.DASHBOARD, "Backdrop", null, "quickDividers", "Dividers"),
         Field.Special(Screen.DASHBOARD, "Connections", null, Field.Kind.CONNECTIONS, "Connections"),
+        Field.Special(Screen.DASHBOARD, "Toggles", null, Field.Kind.TOGGLES, "Toggles"),
         // Mirrors DashboardGroup in bubble/Appearance.kt and the SHIFT_ and SIZE_BATTERY keys in Preferences.kt.
         *shift("Battery", "shiftBatteryX", "shiftBatteryY"),
         Field.Number(Screen.DASHBOARD, "Position", "Battery", "sizeBatteryWidth", "Width", -120, 120, unit = "dp"),

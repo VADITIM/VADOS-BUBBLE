@@ -186,6 +186,7 @@ private fun CardFields(fields: List<Field>, model: SettingsModel) {
             is Field.Vibration -> VibrationField(field, model, open == field.key) { toggleOpen(field.key) }
             is Field.Special -> when (field.kind) {
                 Field.Kind.CONNECTIONS -> ConnectionsField(model)
+                Field.Kind.TOGGLES -> TogglesField(model)
                 Field.Kind.LEARNED_WORDS -> LearnedWordsField(model)
                 Field.Kind.SHORTCUTS -> ShortcutsField(model, open == field.name) { toggleOpen(field.name) }
                 Field.Kind.KEYBOARD_TRY -> KeyboardTryField()
@@ -288,12 +289,72 @@ private fun TextEntry(text: String, placeholder: String, modifier: Modifier = Mo
     )
 }
 
-// A tap hides or shows a connection; a long press picks it up and the drop puts it where it lands.
-/* The picker was a grid of bare names where shown and hidden differed only by a border; the shown buttons stand as the Dashboard draws them, in order, and the rest wait underneath to be added. */
 @Composable
 private fun ConnectionsField(model: SettingsModel) {
     val shown = model.connections.split(',').filter { entry -> CONNECTIONS.any { it.first == entry } }
-    val hidden = CONNECTIONS.map { it.first }.filter { it !in shown }
+    OrderedPicker(
+        shown, CONNECTIONS.map { it.first }.filter { it !in shown }, Preferences.CONNECTIONS_DEFAULT.split(','),
+        labelOf = { name -> CONNECTIONS.first { it.first == name }.second },
+        glyphOf = { com.v.island.bubble.connectionGlyph(it) },
+        onSave = model::saveConnections,
+    )
+}
+
+/* The toggle row was fixed in code, comdirect included, so neither its order nor its app could be chosen; it is picked here as the connections are, and any app can stand in it as an opener. */
+@Composable
+private fun TogglesField(model: SettingsModel) {
+    val context = LocalContext.current
+    val shown = model.toggles.split(',').filter { entry -> TOGGLES.any { it.first == entry } || entry.startsWith(Preferences.APP_TOGGLE) }
+    val currentShown by rememberUpdatedState(shown)
+    var isPicking by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val apps = remember { com.v.island.AppIcons.launchable(context) }
+    OrderedPicker(
+        shown, TOGGLES.map { it.first }.filter { it !in shown }, Preferences.TOGGLES_DEFAULT.split(','),
+        labelOf = { name ->
+            if (name.startsWith(Preferences.APP_TOGGLE)) com.v.island.AppIcons.label(context, name.removePrefix(Preferences.APP_TOGGLE))
+            else TOGGLES.first { it.first == name }.second
+        },
+        glyphOf = { if (it.startsWith(Preferences.APP_TOGGLE)) null else com.v.island.bubble.knobGlyph(it, true) },
+        onSave = model::saveToggles,
+    ) {
+        SettingsButton(if (isPicking) "Done" else "Add an app", Modifier.fillMaxWidth()) { isPicking = !isPicking }
+        androidx.compose.animation.AnimatedVisibility(isPicking, enter = OPEN_DOWN, exit = CLOSE_UP) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextEntry(query, "Search apps", Modifier.fillMaxWidth()) { query = it }
+                apps.filter { query.isBlank() || it.first.contains(query.trim(), ignoreCase = true) }
+                    .filter { Preferences.APP_TOGGLE + it.second !in currentShown }
+                    .take(APP_ROWS)
+                    .forEach { (label, packageName) ->
+                        key(packageName) {
+                            Row(
+                                Modifier.fillMaxWidth().pressable { model.saveToggles(currentShown + (Preferences.APP_TOGGLE + packageName)) }.padding(vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                val icon = remember(packageName) { com.v.island.AppIcons.icon(context, packageName) }
+                                if (icon != null) androidx.compose.foundation.Image(icon, null, Modifier.size(32.dp).clip(CircleShape))
+                                FadingText(label, Type.value.copy(color = Ink.textBright), Modifier.weight(1f).padding(start = 12.dp))
+                                BasicText("+", style = Type.value.copy(color = Ink.textMuted))
+                            }
+                        }
+                    }
+            }
+        }
+    }
+}
+
+// A tap hides or shows an entry; a long press picks it up and the drop puts it where it lands.
+/* The picker was a grid of bare names on tinted capsules that looked nothing like the Dashboard; each entry stands as the Dashboard draws it, a dark circle with its glyph in colour, in order, and the rest wait underneath to be added. */
+@Composable
+private fun OrderedPicker(
+    shown: List<String>,
+    hidden: List<String>,
+    default: List<String>,
+    labelOf: (String) -> String,
+    glyphOf: (String) -> com.v.island.bubble.Glyph?,
+    onSave: (List<String>) -> Unit,
+    extra: @Composable () -> Unit = {},
+) {
     val currentShown by rememberUpdatedState(shown)
     var cell by remember { mutableStateOf(IntOffset(1, 1)) }
     var dragged by remember { mutableStateOf<String?>(null) }
@@ -303,85 +364,91 @@ private fun ConnectionsField(model: SettingsModel) {
             SettingName("Shown", Modifier.weight(1f))
             BasicText("${shown.size} · tap hides, hold moves", style = Type.value)
         }
-        shown.chunked(CONNECTION_COLUMNS).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(CONNECTION_GAP)) {
-                row.forEach { connection ->
-                    key(connection) {
-                        ConnectionTile(
-                            connection, true,
+        shown.chunked(PICKER_COLUMNS).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(PICKER_GAP)) {
+                row.forEach { entry ->
+                    key(entry) {
+                        PickerTile(
+                            entry, labelOf(entry), glyphOf(entry), true,
                             Modifier
                                 .weight(1f)
                                 .onSizeChanged { cell = IntOffset(it.width, it.height) }
-                                .zIndex(if (dragged == connection) 1f else 0f)
+                                .zIndex(if (dragged == entry) 1f else 0f)
                                 .graphicsLayer {
-                                    if (dragged == connection) {
+                                    if (dragged == entry) {
                                         translationX = drag.x
                                         translationY = drag.y
                                         scaleX = 1.08f
                                         scaleY = 1.08f
                                     }
                                 }
-                                .pointerInput(connection) {
+                                .pointerInput(entry) {
                                     detectDragGesturesAfterLongPress(
-                                        onDragStart = { dragged = connection; drag = Offset.Zero },
+                                        onDragStart = { dragged = entry; drag = Offset.Zero },
                                         onDrag = { change, amount -> change.consume(); drag += amount },
                                         onDragEnd = {
                                             val list = currentShown.toMutableList()
-                                            val from = list.indexOf(connection)
-                                            val gap = CONNECTION_GAP.toPx()
-                                            val to = (from + (drag.x / (cell.x + gap)).roundToInt() + (drag.y / (cell.y + gap)).roundToInt() * CONNECTION_COLUMNS).coerceIn(0, list.size - 1)
+                                            val from = list.indexOf(entry)
+                                            val gap = PICKER_GAP.toPx()
+                                            val to = (from + (drag.x / (cell.x + gap)).roundToInt() + (drag.y / (cell.y + gap)).roundToInt() * PICKER_COLUMNS).coerceIn(0, list.size - 1)
                                             list.removeAt(from)
-                                            list.add(to, connection)
-                                            model.saveConnections(list)
+                                            list.add(to, entry)
+                                            onSave(list)
                                             dragged = null
                                         },
                                         onDragCancel = { dragged = null },
                                     )
                                 },
-                        ) { model.saveConnections(currentShown - connection) }
+                        ) { onSave(currentShown - entry) }
                     }
                 }
-                repeat(CONNECTION_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
+                repeat(PICKER_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
         if (hidden.isNotEmpty()) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.border))
             SettingName("Add")
-            hidden.chunked(CONNECTION_COLUMNS).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(CONNECTION_GAP)) {
-                    row.forEach { connection ->
-                        key(connection) { ConnectionTile(connection, false, Modifier.weight(1f)) { model.saveConnections(currentShown + connection) } }
+            hidden.chunked(PICKER_COLUMNS).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(PICKER_GAP)) {
+                    row.forEach { entry ->
+                        key(entry) { PickerTile(entry, labelOf(entry), glyphOf(entry), false, Modifier.weight(1f)) { onSave(currentShown + entry) } }
                     }
-                    repeat(CONNECTION_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
+                    repeat(PICKER_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
-        if (shown != Preferences.CONNECTIONS_DEFAULT.split(',')) {
-            SettingsButton("Reset to default", Modifier.fillMaxWidth()) { model.saveConnections(Preferences.CONNECTIONS_DEFAULT.split(',')) }
-        }
+        extra()
+        if (shown != default) SettingsButton("Reset to default", Modifier.fillMaxWidth()) { onSave(default) }
     }
 }
 
 @Composable
-private fun ConnectionTile(connection: String, isShown: Boolean, modifier: Modifier, onTap: () -> Unit) {
-    val tint = com.v.island.vas.Palette.toggles[connection] ?: LocalAccent.current
-    val fill by animateColorAsState(if (isShown) tint.copy(alpha = 0.18f) else Ink.raised, tween(Tempo.STATE_MS), label = "connection-fill")
-    val ink by animateColorAsState(if (isShown) tint else Ink.textFaint, tween(Tempo.STATE_MS), label = "connection-ink")
-    Column(modifier.pressable(onClick = onTap), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun PickerTile(entry: String, label: String, glyph: com.v.island.bubble.Glyph?, isShown: Boolean, modifier: Modifier, onTap: () -> Unit) {
+    val context = LocalContext.current
+    val tint = com.v.island.vas.Palette.toggles[entry] ?: Ink.textBright
+    val ink by animateColorAsState(if (isShown) tint else Ink.textFaint, tween(Tempo.STATE_MS), label = "picker-ink")
+    val presence by androidx.compose.animation.core.animateFloatAsState(if (isShown) 1f else 0.55f, tween(Tempo.STATE_MS), label = "picker-presence")
+    Column(modifier.pressable(onClick = onTap).graphicsLayer { alpha = presence }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(
-            Modifier.size(CONNECTION_CIRCLE).clip(CircleShape).background(fill).border(1.dp, if (isShown) tint.copy(alpha = 0.6f) else Ink.borderStrong, CircleShape),
+            Modifier.size(PICKER_CIRCLE).clip(CircleShape).background(PICKER_FILL).border(1.dp, Ink.border, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            com.v.island.bubble.GlyphIcon(com.v.island.bubble.connectionGlyph(connection), ink, Modifier.size(CONNECTION_CIRCLE * 0.5f))
-            if (!isShown) BasicText("+", style = Type.value.copy(color = Ink.textMuted), modifier = Modifier.align(Alignment.TopEnd).padding(end = 6.dp))
+            if (glyph != null) com.v.island.bubble.GlyphIcon(glyph, ink, Modifier.size(PICKER_CIRCLE * 0.46f))
+            else {
+                val icon = remember(entry) { com.v.island.AppIcons.icon(context, entry.removePrefix(Preferences.APP_TOGGLE)) }
+                if (icon != null) androidx.compose.foundation.Image(icon, null, Modifier.size(PICKER_CIRCLE * 0.62f).clip(CircleShape))
+            }
         }
-        FadingText(CONNECTIONS.first { it.first == connection }.second, Type.value.copy(fontSize = 11.sp, color = if (isShown) Ink.textBright else Ink.textFaint))
+        FadingText(label, Type.value.copy(fontSize = 11.sp, color = if (isShown) Ink.textBright else Ink.textFaint))
     }
 }
 
-private const val CONNECTION_COLUMNS = 4
-private val CONNECTION_GAP = 8.dp
-private val CONNECTION_CIRCLE = 52.dp
+private const val PICKER_COLUMNS = 4
+private const val APP_ROWS = 40
+private val PICKER_GAP = 8.dp
+private val PICKER_CIRCLE = 52.dp
+/* Mirrors Appearance.pillFill at its default, so a tile here reads as the Dashboard button it stands for. */
+private val PICKER_FILL = Color(0f, 0f, 0f, 0.7f)
 
 @Composable
 private fun LearnedWordsField(model: SettingsModel) {

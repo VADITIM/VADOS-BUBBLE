@@ -122,6 +122,7 @@ class MainActivity : ComponentActivity() {
         .put("preferences", Preferences.asJson(preferences))
         .put("defaults", JSONObject(Preferences.defaults as Map<*, *>))
         .put("connections", Preferences.connections(preferences))
+        .put("toggles", Preferences.toggles(preferences))
         .put("keyboardKeys", JSONArray(layouts.getValue(Layer.Letters).map { row -> JSONArray(row.filterIsInstance<Key.Character>().map { JSONArray(listOf(it.text, it.alternate ?: "")) }) }))
         .put("keyboardAlternates", JSONObject(Preferences.keyboardAlternates(preferences) as Map<*, *>))
         .put("keyboardShortcuts", JSONObject(Preferences.keyboardShortcuts(preferences) as Map<*, *>))
@@ -381,6 +382,8 @@ class MainActivity : ComponentActivity() {
         fun readTuningGeometry(): JSONObject = geometry()
 
         fun setConnections(order: String) = preferences.edit().putString(Preferences.CONNECTIONS, order).apply()
+
+        fun setToggles(order: String) = preferences.edit().putString(Preferences.TOGGLES, order).apply()
 
         fun setKeyboardAlternates(json: String) = preferences.edit().putString(Preferences.KEYBOARD_ALTERNATES, json).apply()
 
