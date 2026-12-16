@@ -1,6 +1,22 @@
 package com.v.island.home
 
 import android.content.Intent
+import android.appwidget.AppWidgetProviderInfo
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.TransformOrigin
+import com.v.island.bubble.Glyph
+import com.v.island.bubble.GlyphIcon
+import com.v.island.bubble.Glyphs
+import com.v.island.bubble.TRASH
 import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -11,10 +27,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -97,7 +110,6 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.layout.layout
@@ -122,6 +134,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.roundToInt
 
@@ -133,6 +146,40 @@ private val EDGE = 28.dp
 private val RECEDE_SHRINK get() = Tuning.recedeShrink.value
 /* Mirrors the blur the drawer and search drew when HomeActivity owned it. */
 private const val DRAWER_BLUR = 9f
+private const val SHEET_WINDOW_BLUR = 60f
+private val SHEET_BLUR = 18.dp
+private const val SHEET_SCRIM = 0.3f
+private const val SHEET_DAMPING = 0.78f
+private const val SHEET_STIFFNESS = 420f
+private const val SHEET_LEAVE = 200
+private const val SHEET_DROP = 0.6f
+private const val SHEET_SHRINK = 0.94f
+private val SHEET_CORNER = 34.dp
+private val PICKER_HEIGHT = 520.dp
+private val SEGMENT_HEIGHT = 44.dp
+private val SEGMENT_INSET = 4.dp
+private const val SEGMENT_DAMPING = 0.72f
+private const val SEGMENT_STIFFNESS = 520f
+private val PILL_HEIGHT = 46.dp
+private val PILL_FILL = Palette.panelSolid.copy(alpha = 0.94f)
+private val MENU_GAP = 8.dp
+private val FINGER_CLEAR = 44.dp
+private val SIDE_REACH = 28.dp
+private val MENU_RISE = 16.dp
+private const val MENU_SCRIM = 0.22f
+private const val MENU_SHRINK = 0.6f
+private const val MENU_PRESSED = 0.94f
+private const val MENU_DAMPING = 0.6f
+private const val MENU_STIFFNESS = 1100f
+private const val MENU_STAGGER = 28L
+private const val MENU_LEAVE = 130
+private const val EDIT_STAGGER = 40L
+private val EDIT_RISE = 18.dp
+private val HANDLE_REACH = 40.dp
+private val HANDLE_LONG = 26.dp
+private val HANDLE_THIN = 6.dp
+private const val FRAME_SHRINK = 0.94f
+private const val FRAME_ALPHA = 0.9f
 private const val EDGE_DWELL = 520L
 private const val DRAWER_TRAVEL = 0.42f
 private val SEARCH_TRAVEL = 260.dp
@@ -188,7 +235,7 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit, 
         if (state.catalog.isLoaded) state.onCatalogLoaded()
     }
     LaunchedEffect(Unit) {
-        snapshotFlow { max(state.drawer.value, state.search.value).coerceIn(0f, 1f) * DRAWER_BLUR }.collect { onBlur(it) }
+        snapshotFlow { max(max(state.drawer.value, state.search.value).coerceIn(0f, 1f) * DRAWER_BLUR, state.sheetVeil * SHEET_WINDOW_BLUR) }.collect { onBlur(it) }
     }
     LaunchedEffect(Unit) {
         snapshotFlow { max(max(state.search.value, state.recede.value).coerceIn(0f, 1f) * Tuning.wallpaperZoom.value, state.entryZoom) }.collect { onZoom(it) }
@@ -246,31 +293,41 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit, 
             .fillMaxSize()
             .pointerInput(Unit) { pullGestures(state) },
     ) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = max(SCRIM * state.drawer.value, SEARCH_SCRIM * state.search.value).coerceIn(0f, 1f) }
-                .background(Color.Black),
-        )
+        /* The launcher settings and the widget picker stood on a thin dim over sharp icons, which read through the glass as clutter; home blurs behind a sheet as it rises. */
         Box(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    scaleX = (1f - RECEDE_SHRINK * state.recede.value) * state.unlockScale
-                    scaleY = scaleX
-                    alpha = state.unlockAlpha
+                    val veil = state.sheetVeil
+                    renderEffect = if (veil > 0f) BlurEffect(veil * SHEET_BLUR.toPx(), veil * SHEET_BLUR.toPx(), TileMode.Decal) else null
                 },
-        ) { HomeLayer(state, pager) }
-        if (isDrawerShown) DrawerLayer(state, drawerPages, drawerPager, mark)
-        PageDots(state, pager, drawerPager, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = DOCK_HEIGHT + 20.dp))
-        NowDock(state, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = max(SCRIM * state.drawer.value, SEARCH_SCRIM * state.search.value).coerceIn(0f, 1f) }
+                    .background(Color.Black),
+            )
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = (1f - RECEDE_SHRINK * state.recede.value) * state.unlockScale
+                        scaleY = scaleX
+                        alpha = state.unlockAlpha
+                    },
+            ) { HomeLayer(state, pager) }
+            if (isDrawerShown) DrawerLayer(state, drawerPages, drawerPager, mark)
+            PageDots(state, pager, drawerPager, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = DOCK_HEIGHT + 20.dp))
+            NowDock(state, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+        }
         if (isSearchShown || state.drag?.payload is Payload.Found) SearchPanel(state, assistant)
         shownFolder?.let { FolderView(state, it) }
         RemoveZone(state)
         EditBar(state)
-        state.menu?.let { TileMenuView(state, it) }
-        if (state.isShowingSettings) SettingsSheet(state)
-        if (state.isPickingWidget) WidgetPicker(state)
+        TileMenuHost(state)
+        SettingsSheet(state)
+        WidgetPicker(state)
         DragLayer(state)
     }
 }
@@ -314,11 +371,12 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.pullGest
             start = offset
             tracker.resetTracking()
             pull = null
-            state.menu = null
+            if (state.menu != null && !state.menuBounds.contains(offset)) state.menu = null
+            state.resizingId = null
         },
         onVerticalDrag = { change, amount ->
             tracker.addPosition(change.uptimeMillis, change.position)
-            if (state.drag != null || state.isPickingWidget || state.isShowingSettings || state.openFolderId != null) return@detectVerticalDragGestures
+            if (state.drag != null || state.menu != null || state.isPickingWidget || state.isShowingSettings || state.openFolderId != null) return@detectVerticalDragGestures
             val current = pull ?: startPull(amount)?.also {
                 pull = it
                 state.isEditing = false
@@ -503,6 +561,7 @@ private fun HomePage(state: HomeState, page: Int) {
                 detectTapGestures(
                     onTap = {
                         state.menu = null
+                        state.resizingId = null
                         state.isEditing = false
                         Island.now.closeHome()
                     },
@@ -578,6 +637,8 @@ private fun HomePage(state: HomeState, page: Int) {
                 }
             }
         }
+        state.resizingId?.let { id -> (state.tiles.firstOrNull { it.id == id } as? WidgetTile)?.takeIf { it.cell.page == page } }
+            ?.let { ResizeFrame(state, it, cellWidth, cellHeight) }
     }
 }
 
@@ -760,8 +821,8 @@ private fun WidgetView(state: HomeState, tile: WidgetTile, modifier: Modifier) {
             ),
     ) {
         AndroidView(
-            factory = { context -> state.widgets.view(tile.widgetId) ?: View(context) },
-            modifier = Modifier.fillMaxSize().clip(SquircleShape(22.dp)),
+            factory = { state.widgets.view(tile.widgetId) },
+            modifier = Modifier.fillMaxSize(),
         )
     }
 }
@@ -979,40 +1040,115 @@ private fun FolderView(state: HomeState, folder: FolderTile) {
 }
 
 @Composable
-private fun SettingsSheet(state: HomeState) {
-    val context = LocalContext.current
-    val entrance = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { entrance.animateTo(1f, spring(HomeState.DAMPING, HomeState.STIFFNESS)) }
+private fun HomeSheet(isShown: Boolean, onDismiss: () -> Unit, onVeil: (Float) -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val presence = remember { Animatable(0f) }
+    var isComposed by remember { mutableStateOf(false) }
+    /* A sheet was composed only while it was asked for, so closing it cut it from the screen in one frame; it is kept until its leave has played. */
+    LaunchedEffect(isShown) {
+        if (isShown) {
+            isComposed = true
+            presence.animateTo(1f, spring(SHEET_DAMPING, SHEET_STIFFNESS))
+        } else if (isComposed) {
+            presence.animateTo(0f, tween(SHEET_LEAVE, easing = Curves.powerTwoIn))
+            isComposed = false
+        }
+    }
+    LaunchedEffect(Unit) { snapshotFlow { presence.value.coerceIn(0f, 1f) }.collect { onVeil(it) } }
+    DisposableEffect(Unit) { onDispose { onVeil(0f) } }
+    if (!isComposed) return
     Box(
         Modifier
             .fillMaxSize()
-            .graphicsLayer { alpha = entrance.value.coerceIn(0f, 1f) }
-            .background(Color.Black.copy(alpha = 0.4f))
-            .pointerInput(Unit) { detectTapGestures { state.isShowingSettings = false } },
+            .graphicsLayer { alpha = presence.value.coerceIn(0f, 1f) }
+            .background(Color.Black.copy(alpha = SHEET_SCRIM))
+            .then(if (isShown) Modifier.pointerInput(Unit) { detectTapGestures { onDismiss() } } else Modifier),
         contentAlignment = Alignment.BottomCenter,
     ) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(10.dp)
+                .padding(horizontal = 10.dp)
                 .navigationBarsPadding()
-                .graphicsLayer { translationY = (1f - entrance.value) * 80.dp.toPx() }
-                .glass(SquircleShape(30.dp))
-                .pointerInput(Unit) { detectTapGestures { } }
-                .padding(vertical = 18.dp),
-        ) {
-            BasicText("Launcher", Modifier.padding(start = 22.dp, bottom = 10.dp), style = type(1f, Palette.textBright, Faces.mono))
-            GridChoice("Home grid", GridSize.PAGES, state.settings.home, state::setHomeGrid)
-            GridChoice("App drawer", GridSize.PAGES, state.settings.drawer, state.settings::chooseDrawer)
-            GridChoice("Folders", GridSize.FOLDERS, state.settings.folder, state.settings::chooseFolder)
-            Row(Modifier.padding(start = 18.dp, top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                EditPill("Widgets") {
-                    state.isShowingSettings = false
-                    state.isPickingWidget = true
+                .padding(bottom = 10.dp)
+                .graphicsLayer {
+                    val shown = presence.value
+                    translationY = (1f - shown) * size.height * SHEET_DROP
+                    scaleX = SHEET_SHRINK + (1f - SHEET_SHRINK) * shown
+                    scaleY = scaleX
+                    transformOrigin = TransformOrigin(0.5f, 1f)
                 }
-                EditPill("Wallpaper") {
-                    state.isShowingSettings = false
-                    runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper")) }
+                .glass(SquircleShape(SHEET_CORNER))
+                .pointerInput(Unit) { detectTapGestures { } }
+                .padding(bottom = 20.dp),
+        ) {
+            Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp, bottom = 8.dp).size(36.dp, 4.dp).clip(CircleShape).background(Palette.borderControl))
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SheetTitle(glyph: Glyph, title: String) {
+    Row(Modifier.padding(start = 22.dp, end = 22.dp, top = 6.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        GlyphIcon(glyph, Palette.textBright, Modifier.size(22.dp))
+        BasicText(title, Modifier.padding(start = 12.dp), style = type(1f, Palette.textBright, Faces.mono))
+    }
+}
+
+@Composable
+private fun SettingsSheet(state: HomeState) {
+    val context = LocalContext.current
+    HomeSheet(state.isShowingSettings, { state.isShowingSettings = false }, { state.settingsVeil = it }) {
+        SheetTitle(HomeGlyphs.tune, "Launcher")
+        GridChoice("Home grid", GridSize.PAGES, state.settings.home, state::setHomeGrid)
+        GridChoice("App drawer", GridSize.PAGES, state.settings.drawer, state.settings::chooseDrawer)
+        GridChoice("Folders", GridSize.FOLDERS, state.settings.folder, state.settings::chooseFolder)
+        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 24.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SheetAction(HomeGlyphs.widgets, "Widgets", Modifier.weight(1f)) {
+                state.isShowingSettings = false
+                state.isPickingWidget = true
+            }
+            SheetAction(HomeGlyphs.wallpaper, "Wallpaper", Modifier.weight(1f)) {
+                state.isShowingSettings = false
+                openWallpaper(context)
+            }
+        }
+    }
+}
+
+private fun openWallpaper(context: android.content.Context) {
+    runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper")) }
+}
+
+@Composable
+private fun GridChoice(label: String, choices: List<GridSize>, chosen: GridSize, onChoose: (GridSize) -> Unit) {
+    BasicText(label, Modifier.padding(start = 24.dp, top = 18.dp, bottom = 8.dp), style = type(0.62f, Palette.textMuted, Faces.mono))
+    val index = choices.indexOf(chosen).coerceAtLeast(0)
+    val slide by animateFloatAsState(index.toFloat(), spring(SEGMENT_DAMPING, SEGMENT_STIFFNESS), label = "segment")
+    BoxWithConstraints(
+        Modifier
+            .padding(horizontal = 18.dp)
+            .fillMaxWidth()
+            .height(SEGMENT_HEIGHT)
+            .clip(CircleShape)
+            .background(Palette.sunkenDeep)
+            .border(1.dp, Palette.border, CircleShape),
+    ) {
+        val segment = maxWidth / choices.size
+        Box(
+            Modifier
+                .offset { IntOffset((segment * slide).roundToPx(), 0) }
+                .width(segment)
+                .fillMaxHeight()
+                .padding(SEGMENT_INSET)
+                .clip(CircleShape)
+                .background(Palette.textBright),
+        )
+        Row(Modifier.fillMaxSize()) {
+            choices.forEachIndexed { position, size ->
+                val ink by animateColorAsState(if (position == index) Palette.panelSolid else Palette.textBody, tween(Durations.CONTENT_DROP), label = "segmentInk")
+                Box(Modifier.weight(1f).fillMaxHeight().pressable(pressedScale = 0.9f, haptic = Haptic.Toggle) { onChoose(size) }, contentAlignment = Alignment.Center) {
+                    BasicText(size.label, style = type(0.72f, ink, Faces.mono))
                 }
             }
         }
@@ -1020,21 +1156,19 @@ private fun SettingsSheet(state: HomeState) {
 }
 
 @Composable
-private fun GridChoice(label: String, choices: List<GridSize>, chosen: GridSize, onChoose: (GridSize) -> Unit) {
-    BasicText(label, Modifier.padding(start = 22.dp, top = 12.dp, bottom = 8.dp), style = type(0.62f, Palette.textMuted, Faces.mono))
-    Row(Modifier.padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        choices.forEach { size ->
-            val isChosen = size == chosen
-            BasicText(
-                size.label,
-                Modifier
-                    .clip(SquircleShape(16.dp))
-                    .background(if (isChosen) Palette.textBright else Palette.sunken)
-                    .pressable(pressedScale = 0.92f, haptic = Haptic.Toggle) { onChoose(size) }
-                    .padding(horizontal = 14.dp, vertical = 9.dp),
-                style = type(0.75f, if (isChosen) Palette.panelSolid else Palette.textBright, Faces.mono),
-            )
-        }
+private fun SheetAction(glyph: Glyph, label: String, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier
+            .pressable(pressedScale = 0.95f, onClick = onClick)
+            .height(54.dp)
+            .clip(SquircleShape(20.dp))
+            .background(Palette.raised)
+            .border(1.dp, Palette.borderStrong, SquircleShape(20.dp)),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GlyphIcon(glyph, Palette.textBright, Modifier.size(20.dp))
+        BasicText(label, Modifier.padding(start = 10.dp), style = type(0.78f, Palette.textBright, Faces.mono))
     }
 }
 
@@ -1057,137 +1191,355 @@ private fun EditBar(state: HomeState) {
     AnimatedVisibility(
         state.isEditing && state.drag == null,
         Modifier.fillMaxSize(),
-        enter = fadeIn(tween(Durations.CONTENT_DROP)) + scaleIn(tween(Durations.GROW, easing = Curves.enter), initialScale = 0.9f),
+        enter = fadeIn(tween(Durations.PRESS_DOWN)),
         exit = fadeOut(tween(Durations.POP_OUT)) + scaleOut(tween(Durations.POP_OUT), targetScale = 0.9f),
     ) {
         Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = DOCK_HEIGHT + 44.dp), contentAlignment = Alignment.BottomCenter) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                EditPill("Widgets") {
-                    state.isEditing = false
-                    state.isPickingWidget = true
-                }
-                EditPill("Wallpaper") {
-                    state.isEditing = false
-                    runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper")) }
-                }
-                EditPill("Launcher") {
-                    state.isEditing = false
-                    state.isShowingSettings = true
+                val actions = listOf(
+                    MenuOption(HomeGlyphs.widgets, "Widgets") {
+                        state.isEditing = false
+                        state.isPickingWidget = true
+                    },
+                    MenuOption(HomeGlyphs.wallpaper, "Wallpaper") {
+                        state.isEditing = false
+                        openWallpaper(context)
+                    },
+                    MenuOption(HomeGlyphs.tune, "Launcher") {
+                        state.isEditing = false
+                        state.isShowingSettings = true
+                    },
+                )
+                actions.forEachIndexed { order, option ->
+                    val appear = remember { Animatable(0f) }
+                    LaunchedEffect(Unit) {
+                        delay(order * EDIT_STAGGER)
+                        appear.animateTo(1f, spring(MENU_DAMPING, MENU_STIFFNESS))
+                    }
+                    Row(
+                        Modifier
+                            .graphicsLayer {
+                                val shown = appear.value
+                                alpha = shown.coerceIn(0f, 1f)
+                                scaleX = MENU_SHRINK + (1f - MENU_SHRINK) * shown
+                                scaleY = scaleX
+                                translationY = (1f - shown) * EDIT_RISE.toPx()
+                            }
+                            .pressable(pressedScale = 0.92f, onClick = option.action)
+                            .glass(CircleShape, PILL_FILL)
+                            .height(PILL_HEIGHT)
+                            .padding(start = 16.dp, end = 20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        GlyphIcon(option.glyph, Palette.textBright, Modifier.size(19.dp))
+                        BasicText(option.label, Modifier.padding(start = 10.dp), style = type(0.78f, Palette.textBright, Faces.mono))
+                    }
                 }
             }
         }
     }
 }
 
-@Composable
-private fun EditPill(label: String, onClick: () -> Unit) {
-    BasicText(
-        label,
-        Modifier
-            .glass(SquircleShape(20.dp))
-            .pressable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        style = type(0.8f, Palette.textBright, Faces.mono),
-    )
+private class MenuOption(val glyph: Glyph, val label: String, val isDanger: Boolean = false, val action: () -> Unit)
+
+private fun menuOptions(state: HomeState, menu: Menu): List<MenuOption> = buildList {
+    val app = menu.app
+    val tile = menu.tile
+    if (tile is WidgetTile) {
+        val info = state.widgets.info(tile.widgetId)
+        if (info != null && info.resizeMode != AppWidgetProviderInfo.RESIZE_NONE) add(MenuOption(HomeGlyphs.resize, "Resize") { state.resizingId = tile.id })
+        if (info?.configure != null) add(MenuOption(Glyphs.settings, "Widget settings") { state.onConfigureWidget(tile.widgetId) })
+    }
+    if (app != null && menu.isFromSearch) {
+        add(MenuOption(TRASH, "Delete", isDanger = true) { state.catalog.uninstall(app) })
+        add(MenuOption(HomeGlyphs.find, "Find") { state.find(app) })
+    } else if (app != null) {
+        add(MenuOption(HomeGlyphs.info, "App info") { state.catalog.showDetails(app) })
+        val folderId = menu.folderId
+        if (folderId != null) add(MenuOption(HomeGlyphs.takeOut, "Take out of folder") { state.removeFromFolder(folderId, app) })
+        else if (tile == null) add(MenuOption(HomeGlyphs.add, "Add to home") { state.addToHome(app) })
+        add(MenuOption(TRASH, "Uninstall", isDanger = true) { state.catalog.uninstall(app) })
+    }
+    if (tile != null) {
+        val label = when (tile) {
+            is WidgetTile -> "Remove widget"
+            is FolderTile -> "Remove folder"
+            else -> "Remove from home"
+        }
+        add(MenuOption(HomeGlyphs.remove, label) { state.remove(tile) })
+    }
 }
 
 @Composable
-private fun TileMenuView(state: HomeState, menu: Menu) {
-    val view = LocalView.current
-    val density = LocalDensity.current
-    var size by remember { mutableStateOf(IntSize.Zero) }
-    val options = buildList<Pair<String, () -> Unit>> {
-        val app = menu.app
-        val tile = menu.tile
-        if (app != null && menu.isFromSearch) {
-            add("Delete" to { state.catalog.uninstall(app) })
-            add("Find" to { state.find(app) })
-        } else if (app != null) {
-            add("App info" to { state.catalog.showDetails(app) })
-            val folderId = menu.folderId
-            if (folderId != null) add("Take out of folder" to { state.removeFromFolder(folderId, app) })
-            else if (tile == null) add("Add to home" to { state.addToHome(app) })
-            add("Uninstall" to { state.catalog.uninstall(app) })
+private fun TileMenuHost(state: HomeState) {
+    var shown by remember { mutableStateOf<Menu?>(null) }
+    val presence = remember { Animatable(0f) }
+    val current = state.menu
+    LaunchedEffect(current) {
+        if (current != null) {
+            presence.snapTo(1f)
+            shown = current
+        } else if (shown != null) {
+            presence.animateTo(0f, tween(MENU_LEAVE, easing = Curves.powerTwoIn))
+            shown = null
         }
-        if (tile != null) add((when (tile) { is WidgetTile -> "Remove widget"; is FolderTile -> "Remove folder"; else -> "Remove from home" }) to { state.remove(tile) })
     }
-    Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { state.menu = null } }) {
-        val margin = with(density) { 12.dp.toPx() }
-        val x = (menu.anchor.center.x - size.width / 2f).coerceIn(margin, view.width - size.width - margin)
-        val above = menu.anchor.top - size.height - margin
-        val y = if (above > margin * 6) above else menu.anchor.bottom + margin
+    shown?.let { menu -> key(menu) { TileMenuView(state, menu, presence, isLive = menu === current) } }
+}
+
+/* The menu stood wherever there was room around the tile, so near the bottom it dropped under the Now pill's touch window and taps there never reached it; it is kept above the dock and grows from the finger towards whichever side has the room. */
+@Composable
+private fun TileMenuView(state: HomeState, menu: Menu, presence: Animatable<Float, AnimationVector1D>, isLive: Boolean) {
+    val density = LocalDensity.current
+    val bars = WindowInsets.systemBars
+    val options = remember(menu) { menuOptions(state, menu) }
+    DisposableEffect(menu) { onDispose { state.menuBounds = Rect.Zero } }
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = presence.value.coerceIn(0f, 1f) }
+            .background(Color.Black.copy(alpha = MENU_SCRIM))
+            .then(if (isLive) Modifier.pointerInput(Unit) { detectTapGestures { state.menu = null } } else Modifier),
+    ) {
+        val screenWidth = constraints.maxWidth.toFloat()
+        val screenHeight = constraints.maxHeight.toFloat()
+        val pill = with(density) { PILL_HEIGHT.toPx() }
+        val gap = with(density) { MENU_GAP.toPx() }
+        val clear = with(density) { FINGER_CLEAR.toPx() }
+        val safeTop = bars.getTop(density) + with(density) { (BAR_ROOM + MENU_GAP).toPx() }
+        val safeBottom = screenHeight - bars.getBottom(density) - with(density) { (DOCK_HEIGHT + MENU_GAP).toPx() }
+        val stack = options.size * pill + (options.size - 1).coerceAtLeast(0) * gap
+        val below = min(menu.anchor.bottom, menu.finger.y + clear) + gap
+        val above = max(menu.anchor.top, menu.finger.y - clear) - gap
+        val roomBelow = safeBottom - below
+        val roomAbove = above - safeTop
+        val isUpperHalf = menu.finger.y < screenHeight / 2f
+        val isDownward = when {
+            isUpperHalf && roomBelow >= stack -> true
+            !isUpperHalf && roomAbove >= stack -> false
+            else -> roomBelow >= roomAbove
+        }
+        val top = if (isDownward) below.coerceAtMost(safeBottom - stack) else (above - stack).coerceAtLeast(safeTop)
+        val isLeft = menu.finger.x < screenWidth / 2f
+        val ordered = if (isDownward) options else options.reversed()
         Column(
             Modifier
-                .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
-                .onSizeChanged { size = it }
-                .graphicsLayer { alpha = if (size == IntSize.Zero) 0f else 1f }
-                .glass(SquircleShape(22.dp))
-                .padding(vertical = 6.dp),
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                    val reach = SIDE_REACH.toPx()
+                    val margin = MENU_GAP.toPx()
+                    val left = if (isLeft) menu.finger.x - reach else menu.finger.x + reach - placeable.width
+                    layout(constraints.maxWidth, constraints.maxHeight) {
+                        placeable.place(left.coerceIn(margin, (screenWidth - placeable.width - margin).coerceAtLeast(margin)).roundToInt(), top.roundToInt())
+                    }
+                }
+                .onGloballyPositioned { state.menuBounds = it.boundsInRoot() },
+            verticalArrangement = Arrangement.spacedBy(MENU_GAP),
+            horizontalAlignment = if (isLeft) Alignment.Start else Alignment.End,
         ) {
-            options.forEach { (label, action) ->
-                BasicText(
-                    label,
-                    Modifier
-                        .pressable {
-                            state.menu = null
-                            action()
-                        }
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                    style = type(0.8f, Palette.textBright, Faces.mono),
-                )
+            ordered.forEachIndexed { index, option ->
+                val order = if (isDownward) index else ordered.size - 1 - index
+                MenuPill(option, order, isDownward, isLeft, isLive) {
+                    state.menu = null
+                    option.action()
+                }
             }
         }
+    }
+}
+
+/* A press that drifted past the touch slop on a menu pill was taken by home's pull, which cancelled the tap and shut the menu without acting; a pill reads its own press to the release and acts if the finger is still on it. */
+@Composable
+private fun MenuPill(option: MenuOption, order: Int, isDownward: Boolean, isLeft: Boolean, isLive: Boolean, onChosen: () -> Unit) {
+    val appear = remember { Animatable(0f) }
+    val press = remember { Animatable(1f) }
+    val scope = rememberCoroutineScope()
+    val chosen = rememberUpdatedState(onChosen)
+    LaunchedEffect(Unit) {
+        delay(order * MENU_STAGGER)
+        appear.animateTo(1f, spring(MENU_DAMPING, MENU_STIFFNESS))
+    }
+    val ink = if (option.isDanger) Palette.danger else Palette.textBright
+    Row(
+        Modifier
+            .graphicsLayer {
+                val shown = appear.value
+                alpha = shown.coerceIn(0f, 1f)
+                scaleX = (MENU_SHRINK + (1f - MENU_SHRINK) * shown) * press.value
+                scaleY = scaleX
+                translationY = (1f - shown) * MENU_RISE.toPx() * if (isDownward) -1f else 1f
+                transformOrigin = TransformOrigin(if (isLeft) 0f else 1f, if (isDownward) 0f else 1f)
+            }
+            .glass(CircleShape, PILL_FILL)
+            .then(
+                if (isLive) {
+                    Modifier.pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            scope.launch { press.animateTo(MENU_PRESSED, tween(Durations.PRESS_DOWN, easing = Curves.powerTwoOut)) }
+                            var isInside = true
+                            while (true) {
+                                val change = awaitPointerEvent().changes.firstOrNull() ?: break
+                                isInside = change.position.x in 0f..size.width.toFloat() && change.position.y in 0f..size.height.toFloat()
+                                if (!change.pressed) {
+                                    if (isInside) change.consume()
+                                    break
+                                }
+                            }
+                            scope.launch { press.animateTo(1f, tween(Durations.PRESS_UP, easing = Curves.enter)) }
+                            if (isInside) {
+                                Haptics.play(Haptic.Tap)
+                                chosen.value()
+                            }
+                        }
+                    }
+                } else Modifier,
+            )
+            .height(PILL_HEIGHT)
+            .padding(start = 16.dp, end = 22.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GlyphIcon(option.glyph, ink, Modifier.size(19.dp))
+        BasicText(option.label, Modifier.padding(start = 12.dp), style = type(0.8f, ink, Faces.mono))
+    }
+}
+
+private enum class Edge(val alignment: Alignment, val isHorizontal: Boolean) {
+    Left(Alignment.CenterStart, true),
+    Top(Alignment.TopCenter, false),
+    Right(Alignment.CenterEnd, true),
+    Bottom(Alignment.BottomCenter, false);
+
+    fun resized(start: Cell, columns: Int, rows: Int, limits: SpanLimits): Cell {
+        val least = min(limits.minWidth, start.width)
+        val most = max(limits.maxWidth, start.width)
+        val lowest = min(limits.minHeight, start.height)
+        val highest = max(limits.maxHeight, start.height)
+        return when (this) {
+            Right -> start.copy(width = (start.width + columns).coerceIn(least, most))
+            Left -> {
+                val width = (start.width - columns).coerceIn(least, most)
+                start.copy(column = start.column + start.width - width, width = width)
+            }
+            Bottom -> start.copy(height = (start.height + rows).coerceIn(lowest, highest))
+            Top -> {
+                val height = (start.height - rows).coerceIn(lowest, highest)
+                start.copy(row = start.row + start.height - height, height = height)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResizeFrame(state: HomeState, tile: WidgetTile, cellWidth: Dp, cellHeight: Dp) {
+    val limits = remember(tile.widgetId, state.grid) { state.widgets.limits(tile.widgetId, state.cellSize, state.grid) }
+    val motion = spring<Dp>(HomeState.DAMPING, HomeState.STIFFNESS)
+    val x by animateDpAsState(cellWidth * tile.cell.column, motion, label = "frameX")
+    val y by animateDpAsState(cellHeight * tile.cell.row, motion, label = "frameY")
+    val width by animateDpAsState(cellWidth * tile.cell.width, motion, label = "frameWidth")
+    val height by animateDpAsState(cellHeight * tile.cell.height, motion, label = "frameHeight")
+    val appear = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { appear.animateTo(1f, spring(MENU_DAMPING, MENU_STIFFNESS)) }
+    val reach = HANDLE_REACH / 2
+    Box(
+        Modifier
+            .offset(x - reach, y - reach)
+            .size(width + HANDLE_REACH, height + HANDLE_REACH)
+            .graphicsLayer {
+                alpha = appear.value.coerceIn(0f, 1f)
+                scaleX = FRAME_SHRINK + (1f - FRAME_SHRINK) * appear.value
+                scaleY = scaleX
+            }
+            .pointerInput(Unit) { detectTapGestures { state.resizingId = null } },
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(reach + WIDGET_INSET / 2)
+                .border(2.dp, Color.White.copy(alpha = FRAME_ALPHA), SquircleShape((WIDGET_CORNER + 3f).dp)),
+        )
+        Edge.entries.filter { if (it.isHorizontal) limits.isHorizontal else limits.isVertical }.forEach { edge ->
+            ResizeHandle(state, tile.id, edge, limits, Modifier.align(edge.alignment))
+        }
+    }
+}
+
+@Composable
+private fun ResizeHandle(state: HomeState, tileId: Long, edge: Edge, limits: SpanLimits, modifier: Modifier) {
+    Box(
+        modifier
+            .size(HANDLE_REACH)
+            .pointerInput(tileId, edge, limits) {
+                var start: Cell? = null
+                var travel = Offset.Zero
+                detectDragGestures(
+                    onDragStart = {
+                        start = state.tiles.firstOrNull { it.id == tileId }?.cell
+                        travel = Offset.Zero
+                    },
+                    onDragEnd = { Haptics.play(Haptic.Release) },
+                ) { change, amount ->
+                    change.consume()
+                    travel += amount
+                    val from = start ?: return@detectDragGestures
+                    val cell = state.cellSize
+                    state.resizeWidget(tileId, edge.resized(from, (travel.x / cell.width).roundToInt(), (travel.y / cell.height).roundToInt(), limits))
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(if (edge.isHorizontal) HANDLE_THIN else HANDLE_LONG, if (edge.isHorizontal) HANDLE_LONG else HANDLE_THIN)
+                .clip(CircleShape)
+                .background(Color.White),
+        )
     }
 }
 
 @Composable
 private fun WidgetPicker(state: HomeState) {
+    HomeSheet(state.isPickingWidget, { state.isPickingWidget = false }, { state.pickerVeil = it }) {
+        SheetTitle(HomeGlyphs.widgets, "Widgets")
+        WidgetChoices(state)
+    }
+}
+
+@Composable
+private fun WidgetChoices(state: HomeState) {
     val choices by produceState<List<WidgetChoice>?>(null) {
         value = withContext(kotlinx.coroutines.Dispatchers.IO) { state.widgets.choices() }
     }
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.4f))
-            .pointerInput(Unit) { detectTapGestures { state.isPickingWidget = false } },
-        contentAlignment = Alignment.BottomCenter,
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(max = 620.dp)
-                .padding(10.dp)
-                .navigationBarsPadding()
-                .glass(SquircleShape(30.dp))
-                .pointerInput(Unit) { detectTapGestures { } },
-        ) {
-            BasicText("Widgets", Modifier.padding(start = 22.dp, top = 20.dp, bottom = 8.dp), style = type(1f, Palette.textBright, Faces.mono))
-            val list = choices
-            if (list == null) {
-                BasicText("Reading widgets…", Modifier.padding(22.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
-            } else {
-                LazyColumn(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-                    items(list, key = { it.provider.provider.flattenToString() + it.provider.profile.hashCode() }) { choice ->
-                        val (width, height) = state.widgets.span(choice.provider, state.cellSize.width, state.cellSize.height, state.grid)
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .pressable(pressedScale = 0.97f) {
-                                    state.isPickingWidget = false
-                                    state.onAddWidget(choice.provider)
-                                }
-                                .padding(horizontal = 18.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(Modifier.size(96.dp, 72.dp).clip(SquircleShape(14.dp)).background(Palette.sunken), contentAlignment = Alignment.Center) {
-                                choice.preview?.let { Image(it, null, Modifier.padding(6.dp)) }
-                            }
-                            Column(Modifier.padding(start = 14.dp).weight(1f)) {
-                                IconLabel(choice.label, Modifier.fillMaxWidth(), type(0.8f, Palette.textBright, Faces.mono), isCentred = false)
-                                BasicText("${choice.appLabel} · $width×$height", style = type(0.66f, Palette.textMuted, Faces.mono))
-                            }
-                        }
+    val list = choices
+    if (list == null) {
+        BasicText("Reading widgets…", Modifier.padding(22.dp), style = type(0.75f, Palette.textMuted, Faces.mono))
+        return
+    }
+    LazyColumn(Modifier.fillMaxWidth().heightIn(max = PICKER_HEIGHT).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(list, key = { it.provider.provider.flattenToString() + it.provider.profile.hashCode() }) { choice ->
+            val (width, height) = state.widgets.span(choice.provider, state.cellSize.width, state.cellSize.height, state.grid)
+            Row(
+                Modifier
+                    .padding(horizontal = 12.dp)
+                    .fillMaxWidth()
+                    .pressable(pressedScale = 0.97f) {
+                        state.isPickingWidget = false
+                        state.onAddWidget(choice.provider)
                     }
+                    .clip(SquircleShape(22.dp))
+                    .background(Palette.sunken)
+                    .padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(96.dp, 72.dp).clip(SquircleShape(16.dp)).background(Palette.sunkenDeep), contentAlignment = Alignment.Center) {
+                    choice.preview?.let { Image(it, null, Modifier.padding(6.dp)) }
+                }
+                Column(Modifier.padding(start = 14.dp).weight(1f)) {
+                    IconLabel(choice.label, Modifier.fillMaxWidth(), type(0.8f, Palette.textBright, Faces.mono), isCentred = false)
+                    BasicText("${choice.appLabel} · $width×$height", Modifier.padding(top = 4.dp), style = type(0.66f, Palette.textMuted, Faces.mono))
+                }
+                Box(Modifier.size(34.dp).clip(CircleShape).background(Palette.raised), contentAlignment = Alignment.Center) {
+                    GlyphIcon(HomeGlyphs.add, Palette.textBright, Modifier.size(18.dp))
                 }
             }
         }

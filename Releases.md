@@ -2,6 +2,12 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
+## 0.39: Launcher widgets, menus and sheets (0.39.0)
+
+- Widgets have truly rounded corners, survive a provider that is not ready and a launcher restart during setup, can be resized by handles and reopen their own settings.
+- The hold menu and the edit bar are icon capsules that pop out fast, the menu from the finger towards the side with room and clear of the Now pill.
+- Launcher settings and the widget picker blur home, animate in and out, and use segmented grid choices.
+
 ## 0.38: Transfer only on Main (0.38.0–0.38.3)
 
 - A transfer that restarts while its face is shown plays in afresh rather than standing invisible in a wide Main.

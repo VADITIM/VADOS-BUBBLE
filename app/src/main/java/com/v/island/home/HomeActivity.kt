@@ -30,11 +30,16 @@ class HomeActivity : ComponentActivity() {
     private lateinit var widgets: HomeWidgets
     private lateinit var assistant: Assistant
     private var state: HomeState? = null
-    private var pendingWidget: Pair<Int, AppWidgetProviderInfo>? = null
+    /* A widget being bound or configured was held only in a field, so a launcher recreated behind the configure screen (stateNotNeeded drops saved state) got the result with nothing pending and the widget never showed; the pending id is kept in the home store, and one whose result lands before home is composed is placed once it is. */
+    private val store by lazy { getSharedPreferences(HomeStore.STORE, MODE_PRIVATE) }
+    private var pendingWidget: Int
+        get() = store.getInt(PENDING_WIDGET, NO_WIDGET)
+        set(value) = store.edit().putInt(PENDING_WIDGET, value).apply()
+    private var unplacedWidget = NO_WIDGET
 
     private val bindWidget = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val (widgetId, provider) = pendingWidget ?: return@registerForActivityResult
-        if (result.resultCode == RESULT_OK) configure(widgetId, provider) else discard(widgetId)
+        val widgetId = pendingWidget.takeIf { it != NO_WIDGET } ?: return@registerForActivityResult
+        if (result.resultCode == RESULT_OK) configure(widgetId) else discard(widgetId)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,7 +57,9 @@ class HomeActivity : ComponentActivity() {
             val home = remember {
                 HomeState(applicationContext, catalog, widgets, scope).also {
                     it.onAddWidget = ::addWidget
+                    it.onConfigureWidget = ::reconfigure
                     state = it
+                    unplacedWidget.takeIf { id -> id != NO_WIDGET }?.let { id -> window.decorView.post { place(id) } }
                 }
             }
             HomeScreen(home, assistant, ::blur, ::zoom)
@@ -171,9 +178,9 @@ class HomeActivity : ComponentActivity() {
 
     private fun addWidget(provider: AppWidgetProviderInfo) {
         val widgetId = widgets.host.allocateAppWidgetId()
-        pendingWidget = widgetId to provider
+        pendingWidget = widgetId
         if (widgets.manager.bindAppWidgetIdIfAllowed(widgetId, provider.profile, provider.provider, null)) {
-            configure(widgetId, provider)
+            configure(widgetId)
         } else {
             bindWidget.launch(
                 Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
@@ -184,21 +191,34 @@ class HomeActivity : ComponentActivity() {
         }
     }
 
-    private fun configure(widgetId: Int, provider: AppWidgetProviderInfo) {
+    private fun configure(widgetId: Int) {
+        val provider = widgets.info(widgetId) ?: return discard(widgetId)
         val needsConfiguration = provider.configure != null &&
             provider.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL == 0
-        if (!needsConfiguration) return place(widgetId, provider)
+        if (!needsConfiguration) return place(widgetId)
         runCatching { widgets.host.startAppWidgetConfigureActivityForResult(this, widgetId, 0, REQUEST_CONFIGURE, null) }
-            .onFailure { place(widgetId, provider) }
+            .onFailure { place(widgetId) }
     }
 
-    private fun place(widgetId: Int, provider: AppWidgetProviderInfo) {
-        pendingWidget = null
-        state?.placeWidget(widgetId, provider)
+    private fun reconfigure(widgetId: Int) {
+        runCatching { widgets.host.startAppWidgetConfigureActivityForResult(this, widgetId, 0, REQUEST_RECONFIGURE, null) }
+            .onFailure { Log.w("IslandBubble", "widget settings refused: $it") }
+    }
+
+    private fun place(widgetId: Int) {
+        pendingWidget = NO_WIDGET
+        val home = state
+        val provider = widgets.info(widgetId)
+        if (home == null || provider == null) {
+            unplacedWidget = widgetId
+            return
+        }
+        unplacedWidget = NO_WIDGET
+        home.placeWidget(widgetId, provider)
     }
 
     private fun discard(widgetId: Int) {
-        pendingWidget = null
+        pendingWidget = NO_WIDGET
         widgets.host.deleteAppWidgetId(widgetId)
     }
 
@@ -207,12 +227,15 @@ class HomeActivity : ComponentActivity() {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != REQUEST_CONFIGURE) return
-        val (widgetId, provider) = pendingWidget ?: return
-        if (resultCode == RESULT_OK) place(widgetId, provider) else discard(widgetId)
+        val widgetId = pendingWidget.takeIf { it != NO_WIDGET } ?: return
+        if (resultCode == RESULT_OK) place(widgetId) else discard(widgetId)
     }
 
     private companion object {
         const val REQUEST_CONFIGURE = 0x57D
+        const val REQUEST_RECONFIGURE = 0x57E
+        const val PENDING_WIDGET = "pendingWidget"
+        const val NO_WIDGET = -1
         const val UNLOCK_WINDOW = 1_200L
     }
 }

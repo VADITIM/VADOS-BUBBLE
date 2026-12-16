@@ -759,7 +759,7 @@ app by hand on the phone before walking any of these.
       takes the nearest free cell, a side edge turns the page after 520 ms and makes a new page past the
       last, the top band removes, a release without moving opens the tile menu. Drawer apps drag onto
       home. Contracts: state (`HomeState`), motion. Opus.
-- [ ] **H3. Widgets.** Built in 0.9.0, unverified. Hold empty home → Widgets → picker → bind dialog →
+- [ ] **H3!. Widgets.** Built in 0.9.0; 0.39.0 rounds them for real (no default padding, outline clip on the view and its background), gives a not-yet-ready provider a host view instead of a blank stand-in, keeps a widget being configured across a recreated launcher and adds Widget settings to the menu. Unverified. Hold empty home → Widgets → picker → bind dialog →
       configure → placed at the first free spot; moved and removed like icons. `home/Widgets.kt`,
       `HomeActivity.kt`. Contracts: window (`AppWidgetHost` listening only while started). Opus.
 - [ ] **H4. Search with on-device AI.** Built in 0.9.0 on Gemini Nano, moved to Gemma 4 E4B on LiteRT-LM
@@ -772,8 +772,8 @@ app by hand on the phone before walking any of these.
       speed.** `home/Search.kt`, `home/Assistant.kt`, `home/Gemma.kt`, `home/Calculator.kt`,
       `MainActivity.kt`, `app/build.gradle.kts` (NDK, CMake, `litertlm-android`). Contracts: none shared with the
       bubble; the timer pill feeds the bubble's timer mod. Opus.
-- [ ] **H5. Widget resizing.** Not built. A held widget released in place shows a frame with handles;
-      dragging a handle snaps to cells, `updateAppWidgetSize` on release. Sonnet.
+- [ ] **H5. Widget resizing.** Built in 0.39.0, unverified: Resize in a widget's tile menu shows a frame with
+      handles; dragging a handle snaps to cells, `updateAppWidgetSize` follows the new size. Sonnet.
 
 ### H·2 — the Quicknotes sketch (2026-12-02)
 
@@ -795,7 +795,7 @@ settings and Search.
       and `setting`/`level`/`settings` actions. `Search.kt`, `Assistant.kt`. Opus.
 - [ ] **H9. Folders.** Drop an app on another's centre; open, rename, carry out. `HomeState.kt`,
       `HomeScreen.kt`, `Layout.kt`. Opus.
-- [ ] **H10. Launcher settings.** ⋮ in the drawer: home and drawer grid 4 × 6 | 5 × 6 | 4 × 5 (default),
+- [ ] **H10!. Launcher settings.** 0.39.0: a sheet that blurs home, leaves with an animation, segmented grid tracks and icon buttons; the edit bar and tile menu are icon capsules, the menu grows from the finger and stays clear of the Now pill. ⋮ in the drawer: home and drawer grid 4 × 6 | 5 × 6 | 4 × 5 (default),
       folder grid 4 × 5 | 4 × 4 | 3 × 5 (default) | 3 × 4 | 4 × 3. `Layout.kt` (`LauncherSettings`),
       `HomeScreen.kt`. Sonnet.
 

@@ -17,7 +17,9 @@ app → VADOS Home); nothing in the app asks for the role.
 - **The blur is the window's own, shared by the drawer and search.** `Window.setBackgroundBlurRadius` blurs the wallpaper
   behind the window, driven every frame by `max(drawer, search)` up to `BLUR_RADIUS` (9 px, 10% of the 90 it was; Q16),
   so the drawer, the search pill and the AI chat all stand on the same light blur, under a black scrim of up to
-  42% for the drawer and 78% for search.
+  42% for the drawer and 78% for search. A sheet (launcher settings, widget picker) adds its own: the window
+  blur rises to `SHEET_WINDOW_BLUR` (60 px) with the sheet, and home's own layer (pages, drawer, dots, dock)
+  is blurred by a `RenderEffect` up to `SHEET_BLUR` (18 dp), so the glass stands on frost rather than on sharp icons.
 
 ## The grid
 
@@ -58,8 +60,8 @@ app → VADOS Home); nothing in the app asks for the role.
 | Icon or widget | hold | lifts it; carried, it drops on the cell under it, swaps with a lone icon, or takes the nearest free cell |
 | Lifted tile | held at a side edge for 520 ms | turns the page; past the last page a new one is made |
 | Lifted tile | dropped on the Now pill | removed (a widget's id is deleted); lifting turns the pill over to a red "Remove" face with an X (`showRemove`, the tab swap), which deepens and swells while the icon is over it (`REMOVE_REACH` 24 dp around the pill) |
-| Lifted tile | released without moving | the tile menu: App info, Uninstall, Remove (Add to home from the drawer; Delete and Find from search) |
-| Empty home | hold | the edit bar: Widgets, Wallpaper, Launcher |
+| Lifted tile | released without moving | the tile menu: App info, Uninstall, Remove (Add to home from the drawer; Delete and Find from search; Resize and Widget settings first on a widget) |
+| Empty home | hold | the edit bar: Widgets, Wallpaper, Launcher, each a glass capsule with its icon, popping up on a 40 ms stagger |
 | Home button | while home | closes whatever is open, or returns to page 1 |
 
 **The hold is read on the Initial pass** (`Lift.kt`). A widget's own views consume the press before any
@@ -168,9 +170,25 @@ folder grid (3 × 5 by default; 4 × 5, 4 × 4, 3 × 4, 4 × 3), paged when full
 the card but keeps it composed (invisible) until the drop, like the drawer, so the lift survives. A folder
 left with one app becomes that app; an uninstalled app leaves every folder.
 
+## The tile menu
+
+A column of separate glass capsules, each an icon and a label (`MenuOption`, `HomeGlyphs`), Uninstall and
+Delete in the danger red. It grows from the finger (`Menu.finger`), not the tile: downward when the finger is
+in the upper half and the column fits below, upward when it is in the lower half and fits above, otherwise
+towards the larger room. The capsule nearest the finger comes first, each next one `MENU_STAGGER` (28 ms)
+later on a stiff spring (0.6 / 1100) from 60% scale and 16 dp back towards the finger; it hangs from the
+finger's side of the screen (`SIDE_REACH` 28 dp past it). The column is kept between the status bar room and
+the top of the dock (`DOCK_HEIGHT`): below that the Now pill's own touch window takes the taps, which is why
+some menu buttons did nothing. A pill reads its own press to the release (`MenuPill`), so a press that drifts
+past the touch slop still acts instead of being taken by home's pull; a pull that starts on the menu is
+ignored, one that starts elsewhere shuts it. Shutting fades it out over `MENU_LEAVE` (130 ms).
+
 ## Launcher settings
 
-The ⋮ in the drawer, or Launcher in the edit bar: home grid, drawer grid, folder grid, Widgets and Wallpaper.
+The ⋮ in the drawer, or Launcher in the edit bar: home grid, drawer grid, folder grid as segmented tracks
+whose white thumb slides to the choice, then Widgets and Wallpaper as icon buttons. It and the widget picker
+are `HomeSheet`s: a glass card with a grip, rising from 94% and 60% of its height on a 0.78 / 420 spring and
+leaving the same way over 200 ms (composed until the leave has played), over a 30% scrim and the sheet blur.
 
 ## Widgets
 
@@ -178,7 +196,21 @@ The ⋮ in the drawer, or Launcher in the edit bar: home grid, drawer grid, fold
 `bindAppWidgetIdIfAllowed`, else the system's bind dialog (`ACTION_APPWIDGET_BIND`, once per provider unless
 "always allow" is ticked), then the provider's configure activity when it has a required one, then the first
 free spot on the current page. Each widget is told its real size in dp (`updateAppWidgetSize`) whenever its
-cell rect changes. Resizing is not built yet (H5).
+cell rect changes.
+
+- **Rounded corners.** The host makes `RoundedWidgetView`s: the system's default widget padding is refused
+  (`setPadding` → 0), which had left the provider's square card inside the clip with its own sharp corners,
+  and the view and its `@android:id/background` are clipped to a `WIDGET_CORNER` (22 dp) outline.
+- **Never a blank stand-in.** A widget whose provider is not ready (after a reboot, mid-update) is still
+  given a host view with no info; the host fills it in once the provider is back. A widget being bound or
+  configured is kept in the home store (`pendingWidget`), so a launcher recreated behind the configure screen
+  still places it, once home has been laid out.
+- **Widget settings** in the tile menu reopens a provider's configure activity (transparency and the like
+  live there for One UI's widgets).
+- **Resizing (H5).** Resize in the tile menu frames the widget with a white handle on each edge it may
+  move along (`resizeMode`); a handle dragged snaps to whole cells between the provider's min and max
+  resize sizes (`SpanLimits`), refuses occupied cells, and the size reaches the widget through
+  `updateAppWidgetSize`. A tap anywhere, a pull or a lift ends it.
 
 ## Search
 
@@ -315,6 +347,6 @@ instead. A failed download deletes the partial file.
 
 ## What is not built
 
-- Widget resizing, app shortcuts in the tile menu, notification dots on icons, hiding apps from the drawer.
+- App shortcuts in the tile menu, notification dots on icons, hiding apps from the drawer.
   Each is a roadmap item when asked for, not before.
 - "Total access on phone" from the 2026-12-02 sketch: the AI reaches only the actions listed above.

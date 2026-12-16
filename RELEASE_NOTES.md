@@ -1,3 +1,13 @@
+# 0.39.0
+
+- Widgets are rounded for real: the system's padding is gone, so the widget's own card fills the rounded corner instead of standing inside it square.
+- A widget no longer turns into an empty gap when its app was not ready (after a restart or an update), and one being set up is not lost if the launcher restarts behind its setup screen.
+- Widgets can be resized: hold one, let go, Resize, then drag the handles; it snaps to cells.
+- Widget settings in a widget's menu reopens its own setup, where its transparency lives.
+- The hold menu is a stack of rounded capsules with icons that pops out of the finger, downward or upward depending on where there is room, and stays clear of the Now pill so every button takes its tap.
+- The edit bar's Widgets, Wallpaper and Launcher are rounded capsules with icons that pop in one after the other.
+- Launcher settings and the widget picker blur home behind them, rise and also leave with an animation; grid choices are sliding segmented tracks.
+
 # 0.38.3
 
 - The Bluetooth charge bar no longer pushes the Bluetooth icon to the right: it is drawn in the icon's own empty left margin, so the icon stays where it stands without a device.
