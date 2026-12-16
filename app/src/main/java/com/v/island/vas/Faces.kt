@@ -13,6 +13,9 @@ object Faces {
     val turnaround = FontFamily(Font(R.font.turnaround))
     val clashMedium = FontFamily(Font(R.font.clash_medium))
     val clashSemibold = FontFamily(Font(R.font.clash_semibold))
+    val glowtone = FontFamily(Font(R.font.glowtone))
+    val neonShine = FontFamily(Font(R.font.neon_shine))
+    val neonSpark = FontFamily(Font(R.font.neon_spark))
 
     /* Mirrors FONT_FAMILIES in settings/Fields.kt: the index a font preference holds has to mean the same face on both sides. */
     private val stacks: List<FontFamily> = listOf(

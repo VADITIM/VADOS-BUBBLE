@@ -120,6 +120,8 @@ object Preferences {
     const val FONT_MAIN = "fontMain"
     const val FONT_SATELLITE = "fontSatellite"
     const val FONT_STATUS = "fontStatus"
+    /* Mirrors the Battery percentage font strip in settings/Fields.kt: 0 is the status font, then Glowtone, Neon Shine and Neon Spark. */
+    const val FONT_BATTERY_PERCENT = "fontBatteryPercent"
     const val FONT_OVERLAY = "fontOverlay"
     const val FONT_BATTERY = "fontBattery"
     const val FONT_STATS = "fontStats"
@@ -247,6 +249,7 @@ object Preferences {
         FONT_MAIN to 0,
         FONT_SATELLITE to 0,
         FONT_STATUS to 0,
+        FONT_BATTERY_PERCENT to 0,
         FONT_OVERLAY to 0,
         FONT_BATTERY to 23,
         FONT_STATS to 0,

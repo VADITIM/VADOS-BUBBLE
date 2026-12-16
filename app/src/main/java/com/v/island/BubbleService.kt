@@ -325,6 +325,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
     private var isScreenOff = false
     private var isBarOurs = false
     private var screenWatch: BroadcastReceiver? = null
+    private var saverWatch: BroadcastReceiver? = null
     private var panelWatch: BroadcastReceiver? = null
     private var outsideReportedAt = -1L
     private var isUserPresent = false
@@ -501,6 +502,13 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
             },
         )
         TorchWatch.start(this) { torch -> deliverTorch(torch) }
+        val power = getSystemService(PowerManager::class.java)
+        Island.post { Island.isPowerSaving = power.isPowerSaveMode }
+        saverWatch = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                Island.post { Island.isPowerSaving = power.isPowerSaveMode }
+            }
+        }.also { registerReceiver(it, android.content.IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)) }
         ConnectivityWatch.start(this) { state -> deliverConnectivity(state) }
         isScreenOff = !getSystemService(PowerManager::class.java).isInteractive
         screenWatch = object : BroadcastReceiver() {
@@ -583,6 +591,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
             ConnectivityWatch.stop(this)
             TorchWatch.stop()
             screenWatch?.let { runCatching { unregisterReceiver(it) } }
+            saverWatch?.let { runCatching { unregisterReceiver(it) } }
             panelWatch?.let { runCatching { unregisterReceiver(it) } }
             preferences.unregisterOnSharedPreferenceChangeListener(this)
             Choreographer.getInstance().removeFrameCallback(paneSync)

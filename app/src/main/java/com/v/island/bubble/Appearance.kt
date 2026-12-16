@@ -43,6 +43,7 @@ data class Appearance(
     val mainFont: FontFamily = Faces.mono,
     val satelliteFont: FontFamily = Faces.mono,
     val statusFont: FontFamily = Faces.mono,
+    val batteryPercentFont: FontFamily = Faces.mono,
     val headingFont: FontFamily = Faces.mono,
     val contentFont: FontFamily = Faces.mono,
     val clockScale: Float = 1f,
@@ -107,6 +108,12 @@ data class Appearance(
                 mainFont = Faces.stack(value(Preferences.FONT_MAIN)),
                 satelliteFont = Faces.stack(value(Preferences.FONT_SATELLITE)),
                 statusFont = Faces.stack(value(Preferences.FONT_STATUS)),
+                batteryPercentFont = when (value(Preferences.FONT_BATTERY_PERCENT)) {
+                    1 -> Faces.glowtone
+                    2 -> Faces.neonShine
+                    3 -> Faces.neonSpark
+                    else -> Faces.stack(value(Preferences.FONT_STATUS))
+                },
                 headingFont = Faces.stack(value(Preferences.FONT_NOTIFICATION_HEADING)),
                 contentFont = Faces.stack(value(Preferences.FONT_NOTIFICATION_CONTENT)),
                 clockScale = scale(Preferences.FONT_SIZE_CLOCK),

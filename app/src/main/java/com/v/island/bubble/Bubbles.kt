@@ -62,6 +62,8 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -466,18 +468,20 @@ private fun StatusSlotContent(slot: StatusSlot, appearance: Appearance) {
                 slot.announcing != null -> StatusBubble.ANNOUNCE_COLOURS.getValue(slot.announcing)
                 else -> StatusBubble.chargeColour(charge)
             }
-            MiniBattery(charge, if (isBarePill()) modGlyph * BARE_BATTERY else modGlyph, colour, appearance.isBatteryPercentShown, appearance.statusFont)
+            MiniBattery(charge, if (isBarePill()) modGlyph * BARE_BATTERY else modGlyph, colour, appearance.isBatteryPercentShown, appearance.batteryPercentFont, Island.isPowerSaving)
         }
     }
 }
 
 @Composable
-private fun MiniBattery(charge: Charge, modGlyph: Float, target: Color, isPercentShown: Boolean, font: FontFamily) {
+private fun MiniBattery(charge: Charge, modGlyph: Float, target: Color, isPercentShown: Boolean, font: FontFamily, isSaving: Boolean) {
     val colour by androidx.compose.animation.animateColorAsState(target, tween(300), label = "batteryColour")
     val fill = animateFloatAsState(charge.percent / 100f, tween(500), label = "charge")
     val bolt = animateFloatAsState(if (!isPercentShown && charge.isPlugged) 1f else 0f, BOLT_POP, label = "bolt")
-    val warning = animateFloatAsState(if (!isPercentShown && !charge.isPlugged && charge.percent <= LOW_MARK) 1f else 0f, BOLT_POP, label = "warning")
-    val critical = animateFloatAsState(if (!isPercentShown && !charge.isPlugged && charge.percent <= CRITICAL_MARK) 1f else 0f, BOLT_POP, label = "critical")
+    /* Power saving showed nothing on the battery; a yellow leaf stands on it, cut out like the warning marks, which it replaces. */
+    val leaf = animateFloatAsState(if (!isPercentShown && !charge.isPlugged && isSaving) 1f else 0f, BOLT_POP, label = "leaf")
+    val warning = animateFloatAsState(if (!isPercentShown && !charge.isPlugged && !isSaving && charge.percent <= LOW_MARK) 1f else 0f, BOLT_POP, label = "warning")
+    val critical = animateFloatAsState(if (!isPercentShown && !charge.isPlugged && !isSaving && charge.percent <= CRITICAL_MARK) 1f else 0f, BOLT_POP, label = "critical")
     val percent = animateFloatAsState(if (isPercentShown) 1f else 0f, BOLT_POP, label = "percent")
     val percentInk by androidx.compose.animation.animateColorAsState(
         when {
@@ -500,10 +504,11 @@ private fun MiniBattery(charge: Charge, modGlyph: Float, target: Color, isPercen
         drawRoundRect(Palette.textBright, Offset(size.width - capWide, size.height / 2f - tall * 0.2f), Size(capWide, tall * 0.4f), CornerRadius(capWide / 2f))
         val inset = outline + 1.25.dp.toPx()
         val well = bodyWide - inset * 2f
+        val filled = (well * fill.value).coerceIn(well * 0.08f, well)
         drawRoundRect(
             colour,
             Offset(inset, top + inset),
-            Size((well * fill.value).coerceIn(well * 0.08f, well), tall - inset * 2f),
+            Size(filled, tall - inset * 2f),
             CornerRadius((corner - inset).coerceAtLeast(1.dp.toPx())),
         )
         val markGap = tall * 0.42f
@@ -520,16 +525,28 @@ private fun MiniBattery(charge: Charge, modGlyph: Float, target: Color, isPercen
                 drawPath(bar, Palette.textBright)
             }
         }
+        if (leaf.value > 0.01f) {
+            val side = tall * LEAF_SIZE
+            val layer = Glyphs.leaf.layers.first()
+            scale(leaf.value, Offset(bodyWide / 2f, size.height / 2f)) {
+                translate(bodyWide / 2f - side / 2f, size.height / 2f - side / 2f) {
+                    scale(side / Glyphs.leaf.width, Offset.Zero) {
+                        drawPath(layer.path, Color.Black, style = Stroke(layer.strokeWidth + 3f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = StrokeJoin.Round), blendMode = BlendMode.Clear)
+                        drawPath(layer.path, SAVER_YELLOW, style = Stroke(layer.strokeWidth, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = StrokeJoin.Round))
+                    }
+                }
+            }
+        }
+        /* The figures were inked in the level's colour over a fill of the same family with a cut-out stroke round them, so they read as a smudge on the bar; they are cut out of the fill where it reaches and inked where it does not, centred on the body. */
         if (percent.value > 0.01f) {
             val fontPixels = tall * PERCENT_HEIGHT
-            val layout = measurer.measure(charge.percent.toString(), TextStyle(fontFamily = font, fontWeight = FontWeight.Medium, fontSize = fontPixels.toSp()))
-            val fit = minOf(1f, bodyWide * PERCENT_FIT / layout.size.width)
-            val topLeft = Offset(bodyWide / 2f - layout.size.width / 2f, size.height / 2f + fontPixels * DIGIT_HEIGHT / 2f - layout.firstBaseline)
-            scale(percent.value * fit, Offset(bodyWide / 2f, size.height / 2f)) {
-                drawText(layout, Color.Black, topLeft, drawStyle = Stroke(1.75.dp.toPx() / fit, join = StrokeJoin.Round), blendMode = BlendMode.Clear)
-                // The paragraph keeps the last draw style it was given, so the ink pass left without one was painted as the fat cut-out stroke in colour.
-                drawText(layout, percentInk, topLeft, drawStyle = Fill, blendMode = BlendMode.SrcOver)
-            }
+            val layout = measurer.measure(charge.percent.toString(), TextStyle(fontFamily = font, fontWeight = FontWeight.Bold, fontSize = fontPixels.toSp()))
+            val fit = minOf(1f, well * PERCENT_FIT / layout.size.width)
+            val centre = Offset(inset + well / 2f, top + tall / 2f)
+            val topLeft = Offset(centre.x - layout.size.width / 2f, centre.y + fontPixels * DIGIT_HEIGHT / 2f - layout.firstBaseline)
+            val edge = inset + filled
+            clipRect(right = edge) { scale(percent.value * fit, centre) { drawText(layout, Color.Black, topLeft, drawStyle = Fill, blendMode = BlendMode.Clear) } }
+            clipRect(left = edge) { scale(percent.value * fit, centre) { drawText(layout, if (isSaving) SAVER_YELLOW else percentInk, topLeft, drawStyle = Fill, blendMode = BlendMode.SrcOver) } }
         }
         if (bolt.value <= 0.01f) return@Canvas
         val boltWide = tall * 0.78f
@@ -562,7 +579,11 @@ private const val CRITICAL_MARK = 10
 
 private const val PERCENT_HEIGHT = 0.9f
 
-private const val PERCENT_FIT = 0.72f
+private const val PERCENT_FIT = 0.86f
+
+private const val LEAF_SIZE = 0.95f
+
+private val SAVER_YELLOW = Color(0xFFFFD60A)
 
 private const val DIGIT_HEIGHT = 0.72f
 

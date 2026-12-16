@@ -109,6 +109,8 @@ val FIELDS: List<Field> = run {
         Field.Number(general, clock, "Pills", "sidePillsSize", "Size without pills", 80, 160, step = 5, unit = "%"),
         Field.Choice(general, clock, "Pills", "statusBatteryWhite", "Status battery colour", listOf("Colour", "White")),
         Field.Toggle(general, clock, "Pills", "statusBatteryPercent", "Battery percentage"),
+        // Mirrors FONT_BATTERY_PERCENT in Preferences.kt.
+        Field.Strip(general, clock, "Pills", "fontBatteryPercent", "Battery percentage font", listOf("Status font", "Glowtone", "Neon Shine", "Neon Spark")),
         // Mirrors DATE_FORMATS in js/clock.js, in the same order, each written as it reads on 28 September 2026.
         Field.Strip(general, clock, "Clock", "dateFormat", "Date format", listOf("Mo, 28.9.", "28.9.", "28.09.", "28.09.26", "28.09.2026", "28/09/26", "28/09/2026", "28-09-26", "28-09-2026", "28 Sep", "28 Sep 2026", "28. September 2026", "Mo, 28.09.26", "Mo 28 Sep", "Montag, 28.9.")),
         Field.Toggle(general, clock, "Clock", "lockClockToPill", "Lock clock into pill (experimental)"),
