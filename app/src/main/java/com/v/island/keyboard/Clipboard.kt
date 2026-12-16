@@ -114,7 +114,7 @@ fun Toolbar(state: KeyboardState, onSuggestion: (String) -> Unit, onForget: (Str
                             else -> word
                         },
                         Modifier.fillMaxWidth().padding(horizontal = 6.dp).fadeEnd(),
-                        TextStyle(color = if (index == 0 || isForgetting) Palette.textBright else Palette.textBody, fontSize = 15.sp, fontWeight = if (index == 0) FontWeight.Medium else FontWeight.Normal),
+                        TextStyle(color = if (isForgetting) Palette.textBright else if (index == 0) state.look.suggestion else Palette.textBody, fontSize = 15.sp, fontWeight = if (index == 0) FontWeight.Medium else FontWeight.Normal),
                     )
                 }
             }
@@ -172,7 +172,7 @@ private fun ToolButton(state: KeyboardState, onTap: () -> Unit) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        if (state.isClipboardOpen) KeysMark() else ClipboardMark()
+        if (state.isClipboardOpen) KeysMark(state.look.clipboard) else ClipboardMark(state.look.clipboard)
     }
 }
 
@@ -315,29 +315,29 @@ private fun Modifier.fadeBottom() = graphicsLayer { compositingStrategy = Compos
     }
 
 @Composable
-private fun ClipboardMark() {
+private fun ClipboardMark(ink: Color) {
     Canvas(Modifier.size(20.dp)) {
         val width = size.width
         val height = size.height
         val stroke = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round)
-        drawRoundRect(Palette.textBright, Offset(width * 0.18f, height * 0.16f), Size(width * 0.64f, height * 0.76f), CornerRadius(3.dp.toPx()), style = stroke)
-        drawRoundRect(Palette.textBright, Offset(width * 0.36f, height * 0.06f), Size(width * 0.28f, height * 0.18f), CornerRadius(2.dp.toPx()))
-        drawLine(Palette.textBright, Offset(width * 0.34f, height * 0.48f), Offset(width * 0.66f, height * 0.48f), stroke.width, StrokeCap.Round)
-        drawLine(Palette.textBright, Offset(width * 0.34f, height * 0.68f), Offset(width * 0.56f, height * 0.68f), stroke.width, StrokeCap.Round)
+        drawRoundRect(ink, Offset(width * 0.18f, height * 0.16f), Size(width * 0.64f, height * 0.76f), CornerRadius(3.dp.toPx()), style = stroke)
+        drawRoundRect(ink, Offset(width * 0.36f, height * 0.06f), Size(width * 0.28f, height * 0.18f), CornerRadius(2.dp.toPx()))
+        drawLine(ink, Offset(width * 0.34f, height * 0.48f), Offset(width * 0.66f, height * 0.48f), stroke.width, StrokeCap.Round)
+        drawLine(ink, Offset(width * 0.34f, height * 0.68f), Offset(width * 0.56f, height * 0.68f), stroke.width, StrokeCap.Round)
     }
 }
 
 @Composable
-private fun KeysMark() {
+private fun KeysMark(ink: Color) {
     Canvas(Modifier.size(20.dp)) {
         val width = size.width
         val height = size.height
         val stroke = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round)
-        drawRoundRect(Palette.textBright, Offset(width * 0.06f, height * 0.2f), Size(width * 0.88f, height * 0.6f), CornerRadius(3.dp.toPx()), style = stroke)
+        drawRoundRect(ink, Offset(width * 0.06f, height * 0.2f), Size(width * 0.88f, height * 0.6f), CornerRadius(3.dp.toPx()), style = stroke)
         for (row in 0..1) for (column in 0..3) {
-            drawCircle(Palette.textBright, 1.1.dp.toPx(), Offset(width * (0.26f + column * 0.16f), height * (0.38f + row * 0.14f)))
+            drawCircle(ink, 1.1.dp.toPx(), Offset(width * (0.26f + column * 0.16f), height * (0.38f + row * 0.14f)))
         }
-        drawLine(Palette.textBright, Offset(width * 0.34f, height * 0.66f), Offset(width * 0.66f, height * 0.66f), stroke.width, StrokeCap.Round)
+        drawLine(ink, Offset(width * 0.34f, height * 0.66f), Offset(width * 0.66f, height * 0.66f), stroke.width, StrokeCap.Round)
     }
 }
 

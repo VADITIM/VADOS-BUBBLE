@@ -2,6 +2,11 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
+## 0.44: Keyboard colours and Try keyboard on every tab (0.44.0)
+
+- Function keys, the clipboard icon and the most probable word each take their own colour.
+- Each Keyboard tab has a Try keyboard card that opens the keyboard without a text field.
+
 ## 0.43: The Now pill in the Notifications menu and the launcher sheets (0.43.0–0.43.4)
 
 - The Now pill joins the Notifications menu, slung out of Main away from home, with the system notices as icons under it; a tapped notice widens the pill and shows on its face, and a tap on the pill opens it.

@@ -149,6 +149,7 @@ private fun DebugGroup(group: String, model: SettingsModel) {
 @Composable
 private fun FieldGroup(screen: Screen, group: String, model: SettingsModel) {
     GroupTitle(group)
+    if (screen == Screen.KEYBOARD) SettingsCard(null) { KeyboardTryField() }
     val inGroup = FIELDS.filter { it.screen == screen && it.group == group }
     inGroup.map { it.section }.distinct().forEach { section ->
         SettingsCard(section) { CardFields(inGroup.filter { it.section == section }, model) }
@@ -189,7 +190,6 @@ private fun CardFields(fields: List<Field>, model: SettingsModel) {
                 Field.Kind.TOGGLES -> TogglesField(model)
                 Field.Kind.LEARNED_WORDS -> LearnedWordsField(model)
                 Field.Kind.SHORTCUTS -> ShortcutsField(model, open == field.name) { toggleOpen(field.name) }
-                Field.Kind.KEYBOARD_TRY -> KeyboardTryField()
                 Field.Kind.ALTERNATES -> AlternatesField(model, open == field.name) { toggleOpen(field.name) }
                 Field.Kind.SYMBOL_PAGES -> SymbolPagesField(model, open == field.name) { toggleOpen(field.name) }
                 Field.Kind.KEY_PREVIEW -> KeyPreviewField(model)
@@ -514,7 +514,7 @@ private fun ShortcutsField(model: SettingsModel, isOpen: Boolean, onToggle: () -
 
 private const val CHOICE_COLUMNS = 8
 
-// A change to the keys could only be seen by leaving settings for another app's text field; the keyboard opens on the page itself.
+// A change to the keys could only be seen by leaving settings for another app's text field; the keyboard opens on the page itself, through an editor too small to see.
 @Composable
 private fun KeyboardTryField() {
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -522,9 +522,9 @@ private fun KeyboardTryField() {
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     var isOpen by remember { mutableStateOf(false) }
     var typed by remember { mutableStateOf("") }
-    Row(Modifier.fillMaxWidth().padding(horizontal = CARD_INSET, vertical = ROW_PADDING), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        TextEntry(typed, "try the keys", Modifier.weight(1f).focusRequester(focus).onFocusChanged { isOpen = it.isFocused }) { typed = it }
-        SettingsButton(if (isOpen) "Close keyboard" else "Open keyboard", ink = LocalAccent.current) {
+    Box(Modifier.fillMaxWidth().padding(CARD_INSET)) {
+        BasicTextField(typed, { typed = it }, Modifier.size(0.dp).focusRequester(focus).onFocusChanged { isOpen = it.isFocused })
+        SettingsButton(if (isOpen) "Close keyboard" else "Try keyboard", Modifier.fillMaxWidth(), ink = LocalAccent.current) {
             if (isOpen) {
                 keyboard?.hide()
                 focusManager.clearFocus()
