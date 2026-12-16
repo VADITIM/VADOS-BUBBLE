@@ -174,7 +174,8 @@ private const val WALLPAPER_ABOVE_PILL = 14f
 private val SHEET_ACTION_HEIGHT = 54.dp
 private const val EDIT_SCRIM = 0.4f
 private const val EDIT_ABOVE_PILL = 18f
-private const val SHEET_SCRIM = 0.3f
+private const val SHEET_SCRIM = 0.55f
+private const val SHEET_SHADE = 0.7f
 private const val SHEET_DAMPING = 0.62f
 private const val SHEET_STIFFNESS = 420f
 private const val SHEET_POP = 0.35f
@@ -205,7 +206,6 @@ private const val PICKER_STAGGERED = 8
 private val PICKER_HEIGHT = 520.dp
 private val SEGMENT_HEIGHT = 44.dp
 private val SEGMENT_INSET = 4.dp
-private val IMAGE_APP_ROW = 44.dp
 private const val SEGMENT_DAMPING = 0.72f
 private const val SEGMENT_STIFFNESS = 520f
 private val PILL_HEIGHT = 46.dp
@@ -1187,7 +1187,6 @@ private fun HomeSheet(isShown: Boolean, backdrop: Backdrop, glyph: Glyph, title:
         Modifier
             .fillMaxSize()
             .onGloballyPositioned { stage[0] = it.boundsInRoot().topLeft }
-            .drawBehind { drawRect(Color.Black.copy(alpha = SHEET_SCRIM * share())) }
             .then(if (isShown) Modifier.pointerInput(Unit) { detectTapGestures { onDismiss() } } else Modifier),
         contentAlignment = Alignment.BottomCenter,
     ) {
@@ -1215,6 +1214,8 @@ private fun HomeSheet(isShown: Boolean, backdrop: Backdrop, glyph: Glyph, title:
                     }
                     drawLayer(blurred)
                     drawRect(Island.appearance.pillFill)
+                    // The pill's own fill let the blurred icons glow through as coloured blots across a sheet this large; a sheet is shaded further so only a hint of what is behind shows.
+                    drawRect(Palette.panelSolid.copy(alpha = SHEET_SHADE))
                 },
         )
         Column(
@@ -1383,7 +1384,6 @@ private fun SettingsSheet(state: HomeState, backdrop: Backdrop) {
         GridChoice("Home grid", GridSize.PAGES, state.settings.home, state::setHomeGrid)
         GridChoice("App drawer", GridSize.PAGES, state.settings.drawer, state.settings::chooseDrawer)
         GridChoice("Folders", GridSize.FOLDERS, state.settings.folder, state.settings::chooseFolder)
-        ImageAppChoice(state)
         SegmentChoice("Debug mode, made-up apps", listOf("Off", "On"), if (state.settings.isDebug) 1 else 0) { state.setDebug(it == 1) }
         Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 24.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SheetAction(HomeGlyphs.widgets, "Widgets", Modifier.weight(1f)) {
@@ -1593,33 +1593,6 @@ private fun SegmentChoice(label: String, choices: List<String>, index: Int, onCh
 }
 
 @Composable
-private fun ImageAppChoice(state: HomeState) {
-    val context = LocalContext.current
-    val apps = remember {
-        val manager = context.packageManager
-        manager.queryIntentActivities(Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), 0)
-            .distinctBy { it.activityInfo.packageName }
-            .map { it.activityInfo.packageName to it.loadLabel(manager).toString() }
-    }
-    BasicText("Image app for wallpapers", Modifier.padding(start = 24.dp, top = 18.dp, bottom = 8.dp), style = type(0.62f, Palette.textMuted, Faces.mono))
-    val chosen = state.settings.chosenImageApp
-    val shown = if (apps.none { it.first == chosen }) listOf(chosen to "VADOS Gallery, cannot pick yet") + apps else apps
-    Column(Modifier.padding(horizontal = 18.dp).fillMaxWidth().clip(SquircleShape(20.dp)).background(Palette.sunkenDeep).border(1.dp, Palette.border, SquircleShape(20.dp))) {
-        shown.forEach { (packageName, label) ->
-            val isChosen = packageName == chosen
-            val ink by animateColorAsState(if (isChosen) Palette.textBright else Palette.textBody, tween(Durations.CONTENT_DROP), label = "imageAppInk")
-            Row(
-                Modifier.fillMaxWidth().height(IMAGE_APP_ROW).pressable(pressedScale = 0.97f, haptic = Haptic.Toggle) { state.settings.chooseImageApp(packageName) }.padding(horizontal = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BasicText(label, Modifier.weight(1f), style = type(0.72f, ink, Faces.mono))
-                if (isChosen) Box(Modifier.size(8.dp).clip(CircleShape).background(Palette.textBright))
-            }
-        }
-    }
-}
-
-@Composable
 private fun SheetAction(glyph: Glyph, label: String, modifier: Modifier, onClick: () -> Unit) {
     Row(
         modifier
@@ -1652,11 +1625,21 @@ private fun RemoveZone(state: HomeState) {
 @Composable
 private fun EditBar(state: HomeState) {
     /* Holding home started editing without dimming it, where holding an app darkens home under its menu; editing darkens home a little more than a menu does. */
-    val dim = animateFloatAsState(if (state.isEditing && state.drag == null) 1f else 0f, tween(Durations.PRESS_DOWN), label = "editDim")
+    /* The edit dim faded out as a sheet opened from it while the sheet's own lighter dim faded in after the pill's face left, so home flashed brighter and looked redrawn, and over the sheet it was barely there; one dim stands behind editing and every sheet and only deepens from one to the other. */
+    val isSheetShown = state.isPickingWidget || state.isShowingSettings || state.isPickingWallpaper
+    val dim = animateFloatAsState(
+        when {
+            isSheetShown -> SHEET_SCRIM
+            state.isEditing && state.drag == null -> EDIT_SCRIM
+            else -> 0f
+        },
+        tween(Durations.PRESS_DOWN),
+        label = "editDim",
+    )
     /* The darkening drew the wallpaper and home again from the backdrop's lower-resolution copy with their colours deepened, so home looked re-rendered and softer behind the actions; it is one plain dark layer over home, under the actions. */
     Box(
         Modifier.fillMaxSize().drawBehind {
-            drawRect(Color.Black.copy(alpha = EDIT_SCRIM * dim.value))
+            drawRect(Color.Black.copy(alpha = dim.value))
         },
     )
     AnimatedVisibility(

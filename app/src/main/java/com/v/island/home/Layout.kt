@@ -68,19 +68,18 @@ class LauncherSettings(context: Context) {
         store.edit().putBoolean(WALLPAPER_LINKED, isOn).apply()
     }
 
-    var imageApp by mutableStateOf(store.getString(IMAGE_APP, null))
-        private set
-
-    val chosenImageApp: String get() = imageApp ?: DEFAULT_IMAGE_APP
-
-    fun chooseImageApp(packageName: String?) {
-        imageApp = packageName
-        store.edit().putString(IMAGE_APP, packageName).apply()
-    }
+    val chosenImageApp: String get() = chosenImageApp(store)
 
     private fun save(key: String, size: GridSize) = store.edit().putString(key, "${size.columns}x${size.rows}").apply()
 
     companion object {
+        fun chosenImageApp(context: Context) = chosenImageApp(context.getSharedPreferences(HomeStore.STORE, Context.MODE_PRIVATE))
+
+        fun chooseImageApp(context: Context, packageName: String) =
+            context.getSharedPreferences(HomeStore.STORE, Context.MODE_PRIVATE).edit().putString(IMAGE_APP, packageName).apply()
+
+        private fun chosenImageApp(store: android.content.SharedPreferences) = store.getString(IMAGE_APP, null) ?: DEFAULT_IMAGE_APP
+
         fun isDebugOn(context: Context) = context.getSharedPreferences(HomeStore.STORE, Context.MODE_PRIVATE).getBoolean(DEBUG_MODE, false)
 
         private const val DEBUG_MODE = "debugMode"

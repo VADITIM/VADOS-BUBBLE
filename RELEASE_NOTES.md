@@ -1,3 +1,9 @@
+# 0.48.1
+
+- The launcher sheets are far less see-through: the blurred home icons no longer glow through them as coloured blots.
+- One dark layer stands behind the edit buttons and every launcher sheet, and grows a little darker when a sheet opens, instead of fading out and back in so home looked redrawn. It no longer goes missing behind the Launcher sheet.
+- The image app for wallpapers is chosen in the Settings app, under the new Launcher section, with each app's package under its name so two apps called Gallery can be told apart. The Launcher sheet no longer lists it.
+
 # 0.48.0
 
 - Choosing a wallpaper no longer goes through the system's crop screen, which showed the image shifted left and moved it again once set: the picked image is shown full screen exactly as it will stand, with Cancel and Set as pills at the bottom and no dark band.

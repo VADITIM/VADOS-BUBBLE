@@ -7,6 +7,7 @@ enum class Screen(val title: String, val accent: Color, val glyph: String) {
     GENERAL("General", Color(0xFF5BFD5B), Glyphs.GENERAL),
     DASHBOARD("Dashboard", Color(0xFF00C8FF), Glyphs.DASHBOARD),
     KEYBOARD("Keyboard", Color(0xFFB26BFF), Glyphs.KEYBOARD),
+    LAUNCHER("Launcher", Color(0xFFFF5FA2), Glyphs.LAUNCHER),
     MOTION("Motion", Color(0xFFFF4A12), Glyphs.MOTION),
     DEBUG("Debug", Color(0xFFFFB020), Glyphs.DEBUG),
 }

@@ -57,12 +57,14 @@ import kotlin.math.roundToInt
 
 private val SYSTEM_GROUPS = listOf("Access", "Service", "Backup")
 private val DEBUG_GROUPS = listOf("Bubble", "States")
+private val LAUNCHER_GROUPS = listOf("Wallpaper")
 
 private fun fieldGroupsOf(screen: Screen): List<String> = FIELDS.filter { it.screen == screen }.map { it.group }.distinct()
 
 fun groupsOf(screen: Screen): List<String> = when (screen) {
     Screen.SYSTEM -> SYSTEM_GROUPS
     Screen.MOTION -> Tuning.sections.map { it.group }.distinct()
+    Screen.LAUNCHER -> LAUNCHER_GROUPS
     Screen.DEBUG -> DEBUG_GROUPS + fieldGroupsOf(screen)
     else -> fieldGroupsOf(screen)
 }
@@ -72,6 +74,7 @@ fun GroupContent(screen: Screen, group: String, model: SettingsModel) {
     when {
         screen == Screen.SYSTEM -> SystemGroup(group, model)
         screen == Screen.MOTION -> MotionScreen(model, group)
+        screen == Screen.LAUNCHER -> LauncherGroup(group)
         screen == Screen.DEBUG && group in DEBUG_GROUPS -> DebugGroup(group, model)
         else -> FieldGroup(screen, group, model)
     }
@@ -95,6 +98,37 @@ private fun SystemGroup(group: String, model: SettingsModel) {
             Column(Modifier.padding(CARD_INSET), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SettingsButton("Save settings to a file", Modifier.fillMaxWidth(), ink = LocalAccent.current, onClick = panel::saveBackup)
                 SettingsButton("Import settings from a file", Modifier.fillMaxWidth(), onClick = panel::importBackup)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LauncherGroup(group: String) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val apps = remember {
+        val manager = context.packageManager
+        manager.queryIntentActivities(android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).setType("image/*"), 0)
+            .distinctBy { it.activityInfo.packageName }
+            .map { it.activityInfo.packageName to it.loadLabel(manager).toString() }
+    }
+    var chosen by remember { mutableStateOf(com.v.island.home.LauncherSettings.chosenImageApp(context)) }
+    GroupTitle(group)
+    SettingsCard("Image app for wallpapers") {
+        apps.forEach { (packageName, label) ->
+            val dot by androidx.compose.animation.animateColorAsState(if (packageName == chosen) LocalAccent.current else Ink.raised, tween(Tempo.STATE_MS), label = "image-app-dot")
+            Row(
+                Modifier.fillMaxWidth().pressable(pressedScale = 0.98f) {
+                    chosen = packageName
+                    com.v.island.home.LauncherSettings.chooseImageApp(context, packageName)
+                }.padding(horizontal = CARD_INSET, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    SettingName(label)
+                    FadingText(packageName, Type.microLabel.copy(color = Ink.textMuted))
+                }
+                Box(Modifier.size(12.dp).clip(Shapes.capsule).background(dot))
             }
         }
     }
