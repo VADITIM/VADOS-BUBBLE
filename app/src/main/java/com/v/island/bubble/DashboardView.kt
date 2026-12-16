@@ -612,70 +612,39 @@ private fun HeldReveal(dashboard: Dashboard, key: String, bar: Color, modifier: 
     else Reveal(key, bar, modifier = modifier) { line() }
 }
 
-/* The weather glyph stood right of the reading and the line sat off centre to clear the punch hole; the reading is centred under the hole, its glyph left of it and the wind right of it. */
-@Composable
-fun CentredLine(gap: Dp, leading: @Composable () -> Unit, middle: @Composable () -> Unit, trailing: @Composable () -> Unit) {
-    androidx.compose.ui.layout.Layout(
-        content = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) { leading() }
-            middle()
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) { trailing() }
-        },
-    ) { measurables, constraints ->
-        val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val (left, centre, right) = measurables.map { it.measure(loose) }
-        val space = gap.roundToPx()
-        val side = maxOf(left.width, right.width) + space
-        val height = maxOf(left.height, centre.height, right.height)
-        layout(side * 2 + centre.width, height) {
-            left.place(side - space - left.width, (height - left.height) / 2)
-            centre.place(side, (height - centre.height) / 2)
-            right.place(side + centre.width + space, (height - right.height) / 2)
-        }
-    }
-}
-
 @Composable
 private fun WeatherLine(dashboard: Dashboard, appearance: Appearance) {
     val shown = appearing(dashboard, 40)
     val weather = dashboard.weather
     val accent = LocalAccent.current
     Box(
-        Modifier.fillMaxWidth().height(WEATHER_TALL.dp).shifted(DashboardGroup.Weather).graphicsLayer { alpha = shown },
+        Modifier.fillMaxWidth().height(WEATHER_TALL.dp).shifted(DashboardGroup.Weather).graphicsLayer { alpha = shown; translationY = -WEATHER_RAISE * density },
         contentAlignment = Alignment.TopCenter,
     ) {
         val style = type(0.66f, Color.White, Faces.mono, appearance.statsScale, lineHeight = 1f)
-        val degrees = if (weather == null) "--°C" else "${weather.celsius.roundToInt()}°C"
+        val degrees = weather?.degrees(appearance.isFahrenheit) ?: if (appearance.isFahrenheit) "--°F" else "--°C"
         val condition = weather?.condition.orEmpty()
         HeldReveal(dashboard, condition.ifEmpty { degrees }, accent, Modifier.wrapContentHeight(Alignment.Top, unbounded = true)) {
-            CentredLine(
-                7.2.dp,
-                leading = {
-                    GlyphIcon(
-                        when (weather?.sky) {
-                            "clear" -> Glyphs.weatherClear
-                            "rain" -> Glyphs.weatherRain
-                            else -> Glyphs.weatherCloud
-                        },
-                        Color.White,
-                        Modifier.size(16.dp),
-                    )
-                },
-                middle = {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        BasicText(degrees, style = style, maxLines = 1, softWrap = false)
-                        if (condition.isNotEmpty()) BasicText(condition, style = style, maxLines = 1, softWrap = false)
-                    }
-                },
-                trailing = {
-                    if (weather != null && weather.windText.isNotEmpty()) {
-                        BasicText("·", style = style)
-                        BasicText(weather.windText, style = style, maxLines = 1, softWrap = false)
-                        GlyphIcon(weather.windGlyph, Color.White, Modifier.size(16.dp))
-                    }
-                },
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(WEATHER_ROW_GAP.dp)) {
+                BasicText(degrees, style = style, maxLines = 1, softWrap = false)
+                if (weather != null) WeatherRow(skyGlyph(weather.sky), condition, style, Color.White, Modifier.size(WEATHER_GLYPH.dp))
+                if (weather != null && weather.windText.isNotEmpty()) WeatherRow(weather.windGlyph, weather.windText, style, Color.White, Modifier.size(WEATHER_GLYPH.dp))
+            }
         }
+    }
+}
+
+fun skyGlyph(sky: String): Glyph = when (sky) {
+    "clear" -> Glyphs.weatherClear
+    "rain" -> Glyphs.weatherRain
+    else -> Glyphs.weatherCloud
+}
+
+@Composable
+private fun WeatherRow(glyph: Glyph, text: String, style: TextStyle, ink: Color, glyphModifier: Modifier) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WEATHER_ROW_SPACE.dp)) {
+        GlyphIcon(glyph, ink, glyphModifier)
+        if (text.isNotEmpty()) BasicText(text, style = style, maxLines = 1, softWrap = false)
     }
 }
 
@@ -1060,14 +1029,22 @@ private fun ringReading(dashboard: Dashboard, name: String): String {
         "dim" -> if (switches["dim"] == true) "extra dim" else ""
         "datasaver" -> if (switches["datasaver"] == true) "saving data" else ""
         "aod" -> if (switches["aod"] == true) "always on" else ""
+        "5g", "3g", "2g" -> if (switches[name] == true) "allowed" else ""
         else -> ""
     }
 }
 
 private fun modeGlyph(name: String, isOn: Boolean): Glyph = when {
     name == "wifi" && isOn -> Island.status.wifiGlyph(Island.connectivity)
+    name == "mobile" && isOn -> Island.status.mobileGlyph(Island.connectivity)
     name == "sound" && !isOn -> Glyphs.vibrate
     else -> connectionGlyph(name)
+}
+
+private fun modeGhost(name: String, isOn: Boolean): Glyph? = when {
+    name == "wifi" && isOn -> Island.status.wifiGhost(Island.connectivity)
+    name == "mobile" && isOn && (Island.connectivity?.signal ?: -1) >= 0 -> Glyphs.mobile
+    else -> null
 }
 
 /* Mirrors Dashboard.CONNECTIONS: the settings picker draws every connection with the glyph its button carries. */
@@ -1089,6 +1066,9 @@ fun connectionGlyph(name: String): Glyph = when (name) {
     "dim" -> Glyphs.dim
     "datasaver" -> Glyphs.dataSaver
     "aod" -> Glyphs.alwaysOn
+    "5g" -> Glyphs.network5g
+    "3g" -> Glyphs.network3g
+    "2g" -> Glyphs.network2g
     else -> Glyphs.usb
 }
 
@@ -1125,7 +1105,13 @@ private fun ModeButton(dashboard: Dashboard, name: String, slot: String, centre:
                 .background(appearance.pillFill, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            SweptGlyph(modeGlyph(name, turn.shownOn), colour.value, Modifier.size((GRID_ICON * 0.62f).dp).graphicsLayer { scaleX = turn.iconScale; scaleY = turn.iconScale })
+            SweptGlyph(
+                modeGlyph(name, turn.shownOn),
+                colour.value,
+                Modifier.size((GRID_ICON * 0.62f).dp).graphicsLayer { scaleX = turn.iconScale; scaleY = turn.iconScale },
+                ghost = modeGhost(name, turn.shownOn),
+                isDownward = name == "mobile",
+            )
         }
         Ring(
             if (isSearching) "" else reading,
@@ -1757,6 +1743,10 @@ private const val SYSTEM_RAISE_SHARE = 0.05f
 private const val STATS_DROP = 4f
 private const val STATS_INSET = 10f
 private const val WEATHER_TALL = 17.6f
+private const val WEATHER_RAISE = 6f
+private const val WEATHER_GLYPH = 15f
+private const val WEATHER_ROW_GAP = 2f
+private const val WEATHER_ROW_SPACE = 6f
 private const val VITALS_TALL = 80f
 private const val TRANSFER_TALL = 50f
 private const val SIDE_WIDE = 150f

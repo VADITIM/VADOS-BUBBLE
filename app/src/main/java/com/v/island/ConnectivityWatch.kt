@@ -66,6 +66,7 @@ object ConnectivityWatch {
     private var networks: ConnectivityManager.NetworkCallback? = null
     private var wifiNetworks: ConnectivityManager.NetworkCallback? = null
     private var zenWatch: android.database.ContentObserver? = null
+    private var radioWatch: android.telephony.TelephonyCallback? = null
     private var report: ((JSONObject) -> Unit)? = null
 
     private var link = "none"
@@ -75,6 +76,7 @@ object ConnectivityWatch {
     private var wifiLevel = -1
     private var isWifiOnline = true
     private var generation = ""
+    private var signal = -1
     private var ssid = ""
     private var isUsbConnected = false
     private var isZen = false
@@ -187,6 +189,21 @@ object ConnectivityWatch {
                 main
             )
         }
+
+        val telephony = context.getSystemService(android.telephony.TelephonyManager::class.java)
+        val radio = object : android.telephony.TelephonyCallback(), android.telephony.TelephonyCallback.SignalStrengthsListener, android.telephony.TelephonyCallback.DisplayInfoListener {
+            override fun onSignalStrengthsChanged(strength: android.telephony.SignalStrength) {
+                signal = strength.level
+                publish()
+            }
+
+            override fun onDisplayInfoChanged(info: android.telephony.TelephonyDisplayInfo) {
+                generation = runCatching { nameOfNetwork(telephony.dataNetworkType) }.getOrDefault(generation)
+                publish()
+            }
+        }
+        radioWatch = radio
+        runCatching { telephony.registerTelephonyCallback(context.mainExecutor, radio) }
     }
 
     fun stop(context: Context) {
@@ -206,6 +223,9 @@ object ConnectivityWatch {
         isOnline = true
         zenWatch?.let { runCatching { context.contentResolver.unregisterContentObserver(it) } }
         zenWatch = null
+        radioWatch?.let { runCatching { context.getSystemService(android.telephony.TelephonyManager::class.java).unregisterTelephonyCallback(it) } }
+        radioWatch = null
+        signal = -1
         report = null
         isZen = false
         zenName = ""
@@ -475,6 +495,7 @@ object ConnectivityWatch {
                 .put("level", level)
                 .put("online", isOnline)
                 .put("generation", generation)
+                .put("signal", signal)
                 .put("ssid", ssid)
                 .put("usb", isUsbConnected)
                 .put("hotspot", isHotspotOn)

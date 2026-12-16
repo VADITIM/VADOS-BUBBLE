@@ -1015,6 +1015,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
             "bluetooth" -> android.provider.Settings.ACTION_BLUETOOTH_SETTINGS
             "wifi" -> android.provider.Settings.ACTION_WIFI_SETTINGS
             "mobile" -> android.provider.Settings.ACTION_DATA_ROAMING_SETTINGS
+            "5g", "3g", "2g" -> android.provider.Settings.ACTION_NETWORK_OPERATOR_SETTINGS
             "plane" -> android.provider.Settings.ACTION_AIRPLANE_MODE_SETTINGS
             "hotspot" -> "com.android.settings.WIFI_TETHER_SETTINGS"
             "usb" -> "android.settings.USB_SETTINGS"

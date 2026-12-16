@@ -148,42 +148,25 @@ fun LockFace() {
     val gone = { maxOf(swipe.gone, leaving.value) }
     if (weather != null) Box(
         Modifier.fillMaxWidth()
-            .offset(y = (appearance.grab + appearance.compactHeight + LINE_GAP).dp)
+            .offset(y = (appearance.grab + appearance.compactHeight + LINE_GAP - WEATHER_RAISE).dp)
             .graphicsLayer {
                 translationY = -(swipe.faceRise(WEATHER_LIFT) + Island.lockMenu * MENU_CLOCK_RISE) * density
                 alpha = 1f - Island.lockMenu
             },
         contentAlignment = Alignment.TopCenter,
     ) {
-        val degrees = "${weather.celsius.roundToInt()}°"
         val glyphModifier = Modifier.leaveUp() { leaveWave(gone(), 0) }.size(15.dp).graphicsLayer { waveIn(lineWave(time(), 0)) }
-        CentredLine(
-            7.dp,
-            leading = {
-                GlyphIcon(
-                    when (weather.sky) {
-                        "clear" -> Glyphs.weatherClear
-                        "rain" -> Glyphs.weatherRain
-                        else -> Glyphs.weatherCloud
-                    },
-                    Palette.textBright,
-                    glyphModifier,
-                )
-            },
-            middle = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    WaveText(degrees, style, 1, time, gone)
-                    if (weather.condition.isNotEmpty()) WaveText(weather.condition, style, 1, time, gone)
-                }
-            },
-            trailing = {
-                if (weather.windText.isNotEmpty()) {
-                    WaveText("·", style, 1, time, gone)
-                    WaveText(weather.windText, style, 1, time, gone)
-                    GlyphIcon(weather.windGlyph, Palette.textBright, glyphModifier)
-                }
-            },
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(WEATHER_ROW_GAP.dp)) {
+            WaveText(weather.degrees(appearance.isFahrenheit), style, 1, time, gone)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WEATHER_ROW_SPACE.dp)) {
+                GlyphIcon(skyGlyph(weather.sky), Palette.textBright, glyphModifier)
+                if (weather.condition.isNotEmpty()) WaveText(weather.condition, style, 1, time, gone)
+            }
+            if (weather.windText.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WEATHER_ROW_SPACE.dp)) {
+                GlyphIcon(weather.windGlyph, Palette.textBright, glyphModifier)
+                WaveText(weather.windText, style, 1, time, gone)
+            }
+        }
     }
     val moment = Date(now)
     val date = SimpleDateFormat("EEE d. MMM", Locale.getDefault()).format(moment)
@@ -383,6 +366,9 @@ private const val TICK_TRAVEL = 0.7f
 private const val TICK_SQUASH = 0.2f
 private const val TICK_BLUR = 6f
 private const val LINE_GAP = 8f
+private const val WEATHER_RAISE = 6f
+private const val WEATHER_ROW_GAP = 2f
+private const val WEATHER_ROW_SPACE = 6f
 private const val LINE_SIZE = 0.85f
 private const val DIGIT_STAGGER = 70L
 private const val DIGIT_MILLIS = 560L

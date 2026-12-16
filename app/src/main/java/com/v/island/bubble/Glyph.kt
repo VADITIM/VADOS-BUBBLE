@@ -67,7 +67,7 @@ fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier) {
 
 /* A Wi-Fi bar gained or lost, in the Dashboard or the status pill, swapped the whole glyph in one frame; the new glyph sweeps over the old one from left to right. */
 @Composable
-fun SweptGlyph(glyph: Glyph, color: Color, modifier: Modifier) {
+fun SweptGlyph(glyph: Glyph, color: Color, modifier: Modifier, ghost: Glyph? = null, isDownward: Boolean = false) {
     var shown by remember { mutableStateOf(glyph) }
     var previous by remember { mutableStateOf<Glyph?>(null) }
     val sweep = remember { Animatable(1f) }
@@ -80,12 +80,21 @@ fun SweptGlyph(glyph: Glyph, color: Color, modifier: Modifier) {
         previous = null
     }
     Box(modifier) {
+        ghost?.let { GlyphIcon(it, color.copy(alpha = color.alpha * GHOST_ALPHA), Modifier.fillMaxSize()) }
         previous?.let { old ->
-            GlyphIcon(old, color, Modifier.fillMaxSize().drawWithContent { clipRect(left = size.width * sweep.value) { this@drawWithContent.drawContent() } })
+            GlyphIcon(old, color, Modifier.fillMaxSize().drawWithContent {
+                if (isDownward) clipRect(top = size.height * sweep.value) { this@drawWithContent.drawContent() }
+                else clipRect(left = size.width * sweep.value) { this@drawWithContent.drawContent() }
+            })
         }
-        GlyphIcon(shown, color, Modifier.fillMaxSize().drawWithContent { clipRect(right = size.width * sweep.value) { this@drawWithContent.drawContent() } })
+        GlyphIcon(shown, color, Modifier.fillMaxSize().drawWithContent {
+            if (isDownward) clipRect(bottom = size.height * sweep.value) { this@drawWithContent.drawContent() }
+            else clipRect(right = size.width * sweep.value) { this@drawWithContent.drawContent() }
+        })
     }
 }
+
+const val GHOST_ALPHA = 0.3f
 
 private const val GLYPH_SWEEP = 360
 

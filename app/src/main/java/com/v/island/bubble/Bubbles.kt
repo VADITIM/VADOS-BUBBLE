@@ -438,7 +438,7 @@ private fun StatusSlotContent(slot: StatusSlot, appearance: Appearance) {
     val glyph = (appearance.sideHeight - 13f) * bareGrow() * iconScale
     val modGlyph = (appearance.sideHeight - 8f) * bareGrow() * iconScale
     when (slot) {
-        is StatusSlot.Mark -> SweptGlyph(slot.glyph, slot.tint, Modifier.size(glyph.dp))
+        is StatusSlot.Mark -> SweptGlyph(slot.glyph, slot.tint, Modifier.size(glyph.dp), slot.ghost, slot.isDownward)
         is StatusSlot.Reading -> BasicText(slot.text, style = type(0.56f, ink, appearance.statusFont, appearance.statusScale * iconScale * bareGrow(), weight = FontWeight.Bold))
         is StatusSlot.Paired -> Box(Modifier.size(glyph.dp)) {
             val colour = StatusBubble.levelColour(slot.charge)
@@ -505,6 +505,12 @@ private fun MiniBattery(charge: Charge, modGlyph: Float, target: Color, isPercen
         val inset = outline + 1.25.dp.toPx()
         val well = bodyWide - inset * 2f
         val filled = (well * fill.value).coerceIn(well * 0.08f, well)
+        drawRoundRect(
+            Palette.textBright.copy(alpha = GHOST_ALPHA),
+            Offset(inset, top + inset),
+            Size(well, tall - inset * 2f),
+            CornerRadius((corner - inset).coerceAtLeast(1.dp.toPx())),
+        )
         drawRoundRect(
             colour,
             Offset(inset, top + inset),

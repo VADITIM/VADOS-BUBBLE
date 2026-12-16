@@ -25,6 +25,33 @@ object SystemToggles {
 
     private const val QUICK_SHARE_VISIBILITY = "mcf_quick_share_visibility"
 
+    private const val NETWORK_TYPES_READ = "cmd phone get-allowed-network-types-for-users"
+    private const val NETWORK_TYPES_WRITE = "cmd phone set-allowed-network-types-for-users"
+
+    // Mirrors TelephonyManager's NETWORK_TYPE_ numbers: each name `cmd phone` prints stands for the bit 1 shl (number - 1).
+    private val NETWORK_TYPE_NUMBERS = mapOf(
+        "GPRS" to 1, "EDGE" to 2, "UMTS" to 3, "CDMA" to 4, "EVDO_0" to 5, "EVDO_A" to 6, "1xRTT" to 7, "HSDPA" to 8, "HSUPA" to 9, "HSPA" to 10,
+        "IDEN" to 11, "EVDO_B" to 12, "LTE" to 13, "EHRPD" to 14, "HSPA+" to 15, "GSM" to 16, "TD_SCDMA" to 17, "IWLAN" to 18, "LTE_CA" to 19, "NR" to 20,
+    )
+    private val NETWORK_GENERATIONS = mapOf(
+        "5g" to setOf("NR"),
+        "3g" to setOf("UMTS", "HSDPA", "HSUPA", "HSPA", "HSPA+", "TD_SCDMA", "EVDO_0", "EVDO_A", "EVDO_B", "EHRPD"),
+        "2g" to setOf("GSM", "GPRS", "EDGE", "CDMA", "1xRTT"),
+    )
+
+    private fun networkTypesOf(line: String): Set<String> = line.split('|').map(String::trim).filter(String::isNotEmpty).toSet()
+
+    private fun bitsOf(names: Set<String>): Long = names.fold(0L) { bits, name -> NETWORK_TYPE_NUMBERS[name]?.let { bits or (1L shl (it - 1)) } ?: bits }
+
+    private fun setGeneration(name: String, isOn: Boolean): Boolean {
+        val allowed = networkTypesOf(ShizukuShell.run(NETWORK_TYPES_READ)?.trim() ?: return false)
+        val generation = bitsOf(NETWORK_GENERATIONS.getValue(name))
+        val current = bitsOf(allowed)
+        val next = if (isOn) current or generation else current and generation.inv()
+        if (next == 0L) return false
+        return ShizukuShell.run("$NETWORK_TYPES_WRITE ${next.toString(2)}") != null
+    }
+
     private const val READ_ALL =
         "settings get global wifi_on;" +
             "settings get global bluetooth_on;" +
@@ -45,7 +72,8 @@ object SystemToggles {
             "settings get global $QUICK_SHARE_VISIBILITY;" +
             "settings get secure ui_night_mode;" +
             "settings get system aod_mode;" +
-            "cmd netpolicy get restrict-background"
+            "cmd netpolicy get restrict-background;" +
+            "$NETWORK_TYPES_READ"
 
     
 
@@ -131,6 +159,8 @@ object SystemToggles {
         answer.put("dark", line(13) == "2")
         answer.put("aod", line(14) == "1")
         answer.put("datasaver", line(15).endsWith("enabled") && !line(15).endsWith("disabled"))
+        val allowed = networkTypesOf(line(16))
+        if (allowed.isNotEmpty()) NETWORK_GENERATIONS.forEach { (generation, types) -> answer.put(generation, types.any { it in allowed }) }
         
         
         
@@ -286,6 +316,7 @@ object SystemToggles {
                 return (ShizukuShell.run(usb) ?: WirelessAdb.run(usb)) != null
             }
             "mobile" -> "svc data " + if (isOn) "enable" else "disable"
+            "5g", "3g", "2g" -> return setGeneration(name, isOn)
             // `set_dnd on` is total silence on the manual rule, which neither ends a Samsung mode that is running nor brings back the one last used — both of those belong to the Routines app and its permissions are signature-only. Its Modes tile does exactly that on a tap: stops the running mode, or restarts the most recent one.
             "modus" -> "cmd statusbar click-tile " +
                 "com.samsung.android.app.routines/com.samsung.android.app.routines.LifestyleModeTile"

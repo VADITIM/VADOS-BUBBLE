@@ -344,7 +344,7 @@ class Dashboard {
         const val KNOB_COPIES = 3
         val KNOBS = listOf("augenkomfort", "modus", "dim", "recording", "rotate", "mic", "saver", "comdirect")
         /* Mirrors CONNECTIONS in settings/Fields.kt and Preferences.CONNECTIONS_DEFAULT: every connection button there is, in its default order. */
-        val CONNECTIONS = listOf("hotspot", "plane", "mobile", "gps", "wifi", "bluetooth", "nfc", "usb", "quickshare", "sound", "dnd", "rotate", "saver", "dark", "augenkomfort", "dim", "datasaver", "aod")
+        val CONNECTIONS = listOf("hotspot", "plane", "mobile", "gps", "wifi", "bluetooth", "nfc", "usb", "quickshare", "sound", "dnd", "rotate", "saver", "dark", "augenkomfort", "dim", "datasaver", "aod", "5g", "3g", "2g")
         /* The row's loop was measured off the fixed list of toggles, so a row of chosen ones and apps wrapped at the wrong place; it is measured off the row as set. */
         val knobCycle: Float get() = Island.appearance.toggles.size * (KNOB_SIZE + KNOB_ROW_GAP)
         const val KNOB_DRAG_SLOP = 8f

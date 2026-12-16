@@ -47,7 +47,7 @@ fun familyOf(index: Int): Int = FONT_FAMILIES.indexOfFirst { index >= it.start &
 val KEY_FEELS = listOf("Off", "Tick", "Soft tick", "Click", "Double", "Triple", "Bubble", "Rise", "Fall", "Spin", "Thud")
 
 // Mirrors Dashboard.CONNECTIONS and Preferences.CONNECTIONS_DEFAULT.
-val CONNECTIONS = listOf("hotspot" to "Hotspot", "plane" to "Flight", "mobile" to "Mobile", "gps" to "Location", "wifi" to "Wi-Fi", "bluetooth" to "Bluetooth", "nfc" to "NFC", "usb" to "USB", "quickshare" to "Quick Share", "sound" to "Sound", "dnd" to "Do not disturb", "rotate" to "Auto rotate", "saver" to "Power saving", "dark" to "Dark mode", "augenkomfort" to "Eye comfort", "dim" to "Extra dim", "datasaver" to "Data saver", "aod" to "Always On Display")
+val CONNECTIONS = listOf("hotspot" to "Hotspot", "plane" to "Flight", "mobile" to "Mobile", "gps" to "Location", "wifi" to "Wi-Fi", "bluetooth" to "Bluetooth", "nfc" to "NFC", "usb" to "USB", "quickshare" to "Quick Share", "sound" to "Sound", "dnd" to "Do not disturb", "rotate" to "Auto rotate", "saver" to "Power saving", "dark" to "Dark mode", "augenkomfort" to "Eye comfort", "dim" to "Extra dim", "datasaver" to "Data saver", "aod" to "Always On Display", "5g" to "5G", "3g" to "3G", "2g" to "2G")
 
 // Mirrors Dashboard.KNOBS and Preferences.TOGGLES_DEFAULT.
 val TOGGLES = listOf("augenkomfort" to "Eye comfort", "modus" to "Modes", "dim" to "Extra dim", "recording" to "Screen recorder", "rotate" to "Auto rotate", "mic" to "Microphone", "saver" to "Power saving", "comdirect" to "comdirect")
@@ -113,6 +113,7 @@ val FIELDS: List<Field> = run {
         Field.Strip(general, clock, "Pills", "fontBatteryPercent", "Battery percentage font", listOf("Status font", "Glowtone", "Neon Shine", "Neon Spark")),
         // Mirrors DATE_FORMATS in js/clock.js, in the same order, each written as it reads on 28 September 2026.
         Field.Strip(general, clock, "Clock", "dateFormat", "Date format", listOf("Mo, 28.9.", "28.9.", "28.09.", "28.09.26", "28.09.2026", "28/09/26", "28/09/2026", "28-09-26", "28-09-2026", "28 Sep", "28 Sep 2026", "28. September 2026", "Mo, 28.09.26", "Mo 28 Sep", "Montag, 28.9.")),
+        Field.Toggle(general, clock, "Clock", "weatherFahrenheit", "Weather in Fahrenheit"),
         Field.Toggle(general, clock, "Clock", "lockClockToPill", "Lock clock into pill (experimental)"),
         Field.Font(general, clock, "Type", "fontClock", "fontSizeClock", "Clock"),
         Field.Font(general, clock, "Type", "fontStatus", "fontSizeStatus", "Status"),

@@ -139,6 +139,7 @@ data class Connectivity(
     val level: Int,
     val isOnline: Boolean,
     val generation: String,
+    val signal: Int,
     val ssid: String,
     val isUsb: Boolean,
     val isHotspot: Boolean,
@@ -168,6 +169,7 @@ data class Vitals(val alarmMilliseconds: Long, val bootMilliseconds: Long, val r
 
 @Immutable
 data class Weather(val celsius: Double, val sky: String, val condition: String, val wind: Double = -1.0) {
+    fun degrees(isFahrenheit: Boolean): String = if (isFahrenheit) "${(celsius * 9.0 / 5.0 + 32.0).roundToInt()}°F" else "${celsius.roundToInt()}°C"
     val windText: String get() = if (wind < 0.0 || wind.isNaN()) "" else "${wind.roundToInt()} km/h"
     val windGlyph: Glyph get() = when {
         wind < 6.0 -> Glyphs.windCalm
@@ -331,6 +333,7 @@ object Payloads {
         level = json.optInt("level"),
         isOnline = json.optBoolean("online"),
         generation = json.optString("generation"),
+        signal = json.optInt("signal", -1),
         ssid = json.optString("ssid"),
         isUsb = json.optBoolean("usb"),
         isHotspot = json.optBoolean("hotspot"),

@@ -25,6 +25,11 @@ object Glyphs {
     val plane = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z", LayerKind.Fill, 0.0f)))
     val zen = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 0 1 8 8 8 8 0 0 1-8 8 8 8 0 0 1-8-8 8 8 0 0 1 8-8zM7.5 11h9v2h-9z", LayerKind.Fill, 0.0f)))
     val mobile = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M4 16h3v4H4zm5-3h3v7H9zm5-4h3v11h-3zm5-5h3v16h-3z", LayerKind.Fill, 0.0f)))
+    private val MOBILE_BARS = listOf("M4 16h3v4H4z", "M9 13h3v7H9z", "M14 9h3v11h-3z", "M19 4h3v16h-3z")
+    val mobileLevels = (0..4).map { count -> Glyph(0f, 0f, 24f, 24f, MOBILE_BARS.take(count).map { GlyphLayer(it, LayerKind.Fill, 0.0f) }) }
+    val network5g = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M10 7.5H5L4.5 11.6c.9-.6 1.8-.8 2.7-.7a2.8 2.8 0 0 1 0 5.6c-1.1 0-2.1-.5-2.7-1.3M20.6 9.2A4.5 4.5 0 1 0 21.5 12H18", LayerKind.Stroke, 1.8f)))
+    val network3g = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M4.5 7.5H10L7 11a2.9 2.9 0 1 1-2.6 4.6M20.6 9.2A4.5 4.5 0 1 0 21.5 12H18", LayerKind.Stroke, 1.8f)))
+    val network2g = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M4.5 9.6a2.8 2.8 0 0 1 5.5.7c0 1.6-1.2 2.6-5.5 6.2H10M20.6 9.2A4.5 4.5 0 1 0 21.5 12H18", LayerKind.Stroke, 1.8f)))
     val zenSleep = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M20.7 14.3A8.5 8.5 0 0 1 9.7 3.3 9 9 0 1 0 20.7 14.3z", LayerKind.Fill, 0.0f)))
     val zenHeart = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M12 21S3.5 15.4 3.5 9.4A4.9 4.9 0 0 1 12 6.2a4.9 4.9 0 0 1 8.5 3.2C20.5 15.4 12 21 12 21z", LayerKind.Fill, 0.0f)))
     val zenWork = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M9 4h6a2 2 0 0 1 2 2v1h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h3V6a2 2 0 0 1 2-2zm0 3h6V6H9z", LayerKind.Fill, 0.0f)))

@@ -64,6 +64,8 @@ object Preferences {
 
     const val STATUS_BATTERY_PERCENT = "statusBatteryPercent"
 
+    const val WEATHER_FAHRENHEIT = "weatherFahrenheit"
+
     const val QUICK_DIVIDERS = "quickDividers"
 
     const val LOCK_NOTES = "lockNotes"
@@ -206,6 +208,7 @@ object Preferences {
         ALERT_DWELL to 38,
         STATUS_BATTERY_WHITE to 0,
         STATUS_BATTERY_PERCENT to 0,
+        WEATHER_FAHRENHEIT to 0,
         QUICK_DIVIDERS to 0,
         LOCK_NOTES to 0,
         SIDE_PILLS to 0,

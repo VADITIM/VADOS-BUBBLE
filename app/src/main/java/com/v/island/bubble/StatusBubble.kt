@@ -38,7 +38,7 @@ sealed interface StatusSlot {
     val name: String
     val icon: StatusIcon
 
-    data class Mark(override val name: String, override val icon: StatusIcon, val glyph: Glyph, val tint: Color = Palette.textBright) : StatusSlot
+    data class Mark(override val name: String, override val icon: StatusIcon, val glyph: Glyph, val tint: Color = Palette.textBright, val ghost: Glyph? = null, val isDownward: Boolean = false) : StatusSlot
     data class Reading(override val name: String, override val icon: StatusIcon, val text: String) : StatusSlot
     data class Paired(override val name: String, val charge: Int) : StatusSlot {
         override val icon get() = StatusIcon.Bluetooth
@@ -88,6 +88,12 @@ class StatusBubble {
         else -> Glyphs.wifiWeak
     }
 
+    fun wifiGhost(attached: Connectivity?): Glyph? =
+        if (attached != null && attached.link == "wifi" && attached.isOnline && attached.level in 0..2) Glyphs.wifi else null
+
+    fun mobileGlyph(attached: Connectivity?): Glyph =
+        attached?.signal?.takeIf { it >= 0 }?.let { Glyphs.mobileLevels[it.coerceAtMost(4)] } ?: Glyphs.mobile
+
     private fun zenGlyph(attached: Connectivity): Glyph {
         val name = attached.zenName.lowercase()
         return ZEN_MODES.firstOrNull { (_, words) -> words.any { name.contains(it) } }?.first ?: Glyphs.zen
@@ -104,9 +110,12 @@ class StatusBubble {
         if (attached?.isHotspot == true) shown += StatusSlot.Mark("hotspot", StatusIcon.Hotspot, Glyphs.hotspot)
         if (attached?.isZen == true) shown += StatusSlot.Mark("zen", StatusIcon.Zen, zenGlyph(attached))
         when (attached?.link) {
-            "wifi" -> shown += StatusSlot.Mark("link", StatusIcon.Wifi, wifiGlyph(attached))
+            "wifi" -> shown += StatusSlot.Mark("link", StatusIcon.Wifi, wifiGlyph(attached), ghost = wifiGhost(attached))
             "ethernet" -> shown += StatusSlot.Mark("link", StatusIcon.Ethernet, Glyphs.ethernet)
-            "mobile" -> shown += if (attached.generation.isNotEmpty()) StatusSlot.Reading("link", StatusIcon.Mobile, attached.generation) else StatusSlot.Mark("link", StatusIcon.Mobile, Glyphs.mobile)
+            "mobile" -> {
+                if (attached.generation.isNotEmpty()) shown += StatusSlot.Reading("generation", StatusIcon.Mobile, attached.generation)
+                shown += StatusSlot.Mark("link", StatusIcon.Mobile, mobileGlyph(attached), ghost = Glyphs.mobile, isDownward = true)
+            }
         }
         val event = announcing
         val charge = Island.charge ?: if (event != null) Charge(50, 50.0, event == BatteryEvent.Plugged, 0) else null

@@ -1,4 +1,6 @@
-# 0.40.10
+# 0.41.1
 
-- A sideways pull on home or in the app drawer draws the apps nearest the finger after it, each by its own share, and they spring back past their place on release; at the first or last page this is all that moves.
-- The two corner apps beside the Now pill sweep, gather and rise with the grid (drawer, search, unlock) as its bottom row, and still shrink away for the open Now pill.
+- The Dashboard's connections can add 5G, 3G and 2G buttons, each allowing or barring its radio types through `cmd phone`.
+- The mobile bars follow the real signal level in the status pill and on the Mobile button, sweeping top to bottom when it changes, beside the generation.
+- Missing Wi-Fi and mobile bars and the empty part of the status battery stand faded grey instead of gone.
+- The weather reads top to bottom: temperature, sky glyph and condition, wind glyph and speed; it sits a little higher, and Settings can show it in Fahrenheit.
