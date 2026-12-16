@@ -2,10 +2,11 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
-## 0.45: Settings arrows and per-state Dashboard positions (0.45.0)
+## 0.45: Settings arrows and per-state Dashboard positions (0.45.0–0.45.1)
 
 - Expandable settings rows carry a turning down arrow, the page subtitles are gone, and the Connections picker stands two to a row as in the Dashboard.
 - The weather rows reveal one after another, and the toggle buttons and the Now pill have their own position while the Now pill is expanded.
+- 0.45.1: the system notice icons in the Notifications menu stand centred and lower without pushing the Now pill; a Now pill tap under the menu does not vibrate; closing a notice on the pill no longer throws it sideways.
 
 ## 0.44: Keyboard colours and Try keyboard on every tab (0.44.0)
 

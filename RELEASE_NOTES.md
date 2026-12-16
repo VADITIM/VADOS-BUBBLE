@@ -1,3 +1,10 @@
+# 0.45.1
+
+- The Notifications menu's system notice icons stand centred and a little lower, and no longer push the Now pill up.
+- Tapping the Now pill while the Notifications menu is open no longer vibrates.
+- Closing a system notice on the Now pill no longer throws the pill sideways as it shrinks.
+- The menu's cards and clear button follow the Now pill as it opens and shuts, frame by frame.
+
 # 0.45.0
 
 - Settings rows that open show a down arrow at their far right, which turns over as the row opens and closes.

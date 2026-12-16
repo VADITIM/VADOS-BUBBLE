@@ -1072,9 +1072,10 @@ class MainBubble {
     /* The system notices stood over the Now pill and a tapped one opened a row of its own under them; they stand at the menu's foot under the pill, and a tapped one is shown by the pill itself. */
     fun systemHeight(): Float = if (systemNotices.isEmpty()) 0f else SYSTEM_ICONS
 
-    fun systemTop() = if (isLockList) clearTop() + CLEAR_SIZE / 2f + SYSTEM_ROW / 2f + SYSTEM_PAD - systemHeight() else Island.screenHeight - SYSTEM_FOOT - systemHeight()
+    fun systemTop() = if (isLockList) clearTop() + CLEAR_SIZE / 2f + SYSTEM_ROW / 2f + SYSTEM_PAD - systemHeight() else Island.screenHeight - SYSTEM_ICON_FOOT - systemHeight()
 
-    fun nowMenuBottom(): Float = if (systemNotices.isEmpty()) Island.screenHeight - SYSTEM_FOOT else systemTop() - SYSTEM_GAP
+    /* Lowering the icons dragged the Now pill down with them, since it stood a gap above them; the pill keeps its place and the icons sit lower under it. */
+    fun nowMenuBottom(): Float = if (systemNotices.isEmpty()) Island.screenHeight - SYSTEM_FOOT else Island.screenHeight - SYSTEM_FOOT - SYSTEM_ICONS - SYSTEM_GAP
 
     fun listBottom(): Float = if (isLockList) clearTop() else menuFoot()
 
@@ -1108,7 +1109,8 @@ class MainBubble {
         return LOCK_FLOOR - LOCK_GAP
     }
 
-    fun nowTop(): Float = if (Island.now.isShowing && Island.now.frameRect != androidx.compose.ui.geometry.Rect.Zero) Island.now.rest().top - NOW_GAP else Float.MAX_VALUE
+    /* The menu, its clear button and its system notices jumped to the Now pill's new rest while the pill eased open or shut on its own curve, each on a different clock; they stand on the pill's drawn top, frame by frame. */
+    fun nowTop(): Float = if (Island.now.isShowing && Island.now.frameRect != androidx.compose.ui.geometry.Rect.Zero) Island.now.standingTop - NOW_GAP else Float.MAX_VALUE
 
     fun listCeiling() = if (isLockList) LOCK_CEILING else NOTIFICATIONS_TOP
 
@@ -1913,6 +1915,7 @@ class MainBubble {
         private const val RUBBER_STIFFNESS = 420f
         private const val CENTRE_GLIDE = 380
         const val SYSTEM_FOOT = 28f
+        private const val SYSTEM_ICON_FOOT = 14f
         const val NOW_GAP = 12f
         const val OUTSIDE_LATCH = 120L
         const val DRAG_COMMIT = 10f

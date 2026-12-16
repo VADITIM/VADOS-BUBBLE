@@ -60,6 +60,7 @@ class NowBubble {
     var isLockOpen by mutableStateOf(false)
         private set
     var frameRect by mutableStateOf(androidx.compose.ui.geometry.Rect.Zero)
+    var standingTop by mutableFloatStateOf(0f)
     var isHomeHeld by mutableStateOf(false)
         private set
     private var isCovered by mutableStateOf(false)
@@ -134,7 +135,8 @@ class NowBubble {
     var isRemoveFace by mutableStateOf(false)
         private set
     var isOverRemove by mutableStateOf(false)
-    private var isFoldCentred by mutableStateOf(false)
+    var isFoldCentred by mutableStateOf(false)
+        private set
 
     private var flight: Job? = null
     private var away: Job? = null

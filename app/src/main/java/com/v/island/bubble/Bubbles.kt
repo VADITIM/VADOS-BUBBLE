@@ -726,14 +726,16 @@ fun SystemPill(bubble: MainBubble) {
         else Island.regions.remove(Region.System)
     }
     if (content.value <= 0.01f && !isShown) return
-    Column(
+    /* The icon row filled the width from its left end, so a few icons hung off-centre under the Now pill; the row is as wide as its icons and stands in the middle until it has to scroll. */
+    Box(
         Modifier
             .offset { IntOffset((left * Island.density).roundToInt(), (bubble.systemTop() * Island.density).roundToInt()) }
             .size(MainBubble.GROWN_WIDTH.dp, height.dp)
             .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Row(
-            Modifier.fillMaxWidth().height(MainBubble.SYSTEM_ICONS.dp).horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+            Modifier.height(MainBubble.SYSTEM_ICONS.dp).horizontalScroll(androidx.compose.foundation.rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(SYSTEM_ICON_GAP.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

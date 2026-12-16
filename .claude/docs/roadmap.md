@@ -595,10 +595,11 @@ from the user before work starts; the questions are at the end of this phase.
       `IslandNotificationListener.kt`, `Models.kt` (`Notice`), `NotificationsFace.kt`,
       `MainBubble.kt` (an `openLink` beside `groupAction`). Contracts: state. After W5, since
       W5 moves where the actions appear. Sonnet.
+- [ ] **W7. System notices centred and lower; the Now pill under the menu.** Asked 2026-12-16. Built in 0.45.1 (first written in 0.40.1 against the old notice rows beside the clear button, and redone on the icon row when it was merged), unverified on the phone. The icon row is as wide as its icons and stands centred; it drops to `SYSTEM_ICON_FOOT` (14) above the screen's foot while `nowMenuBottom` keeps the pill where it stood, so the icons never push it. A tap on the Now pill while the menu is open plays no haptic. `nowTop()` reads the pill's drawn top (`NowBubble.standingTop`), so the menu follows it frame by frame. Closing a notice face lurched the pill sideways: a swap's centred fold read the rest size it was heading to, and now reads the drawn box. `MainBubble.kt`, `Bubbles.kt`, `NowBubble.kt`, `NowView.kt`. Contracts: motion, window (`Region.System`). Opus.
 
 ### W·4 — behaviour: the Alert enters like the menu (one session)
 
-- [ ] **W7. ⚑ Alert as its own card under the status bar, Main a circle behind it.** Today the
+- [ ] **W7. System notices centred and lower; the Now pill under the menu.** Asked 2026-12-16. Built in 0.45.1 (first written in 0.40.1 against the old notice rows beside the clear button, and redone on the icon row when it was merged), unverified on the phone. The icon row is as wide as its icons and stands centred; it drops to `SYSTEM_ICON_FOOT` (14) above the screen's foot while `nowMenuBottom` keeps the pill where it stood, so the icons never push it. A tap on the Now pill while the menu is open plays no haptic. `nowTop()` reads the pill's drawn top (`NowBubble.standingTop`), so the menu follows it frame by frame. Closing a notice face lurched the pill sideways: a swap's centred fold read the rest size it was heading to, and now reads the drawn box. `MainBubble.kt`, `Bubbles.kt`, `NowBubble.kt`, `NowView.kt`. Contracts: motion, window (`Region.System`). Opus.
       Alert *is* Main: `MainBubble.onNotice` sets `size = Size.Alert` and `frame()` grows Main's
       own glass to `ALERT_WIDTH * ALERT_GROWTH` at `grab`. The ask: Main plays the menu's purge
       (its sweep to a bare dot, `MainBubbleView.kt` `isPunch`/`faceShown`), the Alert is a card
