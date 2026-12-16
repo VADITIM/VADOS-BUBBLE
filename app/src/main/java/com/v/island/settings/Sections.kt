@@ -234,6 +234,21 @@ private fun ColourField(field: Field.Colour, model: SettingsModel, isOpen: Boole
     val hsv = hsvOf(rgb)
     val defaultHsv = hsvOf(model.default(field.key))
     val swatch = Color(0xFF000000 or rgb.toLong())
+    /* The accent, the Colour tab's only field, opened from a small swatch row and stacked its brightness bar under the wheel; it stands open with the bar beside the wheel. */
+    if (field.group == "Colour") {
+        PropertyEditor(
+            colourProperties(field, model, hsv, defaultHsv),
+            stage = { modifier ->
+                Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ColorWheel(hsv[0], hsv[1], hsv[2], onPick = { hue, saturation ->
+                        model.set(field.key, rgbOf(floatArrayOf(hue, saturation, if (hsv[2] < 0.05f) 1f else hsv[2])))
+                    })
+                    HexEntry(rgb) { model.set(field.key, it) }
+                }
+            },
+        )
+        return
+    }
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().pressable(pressedScale = 0.98f, onClick = onToggle).padding(horizontal = CARD_INSET, vertical = ROW_PADDING), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(26.dp).clip(Shapes.capsule).background(swatch.copy(alpha = field.alphaKey?.let { model.value(it) / 100f } ?: 1f)).border(1.dp, Ink.borderControl, Shapes.capsule))
@@ -246,11 +261,7 @@ private fun ColourField(field: Field.Colour, model: SettingsModel, isOpen: Boole
                     model.set(field.key, rgbOf(floatArrayOf(hue, saturation, if (hsv[2] < 0.05f) 1f else hsv[2])))
                 })
                 HexEntry(rgb) { model.set(field.key, it) }
-                val properties = buildList {
-                    add(Property("Brightness", (hsv[2] * 100).roundToInt(), (defaultHsv[2] * 100).roundToInt(), 0, 100, unit = "%", onChange = { model.set(field.key, rgbOf(floatArrayOf(hsv[0], hsv[1], it / 100f))) }))
-                    field.alphaKey?.let { alphaKey -> add(Property("Opacity", model.value(alphaKey), model.default(alphaKey), 0, 100, unit = "%", onChange = { model.set(alphaKey, it) })) }
-                }
-                PropertyEditor(properties)
+                PropertyEditor(colourProperties(field, model, hsv, defaultHsv))
                 SettingsButton("Reset colour", Modifier.padding(horizontal = CARD_INSET).fillMaxWidth()) {
                     model.set(field.key, model.default(field.key))
                     field.alphaKey?.let { model.set(it, model.default(it)) }
@@ -258,6 +269,11 @@ private fun ColourField(field: Field.Colour, model: SettingsModel, isOpen: Boole
             }
         }
     }
+}
+
+private fun colourProperties(field: Field.Colour, model: SettingsModel, hsv: FloatArray, defaultHsv: FloatArray) = buildList {
+    add(Property("Brightness", (hsv[2] * 100).roundToInt(), (defaultHsv[2] * 100).roundToInt(), 0, 100, unit = "%", onChange = { model.set(field.key, rgbOf(floatArrayOf(hsv[0], hsv[1], it / 100f))) }))
+    field.alphaKey?.let { alphaKey -> add(Property("Opacity", model.value(alphaKey), model.default(alphaKey), 0, 100, unit = "%", onChange = { model.set(alphaKey, it) })) }
 }
 
 @Composable

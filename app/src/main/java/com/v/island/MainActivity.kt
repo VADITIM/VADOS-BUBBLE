@@ -196,7 +196,7 @@ class MainActivity : ComponentActivity() {
             .put("nowOpenWidth", width - NowBubble.INSET * 2f)
             .put("nowOpenHeight", NowBubble.HEIGHT)
             .put("nowOpenRadius", NowBubble.RADIUS)
-            .put("nowBottom", Island.now.homeBottom.takeIf { it > 0f } ?: (height - NowBubble.BOTTOM))
+            .put("nowBottom", Island.now.homeBottom.takeIf { it > 0f } ?: (height - NowBubble.HOME_FOOT))
             .put("ball", NowBubble.BALL)
             .put("screenRadius", NowBubble.SCREEN_RADIUS)
             .put("fieldSide", HomeState.FIELD_SIDE)

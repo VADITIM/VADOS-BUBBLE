@@ -70,8 +70,17 @@ class NowBubble {
     /* The Now pill stood lower on home than on the lock screen and in the Dashboard; the lock pill stands at home's bottom and the Dashboard drops by the difference, weather excepted. */
     val dashboardDrop: Float get() {
         val compact = Island.dashboard.compactNowBottom
-        if (homeBottom <= 0f || compact <= 0f || Island.screenWidth > Island.screenHeight) return 0f
-        return homeBottom - compact - Island.appearance.shift(DashboardGroup.Now).y
+        if (compact <= 0f || Island.screenWidth > Island.screenHeight) return 0f
+        return idleBottom - compact - Island.appearance.shift(DashboardGroup.Now).y
+    }
+
+    /* Before the launcher had drawn its dock the idle pill fell back to a fixed foot about 30dp under the dock's, so on the lock screen, in apps and with another launcher it stood too low; the fallback is worked out the way the dock places it. */
+    val idleBottom: Float get() = if (homeBottom > 0f) homeBottom else Island.screenHeight - navigationBar - HOME_FOOT
+
+    private val navigationBar: Float by lazy {
+        val resources = android.content.res.Resources.getSystem()
+        val id = resources.getIdentifier("navigation_bar_height", "dimen", "android")
+        if (id == 0) 0f else resources.getDimensionPixelSize(id) / resources.displayMetrics.density
     }
 
     /* Lifting the idle pill lifted the whole Dashboard with it and left a gap under the weather; the sections keep their old drop and only the pill stands higher. */
@@ -178,15 +187,10 @@ class NowBubble {
         /* Lifting the idle pill lifted the open one with it, since it grows up from the idle pill's foot; open on home, the lock screen or in the Dashboard it stands at the screen's foot, as far in from it as from the sides. */
         stand.isOpen && (stand.isOnLock || stand.isOnHome || stand.isInPanel && dashboardDrop != 0f) -> Island.screenHeight - INSET
         stand.isInPanel -> Island.dashboard.nowBottom + Island.appearance.shift(DashboardGroup.Now).y + dashboardDrop
-        stand.isOnLock -> lockBottom(stand.isOpen)
-        stand.isOnHome -> home?.nowBottom?.takeIf { it > 0f } ?: (Island.screenHeight - BOTTOM)
-        else -> Island.screenHeight - BOTTOM
+        stand.isOnLock -> idleBottom
+        stand.isOnHome -> home?.nowBottom?.takeIf { it > 0f } ?: idleBottom
+        else -> idleBottom
     }
-
-    /* The lock screen's pill stood over the fingerprint sensor, higher than the Dashboard's, so the same bubble had two homes; it stands where the Dashboard puts it, and the cards take the room it left. */
-    private fun lockBottom(isOpen: Boolean): Float =
-        if (homeBottom > 0f) homeBottom
-        else (if (isOpen) Island.dashboard.openNowBottom else Island.dashboard.compactNowBottom) + Island.appearance.shift(DashboardGroup.Now).y
 
     /* The launcher's search field is the home pill pulled up and widened, so the field and the pill are one element: both draw this box for the same pull. */
     fun homeMorph(share: Float): Rect {
@@ -874,7 +878,8 @@ class NowBubble {
         const val INSET = 16f
         /* A whole small pill of lift stood the idle Now pill too high; it stands half a small pill above its old foot. */
         const val IDLE_LIFT = COMPACT_HEIGHT / 2f
-        const val BOTTOM = 20f + IDLE_LIFT
+        /* Mirrors DOCK_FOOT and DOCK_HEIGHT in home/NowDock.kt: the idle pill's foot above the navigation bar, centred in the dock. */
+        const val HOME_FOOT = 12f + IDLE_LIFT + 84f / 2f - COMPACT_HEIGHT / 2f
         const val PANEL_GAP = 16f
         val GROW get() = com.v.island.Tuning.nowResize.whole
         const val TAB_SWIPE = 40f

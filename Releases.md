@@ -2,7 +2,7 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
-## 0.40: Moving Dashboard, Now pill and notification center (0.40.0–0.40.6)
+## 0.40: Moving Dashboard, Now pill and notification center (0.40.0–0.40.7)
 
 - The Dashboard's sections follow a vertical drag on staggered springs; a push up closes it past a distance or on a throw.
 - The open Now pill grows up from the small one in the Dashboard as on home; home's grid stands clear of it.
@@ -15,6 +15,7 @@ What changed in each feature version. Planned work is in `.claude/docs/roadmap.m
 - The closed Now pill drops half a small pill, status marks sweep when they change, the toggles hold still under an open Now pill, the Dashboard settings move every section, and the connection picker shows icons and offers nine more One UI tiles (0.40.4).
 - The weather line on the lock screen and in the Dashboard ends with the wind speed and a wind glyph (0.40.5).
 - The settings pickers look like the Dashboard's buttons, and the toggle row is chosen there too, apps included (0.40.6).
+- The accent stands open beside its brightness bar, the weather puts its temperature above the condition, the launcher corners shrink into the screen corners, and the idle Now pill keeps the dock's height without the launcher (0.40.7).
 
 ## 0.39: Launcher widgets, menus and sheets (0.39.0–0.39.1)
 

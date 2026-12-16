@@ -596,16 +596,24 @@ private fun TransferRow(dashboard: Dashboard, geometry: PanelGeometry, appearanc
 
 /* The glyph beside a held reading stood there alone before the sweep showed the reading it belongs to; the two keep their room unseen and are swept in as one. */
 @Composable
-private fun HeldReveal(dashboard: Dashboard, text: String, style: TextStyle, bar: Color, isGlyphFirst: Boolean, glyph: @Composable () -> Unit) {
+private fun HeldReveal(dashboard: Dashboard, text: String, above: String?, style: TextStyle, bar: Color, glyph: @Composable () -> Unit) {
     val line = @Composable {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.2.dp)) {
-            if (isGlyphFirst) glyph()
-            BasicText(text, style = style, maxLines = 1, softWrap = false)
-            if (!isGlyphFirst) glyph()
+            Column {
+                if (above != null) BasicText(above, style = style, maxLines = 1, softWrap = false, modifier = Modifier.standingAbove())
+                BasicText(text, style = style, maxLines = 1, softWrap = false)
+            }
+            glyph()
         }
     }
     if (dashboard.isWeatherHeld) Box(Modifier.graphicsLayer { alpha = 0f }) { line() }
     else Reveal(text, bar) { line() }
+}
+
+/* Mirrors the lock screen's weather line: the temperature stands over the condition without the line growing, so nothing under it moves. */
+fun Modifier.standingAbove(): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, 0) { placeable.place(0, -placeable.height) }
 }
 
 @Composable
@@ -614,12 +622,15 @@ private fun WeatherLine(dashboard: Dashboard, appearance: Appearance) {
     val weather = dashboard.weather
     val accent = LocalAccent.current
     Row(
-        Modifier.fillMaxWidth().height(WEATHER_TALL.dp).shifted(DashboardGroup.Weather).graphicsLayer { alpha = shown },
+        Modifier.fillMaxWidth().height(WEATHER_TALL.dp).shifted(DashboardGroup.Weather).offset(x = WEATHER_RIGHT.dp).graphicsLayer { alpha = shown },
         horizontalArrangement = Arrangement.spacedBy(7.2.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val style = type(0.66f, Color.White, Faces.mono, appearance.statsScale, lineHeight = 1f)
-        HeldReveal(dashboard, if (weather == null) "--°C" else if (weather.condition.isEmpty()) "${weather.celsius.roundToInt()}°C" else "${weather.celsius.roundToInt()}°C · ${weather.condition}", style, accent, isGlyphFirst = false) {
+        /* The temperature led the condition on one line under the punch hole; it stands above the condition, and the line sits a little right of the hole. */
+        val degrees = if (weather == null) "--°C" else "${weather.celsius.roundToInt()}°C"
+        val hasCondition = !weather?.condition.isNullOrEmpty()
+        HeldReveal(dashboard, if (hasCondition) weather!!.condition else degrees, if (hasCondition) degrees else null, style, accent) {
             GlyphIcon(
                 when (weather?.sky) {
                     "clear" -> Glyphs.weatherClear
@@ -630,7 +641,8 @@ private fun WeatherLine(dashboard: Dashboard, appearance: Appearance) {
                 Modifier.size(16.dp),
             )
             weather?.windText?.takeIf { it.isNotEmpty() }?.let { wind ->
-                BasicText(wind, style = style, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = WIND_GAP.dp))
+                BasicText("·", style = style)
+                BasicText(wind, style = style, maxLines = 1, softWrap = false)
                 GlyphIcon(Glyphs.wind, Color.White, Modifier.size(16.dp))
             }
         }
@@ -1715,8 +1727,8 @@ private const val SYSTEM_RAISE_SHARE = 0.05f
 private const val STATS_DROP = 4f
 private const val STATS_INSET = 10f
 private const val WEATHER_TALL = 17.6f
-/* Mirrors WIND_GAP in LockFace.kt: the wind reading stands a little apart from the weather glyph before it. */
-private const val WIND_GAP = 6f
+/* Mirrors WEATHER_RIGHT in LockFace.kt. */
+private const val WEATHER_RIGHT = 28f
 private const val VITALS_TALL = 80f
 private const val TRANSFER_TALL = 50f
 private const val SIDE_WIDE = 150f

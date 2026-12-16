@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,9 +33,13 @@ import kotlin.math.max
 val DOCK_HEIGHT = 84.dp
 /* Mirrors NowBubble.IDLE_LIFT: the idle Now pill and its corners stand half a small pill higher than the dock's old foot. */
 val DOCK_LIFT = NowBubble.IDLE_LIFT.dp
+/* Mirrors NowBubble.HOME_FOOT, which places the idle pill where the dock would before the dock has drawn. */
 private val DOCK_FOOT = 12.dp
 val NOW_TOP = DOCK_FOOT + DOCK_LIFT + DOCK_HEIGHT / 2 + (NowBubble.COMPACT_HEIGHT / 2f).dp
-private val CORNER = 76.dp
+/* The corner apps stood as big as the dock and level with the Now pill, crowding it; they are smaller and sit down in the screen's corners. */
+private val CORNER = 60.dp
+private val CORNER_EDGE = 6.dp
+private val CORNER_DROP = 28.dp
 
 /* The dock drew a pill of its own that only looked like the Now pill; the overlay's own Now pill stands in the gap between the corners, so it is the Dashboard's and the lock screen's, tabs and all. */
 @Composable
@@ -42,7 +48,7 @@ fun NowDock(state: HomeState, modifier: Modifier = Modifier) {
     val expanded by animateFloatAsState(if (Island.now.isHomeOpen) 1f else 0f, spring(com.v.island.Tuning.nowCornerDamping.value, com.v.island.Tuning.nowCornerStiffness.value), label = "nowExpanded")
     Row(
         modifier
-            .padding(horizontal = 14.dp)
+            .padding(horizontal = CORNER_EDGE)
             .padding(top = 8.dp, bottom = DOCK_FOOT + DOCK_LIFT)
             .fillMaxWidth()
             .height(DOCK_HEIGHT)
@@ -54,18 +60,18 @@ fun NowDock(state: HomeState, modifier: Modifier = Modifier) {
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CornerSlot(state, 0) { max(expanded, max(state.drawer.value, state.search.value)) }
+        val corner = Modifier.align(Alignment.Bottom).offset(y = CORNER_DROP)
+        CornerSlot(state, 0, corner) { max(expanded, max(state.drawer.value, state.search.value)) }
         Spacer(Modifier.weight(1f))
-        CornerSlot(state, 1) { max(expanded, max(state.drawer.value, state.search.value)) }
+        CornerSlot(state, 1, corner) { max(expanded, max(state.drawer.value, state.search.value)) }
     }
 }
 
 @Composable
-private fun CornerSlot(state: HomeState, column: Int, gone: () -> Float) {
+private fun CornerSlot(state: HomeState, column: Int, modifier: Modifier, gone: () -> Float) {
     BoxWithConstraints(
-        Modifier
-            .width(CORNER)
-            .height(DOCK_HEIGHT)
+        modifier
+            .size(CORNER)
             .graphicsLayer {
                 val share = (gone() * 1.5f - column * 0.15f).coerceIn(0f, 1f)
                 scaleX = 1f - share

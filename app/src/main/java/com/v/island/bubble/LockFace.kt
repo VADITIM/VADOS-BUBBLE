@@ -148,7 +148,7 @@ fun LockFace() {
     val gone = { maxOf(swipe.gone, leaving.value) }
     if (weather != null) Row(
         Modifier.fillMaxWidth()
-            .offset(y = (appearance.grab + appearance.compactHeight + LINE_GAP).dp)
+            .offset(x = WEATHER_RIGHT.dp, y = (appearance.grab + appearance.compactHeight + LINE_GAP).dp)
             .graphicsLayer {
                 translationY = -(swipe.faceRise(WEATHER_LIFT) + Island.lockMenu * MENU_CLOCK_RISE) * density
                 alpha = 1f - Island.lockMenu
@@ -165,9 +165,15 @@ fun LockFace() {
             Palette.textBright,
             Modifier.leaveUp() { leaveWave(gone(), 0) }.size(15.dp).graphicsLayer { waveIn(lineWave(time(), 0)) },
         )
-        WaveText(if (weather.condition.isEmpty()) "${weather.celsius.roundToInt()}°" else "${weather.celsius.roundToInt()}° ${weather.condition}", style, 1, time, gone)
+        /* The temperature led the condition on one line under the punch hole; it stands above the condition, and the line sits a little right of the hole. */
+        val degrees = "${weather.celsius.roundToInt()}°"
+        Column {
+            if (weather.condition.isNotEmpty()) WaveText(degrees, style, 1, time, gone, Modifier.standingAbove())
+            WaveText(weather.condition.ifEmpty { degrees }, style, 1, time, gone)
+        }
         if (weather.windText.isNotEmpty()) {
-            WaveText(weather.windText, style, 1, time, gone, Modifier.padding(start = WIND_GAP.dp))
+            WaveText("·", style, 1, time, gone)
+            WaveText(weather.windText, style, 1, time, gone)
             GlyphIcon(Glyphs.wind, Palette.textBright, Modifier.leaveUp() { leaveWave(gone(), 0) }.size(15.dp).graphicsLayer { waveIn(lineWave(time(), 0)) })
         }
     }
@@ -335,8 +341,8 @@ private fun Modifier.leaveUp(leave: () -> Float): Modifier = composed {
 }
 
 private const val MENU_CLOCK_RISE = 36f
-/* Mirrors WIND_GAP in DashboardView.kt. */
-private const val WIND_GAP = 6f
+/* Mirrors WEATHER_RIGHT in DashboardView.kt: the weather line stands this far right of centre, clear of the punch hole. */
+private const val WEATHER_RIGHT = 28f
 private const val CLOCK_LEFT = 24f
 private const val CLOCK_SIZE = 5.6f
 private const val CLOCK_LINE = 0.8f
