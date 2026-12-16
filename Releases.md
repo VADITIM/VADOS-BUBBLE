@@ -2,6 +2,11 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
+## 0.38: Transfer only on Main (0.38.0)
+
+- A transfer that restarts while its face is shown plays in afresh rather than standing invisible in a wide Main.
+- The dashboard's transfer bar is gone.
+
 ## 0.37: Rounded icons and a fuller status bar (0.37.0)
 
 - Notifications rise in counted from the lowest card present, so a short list arrives at once.

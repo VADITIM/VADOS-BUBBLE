@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,8 +45,14 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
+/* A transfer that began again while its face was still composed (its notification dropping out for a moment and coming back) kept the finished exit, so the arrow and ring stood faded out in a pill still at full width until Main was reopened; every transfer starts a face of its own. */
 @Composable
 fun TransferFace(bubble: MainBubble, appearance: Appearance) {
+    key(bubble.transferRound) { TransferRound(bubble, appearance) }
+}
+
+@Composable
+private fun TransferRound(bubble: MainBubble, appearance: Appearance) {
     val kept = remember { arrayOfNulls<Transfer>(1) }
     bubble.transferShown?.let { kept[0] = it }
     val transfer = kept[0] ?: return

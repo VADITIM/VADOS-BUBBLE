@@ -1,3 +1,8 @@
+# 0.38.0
+
+- The download/upload mod no longer turns invisible inside a widened Main: a transfer whose notification blinks out and back now plays its arrow and ring in afresh instead of staying faded out.
+- The dashboard has no transfer bar any more; the USB pill keeps its place at the right of that row.
+
 # 0.37.0
 
 - Notifications rise in counted from the lowest card that is there, so one or two cards no longer wait as long as a full menu.
