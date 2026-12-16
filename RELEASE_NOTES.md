@@ -1,3 +1,8 @@
+# 0.38.2
+
+- The download panel is laid out top to bottom: file name with pause and cancel at the very top, MB and time left above the bar, and the bar, 1.5x taller, at the very bottom.
+- A long file name shrinks to fit its room (never above its old size) before it fades.
+
 # 0.38.1
 
 - The wifi icon is whole again: rounding now only touches icons made of straight lines, which left wifi's arcs broken apart.

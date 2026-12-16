@@ -14,8 +14,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.v.island.vas.Curves
 import com.v.island.vas.Palette
@@ -169,20 +172,27 @@ fun TransferPanel(bubble: MainBubble, appearance: Appearance) {
     val fill = animateFloatAsState(ratio, tween(FILL_MILLISECONDS, easing = Curves.grow), label = "transferPanelFill")
     val hold = transfer.actions.firstOrNull { MainBubble.TRANSFER_HOLD_WORDS.containsMatchIn(it.title) }
     val reading = type(0.7f, Palette.textBody, appearance.mainFont, appearance.mainScale, lineHeight = 1f)
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 17.6.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-    ) {
+    val title = type(0.82f, Palette.textBright, appearance.mainFont, appearance.mainScale, lineHeight = 1f)
+    val measurer = rememberTextMeasurer()
+    val spin = rememberInfiniteTransition(label = "transferPanelSpin").animateFloat(0f, 1f, infiniteRepeatable(tween(SPIN_MILLISECONDS * 2, easing = LinearEasing)), label = "transferPanelSweep")
+    Column(Modifier.fillMaxSize().padding(horizontal = 17.6.dp, vertical = 16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             GlyphIcon(if (transfer.isUpload) Glyphs.arrowUp else Glyphs.arrowDown, accent, Modifier.size(20.dp))
-            Box(Modifier.weight(1f)) {
-                RevealLabel(transfer.label, type(0.82f, Palette.textBright, appearance.mainFont, appearance.mainScale, lineHeight = 1f), accent)
+            BoxWithConstraints(Modifier.weight(1f)) {
+                val wide = measurer.measure(transfer.label, title).size.width.toFloat()
+                val room = constraints.maxWidth.toFloat()
+                val shrink = if (wide > room) (room / wide).coerceAtLeast(LABEL_SHRINK_FLOOR) else 1f
+                RevealLabel(transfer.label, title.copy(fontSize = title.fontSize * shrink), accent)
             }
             if (hold != null) TransferPanelButton(if (transfer.isPaused) Glyphs.transferResume else Glyphs.transferHold) { bubble.transferAction(isStopping = false) }
             TransferPanelButton(Glyphs.transferStop) { bubble.transferAction(isStopping = true) }
         }
-        val spin = rememberInfiniteTransition(label = "transferPanelSpin").animateFloat(0f, 1f, infiniteRepeatable(tween(SPIN_MILLISECONDS * 2, easing = LinearEasing)), label = "transferPanelSweep")
-        Canvas(Modifier.fillMaxWidth().height(6.dp)) {
+        Spacer(Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            BasicText(transferAmount(transfer), style = reading)
+            BasicText(if (transfer.isPaused) "paused" else transferRemaining(transfer, bubble.transferLeft), style = reading.copy(color = Palette.textMuted))
+        }
+        Canvas(Modifier.padding(top = 10.dp).fillMaxWidth().height(BAR_TALL.dp)) {
             val corner = androidx.compose.ui.geometry.CornerRadius(size.height / 2f)
             drawRoundRect(Palette.sunken, cornerRadius = corner)
             if (transfer.isIndeterminate) {
@@ -191,10 +201,6 @@ fun TransferPanel(bubble: MainBubble, appearance: Appearance) {
             } else {
                 drawRoundRect(if (transfer.isPaused) accent.copy(alpha = 0.45f) else accent, size = size.copy(width = size.width * fill.value.coerceIn(0f, 1f)), cornerRadius = corner)
             }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            BasicText(transferAmount(transfer), style = reading)
-            BasicText(if (transfer.isPaused) "paused" else transferRemaining(transfer, bubble.transferLeft), style = reading.copy(color = Palette.textMuted))
         }
     }
 }
@@ -244,6 +250,8 @@ private fun transferRemaining(transfer: Transfer, measured: Long?): String {
 private val SIZES = Regex("""(\d+(?:[.,]\d+)?)\s*([KMGT]?i?B)\s*(?:/|of|von)\s*(\d+(?:[.,]\d+)?)\s*([KMGT]?i?B)""", RegexOption.IGNORE_CASE)
 private val LEFT_WORDS = Regex("left|remaining|verbleibend|übrig|noch", RegexOption.IGNORE_CASE)
 private const val INDETERMINATE_SHARE = 0.3f
+private const val BAR_TALL = 9f
+private const val LABEL_SHRINK_FLOOR = 0.6f
 private const val FILL_MILLISECONDS = 260
 private const val PULSE_MILLISECONDS = 1400
 private const val PULSE_DEPTH = 0.07f
