@@ -266,7 +266,7 @@ private const val AWAY_OUT = 90
 private const val AWAY_STAGGER = 8
 
 @Composable
-fun ScrambleText(text: String, style: TextStyle, delayMilliseconds: Int, modifier: Modifier = Modifier, alignment: Alignment.Horizontal = Alignment.Start, isAway: Boolean = false, isScrambledOnChange: Boolean = true, isAwayFromEnd: Boolean = false, pace: Float = 1f) {
+fun ScrambleText(text: String, style: TextStyle, delayMilliseconds: Int, modifier: Modifier = Modifier, alignment: Alignment.Horizontal = Alignment.Start, isAway: Boolean = false, isScrambledOnChange: Boolean = true, isAwayFromEnd: Boolean = false, pace: Float = 1f, isSettledAtFirst: Boolean = false) {
     val spin = (SCRAMBLE_SPIN / pace).toLong()
     var previous by remember { androidx.compose.runtime.mutableStateOf("") }
     var isLeaving by remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -292,7 +292,7 @@ fun ScrambleText(text: String, style: TextStyle, delayMilliseconds: Int, modifie
             isLeaving = false
             previous = ""
         }
-        if (!isScrambledOnChange && previous.isNotEmpty()) {
+        if (previous.isEmpty() && isSettledAtFirst || !isScrambledOnChange && previous.isNotEmpty()) {
             starts.clear()
             starts.addAll(List(text.length) { SCRAMBLE_SETTLED })
             previous = text

@@ -1237,6 +1237,18 @@ share `MediaControl.select()`.
       `BubbleService.kt`, `Search.kt` (one `toFloat()`). Contracts: mirrored constant (one volume
       scale, 150, for the read and the write). Sonnet.
 
+## Phase U — Dashboard, Now pill and notifications (2026-12-16)
+
+One braindump batch, built in one session, none of it walked on the phone yet.
+
+- [ ] Dashboard follows a vertical drag: each section on its own spring, the side the drag runs from leading (`Dashboard.stretch`, `STRETCH_*` in `DashboardView.kt`); the push up closes only past `PUSH_DISMISS` (64dp) or on a throw.
+- [ ] Dashboard's open Now pill grows up from the small one's bottom, as on home; the toggles rise with it.
+- [ ] Home grid and page dots stand `NOW_OPEN_LIFT` (50dp) higher, clear of the open Now pill.
+- [ ] Now pill: no skip buttons, title not retyped on open, tap never starts playback, shorter pause pull on the small pill.
+- [ ] Main's player artwork unfolds in 340ms instead of 520.
+- [ ] Notification center: clear and count beside the small Now pill and gone while it is open; the menu follows the pill's grow; cards run behind the bar and fade at the foot; system notices as icons with an opening card; no gap above a group's first bar.
+- [ ] Lock screen: cards slid out of the band stay out of the unlock; the commit and the cards' flight carry the finger's flick (`LockSwipe.flick`).
+
 ## Phase K — the keyboard (2026-12-07)
 
 Our own system keyboard, so nothing relies on the Samsung keyboard or Gboard: an

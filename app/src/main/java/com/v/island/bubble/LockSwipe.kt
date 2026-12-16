@@ -45,6 +45,8 @@ class LockSwipe {
     private var heldMilliseconds = 0L
     private var lastMoveAt = 0L
     private var thrown: Offset? = null
+    var flick = 0f
+        private set
     private var job: Job? = null
     private var bounceJob: Job? = null
 
@@ -132,10 +134,12 @@ class LockSwipe {
     fun release(velocity: Offset?) {
         val from = travel
         chaseGone()
+        /* The released pull played a fixed 420ms leave whatever the finger had done, so a flick and a slow lift ended alike and the cards set off on a clock of their own; the pull carries on as a spring at the finger's own speed, and the cards take that speed with them. */
+        flick = if (isArmed) (-(velocity?.y ?: 0f) * 1000f).coerceIn(0f, FLICK_CAP) else 0f
         if (isArmed && Island.isCovered) {
             thrown = velocity
             isLeaving = true
-            job = Island.scope.launch { animate(from, maxOf(from, LEAVE_FROM + LEAVE_REACH), animationSpec = tween(COMMIT_MILLISECONDS, easing = Curves.leave)) { value, _ -> travel = value } }
+            job = Island.scope.launch { animate(from, maxOf(from, LEAVE_FROM + LEAVE_REACH), flick, spring(COMMIT_DAMPING, COMMIT_STIFFNESS)) { value, _ -> travel = value } }
             Island.actions.unlock()
             return
         }
@@ -205,7 +209,9 @@ class LockSwipe {
         const val DRAW_SHARE = 0.4f
         const val DRAW_PAST = 0.06f
         const val ACROSS_SHARE = 0.3f
-        const val COMMIT_MILLISECONDS = 420
+        const val COMMIT_DAMPING = 1f
+        const val COMMIT_STIFFNESS = 160f
+        const val FLICK_CAP = 2400f
         const val FACE_SPAN = 0.6f
         const val NOW_FOLD = 0.85f
         const val HOLD_EASE_AFTER = 600

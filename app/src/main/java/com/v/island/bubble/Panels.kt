@@ -535,10 +535,10 @@ fun PlayerFace(bubble: MainBubble, appearance: Appearance) {
     }
 }
 
-private const val ARTWORK_UNFOLD = 520
+private const val ARTWORK_UNFOLD = 340
 private const val WAVE_WIPE = 300
 private const val EQUALIZER_POP_OUT = 160
-private const val ARTWORK_THROW_SHARE = 0.4f
+private const val ARTWORK_THROW_SHARE = 0.3f
 
 private fun artworkThrow(fold: Float): Float = Curves.grow.transform(((1f - fold) / ARTWORK_THROW_SHARE).coerceIn(0f, 1f))
 

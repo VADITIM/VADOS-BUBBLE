@@ -95,6 +95,8 @@ class MainBubble {
     var groups by mutableStateOf<List<NoticeGroup>>(emptyList())
     var systemNotices by mutableStateOf<List<Notice>>(emptyList())
         private set
+    var openedSystem by mutableStateOf<String?>(null)
+    var systemDetail by mutableFloatStateOf(0f)
     var pictureHeight by mutableFloatStateOf(320f)
         private set
     var notificationsHeight by mutableFloatStateOf(320f)
@@ -129,7 +131,7 @@ class MainBubble {
     fun homingRows(isLockList: Boolean): List<String> {
         val menu = menuFrame()
         return groups.mapNotNull { group -> (rowRests[group.id] ?: rowBounds[group.id])?.let { group.id to it } }
-            .filter { (_, it) -> it.height > HOMING_FLOOR && if (isLockList) it.bottom > maxOf(lockBandTop(), 0f) && it.top < minOf(lockBandBottom(), Island.screenHeight) else it.top < menu.top + menu.height }
+            .filter { (id, it) -> it.height > HOMING_FLOOR && if (isLockList) id !in hiddenRows && it.bottom > maxOf(lockBandTop(), 0f) && it.top < minOf(lockBandBottom(), Island.screenHeight) else it.top < menu.top + menu.height }
             .sortedBy { it.second.top }.take(HOMING_LIMIT).map { it.first }
     }
 
@@ -1043,7 +1045,7 @@ class MainBubble {
         /* Opening a lock card's actions grew the cards up off the Now pill and moved the whole view with every frame of the row's growth, and closing them dropped it back; while a card is open or settling the top stays and the cards grow down to the sensor, and only up once they reach it. */
         val isHeld = isLockList && (isCoverHeld || expandedGroup != null)
         val tall = if (isHeld) LOCK_FLOOR else floor()
-        val below = if (isLockList) 0f else CLEAR_GAP + CLEAR_SIZE + systemOffset()
+        val below = if (isLockList) 0f else tall - listBottom()
         val list = if (notificationsList >= 0f) notificationsList else groups.sumOf { group -> rowHeight(group).toDouble() }.toFloat()
         val wanted = if (groups.isEmpty()) NOTIFICATIONS_EMPTY else list + 20f
         val full = tall - (if (isLockList) lockClearTop() else listCeiling()) - below
@@ -1069,22 +1071,40 @@ class MainBubble {
         return 70f + lines * 20f
     }
 
-    /* Every system notice took a row of its own under the cards, so with many of them the menu kept room for a single card; the block holds SYSTEM_SHOWN rows and scrolls past them. */
-    fun systemHeight() = if (systemNotices.isEmpty()) 0f else SYSTEM_PAD * 2f + minOf(systemNotices.size, SYSTEM_SHOWN) * SYSTEM_ROW
+    /* The system notices were a stack of full-width rows that took most of the room a card could have had; they are a row of icons, and the one tapped opens its notice under them. */
+    fun systemHeight(): Float = if (systemNotices.isEmpty()) 0f else SYSTEM_ICONS + systemDetail * (SYSTEM_DETAIL_GAP + SYSTEM_DETAIL)
 
-    /* The system notices stood stacked above the clear button, taking a row of the screen the cards could have had; the last one sits on the clear button's line and the notices are cut short around it and the count. */
-    fun systemTop() = clearTop() + CLEAR_SIZE / 2f + SYSTEM_ROW / 2f + SYSTEM_PAD - systemHeight()
+    fun systemTop() = if (isLockList) clearTop() + CLEAR_SIZE / 2f + SYSTEM_ROW / 2f + SYSTEM_PAD - systemHeight() else menuFoot() - systemHeight()
 
-    fun systemOffset() = if (systemNotices.isEmpty()) 0f else clearTop() - systemTop()
+    fun listBottom(): Float = if (isLockList) clearTop() else systemTop() - if (systemNotices.isEmpty()) 0f else SYSTEM_GAP
 
-    fun clearTop() = if (isLockList) floor() else floor() - CLEAR_SIZE
+    /* The clear button and the count stood above the Now pill and took a row the cards could have used; they stand beside the small pill at its height, and step away while it is open. */
+    fun isClearBesideNow(): Boolean = !isLockList && nowTop() != Float.MAX_VALUE
+
+    fun isClearShown(): Boolean = !Island.now.isShowing || Island.now.isCompact || !isClearBesideNow()
+
+    fun clearTop() = when {
+        isLockList -> floor()
+        isClearBesideNow() -> Island.now.restBottom - NowBubble.COMPACT_HEIGHT / 2f - CLEAR_SIZE / 2f
+        else -> floor() - CLEAR_SIZE
+    }
+
+    fun menuFoot(): Float {
+        if (isLockList) return floor()
+        val count = if (groups.isNotEmpty() && isClearShown()) clearTop() - COUNT_GAP - COUNT_SIZE - CLEAR_GAP else Float.MAX_VALUE
+        val now = nowEase ?: nowTop()
+        return minOf(if (now != Float.MAX_VALUE) now else clearTop() - CLEAR_GAP, count)
+    }
+
+    /* Opening the Now pill refitted the menu in one frame, so the cards jumped up out of its way; the menu follows the pill's own grow while it eases. */
+    var nowEase by mutableStateOf<Float?>(null)
 
     /* The lock screen's cards stood at the foot of the menu's box under the date, like the Notifications menu opened over the keyguard; they stand on their own, stacked up from the Now pill and moved by it. */
     /* The cards stood on the Now pill, so they never had the room down to the sensor and could not pass behind the pill; they stand on the sensor and the pill is drawn over them. */
     /* The menu's foot, its clear button and its system notices stood at the screen's foot under the Now pill, and the lock menu's last card stood behind it; both end a gap above the pill when it is drawn. */
     private fun floor(): Float {
         /* The lock menu dropped the list's foot onto the Now pill as it opened, which moved the newest card off the place it woke in; the lock list keeps its foot at the sensor. */
-        if (!isLockList) return minOf(Island.screenHeight - SYSTEM_FOOT, nowTop())
+        if (!isLockList) return minOf(Island.screenHeight - SYSTEM_FOOT, nowEase ?: nowTop())
         return LOCK_FLOOR - LOCK_GAP
     }
 
@@ -1344,7 +1364,7 @@ class MainBubble {
     fun holds(x: Float, y: Float): Boolean {
         val box = if (size == Size.Notifications) menuFrame() else if (isAlertCard) alertFrame() else target()
         val left = Island.screenWidth / 2f + box.shift - box.width / 2f
-        val bottom = if (size == Size.Notifications) maxOf(box.top + box.height, clearTop() - systemOffset()) else box.top + box.height
+        val bottom = if (size == Size.Notifications) maxOf(box.top + box.height, listBottom()) else box.top + box.height
         return x >= left && x <= left + box.width && y >= box.top && y <= bottom
     }
 
@@ -1865,7 +1885,12 @@ class MainBubble {
         /* The cards were held under the date line and read as a box; they reach the top of the screen, fading as they rise, behind the clock. */
         const val LOCK_CEILING = 0f
         const val SYSTEM_ROW = 42f
-        private const val SYSTEM_SHOWN = 3
+        const val SYSTEM_ICONS = 40f
+        const val SYSTEM_DETAIL = 58f
+        const val SYSTEM_DETAIL_GAP = 8f
+        const val SYSTEM_GAP = 10f
+        const val COUNT_SIZE = 34f
+        const val COUNT_GAP = 6f
         const val SYSTEM_PAD = 10f
         const val CLEAR_GAP = 12f
         /* Mirrors the top transition on #notifications-clear in pill.css. */

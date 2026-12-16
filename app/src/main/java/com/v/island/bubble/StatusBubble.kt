@@ -160,6 +160,7 @@ class StatusBubble {
     }
 
     fun onMove(x: Float, y: Float) {
+        if (isPulled) Island.dashboard.stretchTo(y - downY - STATUS_PULL)
         if (isPulled || Island.dashboard.isOpen) return
         val across = x - downX
         val down = y - downY
@@ -184,6 +185,7 @@ class StatusBubble {
     }
 
     fun onUp(isTap: Boolean) {
+        if (isPulled) Island.dashboard.stretchTo(0f)
         val wasHeld = holdJob?.isCompleted == true
         holdJob?.cancel()
         isPressing = false

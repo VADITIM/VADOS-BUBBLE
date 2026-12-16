@@ -345,8 +345,9 @@ private fun Labels(now: NowBubble, media: Media, titleSize: Float, artistSize: F
     val artistStyle = type(artistSize, media.accent, Faces.mono, spacing = 0.08f)
     Column(Modifier.fillMaxWidth()) {
         if (now.areLabelsShown) {
+            /* Expanding the pill rebuilt the title and typed it in again although the small pill was already showing it; the title stands at once and only a new track types over it, while the artist still types in. */
+            key(now.labelsGeneration) { ScrambleText(media.title, titleStyle, 0, Modifier.fillMaxWidth(), Alignment.Start, isSettledAtFirst = true) }
             key(now.labelsGeneration, media.title, media.artist) {
-                ScrambleText(media.title, titleStyle, 0, Modifier.fillMaxWidth(), Alignment.Start)
                 ScrambleText(media.artist.uppercase(), artistStyle, 120, Modifier.fillMaxWidth().padding(top = artistGap.dp), Alignment.Start)
             }
         } else {
@@ -410,47 +411,9 @@ private fun RestNow(now: NowBubble, media: Media, skip: PlayerSwipe) {
         ) {
             Art(now, media, skip, Modifier.size(OPEN_ART_SIDE.dp).sunk(skip), ART_CORNER)
             Box(Modifier.weight(1f).sunk(skip).sprig { now.metaShown * Island.lockSwipe.nowFace }) { Labels(now, media, 0.88f, 0.66f, 3.2f) }
-            if (now.hasTabs) {
-                Row(Modifier.sprig { now.metaShown * Island.lockSwipe.nowFace }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    SkipButton(Glyphs.skipPrevious) { Island.actions.mediaControl("previous") }
-                    SkipButton(Glyphs.skipNext) { Island.actions.mediaControl("next") }
-                }
-            }
         }
         Spacer(Modifier.weight(1f))
         Timeline(now, media, skip)
-    }
-}
-
-@Composable
-private fun SkipButton(glyph: Glyph, onTap: () -> Unit) {
-    var isPressed by remember { mutableStateOf(false) }
-    val press = animateFloatAsState(if (isPressed) 0.82f else 1f, tween(160, easing = Curves.split), label = "skipPress")
-    Box(
-        Modifier
-            .size(34.dp)
-            .graphicsLayer {
-                scaleX = press.value
-                scaleY = press.value
-            }
-            .background(Palette.sunken, CircleShape)
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    down.consume()
-                    isPressed = true
-                    val up = waitForUpOrCancellation()
-                    isPressed = false
-                    if (up != null) {
-                        up.consume()
-                        Haptics.play(Haptic.Tap)
-                        onTap()
-                    }
-                }
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        GlyphIcon(glyph, Palette.textBright, Modifier.size(18.dp))
     }
 }
 
@@ -502,6 +465,11 @@ private fun Timeline(now: NowBubble, media: Media, skip: PlayerSwipe) {
     }
 }
 
+/* The small pill is half as tall as the open one, so the open player's pull asked for a drag as long as the pill itself before it paused. */
+private fun pullReach(now: NowBubble): Float = if (now.isCompact) COMPACT_PLAYER_PULL else PLAYER_PULL
+
+private const val COMPACT_PLAYER_PULL = 22f
+
 private fun seekAt(x: Float, width: Int, duration: Long): Long =
     ((x / width.coerceAtLeast(1)).coerceIn(0f, 1f) * duration).roundToInt().toLong()
 
@@ -539,7 +507,7 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.followNo
             when {
                 axis == PlayerAxis.Across && now.isTabbed -> now.releaseTab(across)
                 axis == PlayerAxis.Across -> skip.release(scope)
-                isPlayPull && drop > PLAYER_PULL -> {
+                isPlayPull && drop > pullReach(now) -> {
                     Haptics.play(Haptic.Tap)
                     Island.actions.mediaControl(if (skip.isPausing) "pause" else "play")
                     skip.landPull(scope)
@@ -547,7 +515,7 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.followNo
                 isPlayPull -> skip.dropPull(scope)
                 axis == PlayerAxis.None && !isHeld && travel <= NowBubble.HOLD_BLOCK && !Island.wasCancelled -> {
                     Haptics.play(Haptic.Tap)
-                    if (!Island.hasMediaSession && Island.media != Media.NONE && !now.isTabFace) Island.actions.mediaControl("play") else now.toggle()
+                    now.toggle()
                 }
             }
             break
@@ -562,7 +530,7 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.followNo
         when {
             axis == PlayerAxis.Across && now.isTabbed -> now.dragTab(across)
             axis == PlayerAxis.Across -> skip.follow(scope, across)
-            isPlayPull -> skip.pull(scope, drop)
+            isPlayPull -> skip.pull(scope, drop, pullReach(now))
         }
     }
     now.isPressing = false

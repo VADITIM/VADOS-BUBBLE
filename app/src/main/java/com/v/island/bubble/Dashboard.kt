@@ -57,6 +57,8 @@ class Dashboard {
     var openNowBottom by mutableFloatStateOf(0f)
     var knobShift by mutableFloatStateOf(0f)
         private set
+    var stretch by mutableFloatStateOf(0f)
+        private set
     var pairedTurn by mutableIntStateOf(0)
     var connectionShift by mutableFloatStateOf(0f)
 
@@ -81,6 +83,10 @@ class Dashboard {
     private val isMoving: Boolean get() = enterJob?.isActive == true || isLeaving
 
     fun toggle() = if (isOpen) close() else open()
+
+    fun stretchTo(drag: Float) {
+        if (isOpen) stretch = drag
+    }
 
     fun open() {
         if (isOpen || Island.isStageHidden) return
@@ -134,6 +140,7 @@ class Dashboard {
         leaveJob = Island.scope.launch {
             delay(maxOf(Durations.GROW, DROPPED).toLong() + 40)
             isLeaving = false
+            stretch = 0f
             releaseToggles()
             Island.onDashboardLeft()
         }
@@ -339,7 +346,8 @@ class Dashboard {
         const val KNOB_FRICTION = 0.94f
         const val KNOB_STILL = 0.02f
         const val QUICK_GRACE = 12f
-        const val PUSH_DISMISS = 24f
+        const val PUSH_DISMISS = 64f
+        const val PUSH_THROW = 0.5f
         const val PUSH_STRAY = 40f
         const val PAIRED_SWAP = 5000L
         const val BATTERY_FOLLOW = 1000L

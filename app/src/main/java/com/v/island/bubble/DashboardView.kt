@@ -94,6 +94,10 @@ import com.v.island.vas.pressable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
+import androidx.compose.animation.core.spring
+import kotlin.math.exp
+import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.runtime.snapshotFlow
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -134,8 +138,8 @@ private class PanelGeometry(screenWidth: Float, val screenHeight: Float, nowTall
     val vitalsCentre = STATS_DROP + WEATHER_TALL + Dashboard.GAP + VITALS_TALL / 2f
     val transferCentre = STATS_DROP + WEATHER_TALL + Dashboard.GAP * 2f + VITALS_TALL + TRANSFER_TALL / 2f
     val levelsCentre = if (isWide) height / 2f else systemTop + systemTall / 2f - raise
-    /* The expanded Now pill pushed the toggles down by its extra height, off the foot of the screen; it grows into the room between the sliders and the toggles instead. */
-    val nowRest = if (isWide) knobTop - NowBubble.PANEL_GAP else min(knobTop - NowBubble.PANEL_GAP, (levelsCentre + LEVELS_TALL / 2f + knobTop + max(nowTall, NowBubble.COMPACT_HEIGHT)) / 2f)
+    /* The small pill stood centred in the room over the toggles and the open one sank onto them, so it opened downwards past home's pill, which grows only upwards; both stand on the toggles, the Dashboard drops by the small one's difference to home, and the toggles rise with it. */
+    val nowRest = knobTop - NowBubble.PANEL_GAP
 }
 
 private enum class PopKind { Plain, Turning, Knob, Level, Top }
@@ -198,21 +202,31 @@ private fun Modifier.pop(dashboard: Dashboard, centre: Float, panelTall: Float, 
         }
     }
     val turnsIn = kind == PopKind.Turning || kind == PopKind.Knob
+    val stretch = remember { Animatable(0f) }
+    val place = rememberUpdatedState(centre / panelTall.coerceAtLeast(1f))
+    LaunchedEffect(dashboard) {
+        snapshotFlow { dashboard.stretch }.collectLatest { drag ->
+            val lead = if (drag >= 0f) 1f - place.value.coerceIn(0f, 1f) else place.value.coerceIn(0f, 1f)
+            val reach = if (drag > 0f) STRETCH_DOWN * (1f - exp(-drag / STRETCH_DOWN)) else drag
+            stretch.animateTo(reach * (STRETCH_TRAIL + (1f - STRETCH_TRAIL) * lead), spring(STRETCH_DAMPING, STRETCH_SOFT + (STRETCH_STIFF - STRETCH_SOFT) * lead))
+        }
+    }
     return graphicsLayer {
+        translationY = stretch.value * density
         val value = progress.value
         val soloValue = solo.value
         val rest = 1f - value
         // The battery and stats were thrown in from past the screen top with an overshoot, so they flew over the clock and each other; they slide in from past the screen top without overshoot, already near full size.
         if (kind == PopKind.Top && !isLeaving) {
             alpha = (value * TOP_FADE_SHARE).coerceIn(0f, 1f) * soloValue
-            translationY = -(centre + TOP_DROP) * rest * density
+            translationY += -(centre + TOP_DROP) * rest * density
             scaleX = (TOP_SCALE + (1f - TOP_SCALE) * value) * soloValue
             scaleY = scaleX
             return@graphicsLayer
         }
         if (kind == PopKind.Top) {
             alpha = (value * TOP_FADE_SHARE).coerceIn(0f, 1f)
-            translationY = -(centre + TOP_DROP) * rest * density
+            translationY += -(centre + TOP_DROP) * rest * density
             scaleX = TOP_SCALE + (1f - TOP_SCALE) * value
             scaleY = scaleX
             return@graphicsLayer
@@ -225,12 +239,12 @@ private fun Modifier.pop(dashboard: Dashboard, centre: Float, panelTall: Float, 
             // Leaving switched the spin to a new formula from zero, so a half-entered or overshot control snapped back to its original rotation; the turn it had is carried into the exit.
             rotationZ = if (turnsIn) rest * 180f + shownTurn[1] else 0f
             shownTurn[0] = rotationZ
-            translationY = if (kind == PopKind.Turning) 0f else rest * pull * 0.6f * density
+            translationY += if (kind == PopKind.Turning) 0f else rest * pull * 0.6f * density
         } else {
             alpha = soloValue
             rotationZ = if (turnsIn) rest * -360f + shownTurn[1] * rest else 0f
             shownTurn[0] = rotationZ
-            translationY = if (kind == PopKind.Turning) 0f else rest * (if (kind == PopKind.Level) -pull else pull) * density
+            translationY += if (kind == PopKind.Turning) 0f else rest * (if (kind == PopKind.Level) -pull else pull) * density
         }
     }
 }
@@ -306,7 +320,7 @@ private suspend fun PointerInputScope.ground(dashboard: Dashboard) = awaitEachGe
     val down = awaitFirstDown(requireUnconsumed = false)
     val isFromControl = dashboard.isControlTouch
     val isFromLevel = dashboard.isLevelTouch || dashboard.isConnectionTouch
-    var isPushed = false
+    var isStretching = false
     var travel = 0f
     val trail = ArrayList<Triple<Float, Float, Long>>()
     while (true) {
@@ -317,16 +331,20 @@ private suspend fun PointerInputScope.ground(dashboard: Dashboard) = awaitEachGe
         trail.add(Triple(change.position.x / density, change.position.y / density, change.uptimeMillis))
         travel = max(travel, hypot(across, drop))
         if (!change.pressed) {
-            if (!isFromControl && !isPushed && travel < Dashboard.TAP_SLOP && !Island.wasCancelled && dashboard.isOpen) {
+            if (!isFromControl && !isStretching && travel < Dashboard.TAP_SLOP && !Island.wasCancelled && dashboard.isOpen) {
                 dashboard.tapGround(Offset(change.position.x / density, change.position.y / density))
+            }
+            if (isStretching) {
+                val thrown = Sling.throwOf(trail)
+                if (drop < -Dashboard.PUSH_DISMISS || (thrown?.y ?: 0f) < -Dashboard.PUSH_THROW) dashboard.close(thrown)
+                else dashboard.stretchTo(0f)
             }
             break
         }
-        if (!isPushed && !isFromLevel && drop < -Dashboard.PUSH_DISMISS && abs(across) < Dashboard.PUSH_STRAY) {
-            isPushed = true
-            dashboard.close(Sling.throwOf(trail))
-        }
+        if (!isStretching && !isFromLevel && !dashboard.isKnobSwiped && !dashboard.isConnectionSwiped && travel > Dashboard.KNOB_DRAG_SLOP && abs(drop) > abs(across)) isStretching = true
+        if (isStretching) dashboard.stretchTo(drop)
     }
+    if (isStretching && dashboard.isOpen && dashboard.stretch != 0f) dashboard.stretchTo(0f)
     dashboard.isControlTouch = false
     dashboard.isLevelTouch = false
     dashboard.isConnectionTouch = false
@@ -1619,6 +1637,12 @@ private const val SOLO_SWELL = 300
 private const val SOLO_SWELL_STEP = 16L
 private const val STATS_SHARE = 0.27f
 private const val TOGGLE_SHARE = 0.275f
+/* A pull on the open Dashboard moved nothing until it closed it, so it read as a switch rather than a sheet in the hand; every section follows the drag on its own spring, the side the drag runs from leading and the far side trailing. */
+private const val STRETCH_DOWN = 70f
+private const val STRETCH_TRAIL = 0.55f
+private const val STRETCH_DAMPING = 0.8f
+private const val STRETCH_STIFF = 900f
+private const val STRETCH_SOFT = 170f
 private const val SYSTEM_RAISE = -8f
 private const val SYSTEM_RAISE_SHARE = 0.05f
 private const val STATS_DROP = 4f

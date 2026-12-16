@@ -2,6 +2,10 @@ package com.v.island.bubble
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.runtime.mutableStateOf
+import com.v.island.vas.Haptics
+import com.v.island.vas.Haptic
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
@@ -629,7 +633,7 @@ fun SatellitesView(bubble: MainBubble) {
 /* The clear button hung under the menu and the system notices sat in glass at the foot, so both moved with every refit and stood apart from the entry cards; the button stands in the bottom right corner and the notices are cards like the entries. */
 @Composable
 fun ClearButton(bubble: MainBubble) {
-    val isShown = bubble.size == com.v.island.bubble.Size.Notifications && bubble.groups.isNotEmpty() && !Island.isCovered
+    val isShown = bubble.size == com.v.island.bubble.Size.Notifications && bubble.groups.isNotEmpty() && !Island.isCovered && bubble.isClearShown()
     val top = bubble.clearTop()
     val left = Island.screenWidth / 2f + MainBubble.GROWN_WIDTH / 2f - MainBubble.CLEAR_SIZE - CORNER_INSET
     val grown = animateFloatAsState(if (isShown) 1f else 0f, if (isShown) spring(dampingRatio = CLEAR_DAMPING, stiffness = CLEAR_STIFFNESS) else tween(180, easing = Curves.leave), label = "clearGrow")
@@ -639,12 +643,12 @@ fun ClearButton(bubble: MainBubble) {
         else Island.regions.remove(Region.Clear)
     }
     if (grown.value <= 0.01f && !isShown) return
-    val countLeft = left + (MainBubble.CLEAR_SIZE - COUNT_SIZE) / 2f
-    val countTop = top - COUNT_GAP - COUNT_SIZE
+    val countLeft = left + (MainBubble.CLEAR_SIZE - MainBubble.COUNT_SIZE) / 2f
+    val countTop = top - MainBubble.COUNT_GAP - MainBubble.COUNT_SIZE
     Box(
         Modifier
             .offset { IntOffset((countLeft * Island.density).roundToInt(), (countTop * Island.density).roundToInt()) }
-            .size(COUNT_SIZE.dp)
+            .size(MainBubble.COUNT_SIZE.dp)
             .graphicsLayer {
                 scaleX = grown.value
                 scaleY = grown.value
@@ -678,101 +682,143 @@ fun SystemPill(bubble: MainBubble) {
     val isShown = bubble.size == com.v.island.bubble.Size.Notifications && bubble.systemNotices.isNotEmpty()
     val height = bubble.systemHeight()
     val restTop = bubble.systemTop()
-    /* A notch bitten around the count and clear bubbles read as broken glass; the count stands on the clear button and every notice stops a gap short of that column. */
-    val trim = if (bubble.groups.isNotEmpty()) MainBubble.CLEAR_SIZE + CORNER_INSET + COUNT_GAP else 12f
-    val settled = animateFloatAsState(restTop, tween(MainBubble.CLEAR_TOP_MILLISECONDS, easing = Curves.grow), label = "systemTop")
     val left = Island.screenWidth / 2f - MainBubble.GROWN_WIDTH / 2f
     val content = animateFloatAsState(if (isShown) 1f else 0f, if (isShown) tween(240, 60, Curves.split) else tween(160, easing = Curves.leave), label = "systemContent")
+    val notices = bubble.systemNotices
+    val opened = notices.firstOrNull { it.key == bubble.openedSystem }
+    var shownDetail by remember { mutableStateOf<Notice?>(null) }
+    if (opened != null) shownDetail = opened
+    LaunchedEffect(opened != null) {
+        androidx.compose.animation.core.animate(bubble.systemDetail, if (opened != null) 1f else 0f, animationSpec = tween(SYSTEM_DETAIL_MILLISECONDS, easing = Curves.grow)) { value, _ ->
+            bubble.systemDetail = value
+            if (bubble.size == com.v.island.bubble.Size.Notifications) bubble.fitNotifications()
+        }
+        if (opened == null) shownDetail = null
+    }
     SideEffect {
-        if (isShown) Island.regions[Region.System] = Rect(left, restTop, left + MainBubble.GROWN_WIDTH - trim + 12f, restTop + height)
+        if (isShown) Island.regions[Region.System] = Rect(left, restTop, left + MainBubble.GROWN_WIDTH, restTop + height)
         else Island.regions.remove(Region.System)
     }
     if (content.value <= 0.01f && !isShown) return
     Column(
         Modifier
-            .offset { IntOffset((left * Island.density).roundToInt(), (settled.value * Island.density).roundToInt()) }
+            .offset { IntOffset((left * Island.density).roundToInt(), (bubble.systemTop() * Island.density).roundToInt()) }
             .size(MainBubble.GROWN_WIDTH.dp, height.dp)
-            .padding(start = 12.dp, end = trim.dp, top = MainBubble.SYSTEM_PAD.dp, bottom = MainBubble.SYSTEM_PAD.dp)
-            .verticalScroll(androidx.compose.foundation.rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(SYSTEM_SEAM.dp),
+            .padding(horizontal = 12.dp),
     ) {
-        val notices = bubble.systemNotices
-        notices.forEach { entry ->
-            key(entry.key) {
-                val tint = systemTint(entry)
-                val rise = remember { Animatable(0f) }
-                val reveal = remember { Animatable(0f) }
-                val leave = remember { Animatable(0f) }
-                /* The notices dropped out of Main as liquid on a clock of their own while the cards rose in; they rise in with the cards, on the same spring and in the same bottom-up order. */
-                LaunchedEffect(Unit) {
-                    androidx.compose.runtime.withFrameNanos { }
-                    val bounds = bubble.systemBounds[entry.key]
-                    if (bounds != null) kotlinx.coroutines.delay(entryDelay(bubble, bounds.center.y))
-                    launch { rise.animateTo(1f, riseSpring()) }
-                    androidx.compose.runtime.snapshotFlow { rise.value }.first { it >= CONTENT_IN_AT }
-                    reveal.animateTo(1f, tween(SYSTEM_REVEAL, easing = Curves.powerTwoOut))
-                }
-                LaunchedEffect(isShown) { if (!isShown) leave.animateTo(1f, tween(SYSTEM_LEAVE, easing = Curves.leave)) }
-                androidx.compose.runtime.DisposableEffect(entry.key) {
-                    onDispose {
-                        bubble.systemBounds.remove(entry.key)
-                        Island.glass.remove(entry.key)
-                    }
-                }
-                SideEffect {
-                    Island.glass[entry.key] = glass@{
-                        if (!isShown) return@glass emptyList()
-                        val card = bubble.systemBounds[entry.key] ?: return@glass emptyList()
-                        val density = Island.density
-                        listOf(BlobShape(Rect(card.left * density, card.top * density, card.right * density, card.bottom * density), SYSTEM_OUTER * density, Color.Transparent, rise.value.coerceIn(0f, 1f) * (1f - leave.value)))
-                    }
-                }
-                Row(
-                    Modifier.fillMaxWidth().height(MainBubble.SYSTEM_ROW.dp - SYSTEM_SEAM.dp)
-                        .onGloballyPositioned { at ->
-                            val bounds = at.boundsInRoot()
-                            bubble.systemBounds[entry.key] = Rect(bounds.left / Island.density, bounds.top / Island.density, bounds.right / Island.density, bounds.bottom / Island.density)
-                            Island.onBlobsDrawn()
-                        }
-                        .graphicsLayer {
-                            val entering = 1f - rise.value
-                            translationY = entering * LOCK_RISE * density
-                            scaleX = 1f - entering * LOCK_POP_SCALE
-                            scaleY = scaleX
-                            alpha = rise.value.coerceIn(0f, 1f) * (1f - leave.value)
-                        }
-                        .then(if (isShown) Modifier.pressable(pressedScale = 1.02f, haptic = null) { bubble.openSystem(entry) } else Modifier)
-                        .clip(RoundedCornerShape(SYSTEM_OUTER.dp))
-                        .background(Island.appearance.pillFill)
-                        .border(1.dp, Palette.textBright.copy(alpha = SYSTEM_EDGE), RoundedCornerShape(SYSTEM_OUTER.dp))
-                        .padding(start = SYSTEM_ICON_INSET.dp, end = 14.dp)
-                        .clipToBounds()
-                        .graphicsLayer {
-                            val hazy = maxOf(1f - reveal.value, leave.value)
-                            alpha = reveal.value
-                            scaleX = 1f - SYSTEM_LEAVE_SHRINK * leave.value
-                            scaleY = scaleX
-                            translationY = -SYSTEM_LEAVE_RISE * leave.value * density
-                            renderEffect = if (hazy > 0.01f) androidx.compose.ui.graphics.BlurEffect(hazy * SYSTEM_BLUR * density, hazy * SYSTEM_BLUR * density, androidx.compose.ui.graphics.TileMode.Decal) else null
-                        },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Box(Modifier.size(SYSTEM_ICON.dp).clip(CircleShape).background(tint.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
-                        val badge = entry.icon ?: entry.appIcon
-                        if (badge != null) androidx.compose.foundation.Image(badge, null, Modifier.size(16.dp).clipToBounds(), contentScale = androidx.compose.ui.layout.ContentScale.Fit, colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(tint))
-                    }
-                    FadingLine(entry.title.ifEmpty { entry.appName }, type(0.86f, Palette.textBright, androidx.compose.ui.text.font.FontFamily.SansSerif, Island.appearance.headingScale), Modifier.weight(1f), reach = 18.dp)
-                    val timer = entry.timer
-                    val age = agoText(entry.postedAt)
-                    if (timer != null) BasicText(remainingText(Island.timer?.takeIf { it.key == timer.key } ?: timer, rememberNow(1000)), style = type(0.72f, Palette.textBright, Island.appearance.headingFont, Island.appearance.headingScale))
-                    else if (age.isNotEmpty()) BasicText(age, style = type(0.68f, Palette.textMuted, Island.appearance.headingFont, Island.appearance.headingScale))
-                }
+        Row(
+            Modifier.fillMaxWidth().height(MainBubble.SYSTEM_ICONS.dp).horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(SYSTEM_ICON_GAP.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            notices.forEach { entry ->
+                key(entry.key) { SystemIcon(bubble, entry, isShown, entry.key == bubble.openedSystem) }
             }
+        }
+        val detail = shownDetail
+        if (detail != null) SystemDetail(bubble, detail, isShown)
+    }
+}
+
+/* Each system notice took a full-width row with its title, so three of them filled the foot of the menu; each is a small round icon, and a tap opens its notice under the row and a second tap closes it. */
+@Composable
+private fun SystemIcon(bubble: MainBubble, entry: Notice, isShown: Boolean, isOpened: Boolean) {
+    val tint = systemTint(entry)
+    val rise = remember { Animatable(0f) }
+    val leave = remember { Animatable(0f) }
+    val ring = animateFloatAsState(if (isOpened) 1f else 0f, tween(200, easing = Curves.split), label = "systemRing")
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.withFrameNanos { }
+        val bounds = bubble.systemBounds[entry.key]
+        if (bounds != null) kotlinx.coroutines.delay(entryDelay(bubble, bounds.center.y))
+        rise.animateTo(1f, riseSpring())
+    }
+    LaunchedEffect(isShown) { if (!isShown) leave.animateTo(1f, tween(SYSTEM_LEAVE, easing = Curves.leave)) }
+    androidx.compose.runtime.DisposableEffect(entry.key) {
+        onDispose {
+            bubble.systemBounds.remove(entry.key)
+            Island.glass.remove(entry.key)
+        }
+    }
+    SideEffect {
+        Island.glass[entry.key] = glass@{
+            if (!isShown) return@glass emptyList()
+            val card = bubble.systemBounds[entry.key] ?: return@glass emptyList()
+            val density = Island.density
+            listOf(BlobShape(Rect(card.left * density, card.top * density, card.right * density, card.bottom * density), card.height / 2f * density, Color.Transparent, rise.value.coerceIn(0f, 1f) * (1f - leave.value)))
+        }
+    }
+    Box(
+        Modifier
+            .size(SYSTEM_BUTTON.dp)
+            .onGloballyPositioned { at ->
+                val bounds = at.boundsInRoot()
+                bubble.systemBounds[entry.key] = Rect(bounds.left / Island.density, bounds.top / Island.density, bounds.right / Island.density, bounds.bottom / Island.density)
+                Island.onBlobsDrawn()
+            }
+            .graphicsLayer {
+                val entering = 1f - rise.value
+                translationY = entering * LOCK_RISE * density
+                scaleX = (1f - entering * LOCK_POP_SCALE) * (1f - SYSTEM_LEAVE_SHRINK * leave.value)
+                scaleY = scaleX
+                alpha = rise.value.coerceIn(0f, 1f) * (1f - leave.value)
+            }
+            .then(if (isShown) Modifier.pressable(pressedScale = 0.92f, haptic = null) {
+                Haptics.play(Haptic.Tap)
+                bubble.openedSystem = if (bubble.openedSystem == entry.key) null else entry.key
+            } else Modifier)
+            .clip(CircleShape)
+            .background(Island.appearance.pillFill)
+            .border(1.dp, lerp(Palette.textBright.copy(alpha = SYSTEM_EDGE), tint, ring.value), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(SYSTEM_ICON.dp).clip(CircleShape).background(tint.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
+            val badge = entry.icon ?: entry.appIcon
+            if (badge != null) androidx.compose.foundation.Image(badge, null, Modifier.size(16.dp).clipToBounds(), contentScale = androidx.compose.ui.layout.ContentScale.Fit, colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(tint))
         }
     }
 }
 
+@Composable
+private fun SystemDetail(bubble: MainBubble, entry: Notice, isShown: Boolean) {
+    val tint = systemTint(entry)
+    Row(
+        Modifier
+            .padding(top = MainBubble.SYSTEM_DETAIL_GAP.dp)
+            .fillMaxWidth()
+            .height(MainBubble.SYSTEM_DETAIL.dp)
+            .graphicsLayer {
+                val shown = bubble.systemDetail
+                alpha = shown.coerceIn(0f, 1f)
+                translationY = -(1f - shown) * SYSTEM_DETAIL_DROP * density
+            }
+            .then(if (isShown) Modifier.pressable(pressedScale = 1.02f, haptic = null) { bubble.openSystem(entry) } else Modifier)
+            .clip(RoundedCornerShape(SYSTEM_OUTER.dp))
+            .background(Island.appearance.pillFill)
+            .border(1.dp, Palette.textBright.copy(alpha = SYSTEM_EDGE), RoundedCornerShape(SYSTEM_OUTER.dp))
+            .padding(start = SYSTEM_ICON_INSET.dp, end = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.size(SYSTEM_ICON.dp).clip(CircleShape).background(tint.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
+            val badge = entry.icon ?: entry.appIcon
+            if (badge != null) androidx.compose.foundation.Image(badge, null, Modifier.size(16.dp).clipToBounds(), contentScale = androidx.compose.ui.layout.ContentScale.Fit, colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(tint))
+        }
+        Column(Modifier.weight(1f)) {
+            FadingLine(entry.title.ifEmpty { entry.appName }, type(0.82f, Palette.textBright, androidx.compose.ui.text.font.FontFamily.SansSerif, Island.appearance.headingScale), reach = 18.dp)
+            if (entry.text.isNotEmpty()) FadingLine(entry.text, type(0.7f, Palette.textMuted, androidx.compose.ui.text.font.FontFamily.SansSerif, Island.appearance.headingScale), reach = 18.dp)
+        }
+        val timer = entry.timer
+        val age = agoText(entry.postedAt)
+        if (timer != null) BasicText(remainingText(Island.timer?.takeIf { it.key == timer.key } ?: timer, rememberNow(1000)), style = type(0.72f, Palette.textBright, Island.appearance.headingFont, Island.appearance.headingScale))
+        else if (age.isNotEmpty()) BasicText(age, style = type(0.68f, Palette.textMuted, Island.appearance.headingFont, Island.appearance.headingScale))
+    }
+}
+
+private const val SYSTEM_BUTTON = 38f
+private const val SYSTEM_ICON_GAP = 8f
+private const val SYSTEM_DETAIL_MILLISECONDS = 260
+private const val SYSTEM_DETAIL_DROP = 10f
 private const val CORNER_INSET = 12f
 private const val CLEAR_DAMPING = 0.55f
 private const val CLEAR_STIFFNESS = 420f
@@ -780,13 +826,8 @@ private const val CLEAR_STIFFNESS = 420f
 private const val SYSTEM_ICON_INSET = 6f
 private const val SYSTEM_ICON = 28f
 private const val SYSTEM_EDGE = 0.07f
-private const val SYSTEM_REVEAL = 140
-private const val SYSTEM_BLUR = 10f
 private const val SYSTEM_LEAVE = 110
 private const val SYSTEM_LEAVE_SHRINK = 0.08f
-private const val SYSTEM_LEAVE_RISE = 10f
-/* The notices stood 2.4dp apart with inner corners squared off, so the stack read as one joined slab; each is its own capsule with a clear gap. */
-private const val SYSTEM_SEAM = 6f
 private const val SYSTEM_OUTER = 17f
 
 private fun systemTint(entry: Notice): Color {
@@ -835,8 +876,6 @@ fun PanelShield(bubble: MainBubble) {
 
 private fun Modifier.pressableClear(bubble: MainBubble) = pressable(pressedScale = 1.03f, haptic = null) { bubble.clearAll() }
 
-private const val COUNT_SIZE = 34f
-private const val COUNT_GAP = 6f
 
 val TRASH = Glyph(0f, 0f, 24f, 24f, listOf(GlyphLayer("M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5", LayerKind.Stroke, 1.6f)))
 

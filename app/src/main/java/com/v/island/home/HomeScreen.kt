@@ -215,6 +215,9 @@ private const val RING_ARC = 320f
 private const val RING_FADE = 40f
 private val FOLDER_CELL = 92.dp
 private val DOTS_HEIGHT = 18.dp
+
+/* The open Now pill grows up out of the dock to 124dp, so it covered the grid's lowest row; the grid and its dots stand above the open pill's top. */
+private val NOW_OPEN_LIFT = 50.dp
 private const val DOT_STAGGER = 45L
 private const val MORE_FROM = ARRIVE_DELAY + SWEEP_SPREAD + SWEEP_LENGTH
 private const val MARK_ALPHA = 0.22f
@@ -318,7 +321,7 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit, 
                     },
             ) { HomeLayer(state, pager) }
             if (isDrawerShown) DrawerLayer(state, drawerPages, drawerPager, mark)
-            PageDots(state, pager, drawerPager, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = DOCK_HEIGHT + 20.dp))
+            PageDots(state, pager, drawerPager, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = DOCK_HEIGHT + 20.dp + NOW_OPEN_LIFT))
             NowDock(state, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
         }
         if (isSearchShown || state.drag?.payload is Payload.Found) SearchPanel(state, assistant)
@@ -546,7 +549,7 @@ private fun HomeLayer(state: HomeState, pager: PagerState) {
                 .overflowing(overflow),
             beyondViewportPageCount = 8,
         ) { page -> Box(Modifier.padding(vertical = overflow)) { HomePage(state, page) } }
-        Spacer(Modifier.height(DOTS_HEIGHT + DOCK_HEIGHT + 20.dp))
+        Spacer(Modifier.height(DOTS_HEIGHT + DOCK_HEIGHT + 20.dp + NOW_OPEN_LIFT))
     }
 }
 

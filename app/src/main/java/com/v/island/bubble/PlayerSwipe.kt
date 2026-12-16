@@ -85,12 +85,12 @@ class PlayerSwipe {
     var isPullArmed by mutableStateOf(false)
     var isPausing by mutableStateOf(true)
 
-    fun pull(scope: CoroutineScope, downward: Float) {
+    fun pull(scope: CoroutineScope, downward: Float, reach: Float = PLAYER_PULL) {
         if (pulled.value == 0f && !pulled.isRunning) isPausing = Island.media?.isPlaying == true
-        scope.launch { pulled.snapTo((downward / PLAYER_PULL).coerceIn(0f, 1f)) }
+        scope.launch { pulled.snapTo((downward / reach).coerceIn(0f, 1f)) }
         val depth = downward.coerceAtLeast(0f)
-        scope.launch { sink.snapTo(ART_SINK * depth / (depth + PLAYER_PULL)) }
-        val isArmed = downward > PLAYER_PULL
+        scope.launch { sink.snapTo(ART_SINK * depth / (depth + reach)) }
+        val isArmed = downward > reach
         if (isArmed == isPullArmed) return
         isPullArmed = isArmed
         if (isArmed) Haptics.play(Haptic.Release)
