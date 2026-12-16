@@ -382,13 +382,18 @@ private suspend fun PointerInputScope.ground(dashboard: Dashboard) = awaitEachGe
             }
             if (isStretching) {
                 val thrown = Sling.throwOf(trail)
-                if (drop < -Dashboard.PUSH_DISMISS || (thrown?.y ?: 0f) < -Dashboard.PUSH_THROW) dashboard.close(thrown)
+                if ((thrown?.y ?: 0f) < -Dashboard.PUSH_THROW) dashboard.close(thrown)
                 else dashboard.stretchTo(0f)
             }
             break
         }
         if (!isStretching && !isFromLevel && !dashboard.isKnobSwiped && !dashboard.isConnectionSwiped && travel > Dashboard.KNOB_DRAG_SLOP && abs(drop) > abs(across)) isStretching = true
         if (isStretching) dashboard.stretchTo(drop)
+        /* A push up only left once the finger let go, so the Dashboard hung on the finger; a short push past the threshold plays the whole leave by itself. */
+        if (isStretching && drop < -Dashboard.PUSH_COMMIT) {
+            dashboard.close(Sling.throwOf(trail))
+            break
+        }
     }
     if (isStretching && dashboard.isOpen && dashboard.stretch != 0f) dashboard.stretchTo(0f)
     dashboard.isControlTouch = false

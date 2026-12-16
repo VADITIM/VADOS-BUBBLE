@@ -359,7 +359,7 @@ class Dashboard {
         const val KNOB_FRICTION = 0.94f
         const val KNOB_STILL = 0.02f
         const val QUICK_GRACE = 12f
-        const val PUSH_DISMISS = 64f
+        const val PUSH_COMMIT = 32f
         const val STRETCH_DOWN = 70f
         const val PUSH_THROW = 0.5f
         const val PUSH_STRAY = 40f

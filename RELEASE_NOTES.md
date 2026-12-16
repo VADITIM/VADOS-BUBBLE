@@ -1,3 +1,7 @@
+# 0.47.1
+
+- Pushing the Dashboard up no longer waits for you to let go: past a short push it plays its whole leave by itself.
+
 # 0.47.0
 
 - Launcher settings has a Debug mode: home and the app drawer show made-up apps on a home of their own, so the launcher can be recorded without your apps or layout. Turning it off brings your home back untouched.

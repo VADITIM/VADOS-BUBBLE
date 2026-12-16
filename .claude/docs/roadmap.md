@@ -1242,7 +1242,7 @@ share `MediaControl.select()`.
 
 One braindump batch, built in one session, none of it walked on the phone yet.
 
-- [ ] Dashboard follows a vertical drag: each section on its own spring, the side the drag runs from leading (`Dashboard.stretch`, `STRETCH_*` in `DashboardView.kt`); the push up closes only past `PUSH_DISMISS` (64dp) or on a throw.
+- [ ] Dashboard follows a vertical drag: each section on its own spring, the side the drag runs from leading (`Dashboard.stretch`, `STRETCH_*` in `DashboardView.kt`); the push up plays the whole leave by itself once it passes `PUSH_COMMIT` (32dp), with the finger still down, or on a throw.
 - [ ] Dashboard's open Now pill grows up from the small one's bottom, as on home; the toggles rise with it.
 - [ ] Home grid and page dots stand `NOW_OPEN_LIFT` (50dp) higher, clear of the open Now pill.
 - [ ] Now pill: no skip buttons, title not retyped on open, tap never starts playback, shorter pause pull on the small pill.
