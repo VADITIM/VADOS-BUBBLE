@@ -490,6 +490,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         applyVisibility()
         ShizukuShell.bind(this)
         ShizukuShell.watch(this)
+        preferences.getInt(Preferences.NAVIGATION_MODE, 0).takeIf { it != NavigationMode.GESTURES }?.let(NavigationMode::apply)
         SystemToggles.attach(this)
         getSystemService(android.media.AudioManager::class.java)?.addOnModeChangedListener(mainExecutor) { requestToggles() }
         Payloads.media(Preferences.lastSong(this))?.let { song -> Island.post { Island.recallSong(song) } }
@@ -594,6 +595,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
             saverWatch?.let { runCatching { unregisterReceiver(it) } }
             panelWatch?.let { runCatching { unregisterReceiver(it) } }
             preferences.unregisterOnSharedPreferenceChangeListener(this)
+            NavigationMode.showBar()
             Choreographer.getInstance().removeFrameCallback(paneSync)
             togglesWorker.shutdownNow()
             levelsWorker.shutdownNow()
@@ -609,6 +611,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
     }
 
     override fun onSharedPreferenceChanged(changed: SharedPreferences, key: String?) {
+        if (key == Preferences.NAVIGATION_MODE) NavigationMode.apply(changed.getInt(key, 0))
         Island.appearance = Appearance.read(preferences)
         Island.bubble.onAppearanceChanged()
         proxies.values.forEach { it.place(it.placed) }

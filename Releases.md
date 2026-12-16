@@ -2,6 +2,10 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
+## 0.41: Navigation mode (0.41.0)
+
+- Settings, General, Behaviour switches between One UI gestures, three buttons and three buttons with the bar hidden, through Shizuku; a hidden bar comes back when the bubble service stops.
+
 ## 0.40: Moving Dashboard, Now pill and notification center (0.40.0–0.40.9)
 
 - The Dashboard's sections follow a vertical drag on staggered springs; a push up closes it past a distance or on a throw.

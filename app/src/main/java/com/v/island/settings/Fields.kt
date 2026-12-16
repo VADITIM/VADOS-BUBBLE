@@ -136,6 +136,8 @@ val FIELDS: List<Field> = run {
         Field.Font(general, "Behaviour", "Alert type", "fontOverlay", "fontSizeOverlay", "Overlay"),
         Field.Font(general, "Behaviour", "Alert type", "fontNotificationHeading", "fontSizeNotificationHeading", "Notification heading"),
         Field.Font(general, "Behaviour", "Alert type", "fontNotificationContent", "fontSizeNotificationContent", "Notification content"),
+        // Mirrors NavigationMode in NavigationMode.kt.
+        Field.Choice(general, "Behaviour", "Navigation", "navigationMode", "Navigation", listOf("Gestures", "Buttons", "Hidden")),
         Field.Toggle(general, "Behaviour", "Search", "aiServices", "AI services (Gemma 4 E4B, in search only)"),
 
         Field.Number(Screen.DASHBOARD, "Backdrop", null, "scrimBlurRadius", "Blur", 0, 150),

@@ -2,6 +2,12 @@
 
 Traps, written as the symptom someone will arrive with. Most platform workarounds are recorded in `decisions.md` and `architecture.md`.
 
+## Navigation mode: what One UI 8 listens to, and how to get a hidden bar back (2026-12-16)
+
+Probed over adb on Android 16 / One UI 8. `settings put global navigation_bar_gesture_while_hidden 0` alone changes nothing — `navigation_mode` stays 2. What SystemUI follows is the navbar overlay category: `cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton` switches to buttons and SystemUI writes `navigation_mode=0` itself; `com.samsung.internal.systemui.navbar.gestural_no_hint` is the user's gesture mode (no hint pill). The old `settings put global policy_control immersive.navigation=*` still works: SystemUI reports `mNavigationBarWindowState=WINDOW_STATE_HIDDEN`. A swipe from the bottom edge still brings the bar back transiently — the system keeps that edge in immersive mode too.
+
+`policy_control` outlives the app: the bubble service clears it in `onDestroy`, but an uninstall or a crashed Shizuku leaves the bar hidden. Restore by hand with `adb shell settings delete global policy_control`, and gestures with `adb shell cmd overlay enable-exclusive --category com.samsung.internal.systemui.navbar.gestural_no_hint` plus `adb shell settings put global navigation_bar_gesture_while_hidden 1`.
+
 ## Samsung's call chip and DND icon in the status bar (2026-12-08)
 
 SystemUI draws its own call pill around the clock and a Do Not Disturb icon, doubling what the bubble shows. The DND icon is the slot `zen` (and `dnd`) in the secure `icon_blacklist`, which `StatusBarPolicy.hideDoNotDisturbIcon` adds on every `BubbleService` start; it adds rather than replaces, since the list also holds the user's own hidden icons. The call chip has no setting: `SamsungOngoingCallController.hasOngoingCall` shows it for any ongoing call notification while the call app is not in front. `quickstar_indicator_hide_ongoing_chip` looks like its switch but is not: it only hides the "ongoing activity" chip, and is inverted (0 hides, anything above 0 shows; 0.18.4 wrote 1). What hides the call chip is the status bar's ongoing-call disable flag (`0x04000000`), which needs `STATUS_BAR`: the Shizuku `ShellService` sends it in `hideCallChip` with a token of its own, and the flag lasts as long as that process does, so `ShizukuShell` sends it again on every bind.

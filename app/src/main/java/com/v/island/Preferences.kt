@@ -42,6 +42,7 @@ object Preferences {
 
     
     const val NOTIFICATION_IDENTITY = "notificationIdentity"
+    const val NAVIGATION_MODE = "navigationMode"
 
     
 
@@ -200,6 +201,7 @@ object Preferences {
         BLUR to 50,
         SCRIM_BLUR to 30,
         NOTIFICATION_IDENTITY to 2,
+        NAVIGATION_MODE to 0,
         NOW_PUSHES to 0,
         ALERT_DWELL to 38,
         STATUS_BATTERY_WHITE to 0,
