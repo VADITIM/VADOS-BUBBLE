@@ -136,8 +136,6 @@ fun NotificationsMenu(bubble: MainBubble) {
             pulledCluster = null
             clusterReach = 0f
             unfoldedHeights.clear()
-            bubble.openedSystem = null
-            bubble.systemDetail = 0f
             bubble.nowEase = null
             leaving.snapTo(0f)
             return@LaunchedEffect

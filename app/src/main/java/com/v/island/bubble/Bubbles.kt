@@ -721,16 +721,6 @@ fun SystemPill(bubble: MainBubble) {
     val left = Island.screenWidth / 2f - MainBubble.GROWN_WIDTH / 2f
     val content = animateFloatAsState(if (isShown) 1f else 0f, if (isShown) tween(240, 60, Curves.split) else tween(160, easing = Curves.leave), label = "systemContent")
     val notices = bubble.systemNotices
-    val opened = notices.firstOrNull { it.key == bubble.openedSystem }
-    var shownDetail by remember { mutableStateOf<Notice?>(null) }
-    if (opened != null) shownDetail = opened
-    LaunchedEffect(opened != null) {
-        androidx.compose.animation.core.animate(bubble.systemDetail, if (opened != null) 1f else 0f, animationSpec = tween(SYSTEM_DETAIL_MILLISECONDS, easing = Curves.grow)) { value, _ ->
-            bubble.systemDetail = value
-            if (bubble.size == com.v.island.bubble.Size.Notifications) bubble.fitNotifications()
-        }
-        if (opened == null) shownDetail = null
-    }
     SideEffect {
         if (isShown) Island.regions[Region.System] = Rect(left, restTop, left + MainBubble.GROWN_WIDTH, restTop + height)
         else Island.regions.remove(Region.System)
@@ -748,11 +738,9 @@ fun SystemPill(bubble: MainBubble) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             notices.forEach { entry ->
-                key(entry.key) { SystemIcon(bubble, entry, isShown, entry.key == bubble.openedSystem) }
+                key(entry.key) { SystemIcon(bubble, entry, isShown, entry.key == Island.now.notice?.key) }
             }
         }
-        val detail = shownDetail
-        if (detail != null) SystemDetail(bubble, detail, isShown)
     }
 }
 
@@ -801,7 +789,7 @@ private fun SystemIcon(bubble: MainBubble, entry: Notice, isShown: Boolean, isOp
             }
             .then(if (isShown) Modifier.pressable(pressedScale = 0.92f, haptic = null) {
                 Haptics.play(Haptic.Tap)
-                bubble.openedSystem = if (bubble.openedSystem == entry.key) null else entry.key
+                Island.now.showNotice(if (Island.now.notice?.key == entry.key) null else entry)
             } else Modifier)
             .clip(CircleShape)
             .background(Island.appearance.pillFill)
@@ -815,24 +803,12 @@ private fun SystemIcon(bubble: MainBubble, entry: Notice, isShown: Boolean, isOp
     }
 }
 
+/* A tapped system notice opened a row of its own under the icons; the Now pill widens and wears it, and a tap on the pill opens it. */
 @Composable
-private fun SystemDetail(bubble: MainBubble, entry: Notice, isShown: Boolean) {
+fun NoticeFace(entry: Notice) {
     val tint = systemTint(entry)
     Row(
-        Modifier
-            .padding(top = MainBubble.SYSTEM_DETAIL_GAP.dp)
-            .fillMaxWidth()
-            .height(MainBubble.SYSTEM_DETAIL.dp)
-            .graphicsLayer {
-                val shown = bubble.systemDetail
-                alpha = shown.coerceIn(0f, 1f)
-                translationY = -(1f - shown) * SYSTEM_DETAIL_DROP * density
-            }
-            .then(if (isShown) Modifier.pressable(pressedScale = 1.02f, haptic = null) { bubble.openSystem(entry) } else Modifier)
-            .clip(RoundedCornerShape(SYSTEM_OUTER.dp))
-            .background(Island.appearance.pillFill)
-            .border(1.dp, Palette.textBright.copy(alpha = SYSTEM_EDGE), RoundedCornerShape(SYSTEM_OUTER.dp))
-            .padding(start = SYSTEM_ICON_INSET.dp, end = 14.dp),
+        Modifier.fillMaxSize().padding(start = (NowBubble.NOTICE_ICON_CENTRE - SYSTEM_ICON / 2f).dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -853,8 +829,6 @@ private fun SystemDetail(bubble: MainBubble, entry: Notice, isShown: Boolean) {
 
 private const val SYSTEM_BUTTON = 38f
 private const val SYSTEM_ICON_GAP = 8f
-private const val SYSTEM_DETAIL_MILLISECONDS = 260
-private const val SYSTEM_DETAIL_DROP = 10f
 private const val CORNER_INSET = 12f
 private const val CLEAR_DAMPING = 0.55f
 private const val CLEAR_STIFFNESS = 420f

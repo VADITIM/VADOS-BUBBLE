@@ -70,6 +70,8 @@ fun NowView(now: NowBubble) {
     val isWanted = now.isWanted
     /* A pill that landed in Main while it was still wanted (unlocking onto home, a quick return to home) stayed in Main, because nothing settled it again once it was idle. */
     LaunchedEffect(isWanted, now.phase == NowPhase.Idle) { now.settle() }
+    val isMenuOpen = Island.bubble.size == com.v.island.bubble.Size.Notifications && !isCovered
+    LaunchedEffect(isMenuOpen) { if (isMenuOpen) now.enterMenu() else now.leaveMenu() }
 
     var held by remember { mutableStateOf<Media?>(null) }
     Island.media?.let { held = it }
@@ -97,7 +99,7 @@ fun NowView(now: NowBubble) {
     SideEffect {
         if (isTouchable) Island.regions[Region.Now] = now.rest() else Island.regions.remove(Region.Now)
     }
-    if (!now.isShowing || media == null && !now.isTabFace && !now.isRemoveFace) {
+    if (!now.isShowing || media == null && !now.isTabFace && !now.isRemoveFace && !now.isNoticeFace) {
         SideEffect { now.frameRect = Rect.Zero }
         return
     }
@@ -213,7 +215,9 @@ fun NowView(now: NowBubble) {
                 rotationY = now.tabShift * TAB_FACE_TURN
                 cameraDistance = 12f * density
             }) {
+                val notice = now.notice
                 when {
+                    notice != null && now.isNoticeFace -> NoticeFace(notice)
                     now.isRemoveFace -> RemoveNow(now)
                     now.isTabFace || media == null -> TabNow(now, now.shownTab, isExpanded = !now.isCompact)
                     now.isCompact -> CompactNow(now, media, skip)
@@ -256,7 +260,7 @@ fun NowView(now: NowBubble) {
             )
         }
     }
-    if (now.isCompact && !now.isTabFace && media != null) EdgeWave(now, media, { now.opacity * faceShown() * homeShown() }) { frame().rect }
+    if (now.isCompact && !now.isTabFace && !now.isNoticeFace && media != null) EdgeWave(now, media, { now.opacity * faceShown() * homeShown() }) { frame().rect }
     if (now.isTabbed) TabDots(now, Modifier.graphicsLayer { alpha = faceShown() * homeShown() }.layout { measurable, constraints ->
         val placeable = measurable.measure(Constraints())
         layout(constraints.maxWidth, constraints.maxHeight) {

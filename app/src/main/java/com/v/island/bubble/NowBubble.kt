@@ -30,7 +30,7 @@ import kotlin.random.Random
 
 enum class NowPhase { Idle, Arriving, Rest, Leaving }
 
-data class NowStand(val isInPanel: Boolean, val isOnLock: Boolean, val isOpen: Boolean, val isOnHome: Boolean = false)
+data class NowStand(val isInPanel: Boolean, val isOnLock: Boolean, val isOpen: Boolean, val isOnHome: Boolean = false, val isInMenu: Boolean = false)
 
 interface HomeLink {
     val nowBottom: Float
@@ -51,6 +51,10 @@ class NowBubble {
     var isInPanel by mutableStateOf(false)
         private set
     var isExpanded by mutableStateOf(false)
+        private set
+    var isInMenu by mutableStateOf(false)
+        private set
+    var notice by mutableStateOf<Notice?>(null)
         private set
     var isLockOpen by mutableStateOf(false)
         private set
@@ -149,19 +153,22 @@ class NowBubble {
             isCovered -> isLockOpen
             else -> isHomeOpen
         },
-        !isInPanel && !isCovered && isOnHome,
+        !isInPanel && !isCovered && isOnHome && !isInMenu,
+        !isInPanel && !isCovered && isInMenu,
     )
 
     private val isHomeStand: Boolean get() = stand.isOnHome
 
     /* The lock screen had a player of its own, a wide card that opened into a tall one, while the Dashboard had the small and the bigger pill with its tabs; the lock screen wears the Dashboard's. */
-    val hasTabs: Boolean get() = stand.isInPanel || stand.isOnLock || stand.isOnHome
+    val hasTabs: Boolean get() = stand.isInPanel || stand.isOnLock || stand.isOnHome || stand.isInMenu
+
+    val isNoticeFace: Boolean get() = stand.isInMenu && notice != null
 
     val isCompact: Boolean get() = hasTabs && !stand.isOpen
 
-    fun isStolen(mod: Mod): Boolean = mod == Mod.Media && (isInPanel || isCovered || isHomeHeld || isOnHome)
+    fun isStolen(mod: Mod): Boolean = mod == Mod.Media && (isInPanel || isCovered || isHomeHeld || isOnHome || isInMenu)
 
-    val isWanted: Boolean get() = isCovered || isInPanel || isOnHome
+    val isWanted: Boolean get() = isCovered || isInPanel || isOnHome || isInMenu
 
     val tabs: List<NowTab> get() = listOf(NowTab.Media)
 
@@ -173,11 +180,20 @@ class NowBubble {
 
     val isShowing: Boolean get() = phase != NowPhase.Idle
 
-    val restWidth: Float get() = if (isCompact) COMPACT_WIDTH else Island.screenWidth - INSET * 2f
+    val restWidth: Float get() = when {
+        isNoticeFace -> MainBubble.GROWN_WIDTH
+        isCompact -> COMPACT_WIDTH
+        else -> Island.screenWidth - INSET * 2f
+    }
 
-    val restHeight: Float get() = if (isCompact) COMPACT_HEIGHT else HEIGHT
+    val restHeight: Float get() = when {
+        isNoticeFace -> NOTICE_HEIGHT
+        isCompact -> COMPACT_HEIGHT
+        else -> HEIGHT
+    }
 
     val restRadius: Float get() = when {
+        isNoticeFace -> NOTICE_HEIGHT / 2f
         isCompact -> COMPACT_RADIUS
         hasTabs -> PANEL_RADIUS
         else -> RADIUS
@@ -186,6 +202,7 @@ class NowBubble {
     val restBottom: Float get() = when {
         /* Lifting the idle pill lifted the open one with it, since it grows up from the idle pill's foot; open on home, the lock screen or in the Dashboard it stands at the screen's foot, as far in from it as from the sides. */
         stand.isOpen && (stand.isOnLock || stand.isOnHome || stand.isInPanel && dashboardDrop != 0f) -> Island.screenHeight - INSET
+        stand.isInMenu -> Island.bubble.nowMenuBottom()
         stand.isInPanel -> Island.dashboard.nowBottom + Island.appearance.shift(DashboardGroup.Now).y + dashboardDrop
         stand.isOnLock -> idleBottom
         stand.isOnHome -> home?.nowBottom?.takeIf { it > 0f } ?: idleBottom
@@ -217,6 +234,7 @@ class NowBubble {
     /* Folding into the leading glyph made a tab change pinch the pill towards its left end; a tab change folds it towards its middle, the flights still by the glyph. */
     val anchor: Offset get() = when {
         isFoldCentred -> Offset(restWidth / 2f, restHeight / 2f)
+        isNoticeFace -> Offset(NOTICE_ICON_CENTRE, NOTICE_HEIGHT / 2f)
         isCompact -> Offset(if (isTabFace) TAB_ICON_CENTRE else COMPACT_ART_CENTRE, COMPACT_HEIGHT / 2f)
         else -> Offset(ART_CENTRE, ART_CENTRE)
     }
@@ -332,7 +350,7 @@ class NowBubble {
         val leaving = stand
         isOnHome = false
         isHomeOpen = false
-        if (isInPanel || isCovered || phase == NowPhase.Idle) {
+        if (isInPanel || isInMenu || isCovered || phase == NowPhase.Idle) {
             Island.bubble.onModsChanged()
             settle()
             return
@@ -340,6 +358,42 @@ class NowBubble {
         isHomeHeld = true
         flown = leaving
         leave(null)
+    }
+
+    fun enterMenu() {
+        if (isInMenu || isCovered) return
+        isInMenu = true
+        isHomeOpen = false
+        notice = null
+        tab = NowTab.Media
+        Island.bubble.onModsChanged()
+        if (isOnHome && phase != NowPhase.Idle) return
+        arrive()
+    }
+
+    fun leaveMenu() {
+        if (!isInMenu) return
+        val leaving = stand
+        isInMenu = false
+        notice = null
+        if (isInPanel || isCovered || isOnHome) {
+            Island.bubble.onModsChanged()
+            settle()
+            return
+        }
+        if (phase == NowPhase.Idle) {
+            Island.bubble.onModsChanged()
+            land()
+            return
+        }
+        isHomeHeld = true
+        flown = leaving
+        leave(null)
+    }
+
+    fun showNotice(entry: Notice?) {
+        if (!isInMenu || notice?.key == entry?.key) return
+        swapFace(if (entry != null) 1 else -1, tabShift) { notice = entry }
     }
 
     /* A pull past the snap left the pill far from home while its rest box eased from the lock to home under the spring, so two motions fought and the face stayed pulled away until the lock reset; the spring alone carries it from where the pull left it to home's rest, face and all. */
@@ -507,7 +561,9 @@ class NowBubble {
     }
 
     fun toggle() {
+        notice?.takeIf { isNoticeFace }?.let { return Island.bubble.openSystem(it) }
         when {
+            stand.isInMenu -> {}
             isInPanel -> isExpanded = !isExpanded
             isCovered -> isLockOpen = !isLockOpen
             else -> isHomeOpen = !isHomeOpen
@@ -825,6 +881,7 @@ class NowBubble {
         val packageName = Island.media?.packageName?.takeIf { it.isNotEmpty() }
         packageName?.let { Island.actions.openApp(it, if (isFromHome) frameRect else null) }
         if (isInPanel) Island.dashboard.close()
+        if (isInMenu) Island.bubble.toClosed()
         if (isFromHome && packageName != null) handOff() else if (isOnHome) leaveHome()
     }
 
@@ -833,6 +890,9 @@ class NowBubble {
         const val HEIGHT = 124f
         const val COMPACT_HEIGHT = 44f
         const val COMPACT_WIDTH = 190f
+        const val NOTICE_HEIGHT = 58f
+        /* Mirrors the notice icon's centre in NoticeNow in NowView.kt. */
+        const val NOTICE_ICON_CENTRE = 30f
         const val RADIUS = 34f
         const val PANEL_RADIUS = 26f
         /* Mirrors FIELD_RADIUS in home/Search.kt. */

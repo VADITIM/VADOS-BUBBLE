@@ -1,6 +1,5 @@
-# 0.42.2
+# 0.43.0
 
-- Opening Widgets, Wallpaper or Launcher from the home edit buttons no longer crashes the launcher.
-- The edit buttons stand just above the Now pill, and home under them keeps deeper colours instead of greying out.
-- The Dashboard can be pulled up or down from anywhere outside the sliders and the scrolling connections, not only from the toggles, after the toggle row has been swiped.
-- The empty part of the status battery is a dark well.
+- The Notifications menu takes the Now pill: away from home it slings out of Main into the menu as it does into the Dashboard, and on home it moves there from the dock.
+- The system notices stand as a row of icons at the menu's foot, under the Now pill, and the cards stand above the pill.
+- Tapping a system notice widens the Now pill and turns its face over to that notice; tapping the pill opens it, and tapping the icon again turns it back.

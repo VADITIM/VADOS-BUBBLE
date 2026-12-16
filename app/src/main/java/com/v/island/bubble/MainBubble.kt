@@ -95,8 +95,6 @@ class MainBubble {
     var groups by mutableStateOf<List<NoticeGroup>>(emptyList())
     var systemNotices by mutableStateOf<List<Notice>>(emptyList())
         private set
-    var openedSystem by mutableStateOf<String?>(null)
-    var systemDetail by mutableFloatStateOf(0f)
     var pictureHeight by mutableFloatStateOf(320f)
         private set
     var notificationsHeight by mutableFloatStateOf(320f)
@@ -1071,17 +1069,19 @@ class MainBubble {
         return 70f + lines * 20f
     }
 
-    /* The system notices were a stack of full-width rows that took most of the room a card could have had; they are a row of icons, and the one tapped opens its notice under them. */
-    fun systemHeight(): Float = if (systemNotices.isEmpty()) 0f else SYSTEM_ICONS + systemDetail * (SYSTEM_DETAIL_GAP + SYSTEM_DETAIL)
+    /* The system notices stood over the Now pill and a tapped one opened a row of its own under them; they stand at the menu's foot under the pill, and a tapped one is shown by the pill itself. */
+    fun systemHeight(): Float = if (systemNotices.isEmpty()) 0f else SYSTEM_ICONS
 
-    fun systemTop() = if (isLockList) clearTop() + CLEAR_SIZE / 2f + SYSTEM_ROW / 2f + SYSTEM_PAD - systemHeight() else menuFoot() - systemHeight()
+    fun systemTop() = if (isLockList) clearTop() + CLEAR_SIZE / 2f + SYSTEM_ROW / 2f + SYSTEM_PAD - systemHeight() else Island.screenHeight - SYSTEM_FOOT - systemHeight()
 
-    fun listBottom(): Float = if (isLockList) clearTop() else systemTop() - if (systemNotices.isEmpty()) 0f else SYSTEM_GAP
+    fun nowMenuBottom(): Float = if (systemNotices.isEmpty()) Island.screenHeight - SYSTEM_FOOT else systemTop() - SYSTEM_GAP
+
+    fun listBottom(): Float = if (isLockList) clearTop() else menuFoot()
 
     /* The clear button and the count stood above the Now pill and took a row the cards could have used; they stand beside the small pill at its height, and step away while it is open. */
     fun isClearBesideNow(): Boolean = !isLockList && nowTop() != Float.MAX_VALUE
 
-    fun isClearShown(): Boolean = !Island.now.isShowing || Island.now.isCompact || !isClearBesideNow()
+    fun isClearShown(): Boolean = (!Island.now.isShowing || Island.now.isCompact || !isClearBesideNow()) && !Island.now.isNoticeFace
 
     fun clearTop() = when {
         isLockList -> floor()
@@ -1104,7 +1104,7 @@ class MainBubble {
     /* The menu's foot, its clear button and its system notices stood at the screen's foot under the Now pill, and the lock menu's last card stood behind it; both end a gap above the pill when it is drawn. */
     private fun floor(): Float {
         /* The lock menu dropped the list's foot onto the Now pill as it opened, which moved the newest card off the place it woke in; the lock list keeps its foot at the sensor. */
-        if (!isLockList) return minOf(Island.screenHeight - SYSTEM_FOOT, nowEase ?: nowTop())
+        if (!isLockList) return minOf(nowMenuBottom(), nowEase ?: nowTop())
         return LOCK_FLOOR - LOCK_GAP
     }
 
@@ -1886,8 +1886,6 @@ class MainBubble {
         const val LOCK_CEILING = 0f
         const val SYSTEM_ROW = 42f
         const val SYSTEM_ICONS = 40f
-        const val SYSTEM_DETAIL = 58f
-        const val SYSTEM_DETAIL_GAP = 8f
         const val SYSTEM_GAP = 10f
         const val COUNT_SIZE = 34f
         const val COUNT_GAP = 6f
