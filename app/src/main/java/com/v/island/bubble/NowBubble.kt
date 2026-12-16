@@ -867,7 +867,7 @@ class NowBubble {
         val PULL_IN get() = com.v.island.Tuning.pull.whole
         val LEAVE_BEND get() = com.v.island.Tuning.leaveBend.value
         const val INSET = 16f
-        const val BOTTOM = 20f
+        const val BOTTOM = 20f + COMPACT_HEIGHT
         const val PANEL_GAP = 16f
         val GROW get() = com.v.island.Tuning.nowResize.whole
         const val TAB_SWIPE = 40f

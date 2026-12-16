@@ -2,13 +2,14 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
-## 0.40: Moving Dashboard, Now pill and notification center (0.40.0)
+## 0.40: Moving Dashboard, Now pill and notification center (0.40.0–0.40.1)
 
 - The Dashboard's sections follow a vertical drag on staggered springs; a push up closes it past a distance or on a throw.
 - The open Now pill grows up from the small one in the Dashboard as on home; home's grid stands clear of it.
 - The Now pill loses its skip buttons, keeps its title on open, never starts playback on a tap and pauses on a shorter pull; Main's artwork unfolds faster.
 - The notification center's clear button and count stand beside the small Now pill, the cards follow the pill's grow, run behind the bar and fade at the foot, and system notices are icons that open their notice.
 - Group bars sit flush under their card; cards slid off the lock screen stay out of the unlock, which carries the finger's flick.
+- The idle Now pill stands one small pill higher on home, the lock screen and in the Dashboard, its dock corners with it (0.40.1).
 
 ## 0.39: Launcher widgets, menus and sheets (0.39.0–0.39.1)
 

@@ -321,7 +321,7 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit, 
                     },
             ) { HomeLayer(state, pager) }
             if (isDrawerShown) DrawerLayer(state, drawerPages, drawerPager, mark)
-            PageDots(state, pager, drawerPager, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = DOCK_HEIGHT + 20.dp + NOW_OPEN_LIFT))
+            PageDots(state, pager, drawerPager, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = DOCK_HEIGHT + DOCK_LIFT + 20.dp + NOW_OPEN_LIFT))
             NowDock(state, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
         }
         if (isSearchShown || state.drag?.payload is Payload.Found) SearchPanel(state, assistant)
@@ -549,7 +549,7 @@ private fun HomeLayer(state: HomeState, pager: PagerState) {
                 .overflowing(overflow),
             beyondViewportPageCount = 8,
         ) { page -> Box(Modifier.padding(vertical = overflow)) { HomePage(state, page) } }
-        Spacer(Modifier.height(DOTS_HEIGHT + DOCK_HEIGHT + 20.dp + NOW_OPEN_LIFT))
+        Spacer(Modifier.height(DOTS_HEIGHT + DOCK_HEIGHT + DOCK_LIFT + 20.dp + NOW_OPEN_LIFT))
     }
 }
 
@@ -899,7 +899,7 @@ private fun DrawerLayer(state: HomeState, pages: List<List<App>>, pager: PagerSt
                     }
                 }
             }
-            Spacer(Modifier.height(DOTS_HEIGHT + DOCK_HEIGHT + 20.dp))
+            Spacer(Modifier.height(DOTS_HEIGHT + DOCK_HEIGHT + DOCK_LIFT + 20.dp))
         }
     }
 }
@@ -1197,7 +1197,7 @@ private fun EditBar(state: HomeState) {
         enter = fadeIn(tween(Durations.PRESS_DOWN)),
         exit = fadeOut(tween(Durations.POP_OUT)) + scaleOut(tween(Durations.POP_OUT), targetScale = 0.9f),
     ) {
-        Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = DOCK_HEIGHT + 44.dp), contentAlignment = Alignment.BottomCenter) {
+        Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = DOCK_HEIGHT + DOCK_LIFT + 44.dp), contentAlignment = Alignment.BottomCenter) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 val actions = listOf(
                     MenuOption(HomeGlyphs.widgets, "Widgets") {
@@ -1310,7 +1310,7 @@ private fun TileMenuView(state: HomeState, menu: Menu, presence: Animatable<Floa
         val gap = with(density) { MENU_GAP.toPx() }
         val clear = with(density) { FINGER_CLEAR.toPx() }
         val safeTop = bars.getTop(density) + with(density) { (BAR_ROOM + MENU_GAP).toPx() }
-        val safeBottom = screenHeight - bars.getBottom(density) - with(density) { (DOCK_HEIGHT + MENU_GAP).toPx() }
+        val safeBottom = screenHeight - bars.getBottom(density) - with(density) { (DOCK_HEIGHT + DOCK_LIFT + MENU_GAP).toPx() }
         val stack = options.size * pill + (options.size - 1).coerceAtLeast(0) * gap
         val below = min(menu.anchor.bottom, menu.finger.y + clear) + gap
         val above = max(menu.anchor.top, menu.finger.y - clear) - gap
