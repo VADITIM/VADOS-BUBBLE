@@ -629,6 +629,10 @@ private fun WeatherLine(dashboard: Dashboard, appearance: Appearance) {
                 Color.White,
                 Modifier.size(16.dp),
             )
+            weather?.windText?.takeIf { it.isNotEmpty() }?.let { wind ->
+                BasicText(wind, style = style, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = WIND_GAP.dp))
+                GlyphIcon(Glyphs.wind, Color.White, Modifier.size(16.dp))
+            }
         }
     }
 }
@@ -1703,6 +1707,8 @@ private const val SYSTEM_RAISE_SHARE = 0.05f
 private const val STATS_DROP = 4f
 private const val STATS_INSET = 10f
 private const val WEATHER_TALL = 17.6f
+/* Mirrors WIND_GAP in LockFace.kt: the wind reading stands a little apart from the weather glyph before it. */
+private const val WIND_GAP = 6f
 private const val VITALS_TALL = 80f
 private const val TRANSFER_TALL = 50f
 private const val SIDE_WIDE = 150f

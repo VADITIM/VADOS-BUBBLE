@@ -166,6 +166,10 @@ fun LockFace() {
             Modifier.leaveUp() { leaveWave(gone(), 0) }.size(15.dp).graphicsLayer { waveIn(lineWave(time(), 0)) },
         )
         WaveText(if (weather.condition.isEmpty()) "${weather.celsius.roundToInt()}°" else "${weather.celsius.roundToInt()}° ${weather.condition}", style, 1, time, gone)
+        if (weather.windText.isNotEmpty()) {
+            WaveText(weather.windText, style, 1, time, gone, Modifier.padding(start = WIND_GAP.dp))
+            GlyphIcon(Glyphs.wind, Palette.textBright, Modifier.leaveUp() { leaveWave(gone(), 0) }.size(15.dp).graphicsLayer { waveIn(lineWave(time(), 0)) })
+        }
     }
     val moment = Date(now)
     val date = SimpleDateFormat("EEE d. MMM", Locale.getDefault()).format(moment)
@@ -331,6 +335,8 @@ private fun Modifier.leaveUp(leave: () -> Float): Modifier = composed {
 }
 
 private const val MENU_CLOCK_RISE = 36f
+/* Mirrors WIND_GAP in DashboardView.kt. */
+private const val WIND_GAP = 6f
 private const val CLOCK_LEFT = 24f
 private const val CLOCK_SIZE = 5.6f
 private const val CLOCK_LINE = 0.8f

@@ -1,5 +1,7 @@
 package com.v.island.bubble
 
+import kotlin.math.roundToInt
+
 import android.graphics.BitmapFactory
 import android.util.Base64
 import androidx.compose.runtime.Immutable
@@ -165,7 +167,9 @@ data class Toggles(val switches: Map<String, Boolean>, val levels: Map<String, I
 data class Vitals(val alarmMilliseconds: Long, val bootMilliseconds: Long, val runningApps: Int, val celsius: Double, val watts: Double)
 
 @Immutable
-data class Weather(val celsius: Double, val sky: String, val condition: String)
+data class Weather(val celsius: Double, val sky: String, val condition: String, val wind: Double = -1.0) {
+    val windText: String get() = if (wind < 0.0 || wind.isNaN()) "" else "${wind.roundToInt()} km/h"
+}
 
 object Payloads {
     /* The cache held 48 entries whatever their size, keyed by their whole base64 text, and decoded pictures at full resolution, so a few photos in a row ran the service out of memory; it is now bounded by bytes and pictures are decoded no larger than the screen needs. */
@@ -345,7 +349,7 @@ object Payloads {
 
     fun vitals(json: JSONObject) = Vitals(json.optLong("alarm", -1L), json.optLong("boot"), json.optInt("apps", -1), json.optDouble("celsius"), json.optDouble("watts"))
 
-    fun weather(json: JSONObject?) = json?.let { Weather(it.optDouble("celsius"), it.optString("sky", "cloud"), it.optString("condition")) }
+    fun weather(json: JSONObject?) = json?.let { Weather(it.optDouble("celsius"), it.optString("sky", "cloud"), it.optString("condition"), it.optDouble("wind", -1.0)) }
 
     fun batteryEvent(json: JSONObject): BatteryEvent? = when (json.optString("state")) {
         "charging", "plugged" -> BatteryEvent.Plugged

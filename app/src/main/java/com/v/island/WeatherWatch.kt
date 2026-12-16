@@ -39,7 +39,7 @@ object WeatherWatch {
         val location = lastKnownLocation(context) ?: return null
         val url = URL(
             "https://api.open-meteo.com/v1/forecast?latitude=${location.latitude}" +
-                "&longitude=${location.longitude}&current=temperature_2m,weather_code,is_day"
+                "&longitude=${location.longitude}&current=temperature_2m,weather_code,is_day,wind_speed_10m"
         )
         val connection = url.openConnection() as HttpURLConnection
         connection.connectTimeout = 6000
@@ -49,6 +49,7 @@ object WeatherWatch {
             JSONObject()
                 .put("celsius", current.getDouble("temperature_2m"))
                 .put("sky", skyFor(current.getInt("weather_code")))
+                .put("wind", current.optDouble("wind_speed_10m", -1.0))
                 .put("condition", conditionOf(current.getInt("weather_code"), current.optInt("is_day", 1) == 1))
         }
     }
