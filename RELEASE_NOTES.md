@@ -1,3 +1,9 @@
+# 0.38.1
+
+- The wifi icon is whole again: rounding now only touches icons made of straight lines, which left wifi's arcs broken apart.
+- A Bluetooth device's charge bar is thinner (0.6 of before) and sits right against the Bluetooth glyph.
+- The hotspot icon is redrawn clean: a round dot between two even arcs with round ends.
+
 # 0.38.0
 
 - The download/upload mod no longer turns invisible inside a widened Main: a transfer whose notification blinks out and back now plays its arrow and ring in afresh instead of staying faded out.

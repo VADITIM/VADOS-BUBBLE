@@ -22,6 +22,8 @@ enum class LayerKind { Fill, FillEvenOdd, Stroke }
 
 @Immutable
 class GlyphLayer(pathData: String, val kind: LayerKind, val strokeWidth: Float) {
+    /* Rounding every fill cut the stroke-outlines drawn as fills (wifi's arcs) into broken pieces at their short closing segments; only fills made of straight lines alone have sharp corners to round. */
+    val isPolygon = pathData.none { it in "CcQqAaSsTt" }
     val path: Path = PathParser().parsePathString(pathData).toPath().apply {
         if (kind == LayerKind.FillEvenOdd) fillType = PathFillType.EvenOdd
     }
@@ -43,7 +45,7 @@ fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier) {
                     if (layer.kind == LayerKind.Stroke) {
                         drawPath(layer.path, color, style = Stroke(layer.strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round))
                     } else {
-                        drawRoundedFill(layer.path, color, GLYPH_CORNER)
+                        if (layer.isPolygon) drawRoundedFill(layer.path, color, GLYPH_CORNER) else drawPath(layer.path, color)
                     }
                 }
             }
