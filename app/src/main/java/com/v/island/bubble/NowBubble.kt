@@ -433,7 +433,6 @@ class NowBubble {
                 Island.lockSwipe.showTakenFace(1f)
             }
         }
-        Haptics.play(Haptic.Snap)
     }
 
     private fun turnHome() {

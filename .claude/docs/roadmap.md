@@ -1254,7 +1254,7 @@ One braindump batch, built in one session, none of it walked on the phone yet.
 
 Built in 0.52.0, none of it walked on the phone yet.
 
-- [ ] Lock: the unlock swipe and the sensor hold play a soft low-tick hum rising with the pull or the hold (`Haptics.startHum`, `LockSwipe.HUM_FLOOR`/`HUM_PEAK`), and the threshold or the unlock plays a thud (`Haptic.Thud`) instead of the snap.
+- [ ] Lock: the unlock swipe and the sensor hold play a soft low-tick hum rising with the pull or the hold (`Haptics.startHum`, `LockSwipe.HUM_FLOOR`/`HUM_PEAK`), and the sensor hold's unlock plays a thud at 0.75 (`Haptic.Thud`) instead of the snap; the swipe keeps its snap at the threshold, and the Now pill's snap-back no longer plays a second snap on the release (0.52.1).
 - [ ] Notifications menu: the system notice row stands 8dp lower (`SYSTEM_ICON_FOOT` in `MainBubble.kt`); a notice on the Now pill hides only the count (`isCountShown`), not the clear button.
 - [ ] The notice pill stands centred on the small pill (`restBottom` in `NowBubble.kt`, the bottom on the height's curve in the menu), and the face folds about the drawn box rather than the target one, so closing it back into the Now pill no longer jumps (`NowView.kt`).
 

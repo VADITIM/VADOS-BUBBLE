@@ -134,7 +134,7 @@ class LockSwipe {
         if (armed == isArmed) return
         isArmed = armed
         if (armed) {
-            Haptics.play(Haptic.Thud)
+            Haptics.play(Haptic.Snap)
             kick()
         } else Haptics.play(Haptic.Release)
     }

@@ -1,3 +1,7 @@
+# 0.52.1
+
+- Lock screen: only the fingerprint hold ends in a thud, a quarter softer; the unlock swipe hums up to the unlock point and snaps there, and letting go no longer vibrates a second time.
+
 # 0.52.0
 
 - Lock screen: swiping up to unlock and holding the fingerprint sensor both hum softly under the finger, rising until the unlock point, and end in a thud.

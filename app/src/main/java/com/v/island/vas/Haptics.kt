@@ -51,7 +51,7 @@ object Haptics {
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.3f, 60)
                 .compose()
             Haptic.Thud -> VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 1f)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 0.75f)
                 .compose()
             Haptic.Tap -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)
             Haptic.Expand -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK)
