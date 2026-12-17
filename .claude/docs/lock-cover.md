@@ -30,8 +30,8 @@ the OS lock screen as it is, for the times the sensor fails.
   untouchable now, and four touchable windows (above, below, left and right of the sensor's square,
   read off `/sys/class/fingerprint/fingerprint/position`: 30.87 mm up, centred, 15 mm square at
   416 ppi) take the rest. A fifth window over the square takes it from the keyguard too (0.10.6), so the
-  fingerprint is not read while the cover stands: a hold of `HOLD_MILLIS` (200) on the square, focused card or
-  not, stands the cover aside and asks the keyguard to dismiss through `UnlockActivity`, as the pull does (`followUnlock` reads it ahead of everything, and a
+  fingerprint is not read while the cover stands: a hold of `HOLD_MILLIS` (300 since 0.50.0) on the square, focused card or
+  not, creeps the wallpaper slice up `LockSwipe.HOLD_CREEP` (22dp, `LockSwipe.creep`, added to the pull fed to `LockCover.setPull`) while held, dropping back on a lift or a move past `SLOP`, and stands the cover aside and asks the keyguard to dismiss through `UnlockActivity`, as the pull does (`followUnlock` reads it ahead of everything, and a
   move past `SLOP` before it fills hands the touch back to the unlock swipe), and a secure keyguard's bouncer
   reads the finger again. The square used to reach the keyguard, with the service observing the touchscreen
   so a swipe started on it still pulled the unlock (`watchSensor`); this phone refuses
@@ -161,7 +161,7 @@ fingerprint mark stays clear, with a pulsing ring at its middle and no icon. The
 opened on `ACTION_USER_PRESENT`, so the exit homes only the focused card. While focused, any tap off the pill,
 or a pull down anywhere, card included, revokes the focus (`followUnlock` reads it first and consumes it, 0.11.9);
 no card takes a gesture, so the actions pull is off. Dismissing the card revokes it too. While focused, holding the pill (whose ring sits over the sensor's square,
-which the cover always takes) `HOLD_MILLIS` (200) fills the ring, stands the cover aside and dispatches a
+which the cover always takes) `HOLD_MILLIS` (300) fills the ring, stands the cover aside and dispatches a
 asks the keyguard to dismiss through `UnlockActivity` (`unlock`), the pull's own path, so the keyguard is hidden at once behind the occluding activity; until 0.17.1 it dispatched a swipe up the keyguard (`swipeUnlock`), which ran the keyguard's own exit, and its lock wallpaper faded out after the cover had already gone. Without a
 focus the same hold on the square unlocks the same way, with no pill. A
 screen-off clears the focus with everything else.

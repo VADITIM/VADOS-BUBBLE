@@ -12,8 +12,8 @@ android {
         applicationId = "com.v.island"
         minSdk = 31
         targetSdk = 36
-        versionCode = 24
-        versionName = "0.49.0"
+        versionCode = 25
+        versionName = "0.50.0"
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild { cmake { arguments += "-DCMAKE_BUILD_TYPE=Release" } }
     }

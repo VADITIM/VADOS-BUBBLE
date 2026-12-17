@@ -49,6 +49,9 @@ class LockSwipe {
         private set
     private var job: Job? = null
     private var bounceJob: Job? = null
+    var creep by mutableFloatStateOf(0f)
+        private set
+    private var creepJob: Job? = null
 
     val progress: Float get() = (travel / THRESHOLD).coerceIn(0f, 1f)
 
@@ -150,6 +153,17 @@ class LockSwipe {
     }
 
     /* The Now pill flew home from its rest after the unlock, so the pull that drew it back read as unrelated to the shot; the flight takes over the drawn-back pill and the throw the finger let go with. */
+    /* A hold on the sensor stood the lock screen still until it unlocked at once; the wallpaper creeps up while it is held and the unlock's slide-out carries on from there. */
+    fun creepUp() {
+        creepJob?.cancel()
+        creepJob = Island.scope.launch { animate(creep, HOLD_CREEP, animationSpec = tween(LockFocus.HOLD_MILLIS.toInt(), easing = Curves.enter)) { value, _ -> creep = value } }
+    }
+
+    fun dropCreep() {
+        creepJob?.cancel()
+        creepJob = Island.scope.launch { animate(creep, 0f, animationSpec = spring(BACK_DAMPING, BACK_STIFFNESS)) { value, _ -> creep = value } }
+    }
+
     fun takeNow(): NowWound? {
         if (!isArmed || isNowTaken) return null
         val wound = NowWound(nowDraw, nowScale, nowFold, nowFace, thrown)
@@ -166,6 +180,8 @@ class LockSwipe {
         job?.cancel()
         bounceJob?.cancel()
         goneJob?.cancel()
+        creepJob?.cancel()
+        creep = 0f
         gone = 0f
         isLeaving = false
         travel = 0f
@@ -229,6 +245,7 @@ class LockSwipe {
         const val CARD_RESTING = 0.3f
         const val CARD_SWAP = 0.12f
         const val SLOP = 14f
+        const val HOLD_CREEP = 22f
     }
 }
 
@@ -309,6 +326,7 @@ suspend fun PointerInputScope.followUnlock() = awaitEachGesture {
     /* An upward swipe on a card at the end of the list unlocked the phone, though a swipe on a notification is meant for the notification; a swipe that starts on a card never unlocks. */
     if (Island.bubble.rowBounds.any { (id, bounds) -> id !in Island.bubble.hiddenRows && bounds.contains(start) } || lockPillBounds.values.any { it.contains(start) }) return@awaitEachGesture
     var isClaimed = false
+    if (holdUntil != null) Island.lockSwipe.creepUp()
     /* A swipe up over the open lock menu unlocked at once, so the menu could not be left for the lock screen; the first LOCK_MENU_CLOSE of it shuts the menu and only the rest pulls the unlock. */
     val menuHeld =if (Island.isLockMenuOpen) MainBubble.LOCK_MENU_CLOSE else 0f
     val trail = ArrayList<Triple<Float, Float, Long>>()
@@ -321,6 +339,7 @@ suspend fun PointerInputScope.followUnlock() = awaitEachGesture {
                 }
         } else awaitPointerEvent(PointerEventPass.Initial)
         val change = event.changes.firstOrNull { it.id == down.id } ?: break
+        if (holdUntil != null && !isClaimed && (!change.pressed || abs(change.position.x - down.position.x) / density > LockSwipe.SLOP || abs(change.position.y - down.position.y) / density > LockSwipe.SLOP)) Island.lockSwipe.dropCreep()
         val rise = (down.position.y - change.position.y) / density
         val sideways = (change.position.x - down.position.x) / density
         if (!isClaimed) {

@@ -123,8 +123,11 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         val panel = panel?.takeIf { it.isLaidOut } ?: return
         val location = IntArray(2)
         panel.getLocationInWindow(location)
-        outInsets.contentTopInsets = location[1]
-        outInsets.visibleTopInsets = location[1]
+        val bottom = location[1] + panel.height
+        val settled = bottom - (state.restTall * state.insetReach * resources.displayMetrics.density).roundToInt()
+        val top = if (kotlin.math.abs(settled - location[1]) <= 1) location[1] else settled
+        outInsets.contentTopInsets = top
+        outInsets.visibleTopInsets = top
         outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
         outInsets.touchableRegion.set(location[0], location[1], location[0] + panel.width, location[1] + panel.height)
     }

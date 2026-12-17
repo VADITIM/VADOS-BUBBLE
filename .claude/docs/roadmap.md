@@ -1250,6 +1250,17 @@ One braindump batch, built in one session, none of it walked on the phone yet.
 - [ ] Notification center: clear and count beside the small Now pill and gone while it is open; the menu follows the pill's grow; cards run behind the bar and fade at the foot; system notices as icons with an opening card; no gap above a group's first bar.
 - [ ] Lock screen: cards slid out of the band stay out of the unlock; the commit and the cards' flight carry the finger's flick (`LockSwipe.flick`).
 
+## Phase X — status bar, lock, widgets, clipboard (2026-12-17)
+
+Built in 0.50.0, none of it walked on the phone yet.
+
+- [ ] Status bar: the mobile bars stand before the generation with a 3dp gap, and the generation's ink is exactly as tall as the bars (`GenerationReading` in `Bubbles.kt`).
+- [ ] Status bar: the generation's figure rolls like the clock, up on a step up, down on a step down.
+- [ ] Status bar: the battery's outline is 1px thinner.
+- [ ] Lock screen: the sensor hold takes 300ms (`HOLD_MILLIS`, was 200), the wallpaper creeps up while held (`LockSwipe.creep`) and the unlock slides on from there.
+- [ ] Launcher: the Widgets sheet's outline follows its list's height however late the list arrives (`HomeSheet` reads its box as state); a search field at its foot filters by widget and app name, and the sheet stands over the keyboard.
+- [ ] Keyboard: opening the clipboard and dragging its handle no longer resize the app underneath on every frame (`KeyboardState.insetReach`).
+
 ## Phase K — the keyboard (2026-12-07)
 
 Our own system keyboard, so nothing relies on the Samsung keyboard or Gboard: an

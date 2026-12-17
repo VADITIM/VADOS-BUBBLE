@@ -119,7 +119,7 @@ class LockFocus {
         const val SENSOR_FROM_BOTTOM_MM = 30.87f
         const val PIXELS_PER_MM = 416f / 25.4f
         const val SENSOR_SIDE_MM = 15f
-        const val HOLD_MILLIS = 200L
+        const val HOLD_MILLIS = 300L
     }
 }
 

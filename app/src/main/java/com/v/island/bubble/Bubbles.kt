@@ -80,6 +80,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.Constraints
@@ -189,6 +190,9 @@ private suspend fun PointerInputScope.followTouch(
 private const val GRACE = 10f
 private const val TAP_SLOP = 12f
 private const val BLUETOOTH_BATTERY_ROOM = 0.75f
+private const val GENERATION_GAP = 3f
+// Mirrors MOBILE_BARS in Glyphs.kt: the bars stand from 4 to 20 of the glyph's 24.
+private const val GENERATION_INK = 16f / 24f
 
 @Composable
 fun ClockView(clock: ClockBubble) {
@@ -406,6 +410,7 @@ fun StatusView(status: StatusBubble) {
                         val gap = when {
                             index == 0 -> 0f
                             slot is StatusSlot.Battery -> 4f + BLUETOOTH_BATTERY_ROOM
+                            slot.name == "generation" -> GENERATION_GAP
                             slots[index - 1].icon == StatusIcon.Bluetooth -> 1f + BLUETOOTH_BATTERY_ROOM
                             else -> 1f
                         }
@@ -422,6 +427,10 @@ fun StatusView(status: StatusBubble) {
 
 @Composable
 private fun StatusSlotView(slot: StatusSlot, appearance: Appearance, isAway: Boolean, order: Int) {
+    if (slot.name == "generation" && slot is StatusSlot.Reading) {
+        GenerationReading(slot.text, (appearance.sideHeight - 13f) * bareGrow() * appearance.iconScale(slot.icon), appearance.statusFont, Modifier.popAway(isAway, order))
+        return
+    }
     if (slot is StatusSlot.Reading) {
         // The reading was inked white regardless of the bar, so it vanished over a light page while the bodies were off.
         AwayText(slot.text, type(0.56f, Palette.textBright, appearance.statusFont, appearance.statusScale * appearance.iconScale(slot.icon) * bareGrow(), weight = FontWeight.Bold), isAway, order)
@@ -473,6 +482,58 @@ private fun StatusSlotContent(slot: StatusSlot, appearance: Appearance) {
     }
 }
 
+/* The network's G was set as text, whose line box sat it shorter than the bars at both ends; its ink is sized to the bars' own 16 of 24 and centred on them, and its figure rolls up on a step up and down on a step down, as the clock's figures roll. */
+@Composable
+private fun GenerationReading(text: String, glyph: Float, font: FontFamily, modifier: Modifier) {
+    val typeface by androidx.compose.ui.platform.LocalFontFamilyResolver.current.let { remember(it, font) { it.resolve(font, FontWeight.Bold) } }
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    val paint = remember(typeface, glyph, density, text) {
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            this.typeface = typeface as? android.graphics.Typeface
+            textSize = 100f
+            val bounds = android.graphics.Rect()
+            getTextBounds(text, 0, text.length, bounds)
+            textSize = 100f * glyph * density * GENERATION_INK / bounds.height().coerceAtLeast(1)
+        }
+    }
+    val middle = remember(paint) { android.graphics.Rect().also { paint.getTextBounds(text, 0, text.length, it) }.let { (it.top + it.bottom) / 2f } }
+    val figure = text.takeWhile { it.isDigit() }
+    val rest = text.drop(figure.length)
+    var shown by remember { mutableStateOf(figure) }
+    var leaving by remember { mutableStateOf<String?>(null) }
+    var direction by remember { mutableStateOf(1f) }
+    val roll = remember { Animatable(1f) }
+    LaunchedEffect(figure) {
+        if (figure == shown) return@LaunchedEffect
+        direction = if ((figure.toIntOrNull() ?: 0) >= (shown.toIntOrNull() ?: 0)) 1f else -1f
+        leaving = shown
+        shown = figure
+        roll.snapTo(0f)
+        roll.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = TICK_DAMPING, stiffness = TICK_STIFFNESS))
+        leaving = null
+    }
+    val ink = Palette.textBright
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (shown.isNotEmpty() || leaving != null) {
+            Box(contentAlignment = Alignment.Center) {
+                leaving?.let { InkText(it, paint, middle, ink, glyph, Modifier.tick { -roll.value * direction }) }
+                InkText(shown, paint, middle, ink, glyph, Modifier.tick { (1f - roll.value) * direction })
+            }
+        }
+        InkText(rest, paint, middle, ink, glyph, Modifier)
+    }
+}
+
+@Composable
+private fun InkText(text: String, paint: android.graphics.Paint, middle: Float, ink: Color, glyph: Float, modifier: Modifier) {
+    if (text.isEmpty()) return
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    Canvas(modifier.size((paint.measureText(text) / density).dp, glyph.dp)) {
+        paint.color = android.graphics.Color.argb(ink.alpha, ink.red, ink.green, ink.blue)
+        drawContext.canvas.nativeCanvas.drawText(text, 0f, size.height / 2f - middle, paint)
+    }
+}
+
 @Composable
 private fun MiniBattery(charge: Charge, modGlyph: Float, target: Color, isPercentShown: Boolean, font: FontFamily, isSaving: Boolean) {
     val colour by androidx.compose.animation.animateColorAsState(target, tween(300), label = "batteryColour")
@@ -493,7 +554,7 @@ private fun MiniBattery(charge: Charge, modGlyph: Float, target: Color, isPercen
     )
     val measurer = rememberTextMeasurer()
     Canvas(Modifier.size((modGlyph * 1.25f).dp, (modGlyph * 0.92f).dp).graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)) {
-        val outline = 1.5.dp.toPx()
+        val outline = 1.5.dp.toPx() - 1f
         val tall = size.height * 0.66f
         val capWide = 1.75.dp.toPx()
         val bodyWide = size.width - capWide - 1.dp.toPx()

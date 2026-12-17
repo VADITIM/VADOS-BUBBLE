@@ -155,7 +155,14 @@ class KeyboardState {
     var isClipboardOpen by mutableStateOf(false)
     var clipboardReach by mutableFloatStateOf(CLIPBOARD_REACH)
     var isPullingClipboard by mutableStateOf(false)
+    var pullFrom by mutableFloatStateOf(CLIPBOARD_REACH)
     var restTall = 0f
+    /* The keyboard's inset followed every frame of the clipboard's growth and of a handle drag, so the app underneath was resized on each one and the growth stuttered; the inset only moves to where the panel settles. */
+    val insetReach: Float get() = when {
+        !isClipboardOpen -> 1f
+        isPullingClipboard -> pullFrom
+        else -> clipboardReach
+    }
     var suggestions by mutableStateOf(emptyList<String>())
     var keptWord by mutableStateOf<String?>(null)
     var forgetting by mutableStateOf<String?>(null)
@@ -250,6 +257,8 @@ fun Keyboard(state: KeyboardState, actions: KeyboardActions) {
         label = "clipboardReach",
     )
     val handle by animateFloatAsState(if (state.isClipboardOpen) 1f else 0f, tween(220), label = "clipboardHandle")
+    val view = androidx.compose.ui.platform.LocalView.current
+    LaunchedEffect(state.insetReach) { view.requestLayout() }
     Box(
         Modifier
             .fillMaxWidth()
@@ -528,6 +537,7 @@ private suspend fun PointerInputScope.detectClosePull(state: KeyboardState, acti
 private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.pullClipboard(state: KeyboardState, down: androidx.compose.ui.input.pointer.PointerInputChange) {
     val from = state.clipboardReach
     val tall = state.restTall.dp.toPx()
+    state.pullFrom = from
     state.isPullingClipboard = true
     try {
         while (true) {

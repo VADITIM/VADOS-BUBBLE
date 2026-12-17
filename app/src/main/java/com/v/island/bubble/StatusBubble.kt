@@ -113,8 +113,8 @@ class StatusBubble {
             "wifi" -> shown += StatusSlot.Mark("link", StatusIcon.Wifi, wifiGlyph(attached), ghost = wifiGhost(attached))
             "ethernet" -> shown += StatusSlot.Mark("link", StatusIcon.Ethernet, Glyphs.ethernet)
             "mobile" -> {
-                if (attached.generation.isNotEmpty()) shown += StatusSlot.Reading("generation", StatusIcon.Mobile, attached.generation)
                 shown += StatusSlot.Mark("link", StatusIcon.Mobile, mobileGlyph(attached), ghost = Glyphs.mobile, isDownward = true)
+                if (attached.generation.isNotEmpty()) shown += StatusSlot.Reading("generation", StatusIcon.Mobile, attached.generation)
             }
         }
         val event = announcing

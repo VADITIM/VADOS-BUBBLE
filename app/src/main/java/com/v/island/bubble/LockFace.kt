@@ -302,7 +302,7 @@ private fun Digit(character: Char, style: TextStyle, cell: Int, carry: Long, lea
 }
 
 /* The figures slid a short way and cross-faded flat, so a tick read as a flicker; each rolls a full figure's height through a blur, the old one leaving upward as the new one settles in from below. */
-private fun Modifier.tick(away: () -> Float): Modifier = graphicsLayer {
+internal fun Modifier.tick(away: () -> Float): Modifier = graphicsLayer {
     val distance = away()
     val off = kotlin.math.abs(distance).coerceAtMost(1f)
     translationY = distance * size.height * TICK_TRAVEL
@@ -360,8 +360,8 @@ private const val LINE_GROW_LIMIT = 1.3f
 private const val FOCUS_CARD_GAP = 16f
 private const val LAST_DIGIT = 5
 private const val CARRY_STAGGER = 50L
-private const val TICK_DAMPING = 0.78f
-private const val TICK_STIFFNESS = 260f
+internal const val TICK_DAMPING = 0.78f
+internal const val TICK_STIFFNESS = 260f
 private const val TICK_TRAVEL = 0.7f
 private const val TICK_SQUASH = 0.2f
 private const val TICK_BLUR = 6f

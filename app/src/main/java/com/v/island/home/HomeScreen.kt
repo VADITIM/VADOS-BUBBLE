@@ -103,6 +103,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
@@ -209,6 +210,8 @@ private const val PICKER_GROW = 260L
 private const val PICKER_STAGGER = 45L
 private const val PICKER_STAGGERED = 8
 private val PICKER_HEIGHT = 520.dp
+private val PICKER_SEARCH = 48.dp
+private val PICKER_CLEARANCE = 300f
 private val SEGMENT_HEIGHT = 44.dp
 private val SEGMENT_INSET = 4.dp
 private const val SEGMENT_DAMPING = 0.72f
@@ -1184,7 +1187,8 @@ private fun HomeSheet(isShown: Boolean, backdrop: Backdrop, glyph: Glyph, title:
     }
     if (!isComposed) return
     val wallpaper = rememberWallpaper()
-    val placed = remember { arrayOf(Rect.Zero) }
+    /* The sheet's box was kept in a plain array, so once the open had settled nothing redrew its outline, and a picker whose list grew afterwards kept its old height; it is read as state. */
+    var placed by remember { mutableStateOf(Rect.Zero) }
     val stage = remember { arrayOf(Offset.Zero) }
     val blurred = androidx.compose.ui.graphics.rememberGraphicsLayer()
     fun share() = presence.value.coerceIn(0f, 1f)
@@ -1192,7 +1196,7 @@ private fun HomeSheet(isShown: Boolean, backdrop: Backdrop, glyph: Glyph, title:
     fun pill(): Rect = now.frameRect.takeIf { it != Rect.Zero } ?: now.rest()
     fun contentShown() = ((presence.value - SHEET_CONTENT_AT) / (1f - SHEET_CONTENT_AT)).coerceIn(0f, 1f)
     /* Dragging the handle carried the whole sheet down the screen; it plays the sheet back toward the Now pill under the finger instead, its top edge following the finger. */
-    fun pullSpan() = ((pill().top * Island.density - placed[0].top) / Island.density).coerceAtLeast(SHEET_PULL_DISMISS * 2f)
+    fun pullSpan() = ((pill().top * Island.density - placed.top) / Island.density).coerceAtLeast(SHEET_PULL_DISMISS * 2f)
     Box(
         Modifier
             .fillMaxSize()
@@ -1205,10 +1209,10 @@ private fun HomeSheet(isShown: Boolean, backdrop: Backdrop, glyph: Glyph, title:
             Modifier
                 .matchParentSize()
                 .graphicsLayer {
-                    val outline = sheetOutline(pill(), placed[0], share(), Island.density).swollen(swell(), placed[0])
+                    val outline = sheetOutline(pill(), placed, share(), Island.density).swollen(swell(), placed)
                     shape = RoundRectShape(outline.translate(-stage[0]))
                     clip = true
-                    alpha = if (now.isLentToSheet && placed[0] != Rect.Zero) 1f else 0f
+                    alpha = if (now.isLentToSheet && placed != Rect.Zero) 1f else 0f
                 }
                 .drawBehind {
                     blurred.renderEffect = BlurEffect(SHEET_BLUR.toPx(), SHEET_BLUR.toPx(), TileMode.Clamp)
@@ -1233,7 +1237,8 @@ private fun HomeSheet(isShown: Boolean, backdrop: Backdrop, glyph: Glyph, title:
                 .fillMaxWidth()
                 .padding(horizontal = NowBubble.INSET.dp)
                 // The sheet stood on the Now pill's resting foot, which is higher while the pill is small than while it is open, so the same sheet opened at two heights; it stands at the screen's foot as the open pill does.
-                .padding(bottom = NowBubble.INSET.dp),
+                .padding(bottom = NowBubble.INSET.dp)
+                .imePadding(),
         ) {
             Row(
                 Modifier
@@ -1251,9 +1256,9 @@ private fun HomeSheet(isShown: Boolean, backdrop: Backdrop, glyph: Glyph, title:
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .onGloballyPositioned { placed[0] = it.boundsInRoot() }
+                    .onGloballyPositioned { placed = it.boundsInRoot() }
                     .graphicsLayer {
-                        val sheet = placed[0]
+                        val sheet = placed
                         shape = RoundRectShape(sheetOutline(pill(), sheet, share(), Island.density).translate(-sheet.topLeft))
                         clip = true
                         val swell = swell()
@@ -1968,9 +1973,13 @@ private fun WidgetChoices(state: HomeState) {
     val choices by produceState<List<WidgetChoice>?>(null) {
         value = withContext(kotlinx.coroutines.Dispatchers.IO) { state.widgets.choices() }
     }
-    val list = choices
+    var query by remember { mutableStateOf("") }
+    val words = query.trim()
+    val list = choices?.filter { words.isEmpty() || it.label.contains(words, ignoreCase = true) || it.appLabel.contains(words, ignoreCase = true) }
+    val keyboard = LocalDensity.current.let { WindowInsets.ime.getBottom(it) / it.density }
+    val cap = minOf(PICKER_HEIGHT, (Island.screenHeight - keyboard - PICKER_CLEARANCE).dp).coerceAtLeast(PICKER_ROW)
     /* The picker jumped from its reading line to the whole list in one frame and every widget stood there at once; its height eases to the list's, and then the widgets come in one after another. */
-    val wanted = if (list == null) PICKER_READING else minOf(PICKER_HEIGHT, PICKER_ROW * list.size + 8.dp)
+    val wanted = if (list == null) PICKER_READING else minOf(cap, PICKER_ROW * list.size + 8.dp).coerceAtLeast(PICKER_READING)
     val tall by androidx.compose.animation.core.animateDpAsState(wanted, spring(PICKER_DAMPING, PICKER_STIFFNESS), label = "pickerTall")
     if (list == null) {
         Box(Modifier.fillMaxWidth().height(tall)) {
@@ -1979,6 +1988,7 @@ private fun WidgetChoices(state: HomeState) {
         return
     }
     val readAt = remember { android.os.SystemClock.uptimeMillis() }
+    Column(Modifier.fillMaxWidth()) {
     LazyColumn(Modifier.fillMaxWidth().height(tall).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         itemsIndexed(list, key = { _, choice -> choice.provider.provider.flattenToString() + choice.provider.profile.hashCode() }) { index, choice ->
             val (width, height) = state.widgets.span(choice.provider, state.cellSize.width, state.cellSize.height, state.grid)
@@ -2019,6 +2029,42 @@ private fun WidgetChoices(state: HomeState) {
                     GlyphIcon(HomeGlyphs.add, Palette.textBright, Modifier.size(18.dp))
                 }
             }
+        }
+    }
+    WidgetSearch(query) { query = it }
+    }
+}
+
+@Composable
+private fun WidgetSearch(query: String, onQuery: (String) -> Unit) {
+    Row(
+        Modifier
+            .padding(start = 12.dp, end = 12.dp, top = 10.dp)
+            .fillMaxWidth()
+            .height(PICKER_SEARCH)
+            .clip(CircleShape)
+            .background(Palette.sunken)
+            .padding(start = 16.dp, end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SearchGlyph(Palette.textMuted)
+        BasicTextField(
+            value = query,
+            onValueChange = onQuery,
+            modifier = Modifier.weight(1f).padding(start = 12.dp),
+            singleLine = true,
+            textStyle = type(0.85f, Palette.textBright, Faces.mono),
+            cursorBrush = SolidColor(Palette.textBright),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            decorationBox = { field ->
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) BasicText("Search widgets", style = type(0.85f, Palette.textMuted, Faces.mono))
+                    field()
+                }
+            },
+        )
+        if (query.isNotEmpty()) {
+            BasicText("×", Modifier.pressable { onQuery("") }.padding(horizontal = 10.dp), style = type(1.2f, Palette.textMuted, Faces.mono))
         }
     }
 }

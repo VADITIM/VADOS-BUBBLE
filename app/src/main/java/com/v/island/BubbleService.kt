@@ -461,7 +461,7 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
             snapshotFlow { Island.lockFocus.progress }.collect { cover.setFocus(it) }
         }
         Island.scope.launch {
-            snapshotFlow { Island.lockSwipe.travel }.collect { cover.setPull(it) }
+            snapshotFlow { Island.lockSwipe.travel + Island.lockSwipe.creep }.collect { cover.setPull(it) }
         }
         Island.scope.launch {
             snapshotFlow { Island.wakeDim }.collect { cover.setWakeBlur(it) }
