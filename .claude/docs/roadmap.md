@@ -1258,6 +1258,7 @@ Built in 0.52.0, none of it walked on the phone yet.
 - [ ] Notifications menu: the system notice row stands 8dp lower (`SYSTEM_ICON_FOOT` in `MainBubble.kt`); a notice on the Now pill hides only the count (`isCountShown`), not the clear button.
 - [ ] The notice pill stands centred on the small pill (`restBottom` in `NowBubble.kt`, the bottom on the height's curve in the menu), and the face folds about the drawn box rather than the target one, so closing it back into the Now pill no longer jumps (`NowView.kt`).
 - [ ] Keyboard: . , ! ? ; : typed right after a space the keyboard added (a picked suggestion, an autocorrection, a shortcut) replaces that space and is followed by one (`isSpaceAdded`, `SPACE_TAKING_MARKS` in `KeyboardService.kt`, 0.52.2).
+- [ ] Lock: quick sensor taps before a held unlock cancelled the clock's leave mid-way, so it came back half gone and still; a cover shown again resets the leave and replays the entrance (`LockFace` in `LockFace.kt`, 0.52.3).
 
 ## Phase S — the settings redesign (2026-12-17)
 

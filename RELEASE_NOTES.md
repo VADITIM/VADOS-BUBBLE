@@ -1,3 +1,7 @@
+# 0.52.3
+
+- Lock screen: quick taps on the fingerprint sensor before holding it to unlock no longer leave the clock half gone and frozen; a lock screen that comes back mid-leave plays its clock entrance from the start.
+
 # 0.52.2
 
 - Keyboard: a . , ! ? ; or : typed straight after a picked suggestion, an autocorrected word or an expanded shortcut takes the space the keyboard added, so it sits against the word with the space after it.
