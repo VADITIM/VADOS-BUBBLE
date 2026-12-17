@@ -38,6 +38,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
+import androidx.compose.foundation.shape.CircleShape
+import kotlin.math.roundToInt
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -82,6 +84,11 @@ import kotlin.math.sign
 const val CORNER = 24
 const val KEY_GAP = 6
 const val PANEL_PADDING = 8
+const val CLIPBOARD_REACH = 1.5f
+const val CLIPBOARD_REACH_MOST = 2.5f
+private const val HANDLE_ZONE = 70
+private const val HANDLE_WIDTH = 36
+private const val HANDLE_HEIGHT = 4
 const val REPEAT_DELAY = 400L
 const val REPEAT_INTERVAL = 50L
 const val WORD_REPEAT_INTERVAL = 180L
@@ -146,6 +153,9 @@ class KeyboardState {
     var isShiftByHand = false
     var isShiftUsed = false
     var isClipboardOpen by mutableStateOf(false)
+    var clipboardReach by mutableFloatStateOf(CLIPBOARD_REACH)
+    var isPullingClipboard by mutableStateOf(false)
+    var restTall = 0f
     var suggestions by mutableStateOf(emptyList<String>())
     var keptWord by mutableStateOf<String?>(null)
     var forgetting by mutableStateOf<String?>(null)
@@ -229,9 +239,21 @@ private fun colorOf(rgb: Int, alphaPercent: Int) = Color(rgb or 0xFF000000.toInt
 fun Keyboard(state: KeyboardState, actions: KeyboardActions) {
     val shape = RoundedCornerShape(CORNER.dp)
     val scope = rememberCoroutineScope()
+    val rows = state.rows
+    val keyHeight = state.look.keyHeight
+    val keysTall = rows.size * keyHeight + (rows.size - 1) * KEY_GAP
+    val restTall = PANEL_PADDING * 2 + TOOLBAR_HEIGHT + KEY_GAP + keysTall
+    state.restTall = restTall.toFloat()
+    val reach by animateFloatAsState(
+        if (state.isClipboardOpen) state.clipboardReach else 1f,
+        if (state.isPullingClipboard) snap() else spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow),
+        label = "clipboardReach",
+    )
+    val handle by animateFloatAsState(if (state.isClipboardOpen) 1f else 0f, tween(220), label = "clipboardHandle")
     Box(
         Modifier
             .fillMaxWidth()
+            .height((restTall * reach).dp)
             .clip(shape)
             .background(state.look.panelFill)
             .border(1.dp, panelBorder, shape)
@@ -241,9 +263,7 @@ fun Keyboard(state: KeyboardState, actions: KeyboardActions) {
     ) {
         Column(Modifier.fillMaxWidth().padding(PANEL_PADDING.dp), verticalArrangement = Arrangement.spacedBy(KEY_GAP.dp)) {
             Toolbar(state, actions::onSuggestion, actions::onForget)
-            val rows = state.rows
-            val keyHeight = state.look.keyHeight
-            if (state.isClipboardOpen) ClipboardPanel(state, rows.size * keyHeight + (rows.size - 1) * KEY_GAP, actions::onPaste)
+            if (state.isClipboardOpen) ClipboardPanel(state, (keysTall + restTall * (reach - 1f)).roundToInt(), actions::onPaste)
             else rows.forEach { row ->
                 Row(Modifier.fillMaxWidth().height(keyHeight.dp), horizontalArrangement = Arrangement.spacedBy(KEY_GAP.dp)) {
                     row.forEach { key ->
@@ -254,6 +274,18 @@ fun Keyboard(state: KeyboardState, actions: KeyboardActions) {
             }
         }
         if (!state.isClipboardOpen) KeyPopups(state)
+        if (handle > 0f) Box(
+            Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 2.dp)
+                .graphicsLayer {
+                    alpha = handle
+                    scaleX = 0.4f + 0.6f * handle
+                }
+                .size(HANDLE_WIDTH.dp, HANDLE_HEIGHT.dp)
+                .clip(CircleShape)
+                .background(Palette.textMuted),
+        )
         TwoFingerOverlay(state)
     }
 }
@@ -456,6 +488,7 @@ private suspend fun PointerInputScope.detectClosePull(state: KeyboardState, acti
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         if (down.position.y > edge) return@awaitEachGesture
+        if (state.isClipboardOpen && abs(down.position.x - size.width / 2f) < HANDLE_ZONE.dp.toPx()) return@awaitEachGesture pullClipboard(state, down)
         // The pull moves the keyboard under the finger, so a travel read in its own coordinates lost whatever it had already moved and the keyboard trailed the finger by half; the shift is added back.
         val origin = down.position.y + state.panelShift
         var pull = 0f
@@ -489,6 +522,23 @@ private suspend fun PointerInputScope.detectClosePull(state: KeyboardState, acti
         else state.panelHome = scope.launch {
             animate(pull, 0f, animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMedium)) { value, _ -> shiftPanel(state, actions, value) }
         }
+    }
+}
+
+private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.pullClipboard(state: KeyboardState, down: androidx.compose.ui.input.pointer.PointerInputChange) {
+    val from = state.clipboardReach
+    val tall = state.restTall.dp.toPx()
+    state.isPullingClipboard = true
+    try {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+            if (!change.pressed) break
+            state.clipboardReach = (from - (change.position.y - down.position.y) / tall).coerceIn(CLIPBOARD_REACH, CLIPBOARD_REACH_MOST)
+            event.changes.forEach { it.consume() }
+        }
+    } finally {
+        state.isPullingClipboard = false
     }
 }
 

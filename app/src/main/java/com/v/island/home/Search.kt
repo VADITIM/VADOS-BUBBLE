@@ -329,7 +329,8 @@ fun SearchPanel(state: HomeState, assistant: Assistant) {
             /* Focus handed back to home after a close during the go-home catch found the field still focused, and the keyboard opened again for a moment. */
             if (!isOpen) {
                 focusManager.clearFocus()
-                state.aimField()
+                // A keyboard already put away by the back gesture left the field low, and aiming the close at the remembered keyboard height threw the pill back up before it fell into place; the close only aims high while the keyboard still stands.
+                if (state.keyboardInset() > 0f) state.aimField()
             }
             com.v.island.BubbleService.returnKeyboard()
             job?.cancel()

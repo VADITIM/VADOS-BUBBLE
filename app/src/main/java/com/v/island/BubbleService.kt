@@ -644,6 +644,8 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
     }
 
     /* Landscape hid the stage outright, so the Dashboard launcher opened a panel nobody could see; the stage is shown in landscape for as long as the Dashboard is open or leaving, and nothing but the Dashboard is drawn on it. */
+    private var isRebuildDue = false
+
     private fun isHidden() = isScreenOff || (isLandscape && !isLandscapeStage) || (!isLandscape && isFullScreen)
 
     private fun showLandscapeStage() {
@@ -665,6 +667,11 @@ class BubbleService : AccessibilityService(), SharedPreferences.OnSharedPreferen
         val isHidden = isHidden()
         if (isHidden && !Island.isStageHidden) {
             Island.isWaking = isScreenOff
+            isRebuildDue = true
+        }
+        // The stage was rebuilt as it hid, while the screen was still lit for its last frames, so the fresh lock screen began its entrance in the dark, froze when the display went off and finished mid-way on a quick wake; it is rebuilt as it shows, so the entrance starts on the first lit frame.
+        if (!isHidden && isRebuildDue) {
+            isRebuildDue = false
             Island.stageRound += 1
         }
         stage.visibility = if (isHidden) View.INVISIBLE else View.VISIBLE

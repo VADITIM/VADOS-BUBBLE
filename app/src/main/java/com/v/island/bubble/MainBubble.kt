@@ -1072,20 +1072,26 @@ class MainBubble {
     /* The system notices stood over the Now pill and a tapped one opened a row of its own under them; they stand at the menu's foot under the pill, and a tapped one is shown by the pill itself. */
     fun systemHeight(): Float = if (systemNotices.isEmpty()) 0f else SYSTEM_ICONS
 
-    fun systemTop() = if (isLockList) clearTop() + CLEAR_SIZE / 2f + SYSTEM_ROW / 2f + SYSTEM_PAD - systemHeight() else Island.screenHeight - SYSTEM_ICON_FOOT - systemHeight()
+    fun systemTop() = if (isLockList) clearTop() + CLEAR_SIZE / 2f + SYSTEM_ROW / 2f + SYSTEM_PAD - systemHeight() else systemRowTop()
 
-    /* The pill's menu rest was measured up from the screen's foot over the icons, so opening the menu moved it off the place it stands on home; it keeps that place, and the icons sit in the room under it. */
-    fun nowMenuBottom(): Float = if (systemNotices.isEmpty()) Island.now.idleBottom else minOf(Island.now.idleBottom, systemTop() - SYSTEM_GAP)
+    /* The icons stood a fixed height off the screen's foot and the pill was lifted to keep its gap over them, so the pill still rose when the menu opened; the pill keeps its home place and the row stands under it, its gap shrinking to what the screen's foot leaves. */
+    private fun systemRowTop(): Float = minOf(Island.now.idleBottom + SYSTEM_GAP, Island.screenHeight - SYSTEM_ICON_FOOT - SYSTEM_ICONS)
+
+    fun nowMenuBottom(): Float = Island.now.idleBottom
 
     fun listBottom(): Float = if (isLockList) clearTop() else menuFoot()
 
     /* The clear button and the count stood above the Now pill and took a row the cards could have used; they stand beside the small pill at its height, and step away while it is open. */
     fun isClearBesideNow(): Boolean = !isLockList && nowTop() != Float.MAX_VALUE
 
-    fun isClearShown(): Boolean = (!Island.now.isShowing || Island.now.isCompact || !isClearBesideNow()) && !Island.now.isNoticeFace
+    /* The clear button and the count stood beside the small pill, away from the system notices; they stand at the far right of the system notice row, the count above. */
+    private fun isClearOnSystemRow(): Boolean = !isLockList && systemNotices.isNotEmpty()
+
+    fun isClearShown(): Boolean = (isClearOnSystemRow() || !Island.now.isShowing || Island.now.isCompact || !isClearBesideNow()) && !Island.now.isNoticeFace
 
     fun clearTop() = when {
         isLockList -> floor()
+        isClearOnSystemRow() -> systemRowTop() + SYSTEM_ICONS / 2f - CLEAR_SIZE / 2f
         isClearBesideNow() -> Island.now.restBottom - NowBubble.COMPACT_HEIGHT / 2f - CLEAR_SIZE / 2f
         else -> floor() - CLEAR_SIZE
     }

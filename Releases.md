@@ -2,6 +2,14 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
+## 0.49: Taller clipboard, steadier Now pill, connector-style edit buttons (0.49.0)
+
+- The clipboard history grows the keyboard and can be pulled taller with a handle.
+- The Now pill keeps its place in the Notifications menu and after the back gesture closes the search keyboard; the trash sits on the system notice row.
+- Holding an app in the drawer stays in the drawer until it is dragged.
+- The lock screen enters fresh after a quick lock and wake.
+- The edit buttons look like the Dashboard's connection buttons, and menus blur home lightly.
+
 ## 0.48: Wallpaper preview, Home and Lock wallpapers, debug notifications (0.48.0–0.48.2)
 
 - The picked wallpaper is previewed full screen exactly as it will be set, with Cancel and Set pills at the bottom.

@@ -185,7 +185,7 @@ class NowBubble {
     val isShowing: Boolean get() = phase != NowPhase.Idle
 
     val restWidth: Float get() = when {
-        isNoticeFace -> MainBubble.GROWN_WIDTH
+        isNoticeFace -> MainBubble.GROWN_WIDTH * NOTICE_WIDTH_SHARE
         isCompact -> COMPACT_WIDTH
         else -> Island.screenWidth - INSET * 2f
     }
@@ -901,6 +901,7 @@ class NowBubble {
         const val COMPACT_HEIGHT = 44f
         const val COMPACT_WIDTH = 190f
         const val NOTICE_HEIGHT = 58f
+        const val NOTICE_WIDTH_SHARE = 0.9f
         /* Mirrors the notice icon's centre in NoticeNow in NowView.kt. */
         const val NOTICE_ICON_CENTRE = 30f
         const val RADIUS = 34f

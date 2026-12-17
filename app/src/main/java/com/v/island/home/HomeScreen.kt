@@ -173,6 +173,11 @@ private const val WALLPAPER_FADE = 220
 private const val WALLPAPER_ABOVE_PILL = 14f
 private val SHEET_ACTION_HEIGHT = 54.dp
 private const val EDIT_SCRIM = 0.4f
+/* Mirrors the Dashboard's connection colours in vas/Palette.kt: hotspot, plane and wifi. */
+private val EDIT_WIDGETS = Color(0xFF30D158)
+private val EDIT_WALLPAPER = Color(0xFFFF9F0A)
+private val EDIT_LAUNCHER = Color(0xFF0A84FF)
+private val MENU_BLUR = 5.dp
 private const val EDIT_ABOVE_PILL = 18f
 private const val SHEET_SCRIM = 0.55f
 private const val SHEET_SHADE = 0.7f
@@ -286,8 +291,11 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit, 
     LaunchedEffect(state.catalog.isLoaded, state.catalog.apps) {
         if (state.catalog.isLoaded) state.onCatalogLoaded()
     }
+    val isVeiled = state.menu != null || (state.isEditing && state.drag == null) || state.isPickingWidget || state.isShowingSettings || state.isPickingWallpaper
+    val veil = animateFloatAsState(if (isVeiled) 1f else 0f, tween(Durations.PRESS_DOWN), label = "menuBlur")
+    val menuBlur = with(LocalDensity.current) { MENU_BLUR.toPx() }
     LaunchedEffect(Unit) {
-        snapshotFlow { max(state.drawer.value, state.search.value).coerceIn(0f, 1f) * DRAWER_BLUR }.collect { onBlur(it) }
+        snapshotFlow { max(max(state.drawer.value, state.search.value).coerceIn(0f, 1f) * DRAWER_BLUR, veil.value * menuBlur) }.collect { onBlur(it) }
     }
     LaunchedEffect(Unit) {
         snapshotFlow { max(max(state.search.value, state.recede.value).coerceIn(0f, 1f) * Tuning.wallpaperZoom.value, state.entryZoom) }.collect { onZoom(it) }
@@ -357,6 +365,8 @@ fun HomeScreen(state: HomeState, assistant: Assistant, onBlur: (Float) -> Unit, 
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer {
+                        val blur = veil.value * menuBlur
+                        renderEffect = if (blur > 0.5f) BlurEffect(blur, blur, TileMode.Clamp) else null
                         scaleX = (1f - RECEDE_SHRINK * state.recede.value) * state.unlockScale
                         scaleY = scaleX
                         alpha = state.unlockAlpha
@@ -1652,15 +1662,15 @@ private fun EditBar(state: HomeState) {
         Box(Modifier.fillMaxSize().padding(bottom = (Island.screenHeight - Island.now.rest().top + EDIT_ABOVE_PILL).coerceAtLeast(0f).dp), contentAlignment = Alignment.BottomCenter) {
             Row(horizontalArrangement = Arrangement.spacedBy(EDIT_GAP)) {
                 val actions = listOf(
-                    MenuOption(HomeGlyphs.widgets, "Widgets") {
+                    MenuOption(HomeGlyphs.widgets, "Widgets", colour = EDIT_WIDGETS) {
                         state.isEditing = false
                         state.isPickingWidget = true
                     },
-                    MenuOption(HomeGlyphs.wallpaper, "Wallpaper") {
+                    MenuOption(HomeGlyphs.wallpaper, "Wallpaper", colour = EDIT_WALLPAPER) {
                         state.isEditing = false
                         state.isPickingWallpaper = true
                     },
-                    MenuOption(HomeGlyphs.tune, "Launcher") {
+                    MenuOption(HomeGlyphs.tune, "Launcher", colour = EDIT_LAUNCHER) {
                         state.isEditing = false
                         state.isShowingSettings = true
                     },
@@ -1680,16 +1690,8 @@ private fun EditBar(state: HomeState) {
                         },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Box(
-                            Modifier
-                                .size(ICON)
-                                .pressable(pressedScale = 0.92f, onClick = option.action)
-                                .glass(CircleShape, Island.appearance.pillFill),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            GlyphIcon(option.glyph, Palette.textBright, Modifier.size(22.dp))
-                        }
-                        RingLabel(option.label)
+                        // The names ran round the buttons in home's icon lettering, all in one white; they are drawn as the Dashboard's connection buttons, each in its own colour.
+                        com.v.island.bubble.ConnectorButton(option.glyph, option.label, option.colour, Modifier.pressable(pressedScale = 0.92f, onClick = option.action))
                     }
                 }
             }
@@ -1697,7 +1699,7 @@ private fun EditBar(state: HomeState) {
     }
 }
 
-private class MenuOption(val glyph: Glyph, val label: String, val isDanger: Boolean = false, val action: () -> Unit)
+private class MenuOption(val glyph: Glyph, val label: String, val isDanger: Boolean = false, val colour: Color = Palette.textBright, val action: () -> Unit)
 
 private fun menuOptions(state: HomeState, menu: Menu): List<MenuOption> = buildList {
     val app = menu.app

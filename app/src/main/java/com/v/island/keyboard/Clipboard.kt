@@ -79,7 +79,10 @@ private const val CLIP_COLUMNS = 3
 @Composable
 fun Toolbar(state: KeyboardState, onSuggestion: (String) -> Unit, onForget: (String) -> Unit) {
     Row(Modifier.fillMaxWidth().height(TOOLBAR_HEIGHT.dp), verticalAlignment = Alignment.CenterVertically) {
-        ToolButton(state) { state.isClipboardOpen = !state.isClipboardOpen }
+        ToolButton(state) {
+            if (!state.isClipboardOpen) state.clipboardReach = CLIPBOARD_REACH
+            state.isClipboardOpen = !state.isClipboardOpen
+        }
         Row(Modifier.weight(1f).fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
             val kept = state.keptWord
             val words = if (kept != null) state.suggestions + kept else state.suggestions

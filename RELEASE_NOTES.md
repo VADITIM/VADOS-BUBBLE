@@ -1,3 +1,12 @@
+# 0.49.0
+
+- Keyboard: opening the clipboard history grows the keyboard to one and a half times its height, and a handle fades in at its top; pull it up to make the keyboard as tall as two and a half times its height.
+- Launcher search: closing it after the back gesture has put the keyboard away no longer throws the Now pill up to where the keyboard was before it falls into place.
+- Notifications menu: the Now pill stays exactly where it stands on home; the system notice icons sit under it with a gap that shrinks to what the screen leaves. The trash and the count stand at the far right of the system notice row, the count above. A system notice shown in the Now pill is 10% narrower.
+- App drawer: holding an app no longer leaves the drawer at once; home takes over only once the app is dragged past the threshold, so a hold for the app's menu stays in the drawer.
+- Lock screen: locking and quickly waking the phone shows the lock screen entering fresh instead of half reset.
+- Editing home: Widgets, Wallpaper and Launcher are drawn like the Dashboard's connection buttons, each in its own colour (green, orange, blue). Home and the wallpaper get a light blur behind every menu, the edit buttons and the launcher sheets.
+
 # 0.48.2
 
 - The app is called VAD/OS: on the home screen, in the app list, in accessibility and keyboard settings, and in the release's APK name (`vados-v<version>.apk`).

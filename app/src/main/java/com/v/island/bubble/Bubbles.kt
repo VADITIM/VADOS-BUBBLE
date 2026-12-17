@@ -713,6 +713,8 @@ fun ClearButton(bubble: MainBubble) {
     }
 }
 
+private const val SYSTEM_CLEAR_GAP = 8f
+
 @Composable
 fun SystemPill(bubble: MainBubble) {
     val isShown = bubble.size == com.v.island.bubble.Size.Notifications && bubble.systemNotices.isNotEmpty()
@@ -731,7 +733,7 @@ fun SystemPill(bubble: MainBubble) {
         Modifier
             .offset { IntOffset((left * Island.density).roundToInt(), (bubble.systemTop() * Island.density).roundToInt()) }
             .size(MainBubble.GROWN_WIDTH.dp, height.dp)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = (MainBubble.CLEAR_SIZE + CORNER_INSET + SYSTEM_CLEAR_GAP).dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(

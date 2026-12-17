@@ -305,7 +305,6 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         Island.now.closeHome()
         Island.now.interruptArrival()
         drag = Drag(payload, icon, size, grab, pointer)
-        if (payload is Payload.Fresh) scope.launch { drawer.animateTo(0f, spring(DAMPING, STIFFNESS)) }
         if (payload is Payload.Foldered) openFolderId = null
     }
 
@@ -314,6 +313,8 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         current.pointer += delta
         current.travelled += delta.getDistance()
         if (current.payload is Payload.Found && current.travelled >= MENU_TRAVEL && search.targetValue != 0f) closeSearch()
+        // Holding an app in the drawer threw home up at once, so a hold for the app's menu left the drawer; the drawer gives way only once the app is carried as far as a drag that leaves the menu behind.
+        if (current.payload is Payload.Fresh && current.travelled >= MENU_TRAVEL && drawer.targetValue != 0f) scope.launch { drawer.animateTo(0f, spring(DAMPING, STIFFNESS)) }
     }
 
     fun target(current: Drag): Cell? {
