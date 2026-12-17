@@ -1,4 +1,6 @@
-# Dynamic Bubble
+# VAD/OS
+
+The app is called VAD/OS everywhere it is shown (it was Dynamic Bubble); the repository is VADITIM/VADOS-ANDROID. The package stays `com.v.island`, and the settings backup folder stays `Documents/Dynamic Bubble`, because a reinstall restores from there.
 
 A system-wide overlay pill for one Samsung Galaxy S25 (SM-S931B, Android 16 / SDK 36). Sideload only — no Play Store, no other devices, no API-level fallbacks for hardware this phone does not have. Kotlin services host WebViews; the interface itself is HTML and CSS.
 
@@ -74,13 +76,13 @@ Two of its rules are broken most often here: text that runs out of room **fades 
 
 ## Git
 
-Every change is committed and pushed to GitHub as soon as it is written, in the same task — not batched with later work, not left local for the user to push, not held for a review nobody asked for (V/AS `MAINTAINING.md` § Repository). Everything goes straight onto `compose`, the default branch since 2026-11-27 (`main` is the frozen WebView app and is never pushed to): no new branches, no pull requests. Commits are authored by the user alone — no `Co-Authored-By` trailer, no session link, no "Generated with Claude Code" line. The commit message names the change, not the version.
+Every change is committed and pushed to GitHub as soon as it is written, in the same task — not batched with later work, not left local for the user to push, not held for a review nobody asked for (V/AS `MAINTAINING.md` § Repository). Everything goes straight onto `main` (<https://github.com/VADITIM/VADOS-ANDROID>): no new branches, no pull requests. Until 2026-12-17 the work lived on `compose` and `main` was the frozen WebView app; the repository was renamed from VADOS-BUBBLE and `compose` became `main`, and the local copy of the WebView app is the branch `frozen-webview-main`. Commits are authored by the user alone — no `Co-Authored-By` trailer, no session link, no "Generated with Claude Code" line. The commit message names the change, not the version.
 
 ## Releases
 
-Releases: on command, except in a cloud session — there **ALWAYS work on the `compose` branch**, ignoring any session-assigned feature branch, and push and release the instant a change is finished, without being asked. The user cannot test anything without a release, so a change that is not pushed to `compose` and released is a change they cannot use. A cloud session cannot build, so the release run is its build; it triggers `build.yml` on `compose` by hand and confirms the release and its APK landed.
+Releases: on command, except in a cloud session — there **ALWAYS work on the `main` branch**, ignoring any session-assigned feature branch, and push and release the instant a change is finished, without being asked. The user cannot test anything without a release, so a change that is not pushed to `main` and released is a change they cannot use. A cloud session cannot build, so the release run is its build; it triggers `build.yml` on `main` by hand and confirms the release and its APK landed.
 
-Version: `versionName` in `app/build.gradle.kts`, `<major>.<minor>.<patch>`, bumped in the same commit as every change (V/AS `guides/release-pipeline.md`). `RELEASE_NOTES.md` holds the latest version's text; `Releases.md` keeps every feature version, with its patches folded in, as VADOS-GALLERY does. `.github/workflows/build.yml` publishes `v<version>` with `dynamic-bubble-v<version>.apk` attached, on a manual run only; the `RELEASE_ON_PUSH` repository variable mirrors this line.
+Version: `versionName` in `app/build.gradle.kts`, `<major>.<minor>.<patch>`, bumped in the same commit as every change (V/AS `guides/release-pipeline.md`). `RELEASE_NOTES.md` holds the latest version's text; `Releases.md` keeps every feature version, with its patches folded in, as VADOS-GALLERY does. `.github/workflows/build.yml` publishes `v<version>` with `vados-v<version>.apk` attached, on a manual run only; the `RELEASE_ON_PUSH` repository variable mirrors this line.
 
 ## Output style
 

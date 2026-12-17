@@ -4,5 +4,5 @@ pluginManagement {
 dependencyResolutionManagement {
     repositories { google(); mavenCentral(); maven("https://jitpack.io") }
 }
-rootProject.name = "DynamicIsland"
+rootProject.name = "VADOS"
 include(":app")

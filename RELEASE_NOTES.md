@@ -1,3 +1,8 @@
+# 0.48.2
+
+- The app is called VAD/OS: on the home screen, in the app list, in accessibility and keyboard settings, and in the release's APK name (`vados-v<version>.apk`).
+- The README describes VAD/OS ANDROID, and the project now lives at VADITIM/VADOS-ANDROID on `main`.
+
 # 0.48.1
 
 - The launcher sheets are far less see-through: the blurred home icons no longer glow through them as coloured blots.

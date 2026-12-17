@@ -209,7 +209,7 @@ class MainActivity : ComponentActivity() {
     private fun testPayload() = JSONObject()
         .put("key", "test")
         .put("app", "generic")
-        .put("appName", "Dynamic Bubble")
+        .put("appName", "VAD/OS")
         .put("accent", AppStyles.of(packageName).accent)
         .put("title", "Test notification")
         .put(

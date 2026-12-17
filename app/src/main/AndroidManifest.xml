@@ -49,7 +49,7 @@
 
     <application
         android:name=".BubbleApplication"
-        android:label="VAD/OS - Bubble"
+        android:label="VAD/OS"
         android:icon="@mipmap/ic_bubble_idle"
         android:hardwareAccelerated="true">
         <uses-native-library android:name="libvndksupport.so" android:required="false" />
@@ -92,7 +92,7 @@
 
         <activity
             android:name=".home.HomeActivity"
-            android:label="VADOS Home"
+            android:label="VAD/OS"
             android:exported="true"
             android:launchMode="singleTask"
             android:clearTaskOnLaunch="true"
@@ -115,7 +115,7 @@
             android:name=".StatusPanelActivity"
             android:showWhenLocked="true"
             android:turnScreenOn="true"
-            android:label="VADOS Panel"
+            android:label="VAD/OS"
             android:exported="true"
             android:excludeFromRecents="true"
             android:noHistory="true"
@@ -131,7 +131,7 @@
             android:name=".NotificationsPanelActivity"
             android:showWhenLocked="true"
             android:turnScreenOn="true"
-            android:label="VADOS Notifications"
+            android:label="VAD/OS"
             android:exported="true"
             android:excludeFromRecents="true"
             android:noHistory="true"
@@ -154,7 +154,7 @@
 
         <service
             android:name=".BubbleService"
-            android:label="VAD/OS - Bubble"
+            android:label="VAD/OS"
             android:exported="true"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
@@ -182,7 +182,7 @@
         </service>
         <service
             android:name=".keyboard.KeyboardService"
-            android:label="VAD/OS Keyboard"
+            android:label="VAD/OS"
             android:exported="true"
             android:permission="android.permission.BIND_INPUT_METHOD">
             <intent-filter>
