@@ -1,3 +1,8 @@
+# 0.52.0
+
+- Lock screen: swiping up to unlock and holding the fingerprint sensor both hum softly under the finger, rising until the unlock point, and end in a thud.
+- Notifications menu: the round system notice icons (and the clear button beside them) stand lower, further from the Now pill. When the Now pill opens a system notice only the count leaves; the clear button stays. The notice pill now grows and shrinks around the small pill's centre, and its face no longer jumps as it closes back into the Now pill.
+
 # 0.51.0
 
 - Settings redesign: System is the start page, opened from the shield at the top right, with its three tabs on one page; the accent colour opens as a popup from the swatch beside it. Every group header runs a line to the right edge.

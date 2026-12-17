@@ -84,7 +84,7 @@ fun NowView(now: NowBubble) {
     val width = animateFloatAsState(now.restWidth, if (isStanding) tween(NowBubble.GROW, easing = Curves.split) else snap<Float>(), label = "nowWidth")
     val height = animateFloatAsState(now.restHeight, if (isStanding) tween(NowBubble.GROW, easing = Curves.bubble) else snap<Float>(), label = "nowHeight")
     val radius = animateFloatAsState(now.restRadius, if (isStanding) tween(NowBubble.GROW) else snap<Float>(), label = "nowRadius")
-    val bottom = animateFloatAsState(now.restBottom, if (isStanding && !now.isSnappingBack) tween(NowBubble.GROW, easing = Curves.grow) else snap<Float>(), label = "nowBottom")
+    val bottom = animateFloatAsState(now.restBottom, if (isStanding && !now.isSnappingBack) tween(NowBubble.GROW, easing = if (now.isInMenu) Curves.bubble else Curves.grow) else snap<Float>(), label = "nowBottom")
     val press = animateFloatAsState(if (now.isPressing) 1.03f else 1f, tween(320, easing = Curves.split), label = "nowPress")
     val pulled = animateFloatAsState(if (now.isInPanel) Island.dashboard.pulledDown else 0f, spring(dampingRatio = 0.8f, stiffness = 400f), label = "nowPulled")
     /* The unlock swipe lifted and faded the pill with the clock, so it read as leaving rather than as a sling being drawn; the pull draws it back and the flight home takes it over from there. */
@@ -197,7 +197,8 @@ fun NowView(now: NowBubble) {
             val placeable = measurable.measure(Constraints.fixed((width.value * density).roundToInt(), (height.value * density).roundToInt()))
             layout(constraints.maxWidth, constraints.maxHeight) {
                 val frame = frame()
-                val anchor = now.anchor
+                /* The face folded about the middle of the size the pill was heading to while the body folded about the size it was drawn at, so a notice closing mid-squeeze jumped the face by half the size it lost; both fold about the drawn box. */
+                val anchor = if (now.isFoldCentred) Offset(width.value / 2f, height.value / 2f) else now.anchor
                 placeable.placeWithLayer(
                     ((frame.anchor.x - anchor.x) * density).roundToInt() - (frame.rect.left * density).roundToInt(),
                     ((frame.anchor.y - anchor.y) * density).roundToInt() - (frame.rect.top * density).roundToInt(),

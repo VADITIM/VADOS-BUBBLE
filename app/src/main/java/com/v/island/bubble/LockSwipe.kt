@@ -52,6 +52,7 @@ class LockSwipe {
     var creep by mutableFloatStateOf(0f)
         private set
     private var creepJob: Job? = null
+    private var isHumming = false
 
     val progress: Float get() = (travel / THRESHOLD).coerceIn(0f, 1f)
 
@@ -125,16 +126,21 @@ class LockSwipe {
         chaseGone()
         /* The pull relaxed on a timer, so a finger held still let the drawn-back pill creep up; it relaxes only over the time the finger is moving. */
         tension = 1f - (1f - TENSION_HELD) * Curves.grow.transform(((heldMilliseconds - HOLD_EASE_AFTER) / TENSION_MILLISECONDS.toFloat()).coerceIn(0f, 1f))
+        if (travel > 0f && !isHumming) {
+            isHumming = true
+            Haptics.startHum(Island.scope) { if (isArmed || travel <= 0f) 0f else HUM_FLOOR + (HUM_PEAK - HUM_FLOOR) * progress }
+        }
         val armed = travel >= THRESHOLD
         if (armed == isArmed) return
         isArmed = armed
         if (armed) {
-            Haptics.play(Haptic.Snap)
+            Haptics.play(Haptic.Thud)
             kick()
         } else Haptics.play(Haptic.Release)
     }
 
     fun release(velocity: Offset?) {
+        stopHum()
         val from = travel
         chaseGone()
         /* The released pull played a fixed 420ms leave whatever the finger had done, so a flick and a slow lift ended alike and the cards set off on a clock of their own; the pull carries on as a spring at the finger's own speed, and the cards take that speed with them. */
@@ -155,13 +161,27 @@ class LockSwipe {
     /* The Now pill flew home from its rest after the unlock, so the pull that drew it back read as unrelated to the shot; the flight takes over the drawn-back pill and the throw the finger let go with. */
     /* A hold on the sensor stood the lock screen still until it unlocked at once; the wallpaper creeps up while it is held and the unlock's slide-out carries on from there. */
     fun creepUp() {
+        isHumming = true
+        Haptics.startHum(Island.scope) { HUM_FLOOR + (HUM_PEAK - HUM_FLOOR) * creep / HOLD_CREEP }
         creepJob?.cancel()
         creepJob = Island.scope.launch { animate(creep, HOLD_CREEP, animationSpec = tween(LockFocus.HOLD_MILLIS.toInt(), easing = Curves.enter)) { value, _ -> creep = value } }
     }
 
     fun dropCreep() {
+        stopHum()
         creepJob?.cancel()
         creepJob = Island.scope.launch { animate(creep, 0f, animationSpec = spring(BACK_DAMPING, BACK_STIFFNESS)) { value, _ -> creep = value } }
+    }
+
+    fun heldThrough() {
+        stopHum()
+        Haptics.play(Haptic.Thud)
+    }
+
+    private fun stopHum() {
+        if (!isHumming) return
+        isHumming = false
+        Haptics.stopHum()
     }
 
     fun takeNow(): NowWound? {
@@ -177,6 +197,7 @@ class LockSwipe {
     }
 
     fun reset() {
+        stopHum()
         job?.cancel()
         bounceJob?.cancel()
         goneJob?.cancel()
@@ -246,6 +267,8 @@ class LockSwipe {
         const val CARD_SWAP = 0.12f
         const val SLOP = 14f
         const val HOLD_CREEP = 22f
+        const val HUM_FLOOR = 0.08f
+        const val HUM_PEAK = 0.4f
     }
 }
 
@@ -334,6 +357,7 @@ suspend fun PointerInputScope.followUnlock() = awaitEachGesture {
         val event = if (holdUntil != null && !isClaimed) {
             withTimeoutOrNull((holdUntil - android.os.SystemClock.uptimeMillis()).coerceAtLeast(0L)) { awaitPointerEvent(PointerEventPass.Initial) }
                 ?: run {
+                    Island.lockSwipe.heldThrough()
                     Island.lockFocus.unlock()
                     return@awaitEachGesture
                 }

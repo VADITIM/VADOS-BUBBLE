@@ -206,7 +206,8 @@ class NowBubble {
     val restBottom: Float get() = when {
         /* Lifting the idle pill lifted the open one with it, since it grows up from the idle pill's foot; open on home, the lock screen or in the Dashboard it stands at the screen's foot, as far in from it as from the sides. */
         stand.isOpen && (stand.isOnLock || stand.isOnHome || stand.isInPanel && dashboardDrop != 0f) -> Island.screenHeight - INSET
-        stand.isInMenu -> Island.bubble.nowMenuBottom()
+        /* The notice face grew up from the small pill's foot, so it stood higher than the pill and its centre slid as it grew and shrank; it grows about the small pill's centre. */
+        stand.isInMenu -> Island.bubble.nowMenuBottom() + if (isNoticeFace) (NOTICE_HEIGHT - COMPACT_HEIGHT) / 2f else 0f
         stand.isInPanel -> Island.dashboard.nowBottom + Island.appearance.shift(DashboardGroup.Now).y + dashboardDrop
         stand.isOnLock -> idleBottom
         stand.isOnHome -> home?.nowBottom?.takeIf { it > 0f } ?: idleBottom

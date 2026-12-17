@@ -738,6 +738,8 @@ fun ClearButton(bubble: MainBubble) {
         if (isShown) Island.regions[Region.Clear] = Rect(left, top, left + MainBubble.CLEAR_SIZE, top + MainBubble.CLEAR_SIZE)
         else Island.regions.remove(Region.Clear)
     }
+    val isCountShown = isShown && bubble.isCountShown()
+    val counted = animateFloatAsState(if (isCountShown) 1f else 0f, if (isCountShown) spring(dampingRatio = CLEAR_DAMPING, stiffness = CLEAR_STIFFNESS) else tween(180, easing = Curves.leave), label = "countGrow")
     if (grown.value <= 0.01f && !isShown) return
     val countLeft = left + (MainBubble.CLEAR_SIZE - MainBubble.COUNT_SIZE) / 2f
     val countTop = top - MainBubble.COUNT_GAP - MainBubble.COUNT_SIZE
@@ -746,9 +748,10 @@ fun ClearButton(bubble: MainBubble) {
             .offset { IntOffset((countLeft * Island.density).roundToInt(), (countTop * Island.density).roundToInt()) }
             .size(MainBubble.COUNT_SIZE.dp)
             .graphicsLayer {
-                scaleX = grown.value
-                scaleY = grown.value
-                alpha = grown.value.coerceIn(0f, 1f)
+                val shown = grown.value * counted.value
+                scaleX = shown
+                scaleY = shown
+                alpha = shown.coerceIn(0f, 1f)
             }
             .background(Island.appearance.pillFill, CircleShape),
         contentAlignment = Alignment.Center,

@@ -1087,7 +1087,10 @@ class MainBubble {
     /* The clear button and the count stood beside the small pill, away from the system notices; they stand at the far right of the system notice row, the count above. */
     private fun isClearOnSystemRow(): Boolean = !isLockList && systemNotices.isNotEmpty()
 
-    fun isClearShown(): Boolean = (isClearOnSystemRow() || !Island.now.isShowing || Island.now.isCompact || !isClearBesideNow()) && !Island.now.isNoticeFace
+    fun isClearShown(): Boolean = (isClearOnSystemRow() || !Island.now.isShowing || Island.now.isCompact || !isClearBesideNow()) && (isClearOnSystemRow() || !Island.now.isNoticeFace)
+
+    /* The count and the clear button left together when the Now pill wore a notice, though only the count stands where the wider pill is drawn; the clear button stays on the system notice row. */
+    fun isCountShown(): Boolean = isClearShown() && !Island.now.isNoticeFace
 
     fun clearTop() = when {
         isLockList -> floor()
@@ -1098,7 +1101,7 @@ class MainBubble {
 
     fun menuFoot(): Float {
         if (isLockList) return floor()
-        val count = if (groups.isNotEmpty() && isClearShown()) clearTop() - COUNT_GAP - COUNT_SIZE - CLEAR_GAP else Float.MAX_VALUE
+        val count = if (groups.isNotEmpty() && isCountShown()) clearTop() - COUNT_GAP - COUNT_SIZE - CLEAR_GAP else Float.MAX_VALUE
         val now = nowEase ?: nowTop()
         return minOf(if (now != Float.MAX_VALUE) now else clearTop() - CLEAR_GAP, count)
     }
@@ -1920,7 +1923,7 @@ class MainBubble {
         private const val RUBBER_DAMPING = 0.82f
         private const val RUBBER_STIFFNESS = 420f
         private const val CENTRE_GLIDE = 380
-        private const val SYSTEM_ICON_FOOT = 14f
+        private const val SYSTEM_ICON_FOOT = 6f
         const val NOW_GAP = 12f
         const val OUTSIDE_LATCH = 120L
         const val DRAG_COMMIT = 10f

@@ -2,6 +2,11 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
+## 0.52: Unlock haptics, steadier system notice pill (0.52.0)
+
+- The unlock swipe and the sensor hold hum up to the unlock and end in a thud.
+- The system notice row stands lower, the clear button stays while the Now pill wears a notice, and the notice pill opens and closes about the small pill's centre without its face jumping.
+
 ## 0.51: Settings redesign (0.51.0)
 
 - System is the start page from the top right, with the accent colour as a popup beside it; the tabs are regrouped (Punch Pill, Modules, Setup & Vibration, Layout & Visuals, Launcher's Home and Wallpaper).

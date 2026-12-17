@@ -96,7 +96,6 @@ class LockFocus {
 
     /* The sensor hold swiped the keyguard up itself, so the keyguard ran its own exit and faded its lock wallpaper out after the cover had gone, where the pull's dismissal hides it at once behind UnlockActivity; the hold unlocks the way the pull does. */
     fun unlock() {
-        Haptics.play(Haptic.Snap)
         Island.actions.unlock()
     }
 
