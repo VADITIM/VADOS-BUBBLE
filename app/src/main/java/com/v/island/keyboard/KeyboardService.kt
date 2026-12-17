@@ -37,6 +37,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
     private val owner = OverlayOwner()
     private val state = KeyboardState()
     private var panel: View? = null
+    private var blur: View? = null
     private var lastShiftAt = 0L
     private var isPredicting = false
     private var isLearning = false
@@ -100,6 +101,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
             addView(keys, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         this.panel = panel
+        this.blur = blur
         val panelParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             gravity = Gravity.BOTTOM
             setMargins(margin, margin, margin, margin)
@@ -113,6 +115,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
             }
         }
         blur.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
+            view.top = state.panelTop
             SamsungBlur.apply(view, dp(BLUR_RADIUS), dp(CORNER).toFloat())
         }
         return root
@@ -124,12 +127,13 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         val location = IntArray(2)
         panel.getLocationInWindow(location)
         val bottom = location[1] + panel.height
+        location[1] += state.panelTop
         val settled = bottom - (state.restTall * state.insetReach * resources.displayMetrics.density).roundToInt()
         val top = if (kotlin.math.abs(settled - location[1]) <= 1) location[1] else settled
         outInsets.contentTopInsets = top
         outInsets.visibleTopInsets = top
         outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
-        outInsets.touchableRegion.set(location[0], location[1], location[0] + panel.width, location[1] + panel.height)
+        outInsets.touchableRegion.set(location[0], location[1], location[0] + panel.width, bottom)
     }
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
@@ -513,6 +517,11 @@ class KeyboardService : InputMethodService(), KeyboardActions {
 
     override fun onPanelShift(pixels: Float) {
         panel?.translationY = pixels
+    }
+
+    override fun onPanelTop(pixels: Int) {
+        blur?.top = pixels
+        panel?.invalidate()
     }
 
     override fun onClose() = requestHideSelf(0)

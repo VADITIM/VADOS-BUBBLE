@@ -153,6 +153,7 @@ val FIELDS: List<Field> = run {
         *shift("Toggle buttons", "shiftTogglesX", "shiftTogglesClosedY"),
         Field.Number(Screen.DASHBOARD, "Position", "Toggle buttons", "shiftTogglesCallClosedY", "Y in a call", -300, 300, unit = "dp"),
         *shift("Toggle buttons, Now pill expanded", "shiftTogglesOpenX", "shiftTogglesOpenY"),
+        Field.Number(Screen.DASHBOARD, "Position", "Toggle buttons, Now pill expanded", "shiftTogglesCallOpenY", "Y in a call", -300, 300, unit = "dp"),
         *shift("Now pill", "shiftNowX", "shiftNowY"),
         *shift("Now pill expanded", "shiftNowOpenX", "shiftNowOpenY"),
         *shift("Battery", "shiftBatteryX", "shiftBatteryY"),

@@ -137,6 +137,7 @@ interface KeyboardActions {
     fun onSuggestion(word: String)
     fun onForget(word: String)
     fun onPanelShift(pixels: Float)
+    fun onPanelTop(pixels: Int)
     fun onClose()
 }
 
@@ -157,6 +158,7 @@ class KeyboardState {
     var isPullingClipboard by mutableStateOf(false)
     var pullFrom by mutableFloatStateOf(CLIPBOARD_REACH)
     var restTall = 0f
+    var panelTop = 0
     /* The keyboard's inset followed every frame of the clipboard's growth and of a handle drag, so the app underneath was resized on each one and the growth stuttered; the inset only moves to where the panel settles. */
     val insetReach: Float get() = when {
         !isClipboardOpen -> 1f
@@ -259,6 +261,15 @@ fun Keyboard(state: KeyboardState, actions: KeyboardActions) {
     val handle by animateFloatAsState(if (state.isClipboardOpen) 1f else 0f, tween(220), label = "clipboardHandle")
     val view = androidx.compose.ui.platform.LocalView.current
     LaunchedEffect(state.insetReach) { view.requestLayout() }
+    /* The panel's own height was the keyboard window's, so every frame of the clipboard's growth and of a handle drag laid the whole window out again; the window stands at the tallest reach while the clipboard is open and the panel grows inside it, its blur's top moved to match. */
+    val stageTall = if (state.isClipboardOpen || reach > 1f) restTall * CLIPBOARD_REACH_MOST else restTall.toFloat()
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    val panelTop = ((stageTall - restTall * reach) * density).roundToInt()
+    androidx.compose.runtime.SideEffect {
+        state.panelTop = panelTop
+        actions.onPanelTop(panelTop)
+    }
+    Box(Modifier.fillMaxWidth().height(stageTall.dp), contentAlignment = Alignment.BottomCenter) {
     Box(
         Modifier
             .fillMaxWidth()
@@ -296,6 +307,7 @@ fun Keyboard(state: KeyboardState, actions: KeyboardActions) {
                 .background(Palette.textMuted),
         )
         TwoFingerOverlay(state)
+    }
     }
 }
 
@@ -537,6 +549,7 @@ private suspend fun PointerInputScope.detectClosePull(state: KeyboardState, acti
 private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.pullClipboard(state: KeyboardState, down: androidx.compose.ui.input.pointer.PointerInputChange) {
     val from = state.clipboardReach
     val tall = state.restTall.dp.toPx()
+    val startHeight = size.height
     state.pullFrom = from
     state.isPullingClipboard = true
     try {
@@ -544,7 +557,9 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.pul
             val event = awaitPointerEvent(PointerEventPass.Initial)
             val change = event.changes.firstOrNull { it.id == down.id } ?: break
             if (!change.pressed) break
-            state.clipboardReach = (from - (change.position.y - down.position.y) / tall).coerceIn(CLIPBOARD_REACH, CLIPBOARD_REACH_MOST)
+            /* The finger was read against the panel's own top, which rises as the panel grows, so each frame's growth read as more pull and the height jumped up and down under a still finger; the growth since the press is taken back out. */
+            val moved = change.position.y - down.position.y - (size.height - startHeight)
+            state.clipboardReach = (from - moved / tall).coerceIn(CLIPBOARD_REACH, CLIPBOARD_REACH_MOST)
             event.changes.forEach { it.consume() }
         }
     } finally {

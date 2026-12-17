@@ -1517,7 +1517,11 @@ private fun KnobRow(dashboard: Dashboard, geometry: PanelGeometry, appearance: A
     val state = if (Island.now.isOpenInPanel) DashboardGroup.TogglesOpen else DashboardGroup.Toggles
     val togglesX by animateFloatAsState(Island.appearance.shift(state).x, tween(NowBubble.GROW, easing = Curves.bubble), label = "togglesX")
     val togglesY = animateFloatAsState(
-        if (isCall) Island.appearance.togglesCallY else Island.appearance.shift(state).y,
+        when {
+            !isCall -> Island.appearance.shift(state).y
+            state == DashboardGroup.TogglesOpen -> Island.appearance.togglesCallOpenY
+            else -> Island.appearance.togglesCallY
+        },
         tween(NowBubble.GROW, easing = Curves.bubble),
         label = "togglesY",
     )

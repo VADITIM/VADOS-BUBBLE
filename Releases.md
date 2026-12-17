@@ -2,12 +2,13 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
-## 0.50: Status bar network reading, slower sensor unlock, widget search, smooth clipboard (0.50.0)
+## 0.50: Status bar network reading, slower sensor unlock, widget search, smooth clipboard (0.50.0–0.50.2)
 
 - The mobile bars stand before the network type, which matches their height and rolls its figure like the clock; the battery outline is thinner.
 - The sensor hold to unlock is longer and lifts the wallpaper while held.
 - The Widgets sheet follows its list's height and can be searched.
-- The clipboard grows and is dragged without resizing the app behind every frame.
+- The clipboard grows and is dragged smoothly, its handle following the finger.
+- The toggle buttons have a Y in a call for the expanded Now pill too.
 
 ## 0.49: Taller clipboard, steadier Now pill, connector-style edit buttons (0.49.0)
 

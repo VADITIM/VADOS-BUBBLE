@@ -1259,7 +1259,8 @@ Built in 0.50.0, none of it walked on the phone yet.
 - [ ] Status bar: the battery's outline is 1px thinner.
 - [ ] Lock screen: the sensor hold takes 300ms (`HOLD_MILLIS`, was 200), the wallpaper creeps up while held (`LockSwipe.creep`) and the unlock slides on from there.
 - [ ] Launcher: the Widgets sheet's outline follows its list's height however late the list arrives (`HomeSheet` reads its box as state); a search field at its foot filters by widget and app name, and the sheet stands over the keyboard.
-- [ ] Keyboard: opening the clipboard and dragging its handle no longer resize the app underneath on every frame (`KeyboardState.insetReach`).
+- [ ] Keyboard: opening the clipboard and dragging its handle no longer resize the app underneath on every frame (`KeyboardState.insetReach`). ! 0.50.1: the handle drag read the panel's own growth as finger travel and jumped; the window stands at the tallest reach while the clipboard is open and the panel grows inside it (`panelTop`, the blur's top moved by `onPanelTop`).
+- [ ] Dashboard: the toggle row's Y in a call has its own setting for the expanded Now pill (`shiftTogglesCallOpenY`, 0.50.2).
 
 ## Phase K — the keyboard (2026-12-07)
 
