@@ -101,6 +101,12 @@ fun LockFace() {
             leaving.snapTo(0f)
             return@LaunchedEffect
         }
+        /* Quick taps on the sensor before a held unlock hid and showed the cover again mid-leave, which cancelled the leave before it reset, so the clock came back half gone with nothing left to animate it; a cover shown again starts its entrance from the beginning. */
+        if (leaving.value > 0f || Island.lockSwipe.gone > 0f) {
+            clock.snapTo(0f)
+            line.snapTo(0f)
+        }
+        leaving.snapTo(0f)
         Island.lockSwipe.reset()
         if (Island.dashboard.weather == null) Island.actions.requestWeather()
         if (Island.media != null) delay(NOW_LEAD)

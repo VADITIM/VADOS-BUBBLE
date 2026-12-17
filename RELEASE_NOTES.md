@@ -1,3 +1,7 @@
+# 0.52.2
+
+- Keyboard: a . , ! ? ; or : typed straight after a picked suggestion, an autocorrected word or an expanded shortcut takes the space the keyboard added, so it sits against the word with the space after it.
+
 # 0.52.1
 
 - Lock screen: only the fingerprint hold ends in a thud, a quarter softer; the unlock swipe hums up to the unlock point and snaps there, and letting go no longer vibrates a second time.

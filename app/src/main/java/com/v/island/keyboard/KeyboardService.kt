@@ -51,6 +51,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
     private var isReplacingWord = false
     private var correction: Correction? = null
     private var undo: Undo? = null
+    private var isSpaceAdded = false
     private var isCorrecting = false
     private var lastTapAt = 0L
     private var isMarked = false
@@ -249,6 +250,8 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         state.forgetting = null
         val lastUndo = undo
         undo = null
+        val wasSpaceAdded = isSpaceAdded
+        isSpaceAdded = false
         when (key) {
             is Key.Character -> {
                 /* A symbol typed on the first symbols page and then the switch led on to the second page, though the symbol was all that was wanted; after one is typed the switch goes back to the letters. */
@@ -262,7 +265,14 @@ class KeyboardService : InputMethodService(), KeyboardActions {
                 }
                 if (text.length == 1 && isWordCharacter(text[0])) taps.add(tap?.takeIf { it.character == text[0].lowercaseChar() } ?: Tap(text[0].lowercaseChar(), 0f, 0f, 0f))
                 else taps.clear()
-                connection.commitText(text, 1)
+                /* A picked or corrected word adds its space, so a full stop or comma typed next stood apart from the word; the mark takes the added space's place and the space moves after it. */
+                if (wasSpaceAdded && text in SPACE_TAKING_MARKS && connection.getTextBeforeCursor(1, 0) == " ") {
+                    connection.beginBatchEdit()
+                    connection.deleteSurroundingText(1, 0)
+                    connection.commitText("$text ", 1)
+                    connection.endBatchEdit()
+                    isSpaceAdded = true
+                } else connection.commitText(text, 1)
                 if (state.shift == ShiftState.Once) state.shift = ShiftState.Off
             }
             Key.Space -> {
@@ -271,7 +281,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
                 if (!expandShortcut(connection) && !autocorrect(connection)) {
                     learnTypedWord(connection, " ")
                     connection.commitText(" ", 1)
-                }
+                } else isSpaceAdded = true
                 taps.clear()
                 correction = null
                 state.keptWord = null
@@ -578,6 +588,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
         if (isKept) keep(word)
         if (previous != null && !isReplacingWord) reconsider(connection, previous)
         if (state.shift == ShiftState.Once) state.shift = ShiftState.Off
+        isSpaceAdded = !isReplacingWord
     }
 
     private fun exactOrZero(measureSpec: Int) = if (View.MeasureSpec.getMode(measureSpec) == View.MeasureSpec.EXACTLY) View.MeasureSpec.getSize(measureSpec) else 0
@@ -654,6 +665,7 @@ class KeyboardService : InputMethodService(), KeyboardActions {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
 
     private companion object {
+        val SPACE_TAKING_MARKS = setOf(".", ",", "!", "?", ";", ":")
         const val PANEL_MARGIN = 6
         // Mirrors the pasted cache-path in res/xml/clips.xml.
         const val PASTED = "pasted"
