@@ -86,7 +86,7 @@ const val KEY_GAP = 6
 const val PANEL_PADDING = 8
 const val CLIPBOARD_REACH = 1.5f
 const val CLIPBOARD_REACH_MOST = 2.5f
-private const val HANDLE_ZONE = 70
+private const val CLIPBOARD_LEAVE = 1.25f
 private const val HANDLE_WIDTH = 36
 private const val HANDLE_HEIGHT = 4
 const val REPEAT_DELAY = 400L
@@ -509,7 +509,8 @@ private suspend fun PointerInputScope.detectClosePull(state: KeyboardState, acti
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         if (down.position.y > edge) return@awaitEachGesture
-        if (state.isClipboardOpen && abs(down.position.x - size.width / 2f) < HANDLE_ZONE.dp.toPx()) return@awaitEachGesture pullClipboard(state, down)
+        /* A pull down on the open clipboard that missed the handle's narrow zone was the close pull and put the keyboard away, though it was meant to make the clipboard smaller; while the clipboard is open the whole top band is its handle. */
+        if (state.isClipboardOpen) return@awaitEachGesture pullClipboard(state, down)
         // The pull moves the keyboard under the finger, so a travel read in its own coordinates lost whatever it had already moved and the keyboard trailed the finger by half; the shift is added back.
         val origin = down.position.y + state.panelShift
         var pull = 0f
@@ -552,6 +553,7 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.pul
     val startHeight = size.height
     state.pullFrom = from
     state.isPullingClipboard = true
+    var wasLeaving = false
     try {
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -559,11 +561,18 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.pul
             if (!change.pressed) break
             /* The finger was read against the panel's own top, which rises as the panel grows, so each frame's growth read as more pull and the height jumped up and down under a still finger; the growth since the press is taken back out. */
             val moved = change.position.y - down.position.y - (size.height - startHeight)
-            state.clipboardReach = (from - moved / tall).coerceIn(CLIPBOARD_REACH, CLIPBOARD_REACH_MOST)
+            state.clipboardReach = (from - moved / tall).coerceIn(1f, CLIPBOARD_REACH_MOST)
+            val isLeaving = state.clipboardReach < CLIPBOARD_LEAVE
+            if (isLeaving != wasLeaving) {
+                wasLeaving = isLeaving
+                state.playFeel(FeelFor.Swipe)
+            }
             event.changes.forEach { it.consume() }
         }
     } finally {
         state.isPullingClipboard = false
+        if (state.clipboardReach < CLIPBOARD_LEAVE) state.isClipboardOpen = false
+        else state.clipboardReach = state.clipboardReach.coerceAtLeast(CLIPBOARD_REACH)
     }
 }
 

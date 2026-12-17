@@ -1,3 +1,7 @@
+# 0.50.3
+
+- Keyboard: pulling the clipboard's handle down shrinks it back to the normal keys; past the tick, letting go closes the clipboard. A pull down anywhere along the top of the open clipboard resizes it and never puts the keyboard away.
+
 # 0.50.2
 
 - Settings → Dashboard → Position: "Toggle buttons, Now pill expanded" has its own Y in a call.
