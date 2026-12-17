@@ -61,15 +61,23 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
 
     init {
         catalog.isFake = settings.isDebug
+        settings.onChange = { key ->
+            when (key) {
+                LauncherSettings.HOME_GRID -> commit(tiles)
+                LauncherSettings.DEBUG_MODE -> applyDebug()
+                LauncherSettings.WALLPAPER_LINKED -> if (settings.isWallpaperLinked) copyWallpaperToLock()
+            }
+        }
     }
 
     var tiles by mutableStateOf(HomeStore.read(context, settings.isDebug) ?: emptyList())
         private set
     private var isSeeded = HomeStore.read(context, settings.isDebug) != null
 
-    fun setDebug(isOn: Boolean) {
-        if (isOn == settings.isDebug) return
-        settings.chooseDebug(isOn)
+    fun setDebug(isOn: Boolean) = settings.chooseDebug(isOn)
+
+    private fun applyDebug() {
+        val isOn = settings.isDebug
         val stored = HomeStore.read(context, isOn)
         isSeeded = stored != null
         tiles = stored ?: emptyList()
@@ -236,9 +244,9 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
     var onChooseWallpaper: (String) -> Unit = {}
     var onSetWallpaper: (android.graphics.Bitmap, Int) -> Unit = { _, _ -> }
 
-    fun linkWallpapers(isOn: Boolean) {
-        settings.linkWallpapers(isOn)
-        if (!isOn) return
+    fun linkWallpapers(isOn: Boolean) = settings.linkWallpapers(isOn)
+
+    private fun copyWallpaperToLock() {
         scope.launch {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 runCatching {
@@ -293,10 +301,7 @@ class HomeState(private val context: Context, val catalog: AppCatalog, val widge
         }
     }
 
-    fun setHomeGrid(size: GridSize) {
-        settings.chooseHome(size)
-        commit(tiles)
-    }
+    fun setHomeGrid(size: GridSize) = settings.chooseHome(size)
 
     fun lift(payload: Payload, icon: ImageBitmap?, size: Size, grab: Offset, pointer: Offset) {
         Haptics.play(Haptic.Expand)

@@ -3,7 +3,7 @@ package com.v.island.settings
 import androidx.compose.ui.graphics.Color
 
 enum class Screen(val title: String, val accent: Color, val glyph: String) {
-    SYSTEM("System", Color(0xFF0040FF), Glyphs.SYSTEM),
+    SYSTEM("System", Color(0xFF5A9BFF), Glyphs.SYSTEM),
     GENERAL("General", Color(0xFF5BFD5B), Glyphs.GENERAL),
     DASHBOARD("Dashboard", Color(0xFF00C8FF), Glyphs.DASHBOARD),
     KEYBOARD("Keyboard", Color(0xFFB26BFF), Glyphs.KEYBOARD),
@@ -16,13 +16,13 @@ sealed class Field(val screen: Screen, val group: String, val section: String?) 
     class Number(screen: Screen, group: String, section: String?, val key: String, val name: String, val min: Int, val max: Int, val step: Int = 1, val scale: Int = 1, val unit: String = "") : Field(screen, group, section)
     class Toggle(screen: Screen, group: String, section: String?, val key: String, val name: String) : Field(screen, group, section)
     class Choice(screen: Screen, group: String, section: String?, val key: String, val name: String, val labels: List<String>) : Field(screen, group, section)
-    class Strip(screen: Screen, group: String, section: String?, val key: String, val name: String, val labels: List<String>) : Field(screen, group, section)
-    class Font(screen: Screen, group: String, section: String?, val key: String, val sizeKey: String, val name: String) : Field(screen, group, section)
+    class Menu(screen: Screen, group: String, section: String?, val key: String, val name: String, val labels: List<String>) : Field(screen, group, section)
+    class Font(screen: Screen, group: String, section: String?, val key: String, val sizeKey: String, val name: String, val inheritsPunchPill: Boolean = false) : Field(screen, group, section)
     class Colour(screen: Screen, group: String, section: String?, val key: String, val name: String, val alphaKey: String? = null) : Field(screen, group, section)
     class Vibration(screen: Screen, group: String, section: String?, val key: String, val strengthKey: String, val name: String) : Field(screen, group, section)
     class Special(screen: Screen, group: String, section: String?, val kind: Kind, val name: String = "") : Field(screen, group, section)
 
-    enum class Kind { CONNECTIONS, TOGGLES, LEARNED_WORDS, SHORTCUTS, ALTERNATES, SYMBOL_PAGES, KEY_PREVIEW }
+    enum class Kind { CONNECTIONS, TOGGLES, LEARNED_WORDS, SHORTCUTS, ALTERNATES, SYMBOL_PAGES, KEY_PREVIEW, STATUS_DEMO }
 }
 
 // Mirrors Faces.stack: the index a font preference holds has to mean the same face on every side.
@@ -42,7 +42,6 @@ val FONT_FAMILIES: List<FontFamilyEntry> = run {
     ).map { (name, variants) -> FontFamilyEntry(name, variants, cursor).also { cursor += variants.size } }
 }
 
-fun familyOf(index: Int): Int = FONT_FAMILIES.indexOfFirst { index >= it.start && index < it.start + it.variants.size }.coerceAtLeast(0)
 
 // Mirrors KeyFeel in keyboard/KeyFeel.kt, in the same order: a vibration preference is an index into this list.
 val KEY_FEELS = listOf("Off", "Tick", "Soft tick", "Click", "Double", "Triple", "Bubble", "Rise", "Fall", "Spin", "Thud")
@@ -82,117 +81,117 @@ val STATES = listOf(
     "Alerts" to listOf("alert" to "Alert", "alert-stacking" to "Two from one sender"),
 )
 
-private fun iconSize(group: String, key: String, name: String) = Field.Number(Screen.GENERAL, group, "Status icons", key, name, 50, 200, step = 5, unit = "%")
-private fun shift(section: String, xKey: String, yKey: String) = listOf(
-    Field.Number(Screen.DASHBOARD, "Position", section, xKey, "X-Position", -300, 300, unit = "dp"),
-    Field.Number(Screen.DASHBOARD, "Position", section, yKey, "Y-Position", -300, 300, unit = "dp"),
+const val PUNCH_PILL = "Punch Pill"
+
+private fun iconSize(key: String, name: String) = Field.Number(Screen.GENERAL, "Clock and Status", "Status icons", key, name, 50, 200, step = 5, unit = "%")
+private fun shift(section: String, xKey: String, yKey: String, prefix: String = "") = listOf(
+    Field.Number(Screen.DASHBOARD, "Modules", section, xKey, "${prefix}X-Position", -300, 300, unit = "dp"),
+    Field.Number(Screen.DASHBOARD, "Modules", section, yKey, "${prefix}Y-Position", -300, 300, unit = "dp"),
 ).toTypedArray()
-private fun keyWidth(key: String, name: String, min: Int, max: Int) = Field.Number(Screen.KEYBOARD, "Keys", "Sizes", key, name, min, max, scale = 10, unit = "keys")
+private fun keyWidth(key: String, name: String, min: Int, max: Int) = Field.Number(Screen.KEYBOARD, "Layout & Visuals", "Keys", key, name, min, max, scale = 10, unit = "keys")
+// Mirrors IDLE_MOD_FONTS and EXPANDED_MOD_FONTS in Preferences.kt.
+private val MOD_NAMES = mapOf("Media" to "Media", "Timer" to "Timer", "Trip" to "Navigation", "Torch" to "Torch", "Transfer" to "Transfer")
+private fun modFonts(section: String, fonts: Map<String, Pair<String, String>>) = fonts.map { (mod, keys) -> Field.Font(Screen.GENERAL, PUNCH_PILL, section, keys.first, keys.second, MOD_NAMES.getValue(mod), inheritsPunchPill = true) }.toTypedArray()
 
 // Mirrors the keys in Preferences.kt.
 val FIELDS: List<Field> = run {
     val general = Screen.GENERAL
     val clock = "Clock and Status"
+    val setup = "Setup & Vibration"
+    val layout = "Layout & Visuals"
     listOf(
-        Field.Colour(general, "Colour", null, "accentColor", "Accent"),
-
-        Field.Number(general, "Main", "Position and size", "verticalOffsetDp", "Y-Position", 0, 200, unit = "dp"),
-        Field.Number(general, "Main", "Position and size", "widthDp", "Width", 0, 400, unit = "dp"),
-        Field.Number(general, "Main", "Position and size", "heightDp", "Height", 0, 120, unit = "dp"),
-        Field.Number(general, "Main", "Position and size", "modWidthDp", "Mod width", 0, 300, unit = "dp"),
-        Field.Font(general, "Main", "Type", "fontMain", "fontSizeMain", "Main"),
-        Field.Font(general, "Main", "Type", "fontSatellite", "fontSizeSatellite", "Mod"),
+        Field.Number(general, PUNCH_PILL, "Position and size", "verticalOffsetDp", "Y-Position", 0, 200, unit = "dp"),
+        Field.Number(general, PUNCH_PILL, "Position and size", "widthDp", "Width", 0, 400, unit = "dp"),
+        Field.Number(general, PUNCH_PILL, "Position and size", "heightDp", "Height", 0, 120, unit = "dp"),
+        Field.Number(general, PUNCH_PILL, "Position and size", "modWidthDp", "Mod width", 0, 300, unit = "dp"),
+        Field.Font(general, PUNCH_PILL, "Type", "fontMain", "fontSizeMain", PUNCH_PILL),
+        *modFonts("Idle Mod", com.v.island.Preferences.IDLE_MOD_FONTS),
+        *modFonts("Expanded Mod", com.v.island.Preferences.EXPANDED_MOD_FONTS),
+        Field.Font(general, PUNCH_PILL, "Expanded Mod", "fontNotificationHeading", "fontSizeNotificationHeading", "Alert heading"),
+        Field.Font(general, PUNCH_PILL, "Expanded Mod", "fontNotificationContent", "fontSizeNotificationContent", "Alert text"),
+        Field.Choice(general, PUNCH_PILL, "Alerts", "notificationIdentity", "App identity", listOf("Icon", "Name", "Both")),
+        Field.Toggle(general, PUNCH_PILL, "Alerts", "lockNotes", "Lock screen notifications"),
+        Field.Toggle(general, PUNCH_PILL, "Alerts", "lockPills", "Lock notifications as pills"),
+        Field.Toggle(general, PUNCH_PILL, "Alerts", "wakeToLock", "Wake to the lock screen instead of always-on"),
+        Field.Number(general, PUNCH_PILL, "Alerts", "alertDwellTenths", "Alert stands for", 5, 200, step = 5, scale = 10, unit = "s"),
 
         Field.Number(general, clock, "Position and size", "sideVerticalOffsetDp", "Y-Position", 0, 200, unit = "dp"),
         Field.Number(general, clock, "Position and size", "sideWidthDp", "Minimum width", 0, 200, unit = "dp"),
         Field.Number(general, clock, "Position and size", "sideHeightDp", "Height", 0, 120, unit = "dp"),
-        Field.Toggle(general, clock, "Pills", "sidePills", "Clock and status pills"),
-        Field.Number(general, clock, "Pills", "sidePillsSize", "Size without pills", 80, 160, step = 5, unit = "%"),
-        Field.Choice(general, clock, "Pills", "statusBatteryWhite", "Status battery colour", listOf("Colour", "White")),
-        Field.Toggle(general, clock, "Pills", "statusBatteryPercent", "Battery percentage"),
-        // Mirrors FONT_BATTERY_PERCENT in Preferences.kt.
-        Field.Strip(general, clock, "Pills", "fontBatteryPercent", "Battery percentage font", listOf("Status font", "Glowtone", "Neon Shine", "Neon Spark")),
         // Mirrors DATE_FORMATS in js/clock.js, in the same order, each written as it reads on 28 September 2026.
-        Field.Strip(general, clock, "Clock", "dateFormat", "Date format", listOf("Mo, 28.9.", "28.9.", "28.09.", "28.09.26", "28.09.2026", "28/09/26", "28/09/2026", "28-09-26", "28-09-2026", "28 Sep", "28 Sep 2026", "28. September 2026", "Mo, 28.09.26", "Mo 28 Sep", "Montag, 28.9.")),
+        Field.Menu(general, clock, "Clock", "dateFormat", "Date format", listOf("Mo, 28.9.", "28.9.", "28.09.", "28.09.26", "28.09.2026", "28/09/26", "28/09/2026", "28-09-26", "28-09-2026", "28 Sep", "28 Sep 2026", "28. September 2026", "Mo, 28.09.26", "Mo 28 Sep", "Montag, 28.9.")),
         Field.Toggle(general, clock, "Clock", "weatherFahrenheit", "Weather in Fahrenheit"),
-        Field.Toggle(general, clock, "Clock", "lockClockToPill", "Lock clock into pill (experimental)"),
-        Field.Font(general, clock, "Type", "fontClock", "fontSizeClock", "Clock"),
-        Field.Font(general, clock, "Type", "fontStatus", "fontSizeStatus", "Status"),
+        Field.Font(general, clock, "Clock", "fontClock", "fontSizeClock", "Clock font"),
+        Field.Special(general, clock, "Status icons", Field.Kind.STATUS_DEMO),
         // Mirrors StatusIcon in StatusBubble.kt: one size per icon the status bubble draws.
-        iconSize(clock, "iconSizeUsb", "USB"),
-        iconSize(clock, "iconSizeHotspot", "Hotspot"),
-        iconSize(clock, "iconSizeBluetooth", "Bluetooth"),
-        iconSize(clock, "iconSizeZen", "Focus mode"),
-        iconSize(clock, "iconSizeWifi", "Wifi"),
-        iconSize(clock, "iconSizeEthernet", "Ethernet"),
-        iconSize(clock, "iconSizeMobile", "Mobile data"),
-        iconSize(clock, "iconSizeBattery", "Battery"),
+        iconSize("iconSizeUsb", "USB"),
+        iconSize("iconSizeHotspot", "Hotspot"),
+        iconSize("iconSizeBluetooth", "Bluetooth"),
+        iconSize("iconSizeZen", "Focus mode"),
+        iconSize("iconSizeWifi", "Wifi"),
+        iconSize("iconSizeEthernet", "Ethernet"),
+        iconSize("iconSizeMobile", "Network"),
+        iconSize("iconSizeGeneration", "Data connectivity"),
+        iconSize("iconSizeBattery", "Battery"),
+        Field.Font(general, clock, "Status icons", "fontStatus", "fontSizeStatus", "Status font"),
+        Field.Special(general, clock, "Battery", Field.Kind.STATUS_DEMO),
+        Field.Choice(general, clock, "Battery", "statusBatteryWhite", "Battery colour", listOf("Colour", "White")),
+        Field.Toggle(general, clock, "Battery", "statusBatteryPercent", "Battery percentage"),
+        // Mirrors FONT_BATTERY_PERCENT in Preferences.kt.
+        Field.Menu(general, clock, "Battery", "fontBatteryPercent", "Percentage font", listOf("Status font", "Glowtone", "Neon Shine", "Neon Spark")),
 
         Field.Number(general, "Behaviour", "Glass", "blurRadius", "Bubble blur", 0, 60),
         Field.Number(general, "Behaviour", "Glass", "backgroundAlpha", "Alpha", 0, 100, unit = "%"),
-        Field.Choice(general, "Behaviour", "Alerts", "notificationIdentity", "App identity", listOf("Icon", "Name", "Both")),
-        Field.Toggle(general, "Behaviour", "Alerts", "lockNotes", "Lock screen notifications"),
-        Field.Toggle(general, "Behaviour", "Alerts", "lockPills", "Lock notifications as pills"),
-        Field.Toggle(general, "Behaviour", "Alerts", "wakeToLock", "Wake to the lock screen instead of always-on"),
-        Field.Number(general, "Behaviour", "Alerts", "alertDwellTenths", "Alert stands for", 5, 200, step = 5, scale = 10, unit = "s"),
-        Field.Font(general, "Behaviour", "Alert type", "fontOverlay", "fontSizeOverlay", "Overlay"),
-        Field.Font(general, "Behaviour", "Alert type", "fontNotificationHeading", "fontSizeNotificationHeading", "Notification heading"),
-        Field.Font(general, "Behaviour", "Alert type", "fontNotificationContent", "fontSizeNotificationContent", "Notification content"),
-        // Mirrors NavigationMode in NavigationMode.kt.
-        Field.Choice(general, "Behaviour", "Navigation", "navigationMode", "Navigation", listOf("Gestures", "Buttons", "Hidden")),
-        Field.Toggle(general, "Behaviour", "Search", "aiServices", "AI services (Gemma 4 E4B, in search only)"),
 
-        Field.Number(Screen.DASHBOARD, "Backdrop", null, "scrimBlurRadius", "Blur", 0, 150),
-        Field.Toggle(Screen.DASHBOARD, "Backdrop", null, "quickDividers", "Dividers"),
-        Field.Special(Screen.DASHBOARD, "Connections", null, Field.Kind.CONNECTIONS, "Connections"),
-        Field.Special(Screen.DASHBOARD, "Toggles", null, Field.Kind.TOGGLES, "Toggles"),
+        Field.Number(Screen.DASHBOARD, "Dashboard", "Backdrop", "scrimBlurRadius", "Blur", 0, 150),
+        Field.Toggle(Screen.DASHBOARD, "Dashboard", "Backdrop", "quickDividers", "Dividers"),
+        Field.Special(Screen.DASHBOARD, "Dashboard", "Connections", Field.Kind.CONNECTIONS, "Connections"),
+        Field.Special(Screen.DASHBOARD, "Dashboard", "Toggles", Field.Kind.TOGGLES, "Toggles"),
         // Mirrors DashboardGroup in bubble/Appearance.kt and the SHIFT_ and SIZE_BATTERY keys in Preferences.kt.
-        *shift("Weather", "shiftWeatherX", "shiftWeatherY"),
-        *shift("Connection buttons", "shiftConnectionsX", "shiftConnectionsY"),
-        *shift("Sliders", "shiftSlidersX", "shiftSlidersY"),
-        *shift("Toggle buttons", "shiftTogglesX", "shiftTogglesClosedY"),
-        Field.Number(Screen.DASHBOARD, "Position", "Toggle buttons", "shiftTogglesCallClosedY", "Y in a call", -300, 300, unit = "dp"),
-        *shift("Toggle buttons, Now pill expanded", "shiftTogglesOpenX", "shiftTogglesOpenY"),
-        Field.Number(Screen.DASHBOARD, "Position", "Toggle buttons, Now pill expanded", "shiftTogglesCallOpenY", "Y in a call", -300, 300, unit = "dp"),
-        *shift("Now pill", "shiftNowX", "shiftNowY"),
-        *shift("Now pill expanded", "shiftNowOpenX", "shiftNowOpenY"),
         *shift("Battery", "shiftBatteryX", "shiftBatteryY"),
-        Field.Number(Screen.DASHBOARD, "Position", "Battery", "sizeBatteryWidth", "Width", -120, 120, unit = "dp"),
-        Field.Number(Screen.DASHBOARD, "Position", "Battery", "sizeBatteryHeight", "Height", -120, 120, unit = "dp"),
+        Field.Number(Screen.DASHBOARD, "Modules", "Battery", "sizeBatteryWidth", "Width", -120, 120, unit = "dp"),
+        Field.Number(Screen.DASHBOARD, "Modules", "Battery", "sizeBatteryHeight", "Height", -120, 120, unit = "dp"),
+        Field.Font(Screen.DASHBOARD, "Modules", "Battery", "fontBattery", "fontSizeBattery", "Battery font"),
+        *shift("Now pill", "shiftNowX", "shiftNowY"),
+        *shift("Now pill", "shiftNowOpenX", "shiftNowOpenY", "Expanded "),
+        *shift("Connections", "shiftConnectionsX", "shiftConnectionsY"),
+        *shift("Toggles", "shiftTogglesX", "shiftTogglesClosedY"),
+        Field.Number(Screen.DASHBOARD, "Modules", "Toggles", "shiftTogglesCallClosedY", "Y in a call", -300, 300, unit = "dp"),
+        *shift("Toggles", "shiftTogglesOpenX", "shiftTogglesOpenY", "Expanded "),
+        Field.Number(Screen.DASHBOARD, "Modules", "Toggles", "shiftTogglesCallOpenY", "Expanded Y in a call", -300, 300, unit = "dp"),
+        *shift("Weather", "shiftWeatherX", "shiftWeatherY"),
+        *shift("Sliders", "shiftSlidersX", "shiftSlidersY"),
         *shift("Data usage", "shiftDataX", "shiftDataY"),
-        Field.Font(Screen.DASHBOARD, "Type", null, "fontBattery", "fontSizeBattery", "Battery"),
-        Field.Font(Screen.DASHBOARD, "Type", null, "fontStats", "fontSizeStats", "Stats bubble"),
-        Field.Font(Screen.DASHBOARD, "Type", null, "fontConnectors", "fontSizeConnectors", "Connector bubbles"),
 
-        Field.Toggle(Screen.KEYBOARD, "Typing", null, "keyboardEnabled", "VAD/OS Keyboard"),
-        Field.Toggle(Screen.KEYBOARD, "Typing", null, "keyboardAutoCapitalise", "Auto capitalisation"),
-        Field.Special(Screen.KEYBOARD, "Typing", null, Field.Kind.LEARNED_WORDS),
-        Field.Special(Screen.KEYBOARD, "Typing", null, Field.Kind.SHORTCUTS, "Text shortcuts"),
+        Field.Toggle(Screen.KEYBOARD, setup, "Keyboard", "keyboardEnabled", "VAD/OS Keyboard"),
+        Field.Toggle(Screen.KEYBOARD, setup, "Typing", "keyboardAutoCapitalise", "Auto capitalisation"),
+        Field.Special(Screen.KEYBOARD, setup, "Typing", Field.Kind.LEARNED_WORDS),
+        Field.Special(Screen.KEYBOARD, setup, "Typing", Field.Kind.SHORTCUTS, "Text shortcuts"),
         // Mirrors the KEYBOARD_VIBRATION keys in Preferences.kt and FeelFor in keyboard/KeyFeel.kt.
-        Field.Vibration(Screen.KEYBOARD, "Vibration", null, "keyboardVibration", "keyboardVibrationStrength", "Keys"),
-        Field.Vibration(Screen.KEYBOARD, "Vibration", null, "keyboardVibrationSpace", "keyboardVibrationSpaceStrength", "Space and cursor"),
-        Field.Vibration(Screen.KEYBOARD, "Vibration", null, "keyboardVibrationFunction", "keyboardVibrationFunctionStrength", "Function keys"),
-        Field.Vibration(Screen.KEYBOARD, "Vibration", null, "keyboardVibrationSwipe", "keyboardVibrationSwipeStrength", "Swipe down"),
-        Field.Vibration(Screen.KEYBOARD, "Vibration", null, "keyboardVibrationTwoFingers", "keyboardVibrationTwoFingersStrength", "Two-finger copy and paste"),
-        Field.Special(Screen.KEYBOARD, "Keys", null, Field.Kind.ALTERNATES, "Second characters"),
-        Field.Special(Screen.KEYBOARD, "Keys", null, Field.Kind.SYMBOL_PAGES, "Symbol keys"),
-        Field.Special(Screen.KEYBOARD, "Keys", null, Field.Kind.KEY_PREVIEW),
+        Field.Vibration(Screen.KEYBOARD, setup, "Vibration", "keyboardVibration", "keyboardVibrationStrength", "Keys"),
+        Field.Vibration(Screen.KEYBOARD, setup, "Vibration", "keyboardVibrationSpace", "keyboardVibrationSpaceStrength", "Space and cursor"),
+        Field.Vibration(Screen.KEYBOARD, setup, "Vibration", "keyboardVibrationFunction", "keyboardVibrationFunctionStrength", "Function keys"),
+        Field.Vibration(Screen.KEYBOARD, setup, "Vibration", "keyboardVibrationSwipe", "keyboardVibrationSwipeStrength", "Swipe down"),
+        Field.Vibration(Screen.KEYBOARD, setup, "Vibration", "keyboardVibrationTwoFingers", "keyboardVibrationTwoFingersStrength", "Two-finger copy and paste"),
+        Field.Special(Screen.KEYBOARD, layout, "Characters", Field.Kind.ALTERNATES, "Swipe characters"),
+        Field.Special(Screen.KEYBOARD, layout, "Characters", Field.Kind.SYMBOL_PAGES, "Symbol keys"),
+        Field.Special(Screen.KEYBOARD, layout, "Characters", Field.Kind.KEY_PREVIEW),
         // Mirrors KEYBOARD_AUTO_CAPITALISE and the KEYBOARD_*_WIDTH keys in Preferences.kt: widths in tenths of a letter key.
-        Field.Number(Screen.KEYBOARD, "Keys", "Sizes", "keyboardKeyHeight", "Key height", 34, 64, unit = "dp"),
+        Field.Number(Screen.KEYBOARD, layout, "Keys", "keyboardKeyHeight", "Key height", 34, 64, unit = "dp"),
         keyWidth("keyboardShiftWidth", "Shift width", 10, 40),
         keyWidth("keyboardBackspaceWidth", "Backspace width", 10, 40),
         keyWidth("keyboardSpaceWidth", "Space width", 30, 90),
         keyWidth("keyboardSwitchWidth", "Symbols key width", 10, 40),
         keyWidth("keyboardEnterWidth", "Enter width", 10, 40),
-        Field.Colour(Screen.KEYBOARD, "Colours", null, "keyboardKeyColor", "Keys", "keyboardKeyAlpha"),
-        Field.Colour(Screen.KEYBOARD, "Colours", null, "keyboardCharacterColor", "Characters"),
-        Field.Colour(Screen.KEYBOARD, "Colours", null, "keyboardAlternateColor", "Second characters"),
-        Field.Colour(Screen.KEYBOARD, "Colours", null, "keyboardFunctionColor", "Function keys"),
-        Field.Colour(Screen.KEYBOARD, "Colours", null, "keyboardClipboardColor", "Clipboard icon"),
-        Field.Colour(Screen.KEYBOARD, "Colours", null, "keyboardSuggestionColor", "Most probable word"),
-        Field.Colour(Screen.KEYBOARD, "Colours", null, "keyboardOutlineColor", "Tap outline", "keyboardOutlineAlpha"),
+        Field.Colour(Screen.KEYBOARD, layout, "Colours", "keyboardKeyColor", "Keys", "keyboardKeyAlpha"),
+        Field.Colour(Screen.KEYBOARD, layout, "Colours", "keyboardCharacterColor", "Characters"),
+        Field.Colour(Screen.KEYBOARD, layout, "Colours", "keyboardAlternateColor", "Swipe characters"),
+        Field.Colour(Screen.KEYBOARD, layout, "Colours", "keyboardFunctionColor", "Function keys"),
+        Field.Colour(Screen.KEYBOARD, layout, "Colours", "keyboardClipboardColor", "Clipboard icon"),
+        Field.Colour(Screen.KEYBOARD, layout, "Colours", "keyboardSuggestionColor", "Most probable word"),
+        Field.Colour(Screen.KEYBOARD, layout, "Colours", "keyboardOutlineColor", "Tap outline", "keyboardOutlineAlpha"),
         // Mirrors KEYBOARD_TRANSPARENCY in Preferences.kt and panelTint in keyboard/Keyboard.kt.
-        Field.Number(Screen.KEYBOARD, "Colours", "Panel", "keyboardTransparency", "Transparency", 0, 100, unit = "%"),
+        Field.Number(Screen.KEYBOARD, layout, "Panel", "keyboardTransparency", "Transparency", 0, 100, unit = "%"),
 
         Field.Toggle(Screen.DEBUG, "Zones", null, "alertZoneShown", "Alert pull zone"),
         Field.Toggle(Screen.DEBUG, "Zones", null, "callSliderShown", "Call slider"),

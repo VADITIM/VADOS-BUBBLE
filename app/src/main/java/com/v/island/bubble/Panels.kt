@@ -486,9 +486,9 @@ fun PlayerFace(bubble: MainBubble, appearance: Appearance) {
                 .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Black.copy(alpha = 0.08f), Color.Transparent)))
                 .padding(start = 16.8.dp, end = 16.8.dp, top = 13.6.dp, bottom = 41.6.dp),
         ) {
-            ScrambleText(media.title, type(1.02f, Palette.textBright, appearance.mainFont, appearance.mainScale, lineHeight = 1.25f).copy(shadow = characterBackdrop()), Durations.CONTENT_DROP)
+            ScrambleText(media.title, type(1.02f, Palette.textBright, appearance.expandedType(Mod.Media).font, appearance.expandedType(Mod.Media).scale, lineHeight = 1.25f).copy(shadow = characterBackdrop()), Durations.CONTENT_DROP)
             Spacer(Modifier.height(4.dp))
-            ScrambleText(media.artist.uppercase(), type(0.8f, media.accent, appearance.mainFont, appearance.mainScale, spacing = 0.1f, lineHeight = 1.25f).copy(shadow = characterBackdrop()), Durations.CONTENT_DROP + 120)
+            ScrambleText(media.artist.uppercase(), type(0.8f, media.accent, appearance.expandedType(Mod.Media).font, appearance.expandedType(Mod.Media).scale, spacing = 0.1f, lineHeight = 1.25f).copy(shadow = characterBackdrop()), Durations.CONTENT_DROP + 120)
         }
         Box(
             /* The shorter player left the grown scrub band taller than twice its 52 rest, so its bottom padding went negative and dragging the timeline crashed the app; the band is moved by an offset, which may go below the edge. */
@@ -527,7 +527,7 @@ fun PlayerFace(bubble: MainBubble, appearance: Appearance) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val style = type(0.7f, Palette.textMuted, appearance.mainFont, appearance.mainScale, spacing = 0.08f).copy(shadow = characterBackdrop())
+            val style = type(0.7f, Palette.textMuted, appearance.expandedType(Mod.Media).font, appearance.expandedType(Mod.Media).scale, spacing = 0.08f).copy(shadow = characterBackdrop())
             BasicText(clockReading(position), style = style)
             if (media.app == "whatsapp") SpeedToggle(style)
             BasicText(clockReading(media.duration), style = style)
@@ -582,10 +582,10 @@ fun TimerPanel(bubble: MainBubble, appearance: Appearance) {
         Modifier.fillMaxSize().padding(horizontal = 17.6.dp),
         verticalArrangement = Arrangement.spacedBy(11.2.dp, Alignment.CenterVertically),
     ) {
-        RevealLabel(timer.appName.ifEmpty { "Clock" }.uppercase(), type(0.6f, timer.accent, appearance.mainFont, appearance.mainScale, spacing = 0.19f), timer.accent)
+        RevealLabel(timer.appName.ifEmpty { "Clock" }.uppercase(), type(0.6f, timer.accent, appearance.expandedType(Mod.Timer).font, appearance.expandedType(Mod.Timer).scale, spacing = 0.19f), timer.accent)
         BasicText(
             remainingText(timer, now),
-            style = type(1.6f, if (timer.isPaused) Palette.textMuted else Palette.textBright, appearance.mainFont, appearance.mainScale, spacing = 0.08f),
+            style = type(1.6f, if (timer.isPaused) Palette.textMuted else Palette.textBright, appearance.expandedType(Mod.Timer).font, appearance.expandedType(Mod.Timer).scale, spacing = 0.08f),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(9.6.dp)) {
             timer.actions.forEachIndexed { index, action ->
@@ -599,16 +599,16 @@ fun TimerPanel(bubble: MainBubble, appearance: Appearance) {
 fun TripPanel(bubble: MainBubble, appearance: Appearance) {
     val trip = Island.trip ?: return
     val now = rememberNow(1000)
-    val body = type(0.7f, Palette.textBody, appearance.mainFont, appearance.mainScale)
+    val body = type(0.7f, Palette.textBody, appearance.expandedType(Mod.Trip).font, appearance.expandedType(Mod.Trip).scale)
     Column(
         Modifier.fillMaxSize().padding(horizontal = 17.6.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(5.6.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-            RevealLabel(trip.appName.uppercase(), type(0.6f, trip.accent, appearance.mainFont, appearance.mainScale, spacing = 0.19f), trip.accent)
-            BasicText(tripRemaining(trip, now), style = type(1.3f, Palette.textBright, appearance.mainFont, appearance.mainScale, spacing = 0.06f))
+            RevealLabel(trip.appName.uppercase(), type(0.6f, trip.accent, appearance.expandedType(Mod.Trip).font, appearance.expandedType(Mod.Trip).scale, spacing = 0.19f), trip.accent)
+            BasicText(tripRemaining(trip, now), style = type(1.3f, Palette.textBright, appearance.expandedType(Mod.Trip).font, appearance.expandedType(Mod.Trip).scale, spacing = 0.06f))
         }
-        trip.train?.let { FadingLine(it, type(1f, Palette.textBright, appearance.mainFont, appearance.mainScale)) }
+        trip.train?.let { FadingLine(it, type(1f, Palette.textBright, appearance.expandedType(Mod.Trip).font, appearance.expandedType(Mod.Trip).scale)) }
         if (trip.origin != null || trip.destination != null) {
             FadingLine(listOfNotNull(trip.origin, trip.destination).joinToString(" → "), body)
         }
@@ -620,7 +620,7 @@ fun TripPanel(bubble: MainBubble, appearance: Appearance) {
         trip.exitStop?.let { FadingLine("Ausstieg $it", body) }
         trip.nextStop?.let { FadingLine("Nächster Halt $it", body) }
         Column(Modifier.weight(1f).fadeTop(12.dp)) {
-            trip.lines.forEach { FadingLine(it, type(0.62f, Palette.textMuted, appearance.mainFont, appearance.mainScale)) }
+            trip.lines.forEach { FadingLine(it, type(0.62f, Palette.textMuted, appearance.expandedType(Mod.Trip).font, appearance.expandedType(Mod.Trip).scale)) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(9.6.dp)) {
             trip.actions.forEachIndexed { index, action ->

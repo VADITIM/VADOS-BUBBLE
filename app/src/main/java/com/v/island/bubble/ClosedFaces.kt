@@ -226,7 +226,7 @@ fun TimerFace(appearance: Appearance) {
         Box(Modifier.travelled(arrival)) { TimerGlyph(timer, accent, glyphSize(appearance)) }
         FadingLine(
             remainingText(timer, now),
-            type(0.62f, if (timer?.isPaused == true) Palette.textMuted else Palette.textBright, appearance.mainFont, appearance.mainScale, spacing = 0.02f),
+            type(0.62f, if (timer?.isPaused == true) Palette.textMuted else Palette.textBright, appearance.idleType(Mod.Timer).font, appearance.idleType(Mod.Timer).scale, spacing = 0.02f),
             Modifier.widthIn(max = 104.dp).popped(arrival),
         )
     }
@@ -301,7 +301,7 @@ fun TripMark(accent: Color, diameter: Float, appearance: Appearance) {
     ) {
         BasicText(
             "DB",
-            style = type(diameter * 0.4f / 16f, accent, appearance.mainFont, weight = FontWeight.ExtraBold, spacing = -0.01f, lineHeight = 1f),
+            style = type(diameter * 0.4f / 16f, accent, appearance.idleType(Mod.Trip).font, weight = FontWeight.ExtraBold, spacing = -0.01f, lineHeight = 1f),
         )
     }
 }
@@ -319,7 +319,7 @@ fun TripFace(appearance: Appearance) {
     val arrival = rememberArrival(Mod.Trip)
     ModRow(appearance, 6.4f) {
         Box(Modifier.travelled(arrival)) { TripMark(trip?.accent ?: appearance.accent, glyphSize(appearance), appearance) }
-        FadingLine(tripRemaining(trip, now), type(0.62f, Palette.textBright, appearance.mainFont, appearance.mainScale), Modifier.widthIn(max = 104.dp).popped(arrival))
+        FadingLine(tripRemaining(trip, now), type(0.62f, Palette.textBright, appearance.idleType(Mod.Trip).font, appearance.idleType(Mod.Trip).scale), Modifier.widthIn(max = 104.dp).popped(arrival))
     }
 }
 

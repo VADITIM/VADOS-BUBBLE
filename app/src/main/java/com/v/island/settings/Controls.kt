@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
@@ -74,7 +75,7 @@ private val VALUE_WIDEST = 150.dp
 
 // Mirrors SettingsCard in VADOS-GALLERY's SettingsSheet.kt.
 @Composable
-fun SettingsCard(label: String?, content: @Composable ColumnScope.() -> Unit) {
+fun SettingsCard(label: String?, trailing: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier
             .entrance()
@@ -84,7 +85,10 @@ fun SettingsCard(label: String?, content: @Composable ColumnScope.() -> Unit) {
             .border(1.dp, Ink.border, Shapes.field)
             .padding(bottom = 4.dp),
     ) {
-        if (label != null) FadingText(label, Type.cardHeader.copy(color = LocalAccent.current), Modifier.padding(start = CARD_INSET, end = CARD_INSET, top = 16.dp, bottom = 4.dp))
+        if (label != null) Row(Modifier.fillMaxWidth().padding(start = CARD_INSET, end = CARD_INSET, top = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            FadingText(label, Type.cardHeader.copy(color = LocalAccent.current), Modifier.weight(1f))
+            trailing?.invoke()
+        }
         content()
     }
 }
@@ -127,6 +131,12 @@ fun SettingsButton(text: String, modifier: Modifier = Modifier, ink: Color = Ink
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) { BasicText(text.uppercase(), style = Type.navigation.copy(color = ink), maxLines = 1) }
+}
+
+@Composable
+fun ConfirmButton(text: String, modifier: Modifier = Modifier, ink: Color = Ink.textBright, onConfirm: () -> Unit) {
+    val confirm = rememberConfirm()
+    SettingsButton(if (confirm.isArmed) "Confirm ${text.lowercase()}" else text, modifier.confirmArea(confirm), ink = if (confirm.isArmed) Ink.danger else ink) { confirm.press(onConfirm) }
 }
 
 // A row whose answer is a pill: the access it names and whether it is held; tapping it asks for it.
@@ -274,11 +284,10 @@ private const val DETENT_SPLIT = 20f
 private const val STEP_REPEAT_DELAY = 380L
 private const val STEP_REPEAT_FIRST = 110L
 private const val STEP_REPEAT_FASTEST = 40L
-private val PROPERTY_BAR_MIN = 220.dp
 
-// One bar on the left drives whichever box is picked: + above it, − under it, the boxes holding each property's name and value, and at the bottom left the reset with the picked one's name. Given a stage, the bar stands beside it at its height and the boxes go under both.
+// The slider stands under the card's name and drives whichever box is picked, the boxes holding each property's name and value, and at the bottom left the reset with the picked one's name. Given a stage, a vertical bar stands beside it at its height instead and the boxes go under both.
 @Composable
-fun PropertyEditor(properties: List<Property>, stage: (@Composable (Modifier) -> Unit)? = null, under: @Composable ColumnScope.() -> Unit = {}) {
+fun PropertyEditor(properties: List<Property>, stage: (@Composable (Modifier) -> Unit)? = null, preview: (@Composable () -> Unit)? = null, under: @Composable ColumnScope.() -> Unit = {}) {
     if (properties.isEmpty()) return
     var selected by remember { mutableIntStateOf(0) }
     val picked = properties[selected.coerceIn(properties.indices)]
@@ -298,31 +307,33 @@ fun PropertyEditor(properties: List<Property>, stage: (@Composable (Modifier) ->
             }
             grid(Modifier.fillMaxWidth().padding(top = 14.dp))
         } else {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = PROPERTY_BAR_MIN)) {
-                PropertyBar(picked, Modifier.width(52.dp).fillMaxHeight())
-                Spacer(Modifier.width(12.dp))
-                grid(Modifier.weight(1f))
-            }
+            PropertySlider(picked, Modifier.fillMaxWidth())
+            if (preview != null) Box(Modifier.fillMaxWidth().padding(top = 12.dp), contentAlignment = Alignment.Center) { preview() }
+            grid(Modifier.fillMaxWidth().padding(top = 12.dp))
         }
         under()
         Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            val confirm = rememberConfirm()
             val isAtDefault = picked.value == picked.default
-            val resetInk by animateColorAsState(if (isAtDefault) Ink.textFaint else LocalAccent.current, tween(Tempo.STATE_MS), label = "reset-ink")
+            val resetInk by animateColorAsState(if (confirm.isArmed) Ink.danger else if (isAtDefault) Ink.textFaint else LocalAccent.current, tween(Tempo.STATE_MS), label = "reset-ink")
             Row(
                 Modifier
+                    .confirmArea(confirm)
                     .pressable {
-                        picked.onChange(picked.default)
-                        picked.onSettle()
+                        confirm.press {
+                            picked.onChange(picked.default)
+                            picked.onSettle()
+                        }
                     }
                     .clip(Shapes.capsule)
                     .background(Ink.raised)
-                    .border(1.dp, if (isAtDefault) Ink.borderStrong else resetInk, Shapes.capsule)
+                    .border(1.dp, if (isAtDefault && !confirm.isArmed) Ink.borderStrong else resetInk, Shapes.capsule)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 StrokeGlyph(Glyphs.RESET, resetInk, 16.dp)
-                BasicText("RESET", style = Type.label.copy(color = resetInk))
+                BasicText(if (confirm.isArmed) "CONFIRM" else "RESET", style = Type.label.copy(color = resetInk))
             }
             Box(Modifier.weight(1f).padding(start = 12.dp)) { LabelReveal(picked.name.uppercase(), Type.label.copy(color = Ink.textBright)) }
         }
@@ -367,7 +378,7 @@ private fun glyphOf(name: String, unit: String): String {
         "focus" in lower -> Glyphs.FOCUS
         lower == "wifi" -> Glyphs.WIFI
         lower == "ethernet" -> Glyphs.ETHERNET
-        "mobile" in lower -> Glyphs.MOBILE
+        "mobile" in lower || "network" in lower || "connectivity" in lower -> Glyphs.MOBILE
         lower == "battery" -> Glyphs.BATTERY
         "blur" in lower -> Glyphs.BLUR
         "alpha" in lower || "opacity" in lower || "transparen" in lower -> Glyphs.OPACITY
@@ -383,7 +394,89 @@ private fun glyphOf(name: String, unit: String): String {
     }
 }
 
-// The vertical track: the value moves by how far the finger travels from where it went down, so a touch alone changes nothing; ticks at each detent and a firmer one at the default and the ends.
+private fun feelStep(context: android.content.Context, property: Property, before: Int, after: Int) {
+    if (before == after) return
+    if (after == property.default || after == property.min || after == property.max) Feel.click(context)
+    else if (((before - property.min) / property.detent).toInt() != ((after - property.min) / property.detent).toInt()) Feel.tick(context)
+}
+
+private fun step(context: android.content.Context, property: Property, direction: Int) {
+    val next = property.snap(property.value + property.step * direction)
+    feelStep(context, property, property.value, next)
+    property.onChange(next)
+}
+
+// The track the finger holds grows to this many times its resting thickness, so what is being dragged reads at a glance.
+private const val HELD_GROWTH = 2.5f
+private val TRACK = 8.dp
+private val THUMB = 22.dp
+private val THUMB_HELD = 30.dp
+private val SLIDER_ROOM = 44.dp
+
+// The value moves by how far the finger travels from where it went down, so a touch alone changes nothing; ticks at each detent and a firmer one at the default and the ends.
+private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.dragValue(context: android.content.Context, current: () -> Property, travel: () -> Float, along: (Offset) -> Float, onHeld: (Boolean) -> Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        down.consume()
+        val from = current().value
+        onHeld(true)
+        Feel.click(context)
+        do {
+            val event = awaitPointerEvent(PointerEventPass.Main)
+            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+            val property = current()
+            val moved = (along(change.position) - along(down.position)) / travel() * (property.max - property.min)
+            val next = property.snap((from + moved).roundToInt())
+            if (next != property.value) {
+                feelStep(context, property, property.value, next)
+                property.onChange(next)
+            }
+            change.consume()
+        } while (event.changes.any { it.pressed })
+        onHeld(false)
+        Feel.tick(context)
+        current().onSettle()
+    }
+}
+
+@Composable
+private fun PropertySlider(property: Property, modifier: Modifier) {
+    val accent = LocalAccent.current
+    val context = LocalContext.current
+    val current by rememberUpdatedState(property)
+    var isHeld by remember { mutableStateOf(false) }
+    val share = if (property.max == property.min) 0f else (property.value - property.min).toFloat() / (property.max - property.min)
+    val shown by animateFloatAsState(share, if (isHeld) tween(0) else tween(Tempo.STATE_MS, easing = Tempo.backOut), label = "slider-share")
+    val track by animateDpAsState(if (isHeld) TRACK * HELD_GROWTH else TRACK, tween(Tempo.STATE_MS, easing = Tempo.backOut), label = "slider-track")
+    val thumb by animateDpAsState(if (isHeld) THUMB_HELD else THUMB, tween(Tempo.STATE_MS, easing = Tempo.backOut), label = "slider-thumb")
+    Row(modifier.height(SLIDER_ROOM), verticalAlignment = Alignment.CenterVertically) {
+        StepButton(Glyphs.MINUS, isEnabled = property.value > property.min, onStep = { step(context, current, -1) }, onSettle = { current.onSettle() })
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .padding(horizontal = 6.dp)
+                .pointerInput(Unit) { dragValue(context, { current }, { size.width - thumb.toPx() }, { it.x }) { isHeld = it } }
+                .drawBehind {
+                    val thickness = track.toPx()
+                    val radius = thumb.toPx() / 2f
+                    val top = (size.height - thickness) / 2f
+                    val centre = radius + (size.width - radius * 2f) * shown.coerceIn(0f, 1f)
+                    drawRoundRect(Ink.borderStrong, Offset(0f, top), Size(size.width, thickness), CornerRadius(thickness / 2f))
+                    drawRoundRect(accent, Offset(0f, top), Size(centre, thickness), CornerRadius(thickness / 2f))
+                    val property = current
+                    if (property.max > property.min) {
+                        val defaultAt = radius + (size.width - radius * 2f) * (property.default - property.min).toFloat() / (property.max - property.min)
+                        drawLine(Ink.textMuted, Offset(defaultAt, top - 6.dp.toPx()), Offset(defaultAt, top - 2.dp.toPx()), 2.dp.toPx())
+                    }
+                    drawCircle(accent, radius, Offset(centre, size.height / 2f))
+                    drawCircle(Ink.raised, radius - 3.dp.toPx(), Offset(centre, size.height / 2f))
+                },
+        )
+        StepButton(Glyphs.PLUS, isEnabled = property.value < property.max, onStep = { step(context, current, 1) }, onSettle = { current.onSettle() })
+    }
+}
+
 @Composable
 private fun PropertyBar(property: Property, modifier: Modifier) {
     val accent = LocalAccent.current
@@ -392,51 +485,16 @@ private fun PropertyBar(property: Property, modifier: Modifier) {
     var isHeld by remember { mutableStateOf(false) }
     val share = if (property.max == property.min) 0f else (property.value - property.min).toFloat() / (property.max - property.min)
     val shown by animateFloatAsState(share, if (isHeld) tween(0) else tween(Tempo.STATE_MS, easing = Tempo.backOut), label = "bar-share")
-    val track by animateDpAsState(if (isHeld) 14.dp else 8.dp, tween(Tempo.STATE_MS, easing = Tempo.backOut), label = "bar-track")
-    val thumb by animateDpAsState(if (isHeld) 28.dp else 22.dp, tween(Tempo.STATE_MS, easing = Tempo.backOut), label = "bar-thumb")
-    fun feel(before: Int, after: Int) {
-        if (before == after) return
-        val property = current
-        if (after == property.default || after == property.min || after == property.max) Feel.click(context)
-        else if (((before - property.min) / property.detent).toInt() != ((after - property.min) / property.detent).toInt()) Feel.tick(context)
-    }
+    val track by animateDpAsState(if (isHeld) TRACK * HELD_GROWTH else TRACK, tween(Tempo.STATE_MS, easing = Tempo.backOut), label = "bar-track")
+    val thumb by animateDpAsState(if (isHeld) THUMB_HELD else THUMB, tween(Tempo.STATE_MS, easing = Tempo.backOut), label = "bar-thumb")
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        StepButton(Glyphs.PLUS, isEnabled = property.value < property.max, onStep = {
-            val property = current
-            val next = property.snap(property.value + property.step)
-            feel(property.value, next)
-            property.onChange(next)
-        }, onSettle = { current.onSettle() })
+        StepButton(Glyphs.PLUS, isEnabled = property.value < property.max, onStep = { step(context, current, 1) }, onSettle = { current.onSettle() })
         Box(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .padding(vertical = 8.dp)
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        down.consume()
-                        val from = current.value
-                        isHeld = true
-                        Feel.click(context)
-                        val travel = size.height - thumb.toPx()
-                        do {
-                            val event = awaitPointerEvent(PointerEventPass.Main)
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            val property = current
-                            val moved = (down.position.y - change.position.y) / travel * (property.max - property.min)
-                            val next = property.snap((from + moved).roundToInt())
-                            if (next != property.value) {
-                                feel(property.value, next)
-                                property.onChange(next)
-                            }
-                            change.consume()
-                        } while (event.changes.any { it.pressed })
-                        isHeld = false
-                        Feel.tick(context)
-                        current.onSettle()
-                    }
-                }
+                .pointerInput(Unit) { dragValue(context, { current }, { size.height - thumb.toPx() }, { -it.y }) { isHeld = it } }
                 .drawBehind {
                     val width = track.toPx()
                     val radius = thumb.toPx() / 2f
@@ -454,12 +512,7 @@ private fun PropertyBar(property: Property, modifier: Modifier) {
                     drawCircle(Ink.raised, radius - 3.dp.toPx(), Offset(size.width / 2f, centre))
                 },
         )
-        StepButton(Glyphs.MINUS, isEnabled = property.value > property.min, onStep = {
-            val property = current
-            val next = property.snap(property.value - property.step)
-            feel(property.value, next)
-            property.onChange(next)
-        }, onSettle = { current.onSettle() })
+        StepButton(Glyphs.MINUS, isEnabled = property.value > property.min, onStep = { step(context, current, -1) }, onSettle = { current.onSettle() })
     }
 }
 
@@ -474,12 +527,12 @@ private fun StepButton(glyph: String, isEnabled: Boolean, onStep: () -> Unit, on
     val ink by animateColorAsState(if (isEnabled) Ink.textBright else Ink.textFaint, tween(Tempo.STATE_MS), label = "step-ink")
     Box(
         Modifier
-            .size(44.dp)
+            .size(40.dp)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     down.consume()
-                    scope.launch { scale.animateTo(0.9f, tween(Tempo.PRESS_MS, easing = Tempo.powerTwoOut)) }
+                    scope.launch { scale.animateTo(0.8f, tween(Tempo.PRESS_MS, easing = Tempo.powerTwoOut)) }
                     Feel.tick(context)
                     step()
                     val repeater = scope.launch {
@@ -500,14 +553,86 @@ private fun StepButton(glyph: String, isEnabled: Boolean, onStep: () -> Unit, on
                     settle()
                 }
             }
-            .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
-            .padding(4.dp)
-            .clip(Shapes.capsule)
-            .background(Ink.raised)
-            .border(1.dp, Ink.borderControl, Shapes.capsule),
+            .graphicsLayer { scaleX = scale.value; scaleY = scale.value },
         contentAlignment = Alignment.Center,
-    ) { StrokeGlyph(glyph, ink, 18.dp) }
+    ) { StrokeGlyph(glyph, ink, 20.dp) }
 }
+
+// A choice among many as one capsule showing the chosen answer, each answer drawn as it will look; a tap opens the list under it and a pick or a touch elsewhere closes it.
+@Composable
+fun Dropdown(current: String, options: List<String>, chosen: Int, modifier: Modifier = Modifier, styleOf: (Int) -> TextStyle = { Type.value }, leading: (@Composable (Int, Color) -> Unit)? = null, onChoose: (Int) -> Unit) {
+    val accent = LocalAccent.current
+    var isOpen by remember { mutableStateOf(false) }
+    var headSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    val turn by animateFloatAsState(if (isOpen) 180f else 0f, androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 380f), label = "dropdown-arrow")
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    Box(modifier) {
+        Row(
+            Modifier
+                .onSizeChanged { headSize = it }
+                .pressable { isOpen = !isOpen }
+                .clip(Shapes.capsule)
+                .background(Ink.raised)
+                .border(1.dp, if (isOpen) accent else Ink.borderStrong, Shapes.capsule)
+                .padding(start = 14.dp, end = 10.dp, top = 9.dp, bottom = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (leading != null) Box(Modifier.padding(end = 8.dp)) { leading(chosen, Ink.textBright) }
+            FadingText(current, styleOf(chosen).copy(color = Ink.textBright), Modifier.widthIn(max = DROPDOWN_HEAD_WIDEST))
+            Box(Modifier.padding(start = 6.dp).graphicsLayer { rotationZ = turn }) { StrokeGlyph(Glyphs.ARROW_DOWN, if (isOpen) accent else Ink.textMuted, 16.dp) }
+        }
+        if (isOpen) {
+            androidx.compose.ui.window.Popup(
+                alignment = Alignment.TopEnd,
+                offset = androidx.compose.ui.unit.IntOffset(0, headSize.height + with(density) { 6.dp.roundToPx() }),
+                onDismissRequest = { isOpen = false },
+                properties = androidx.compose.ui.window.PopupProperties(focusable = true),
+            ) {
+                val appear = remember { Animatable(0f) }
+                LaunchedEffect(Unit) { appear.animateTo(1f, tween(Tempo.STATE_MS, easing = Tempo.backOut)) }
+                val list = androidx.compose.foundation.lazy.rememberLazyListState((chosen - 2).coerceAtLeast(0))
+                androidx.compose.foundation.lazy.LazyColumn(
+                    Modifier
+                        .graphicsLayer {
+                            alpha = appear.value.coerceIn(0f, 1f)
+                            scaleY = 0.9f + 0.1f * appear.value
+                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f)
+                        }
+                        .widthIn(min = with(density) { headSize.width.toDp() }, max = DROPDOWN_WIDEST)
+                        .heightIn(max = DROPDOWN_TALLEST)
+                        .clip(Shapes.box)
+                        .background(Ink.raised)
+                        .border(1.dp, Ink.borderStrong, Shapes.box)
+                        .padding(6.dp),
+                    state = list,
+                ) {
+                    items(options.size) { index ->
+                        val isChosen = index == chosen
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .pressable(pressedScale = 0.98f) {
+                                    isOpen = false
+                                    if (index != chosen) onChoose(index)
+                                }
+                                .clip(Shapes.box)
+                                .background(if (isChosen) accent.copy(alpha = 0.16f) else Color.Transparent)
+                                .padding(horizontal = 12.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (leading != null) Box(Modifier.padding(end = 10.dp)) { leading(index, if (isChosen) accent else Ink.textBody) }
+                            BasicText(options[index], style = styleOf(index).copy(color = if (isChosen) accent else Ink.textBody), maxLines = 1, softWrap = false)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val DROPDOWN_HEAD_WIDEST = 170.dp
+private val DROPDOWN_WIDEST = 300.dp
+private val DROPDOWN_TALLEST = 380.dp
 
 // Mirrors ColorWheel in VADOS-GALLERY's core/ui/components/ColorWheel.kt, with the brightness the panel's wheel had: hue round it, saturation out from the centre, at the given value.
 @Composable

@@ -31,6 +31,7 @@ enum class StatusIcon(val sizeKey: String) {
     Wifi(Preferences.ICON_SIZE_WIFI),
     Ethernet(Preferences.ICON_SIZE_ETHERNET),
     Mobile(Preferences.ICON_SIZE_MOBILE),
+    Generation(Preferences.ICON_SIZE_GENERATION),
     Battery(Preferences.ICON_SIZE_BATTERY),
 }
 
@@ -114,7 +115,7 @@ class StatusBubble {
             "ethernet" -> shown += StatusSlot.Mark("link", StatusIcon.Ethernet, Glyphs.ethernet)
             "mobile" -> {
                 shown += StatusSlot.Mark("link", StatusIcon.Mobile, mobileGlyph(attached), ghost = Glyphs.mobile, isDownward = true)
-                if (attached.generation.isNotEmpty()) shown += StatusSlot.Reading("generation", StatusIcon.Mobile, attached.generation)
+                if (attached.generation.isNotEmpty()) shown += StatusSlot.Reading("generation", StatusIcon.Generation, attached.generation)
             }
         }
         val event = announcing

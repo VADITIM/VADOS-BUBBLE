@@ -70,6 +70,25 @@ class LauncherSettings(context: Context) {
 
     val chosenImageApp: String get() = chosenImageApp(store)
 
+    var onChange: (String) -> Unit = {}
+
+    // The settings app writes the same store from its own instance, so the home's grids and switches follow whatever instance wrote them.
+    private val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        when (key) {
+            HOME_GRID -> home = GridSize.parse(store.getString(HOME_GRID, null), GridSize.PAGE_DEFAULT)
+            DRAWER_GRID -> drawer = GridSize.parse(store.getString(DRAWER_GRID, null), GridSize.PAGE_DEFAULT)
+            FOLDER_GRID -> folder = GridSize.parse(store.getString(FOLDER_GRID, null), GridSize.FOLDER_DEFAULT)
+            DEBUG_MODE -> isDebug = store.getBoolean(DEBUG_MODE, false)
+            WALLPAPER_LINKED -> isWallpaperLinked = store.getBoolean(WALLPAPER_LINKED, false)
+            else -> return@OnSharedPreferenceChangeListener
+        }
+        onChange(key)
+    }
+
+    init {
+        store.registerOnSharedPreferenceChangeListener(listener)
+    }
+
     private fun save(key: String, size: GridSize) = store.edit().putString(key, "${size.columns}x${size.rows}").apply()
 
     companion object {
@@ -82,11 +101,11 @@ class LauncherSettings(context: Context) {
 
         fun isDebugOn(context: Context) = context.getSharedPreferences(HomeStore.STORE, Context.MODE_PRIVATE).getBoolean(DEBUG_MODE, false)
 
-        private const val DEBUG_MODE = "debugMode"
+        const val DEBUG_MODE = "debugMode"
         private const val IMAGE_APP = "imageApp"
-        private const val WALLPAPER_LINKED = "wallpaperLinked"
+        const val WALLPAPER_LINKED = "wallpaperLinked"
         private const val DEFAULT_IMAGE_APP = "com.vaditim.gallery"
-        private const val HOME_GRID = "homeGrid"
+        const val HOME_GRID = "homeGrid"
         private const val DRAWER_GRID = "drawerGrid"
         private const val FOLDER_GRID = "folderGrid"
     }

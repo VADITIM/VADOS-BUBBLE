@@ -77,21 +77,13 @@ fun MotionScreen(model: SettingsModel, group: String) {
 private fun MotionCard(section: TuningSection, geometry: Geometry) {
     val clock = remember { StageClock() }
     val replay = { clock.start = StageClock.REPLAY }
-    SettingsCard(section.title) {
+    // The interpolator was a strip of chips under the boxes, far from the card it belonged to; it is picked from the card's own header.
+    val ease = section.eases.firstOrNull()
+    SettingsCard(section.title, trailing = ease?.let { { EaseDropdown(it.index) { index -> Tuning.choose(it.key, index); replay() } } }) {
         PropertyEditor(
             section.knobs.map { knob -> propertyOf(knob, replay) },
             stage = { modifier -> Stage(section.preview, geometry, clock, modifier) },
-        ) {
-            section.eases.forEach { ease ->
-                Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
-                    SettingName(ease.label, Modifier.padding(bottom = 8.dp))
-                    EaseStrip(ease.index) {
-                        Tuning.choose(ease.key, it)
-                        replay()
-                    }
-                }
-            }
-        }
+        )
     }
 }
 
@@ -113,28 +105,18 @@ private fun propertyOf(knob: Knob, onSettle: () -> Unit): Property {
 private val UNITS = listOf("ms", "dp", "px")
 
 @Composable
-private fun EaseStrip(chosen: Int, onChoose: (Int) -> Unit) {
-    val accent = LocalAccent.current
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Ease.entries.forEachIndexed { index, ease ->
-            val isChosen = index == chosen
-            val fill by animateColorAsState(if (isChosen) accent else Ink.raised, tween(Tempo.STATE_MS), label = "ease-fill")
-            val ink = if (isChosen) Ink.onAccent else Ink.textBody
-            Row(
-                Modifier.pressable { onChoose(index) }.clip(Shapes.capsule).background(fill).border(1.dp, if (isChosen) accent else Ink.borderStrong, Shapes.capsule).padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Canvas(Modifier.size(width = 24.dp, height = 16.dp)) {
-                    val curve = Path().apply {
-                        moveTo(0f, size.height)
-                        cubicTo(ease.x1 * size.width, size.height - ease.y1 * size.height, ease.x2 * size.width, size.height - ease.y2 * size.height, size.width, 0f)
-                    }
-                    drawPath(curve, ink, style = Stroke(1.8.dp.toPx()))
-                }
-                BasicText(ease.label.uppercase(), style = Type.label.copy(color = ink), maxLines = 1)
-            }
+private fun EaseDropdown(chosen: Int, onChoose: (Int) -> Unit) {
+    Dropdown(Ease.entries[chosen].label, Ease.entries.map { it.label }, chosen, leading = { index, ink -> EaseCurve(Ease.entries[index], ink) }, onChoose = onChoose)
+}
+
+@Composable
+private fun EaseCurve(ease: Ease, ink: Color) {
+    Canvas(Modifier.size(width = 22.dp, height = 14.dp)) {
+        val curve = Path().apply {
+            moveTo(0f, size.height)
+            cubicTo(ease.x1 * size.width, size.height - ease.y1 * size.height, ease.x2 * size.width, size.height - ease.y2 * size.height, size.width, 0f)
         }
+        drawPath(curve, ink, style = Stroke(1.8.dp.toPx()))
     }
 }
 

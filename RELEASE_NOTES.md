@@ -1,3 +1,10 @@
+# 0.51.0
+
+- Settings redesign: System is the start page, opened from the shield at the top right, with its three tabs on one page; the accent colour opens as a popup from the swatch beside it. Every group header runs a line to the right edge.
+- General: Main is now Punch Pill and holds the alerts, plus fonts for each mod, idle and expanded. Clock and Status has a separate Battery card, a date format dropdown and a demo of the status pill; mobile data is split into Network and Data connectivity. Lock clock into pill is always on.
+- Dashboard: Dashboard and Modules; Keyboard: Setup & Vibration and Layout & Visuals, and Try keyboard no longer crashes; Launcher: grids, made-up apps and wallpaper settings.
+- Sliders lie horizontally under each card's name and thicken while dragged (Motion keeps its vertical bar), fonts and interpolators are dropdowns drawn in their own style, and every clear or reset asks for a second tap.
+
 # 0.50.3
 
 - Keyboard: pulling the clipboard's handle down shrinks it back to the normal keys; past the tick, letting go closes the clipboard. A pull down anywhere along the top of the open clipboard resizes it and never puts the keyboard away.

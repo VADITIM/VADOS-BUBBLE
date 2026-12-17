@@ -100,7 +100,16 @@ the number row, never by a swipe: the dials own the stroke. The navigation is ic
 screen's tab grows to carry its name with a marker gliding under it; below it a row names the groups
 of the screen, jumps to one on a tap and follows the scroll. Settings was split in two: General holds
 Colour, Main, Clock and Status and Behaviour; Dashboard holds everything the Dashboard draws (its blur
-and dividers, connections, the battery, stats and connector faces). Debug carries the bubble status and a short set of staged states (`DebugStage`):
+and dividers, connections, the battery, stats and connector faces). Since 0.51.0 System is the start page, reached
+from a shield at the top right rather than the bottom bar, with Access, Service, Backup and AI on one page; the
+accent colour is a popup from the swatch beside it. General holds Punch Pill (size, the Punch Pill font, an Idle Mod
+and an Expanded Mod font per mod that shows text, which follows the Punch Pill font until changed, and the alerts),
+Clock and Status (a Status icons card and a Battery card that draw a demo of the status pill) and Behaviour; Dashboard
+holds Dashboard (backdrop, connections, toggles) and Modules (Battery, Now pill, Connections, Toggles, Weather,
+Sliders, Data usage). Numbers are set on a horizontal slider under the card's name that thickens 2.5 times while
+held, except on Motion, where the bar stays vertical beside the preview. Fonts, the date format and the
+interpolators are dropdowns that draw each answer as it looks, and every clear or reset asks for a second tap
+(`Confirmation` in `settings/Kit.kt`), which a touch anywhere else withdraws. Debug carries the bubble status and a short set of staged states (`DebugStage`):
 Idle drops the staged mods, Clear empties everything the bubble can show (mods, trip, torch, Alert,
 menu, unread count, lock), Reset clears and then republishes what the phone really has, and Add mod /
 Remove mod step the bubble through one to four live mods. The per-app replay buttons, the touch trace,

@@ -54,13 +54,13 @@ import kotlinx.coroutines.launch
 
 // Mirrors SectionBar and NavBar in VADOS-GALLERY's core/ui/components/SectionBar.kt (VAS components/19-pop-bar.md).
 @Composable
-fun SectionBar(active: Screen, onSelect: (Screen) -> Unit, accentOf: (Screen) -> Color, modifier: Modifier = Modifier) {
+fun SectionBar(options: List<Screen>, active: Screen, onSelect: (Screen) -> Unit, accentOf: (Screen) -> Color, modifier: Modifier = Modifier) {
     var inkActive by remember { mutableStateOf(active) }
     LaunchedEffect(active) {
         delay(Tempo.SECTION_LEAVE_MS.toLong())
         inkActive = active
     }
-    NavBar(Screen.entries, active, onSelect, modifier) { screen ->
+    NavBar(options, active, onSelect, modifier) { screen ->
         val ink by animateColorAsState(if (screen == inkActive) accentOf(screen) else Ink.textMuted, tween(Tempo.STATE_MS), label = "section-ink")
         StrokeGlyph(screen.glyph, ink, SECTION_ICON)
     }
@@ -74,6 +74,13 @@ fun <T> NavBar(options: List<T>, active: T, onSelect: (T) -> Unit, modifier: Mod
     val target = spans[active]
     val slidTo = remember { arrayOfNulls<Any>(1) }
     LaunchedEffect(active, target) {
+        // The start page is reached from the top, not from this bar, so while it shows nothing here is marked.
+        if (active !in options) {
+            slidTo[0] = null
+            left.snapTo(Float.NaN)
+            right.snapTo(Float.NaN)
+            return@LaunchedEffect
+        }
         val (toLeft, toRight) = target ?: return@LaunchedEffect
         if (left.value.isNaN() || slidTo[0] == active) {
             slidTo[0] = active

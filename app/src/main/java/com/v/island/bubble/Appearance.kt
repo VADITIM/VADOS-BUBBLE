@@ -20,6 +20,8 @@ enum class DashboardGroup(val xKey: String, val yKey: String) {
     TogglesOpen(Preferences.SHIFT_TOGGLES_OPEN_X, Preferences.SHIFT_TOGGLES_OPEN_Y),
 }
 
+class ModType(val font: FontFamily, val scale: Float)
+
 @Immutable
 data class Appearance(
     val compactWidth: Float = 60f,
@@ -36,21 +38,18 @@ data class Appearance(
     val identity: Int = 2,
     val nowPushes: Boolean = false,
     val dateFormat: Int = 0,
-    val isClockToPill: Boolean = false,
     val isLockPills: Boolean = false,
     val isWakeToLock: Boolean = false,
     val blurRadius: Int = 50,
     val scrimBlurRadius: Int = 35,
     val clockFont: FontFamily = Faces.mono,
     val mainFont: FontFamily = Faces.mono,
-    val satelliteFont: FontFamily = Faces.mono,
     val statusFont: FontFamily = Faces.mono,
     val batteryPercentFont: FontFamily = Faces.mono,
     val headingFont: FontFamily = Faces.mono,
     val contentFont: FontFamily = Faces.mono,
     val clockScale: Float = 1f,
     val mainScale: Float = 1f,
-    val satelliteScale: Float = 1f,
     val statusScale: Float = 1f,
     val headingScale: Float = 1f,
     val contentScale: Float = 1f,
@@ -72,7 +71,13 @@ data class Appearance(
     val batteryGrowth: Offset = Offset.Zero,
     val connections: List<String> = Dashboard.CONNECTIONS,
     val toggles: List<String> = Dashboard.KNOBS,
+    val idleTypes: Map<Mod, ModType> = emptyMap(),
+    val expandedTypes: Map<Mod, ModType> = emptyMap(),
 ) {
+    fun idleType(mod: Mod): ModType = idleTypes[mod] ?: ModType(mainFont, mainScale)
+
+    fun expandedType(mod: Mod): ModType = expandedTypes[mod] ?: ModType(mainFont, mainScale)
+
     fun iconScale(icon: StatusIcon): Float = statusIconScales[icon] ?: 1f
 
     fun shift(group: DashboardGroup): Offset = dashboardShifts[group] ?: Offset.Zero
@@ -84,6 +89,7 @@ data class Appearance(
         fun read(preferences: SharedPreferences): Appearance {
             fun value(key: String) = Preferences.get(preferences, key)
             fun scale(key: String) = (value(key).takeIf { it > 0 } ?: 100) / 100f
+            fun modType(fontKey: String, sizeKey: String) = ModType(Faces.stack(value(fontKey).takeIf { it >= 0 } ?: value(Preferences.FONT_MAIN)), scale(Preferences.FONT_SIZE_MAIN) * scale(sizeKey))
             return Appearance(
                 compactWidth = value(Preferences.MAIN_WIDTH).toFloat(),
                 compactHeight = value(Preferences.MAIN_HEIGHT).toFloat(),
@@ -103,14 +109,12 @@ data class Appearance(
                 identity = value(Preferences.NOTIFICATION_IDENTITY),
                 nowPushes = value(Preferences.NOW_PUSHES) == 1,
                 dateFormat = value(Preferences.DATE_FORMAT),
-                isClockToPill = value(Preferences.LOCK_CLOCK_TO_PILL) != 0,
                 isLockPills = value(Preferences.LOCK_PILLS) != 0,
                 isWakeToLock = value(Preferences.WAKE_TO_LOCK) != 0,
                 blurRadius = value(Preferences.BLUR),
                 scrimBlurRadius = value(Preferences.SCRIM_BLUR),
                 clockFont = Faces.stack(value(Preferences.FONT_CLOCK)),
                 mainFont = Faces.stack(value(Preferences.FONT_MAIN)),
-                satelliteFont = Faces.stack(value(Preferences.FONT_SATELLITE)),
                 statusFont = Faces.stack(value(Preferences.FONT_STATUS)),
                 batteryPercentFont = when (value(Preferences.FONT_BATTERY_PERCENT)) {
                     1 -> Faces.glowtone
@@ -122,7 +126,6 @@ data class Appearance(
                 contentFont = Faces.stack(value(Preferences.FONT_NOTIFICATION_CONTENT)),
                 clockScale = scale(Preferences.FONT_SIZE_CLOCK),
                 mainScale = scale(Preferences.FONT_SIZE_MAIN),
-                satelliteScale = scale(Preferences.FONT_SIZE_SATELLITE),
                 statusScale = scale(Preferences.FONT_SIZE_STATUS),
                 headingScale = scale(Preferences.FONT_SIZE_NOTIFICATION_HEADING),
                 contentScale = scale(Preferences.FONT_SIZE_NOTIFICATION_CONTENT),
@@ -138,6 +141,8 @@ data class Appearance(
                 connectorsScale = scale(Preferences.FONT_SIZE_CONNECTORS),
                 hasDividers = value(Preferences.QUICK_DIVIDERS) != 0,
                 statusIconScales = StatusIcon.entries.associateWith { scale(it.sizeKey) },
+                idleTypes = Preferences.IDLE_MOD_FONTS.mapKeys { Mod.valueOf(it.key) }.mapValues { (_, keys) -> modType(keys.first, keys.second) },
+                expandedTypes = Preferences.EXPANDED_MOD_FONTS.mapKeys { Mod.valueOf(it.key) }.mapValues { (_, keys) -> modType(keys.first, keys.second) },
                 dashboardShifts = DashboardGroup.entries.associateWith { Offset(value(it.xKey).toFloat(), value(it.yKey).toFloat()) },
                 togglesCallY = value(Preferences.SHIFT_TOGGLES_CALL_CLOSED_Y).toFloat(),
                 togglesCallOpenY = value(Preferences.SHIFT_TOGGLES_CALL_OPEN_Y).toFloat(),

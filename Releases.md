@@ -2,6 +2,13 @@
 
 What changed in each feature version. Planned work is in `.claude/docs/roadmap.md`. Patch versions (x.x.1, x.x.2 …) are fixes and small adjustments; they are folded into the feature version they belong to. `RELEASE_NOTES.md` holds only the text of the latest release.
 
+## 0.51: Settings redesign (0.51.0)
+
+- System is the start page from the top right, with the accent colour as a popup beside it; the tabs are regrouped (Punch Pill, Modules, Setup & Vibration, Layout & Visuals, Launcher's Home and Wallpaper).
+- Each mod has its own idle and expanded font, the status icons have a live demo, and mobile data is sized as Network and Data connectivity apart.
+- Horizontal sliders, dropdowns for fonts, the date format and interpolators, and a second tap for every clear and reset.
+- Try keyboard no longer crashes.
+
 ## 0.50: Status bar network reading, slower sensor unlock, widget search, smooth clipboard (0.50.0–0.50.3)
 
 - The mobile bars stand before the network type, which matches their height and rolls its figure like the clock; the battery outline is thinner.

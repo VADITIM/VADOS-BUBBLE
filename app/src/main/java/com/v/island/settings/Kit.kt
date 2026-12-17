@@ -49,6 +49,12 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -279,5 +285,43 @@ fun Modifier.entrance(): Modifier = composed {
         translationY = (1f - shown) * rise
         scaleX = 0.94f + 0.06f * shown
         scaleY = scaleX
+    }
+}
+
+// One clear or reset at a time waits for a second tap; a touch anywhere else puts it back.
+@Stable
+class Confirmation {
+    var armed by mutableStateOf<Confirm?>(null)
+}
+
+class Confirm(private val confirmation: Confirmation) {
+    var bounds = Rect.Zero
+    val isArmed: Boolean get() = confirmation.armed === this
+
+    fun press(action: () -> Unit) {
+        if (isArmed) {
+            confirmation.armed = null
+            action()
+        } else {
+            confirmation.armed = this
+        }
+    }
+}
+
+val LocalConfirmation = staticCompositionLocalOf { Confirmation() }
+
+@Composable
+fun rememberConfirm(): Confirm {
+    val confirmation = LocalConfirmation.current
+    return remember(confirmation) { Confirm(confirmation) }
+}
+
+fun Modifier.confirmArea(confirm: Confirm): Modifier = onGloballyPositioned { confirm.bounds = it.boundsInRoot() }
+
+fun Modifier.disarmElsewhere(confirmation: Confirmation): Modifier = pointerInput(confirmation) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        val armed = confirmation.armed
+        if (armed != null && !armed.bounds.contains(down.position)) confirmation.armed = null
     }
 }

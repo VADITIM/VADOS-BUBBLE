@@ -7,6 +7,16 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -134,9 +144,19 @@ private fun Modifier.swipeFade(pager: PagerState): Modifier = graphicsLayer { co
 private val SWIPE_FADE_WIDTH = 56.dp
 private const val SWIPE_FADE_RAMP = 4f
 
+// The keyboard tester's editor sat in the scrolling page, and focusing it asked an unplaced pager page to bring it into view, which crashed; it lives at the root, outside anything that scrolls.
+@Stable
+class KeyboardTry {
+    val focus = androidx.compose.ui.focus.FocusRequester()
+    var isOpen by mutableStateOf(false)
+}
+
+val LocalKeyboardTry = androidx.compose.runtime.staticCompositionLocalOf { KeyboardTry() }
+
 @Composable
 fun SettingsApp(model: SettingsModel) {
     var screen by remember { mutableStateOf(Screen.SYSTEM) }
+    var isColourOpen by remember { mutableStateOf(false) }
     val accentTarget = model.accentOf(screen)
     var accent by remember { mutableStateOf(accentTarget) }
     LaunchedEffect(accentTarget) {
@@ -146,9 +166,14 @@ fun SettingsApp(model: SettingsModel) {
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navigationBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val backdrop = remember { Backdrop() }
+    val confirmation = remember { Confirmation() }
+    val keyboardTry = remember { KeyboardTry() }
     val pagers = Screen.entries.associateWith { rememberPagerState { groupsOf(it).size } }
-    CompositionLocalProvider(LocalAccent provides accent, LocalBackdrop provides backdrop) {
-        Box(Modifier.fillMaxSize().background(Ink.ground)) {
+    androidx.activity.compose.BackHandler(isColourOpen) { isColourOpen = false }
+    CompositionLocalProvider(LocalAccent provides accent, LocalBackdrop provides backdrop, LocalConfirmation provides confirmation, LocalKeyboardTry provides keyboardTry) {
+        Box(Modifier.fillMaxSize().background(Ink.ground).disarmElsewhere(confirmation)) {
+            var typed by remember { mutableStateOf("") }
+            androidx.compose.foundation.text.BasicTextField(typed, { typed = it }, Modifier.size(0.dp).focusRequester(keyboardTry.focus).onFocusChanged { keyboardTry.isOpen = it.isFocused })
             AnimatedContent(
                 targetState = screen,
                 transitionSpec = {
@@ -172,7 +197,7 @@ fun SettingsApp(model: SettingsModel) {
                                     .padding(horizontal = 16.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                Column(Modifier.entrance().padding(start = 4.dp)) {
+                                Column(Modifier.entrance().padding(start = 4.dp, end = TOP_BUTTONS_ROOM)) {
                                     LabelReveal(shown.title.uppercase(), Type.title)
                                 }
                                 GroupContent(shown, groups[page], model)
@@ -200,10 +225,60 @@ fun SettingsApp(model: SettingsModel) {
                     }
                 }
                 SectionBar(
+                    options = Screen.entries - Screen.SYSTEM,
                     active = screen,
                     onSelect = { screen = it },
                     accentOf = model::accentOf,
                 )
+            }
+            ColourPopup(isColourOpen, model, statusTop + TOP_BUTTON + 20.dp) { isColourOpen = false }
+            Row(Modifier.align(Alignment.TopEnd).padding(top = statusTop + 12.dp, end = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val swatch = Color(0xFF000000 or model.value("accentColor").toLong())
+                TopButton(isColourOpen, swatch, { isColourOpen = !isColourOpen }) {
+                    Box(Modifier.size(18.dp).clip(Shapes.capsule).background(swatch).border(1.5.dp, Ink.textBright.copy(alpha = 0.7f), Shapes.capsule))
+                }
+                val isSystem = screen == Screen.SYSTEM
+                TopButton(isSystem, Screen.SYSTEM.accent, { isColourOpen = false; screen = Screen.SYSTEM }) {
+                    val ink by androidx.compose.animation.animateColorAsState(if (isSystem) Screen.SYSTEM.accent else Ink.textMuted, tween(Tempo.STATE_MS), label = "system-ink")
+                    StrokeGlyph(Glyphs.SYSTEM, ink, 22.dp)
+                }
+            }
+        }
+    }
+}
+
+private val TOP_BUTTON = 48.dp
+private val TOP_BUTTONS_ROOM = TOP_BUTTON * 2 + 16.dp
+
+@Composable
+private fun TopButton(isActive: Boolean, accent: Color, onClick: () -> Unit, content: @Composable () -> Unit) {
+    val edge by androidx.compose.animation.animateColorAsState(if (isActive) accent else Ink.border, tween(Tempo.STATE_MS), label = "top-edge")
+    Box(
+        Modifier.pressable(pressedScale = 0.9f, onClick = onClick).size(TOP_BUTTON).glass(Shapes.capsule).border(1.dp, edge, Shapes.capsule),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+// The accent had a whole tab of its own for one wheel; it opens over whatever screen is shown, from the swatch at the top, and a touch outside or back closes it.
+@Composable
+private fun ColourPopup(isOpen: Boolean, model: SettingsModel, top: androidx.compose.ui.unit.Dp, onClose: () -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        androidx.compose.animation.AnimatedVisibility(isOpen, enter = fadeIn(tween(Tempo.STATE_MS)), exit = fadeOut(tween(Tempo.STATE_MS))) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).pointerInput(Unit) { detectTapGestures { onClose() } })
+        }
+        androidx.compose.animation.AnimatedVisibility(
+            isOpen,
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = top, end = 16.dp, start = 16.dp),
+            enter = fadeIn(tween(Tempo.STATE_MS)) + androidx.compose.animation.scaleIn(tween(Tempo.STATE_MS, easing = Tempo.backOut), initialScale = 0.85f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f)),
+            exit = fadeOut(tween(Tempo.SECTION_LEAVE_MS)) + androidx.compose.animation.scaleOut(tween(Tempo.SECTION_LEAVE_MS), targetScale = 0.92f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f)),
+        ) {
+            CompositionLocalProvider(LocalAccent provides Color(0xFF000000 or model.value("accentColor").toLong())) {
+                Column(
+                    Modifier.widthIn(max = 360.dp).glass(Shapes.panel).border(1.dp, Ink.borderStrong, Shapes.panel).pointerInput(Unit) { detectTapGestures { } }.padding(vertical = 14.dp),
+                ) {
+                    BasicText("COLOUR", style = Type.groupTitle.copy(color = LocalAccent.current), modifier = Modifier.padding(horizontal = CARD_INSET))
+                    AccentColourEditor(model)
+                }
             }
         }
     }
@@ -211,5 +286,9 @@ fun SettingsApp(model: SettingsModel) {
 
 @Composable
 fun GroupTitle(text: String) {
-    BasicText(text.uppercase(), style = Type.groupTitle.copy(color = LocalAccent.current), modifier = Modifier.entrance().fillMaxWidth().padding(start = 4.dp, top = 16.dp, bottom = 2.dp))
+    val accent = LocalAccent.current
+    Row(Modifier.entrance().fillMaxWidth().padding(start = 4.dp, top = 16.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        BasicText(text.uppercase(), style = Type.groupTitle.copy(color = accent))
+        Box(Modifier.padding(start = 14.dp).weight(1f).height(1.dp).background(accent.copy(alpha = 0.45f)))
+    }
 }

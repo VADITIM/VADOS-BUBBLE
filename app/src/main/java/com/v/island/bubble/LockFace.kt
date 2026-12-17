@@ -190,7 +190,7 @@ fun LockFace() {
                 alpha = 1f - Island.lockMenu
             },
     ) {
-        WaveText(date, style, 0, time, gone, Modifier.padding(start = DATE_INSET.dp, bottom = DATE_GAP.dp).graphicsLayer { if (appearance.isClockToPill) alpha = 0f })
+        WaveText(date, style, 0, time, gone, Modifier.padding(start = DATE_INSET.dp, bottom = DATE_GAP.dp).graphicsLayer { alpha = 0f })
         val clockTime = { clock.value }
         androidx.compose.ui.layout.Layout(
             content = {

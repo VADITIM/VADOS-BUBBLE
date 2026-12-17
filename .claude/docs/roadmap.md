@@ -1250,6 +1250,20 @@ One braindump batch, built in one session, none of it walked on the phone yet.
 - [ ] Notification center: clear and count beside the small Now pill and gone while it is open; the menu follows the pill's grow; cards run behind the bar and fade at the foot; system notices as icons with an opening card; no gap above a group's first bar.
 - [ ] Lock screen: cards slid out of the band stay out of the unlock; the commit and the cards' flight carry the finger's flick (`LockSwipe.flick`).
 
+## Phase S — the settings redesign (2026-12-17)
+
+Built in 0.51.0, none of it walked on the phone yet.
+
+- [ ] System is the start page, opened from the shield at the top right; its tabs stand on one page under headers that run a line to the right edge, as every group header now does. Its blue is lighter.
+- [ ] The accent colour is a popup from the swatch left of the shield (`ColourPopup` in `SettingsApp.kt`).
+- [ ] General: Main is Punch Pill, with the alerts moved in from Behaviour and a Type card holding the Punch Pill font, an Idle Mod font for Timer, Navigation and Torch and an Expanded Mod font for Media, Timer, Navigation, Transfer and the alert heading and text (`IDLE_MOD_FONTS`, `EXPANDED_MOD_FONTS` in `Preferences.kt`, `Appearance.idleType`/`expandedType`). Behaviour lost navigation; AI moved to System.
+- [ ] Clock and Status: the pill switches are gone, Lock clock into pill is always on, the date format is a dropdown, Battery is its own card, and Status icons and Battery draw a demo of the status pill. Mobile data is split into Network (the bars) and Data connectivity (the type, `iconSizeGeneration`).
+- [ ] Dashboard: Dashboard (backdrop, connections, toggles) and Modules (each module's position, size and font); the stats and connector fonts are gone.
+- [ ] Keyboard: Try keyboard no longer crashes (its editor lives at the app's root). Setup & Vibration and Layout & Visuals; the keyboard switch has its own card, a new shortcut is typed at the top, Second characters are Swipe characters, Sizes are Keys, and Character positions lost its hint.
+- [ ] Launcher: Home (the three grids, made-up apps) and Wallpaper (link home and lock, the image app), followed live by the home screen (`LauncherSettings.onChange`).
+- [ ] Motion: Main is Punch Pill everywhere; the bar stays vertical, thickens 2.5 times while held, and the interpolator is a dropdown in the card's header.
+- [ ] Every slider is horizontal under its card's name and thickens 2.5 times while dragged; − and + stand without circles; every font is a dropdown written in its own face; every clear and reset asks for a second tap, withdrawn by a touch anywhere else.
+
 ## Phase X — status bar, lock, widgets, clipboard (2026-12-17)
 
 Built in 0.50.0, none of it walked on the phone yet.

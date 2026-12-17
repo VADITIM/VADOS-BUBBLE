@@ -272,8 +272,7 @@ private fun ClockFace(clock: ClockBubble, appearance: Appearance) {
             /* The corner line height was read off the grow over CORNER_GROW - 1, which is 0/0 once the corner stopped growing the clock, and the NaN crashed every frame; it follows its own 0 to 1 progress. */
             val leadStyle = type(0.68f * grow, ink, appearance.clockFont, clockScale, weight = FontWeight.Medium, lineHeight = 1.5f - 0.3f * corner.value)
             /* The lock screen's date was a face of its own that handed over to this one once the time was typed, so the clock was drawn a second time with its seconds; the date is typed over into the time here. */
-            if (appearance.isClockToPill) ScrambleText(lead, leadStyle, 0, isAway = isAway, isScrambledOnChange = isScrambled)
-            else AwayText(time, leadStyle, isAway, 0, isTypedOnWake = true)
+            ScrambleText(lead, leadStyle, 0, isAway = isAway, isScrambledOnChange = isScrambled)
             Box(
                 Modifier.graphicsLayer {
                     val pop = secondsPop.value * secondsShown.value

@@ -42,15 +42,15 @@ object Tuning {
     private var store: SharedPreferences? = null
 
     val arriveDamping = Knob("arriveDamping", "Damping", "The higher the value, the less it overshoots the Now pill.", 0.2f, 1f, 0.55f, 2)
-    val arriveStiffness = Knob("arriveStiffness", "Stiffness", "The higher the value, the faster it flies out of Main.", 30f, 600f, 110f, 0)
-    val arriveLaunch = Knob("arriveLaunch", "Launch", "The speed it leaves Main with.", 0f, 10f, 3f, 1)
+    val arriveStiffness = Knob("arriveStiffness", "Stiffness", "The higher the value, the faster it flies out of the Punch Pill.", 30f, 600f, 110f, 0)
+    val arriveLaunch = Knob("arriveLaunch", "Launch", "The speed it leaves the Punch Pill with.", 0f, 10f, 3f, 1)
     val arriveSwell = Knob("arriveSwell", "Landing swell", "How far it swells as it lands.", 1f, 1.4f, 1.14f, 2)
 
     val windUp = Knob("windUp", "Wind-up", "How long it draws back before the shot, in ms.", 0f, 600f, 200f, 0)
     val windBack = Knob("windBack", "Draw-back", "How far it draws back, in dp.", 0f, 40f, 10f, 0)
-    val pull = Knob("pull", "Duration", "How long the flight into Main takes, in ms.", 120f, 1200f, 440f, 0)
+    val pull = Knob("pull", "Duration", "How long the flight into the Punch Pill takes, in ms.", 120f, 1200f, 440f, 0)
     val leaveBend = Knob("leaveBend", "Arc", "How far the flight bows off a straight line.", 0f, 0.8f, 0.3f, 2)
-    val pullEase = EaseKnob("pullEase", "Interpolator", "The curve the flight into Main follows.", Ease.InOut)
+    val pullEase = EaseKnob("pullEase", "Interpolator", "The curve the flight into the Punch Pill follows.", Ease.InOut)
 
     val appGrow = Knob("appGrow", "Duration", "How long the app takes to grow out of the Now pill, in ms.", 100f, 1200f, 360f, 0)
     val appFade = Knob("appFade", "Pill fade", "The share of the growth over which the pill fades out.", 0.05f, 1f, 0.5f, 2)
@@ -103,40 +103,40 @@ object Tuning {
     val exitIconDamping = Knob("exitIconDamping", "Icon damping", "The higher the value, the crisper the icons lock into the grid.", 0.2f, 1f, 0.78f, 2)
     val exitZoom = Knob("exitZoom", "Wallpaper zoom", "How far zoomed the wallpaper starts.", 0f, 1f, 0.5f, 2)
 
-    val mergeLift = Knob("mergeLift", "Lift", "How far Main is knocked up as the Now pill melts into it, in dp.", 0f, 40f, 12f, 0)
+    val mergeLift = Knob("mergeLift", "Lift", "How far the Punch Pill is knocked up as the Now pill melts into it, in dp.", 0f, 40f, 12f, 0)
     val mergeDuration = Knob("mergeDuration", "Duration", "How long the knock and the recoil take together, in ms.", 100f, 1200f, 300f, 0)
-    val mergeHit = Knob("mergeHit", "Hit share", "The share of the duration spent being pushed before Main springs back.", 0.05f, 0.9f, 0.35f, 2)
-    val mergeStretch = Knob("mergeStretch", "Stretch", "How far Main widens under the push.", 0f, 0.3f, 0.06f, 2)
-    val mergeSquash = Knob("mergeSquash", "Squash", "How much of the stretch Main loses in height.", 0f, 2f, 0.6f, 2)
-    val mergeRecoil = Knob("mergeRecoil", "Recoil overshoot", "How far Main wobbles past rest as it springs back; 1 is none.", 1f, 2.5f, 1.5f, 2)
+    val mergeHit = Knob("mergeHit", "Hit share", "The share of the duration spent being pushed before the Punch Pill springs back.", 0.05f, 0.9f, 0.35f, 2)
+    val mergeStretch = Knob("mergeStretch", "Stretch", "How far the Punch Pill widens under the push.", 0f, 0.3f, 0.06f, 2)
+    val mergeSquash = Knob("mergeSquash", "Squash", "How much of the stretch the Punch Pill loses in height.", 0f, 2f, 0.6f, 2)
+    val mergeRecoil = Knob("mergeRecoil", "Recoil overshoot", "How far the Punch Pill wobbles past rest as it springs back; 1 is none.", 1f, 2.5f, 1.5f, 2)
 
-    val openDuration = Knob("openDuration", "Duration", "How long Main takes to grow into a mod, in ms.", 100f, 1200f, 340f, 0)
-    val openLongDuration = Knob("openLongDuration", "Large box duration", "How long Main takes to grow into the menu, the player and the other large boxes, in ms.", 100f, 1200f, 460f, 0)
-    val openOvershoot = Knob("openOvershoot", "Overshoot", "How far Main grows past the open box before it settles; 1 is none.", 1f, 2.5f, 1.5f, 2)
+    val openDuration = Knob("openDuration", "Duration", "How long the Punch Pill takes to grow into a mod, in ms.", 100f, 1200f, 340f, 0)
+    val openLongDuration = Knob("openLongDuration", "Large box duration", "How long the Punch Pill takes to grow into the menu, the player and the other large boxes, in ms.", 100f, 1200f, 460f, 0)
+    val openOvershoot = Knob("openOvershoot", "Overshoot", "How far the Punch Pill grows past the open box before it settles; 1 is none.", 1f, 2.5f, 1.5f, 2)
     val openSwell = Knob("openSwell", "Shoot-out swell", "How far a live mod's pill swells as the menu or a card drops out of it.", 0f, 0.4f, 0.1f, 2)
     val openSwellDuration = Knob("openSwellDuration", "Swell duration", "How long the swell takes to settle, in ms.", 100f, 1200f, 460f, 0)
 
-    val closeDuration = Knob("closeDuration", "Duration", "How long a mod takes to shrink back into Main, in ms.", 100f, 1200f, 340f, 0)
+    val closeDuration = Knob("closeDuration", "Duration", "How long a mod takes to shrink back into the Punch Pill, in ms.", 100f, 1200f, 340f, 0)
     val closeLongDuration = Knob("closeLongDuration", "Large box duration", "How long the menu, the player and the other large boxes take to shrink back, in ms.", 100f, 1200f, 460f, 0)
-    val closeOvershoot = Knob("closeOvershoot", "Overshoot", "How far Main shrinks past its pill before it settles; 1 is none.", 1f, 2.5f, 1.18f, 2)
+    val closeOvershoot = Knob("closeOvershoot", "Overshoot", "How far the Punch Pill shrinks past its pill before it settles; 1 is none.", 1f, 2.5f, 1.18f, 2)
 
-    val secondaryDuration = Knob("secondaryDuration", "Duration", "How long Main takes to resize when a second mod joins or leaves it, in ms.", 100f, 1200f, 340f, 0)
-    val secondaryOvershoot = Knob("secondaryOvershoot", "Overshoot", "How far Main resizes past its new width before it settles; 1 is none.", 1f, 2.5f, 1.7f, 2)
+    val secondaryDuration = Knob("secondaryDuration", "Duration", "How long the Punch Pill takes to resize when a second mod joins or leaves it, in ms.", 100f, 1200f, 340f, 0)
+    val secondaryOvershoot = Knob("secondaryOvershoot", "Overshoot", "How far the Punch Pill resizes past its new width before it settles; 1 is none.", 1f, 2.5f, 1.7f, 2)
 
     val unlockEntry =Entry(unlockScale, unlockDamping, unlockStiffness, unlockFade, iconRise, iconScale, iconStiffness, iconStagger, iconDamping, unlockZoom)
     val exitEntry = Entry(exitScale, exitDamping, exitStiffness, exitFade, exitIconRise, exitIconScale, exitIconStiffness, exitIconStagger, exitIconDamping, exitZoom)
 
     val sections = listOf(
-        TuningSection("Now pill", "Main → Now", "arrive", listOf(arriveDamping, arriveStiffness, arriveLaunch, arriveSwell)),
-        TuningSection("Now pill", "Now → Main", "leave", listOf(windUp, windBack, pull, leaveBend), listOf(pullEase)),
+        TuningSection("Now pill", "Punch Pill → Now", "arrive", listOf(arriveDamping, arriveStiffness, arriveLaunch, arriveSwell)),
+        TuningSection("Now pill", "Now → Punch Pill", "leave", listOf(windUp, windBack, pull, leaveBend), listOf(pullEase)),
         TuningSection("Now pill", "Now → App", "grow", listOf(appGrow, appFade), listOf(appEase)),
         TuningSection("Now pill", "App → Now", "retract", listOf(retract, retractFade), listOf(retractEase)),
         TuningSection("Now pill", "Now → Search field", "field", listOf(fieldOpenDamping, fieldCloseDamping, fieldStiffness)),
         TuningSection("Now pill", "Open and close on home", "resize", listOf(nowResize, nowCornerDamping, nowCornerStiffness)),
-        TuningSection("Main pill", "Now merges into Main", "merge", listOf(mergeLift, mergeDuration, mergeHit, mergeStretch, mergeSquash, mergeRecoil)),
-        TuningSection("Main pill", "Mod opens", "modOpen", listOf(openDuration, openLongDuration, openOvershoot, openSwell, openSwellDuration)),
-        TuningSection("Main pill", "Mod closes", "modClose", listOf(closeDuration, closeLongDuration, closeOvershoot)),
-        TuningSection("Main pill", "Second mod", "secondary", listOf(secondaryDuration, secondaryOvershoot)),
+        TuningSection("Punch Pill", "Now merges into Punch Pill", "merge", listOf(mergeLift, mergeDuration, mergeHit, mergeStretch, mergeSquash, mergeRecoil)),
+        TuningSection("Punch Pill", "Mod opens", "modOpen", listOf(openDuration, openLongDuration, openOvershoot, openSwell, openSwellDuration)),
+        TuningSection("Punch Pill", "Mod closes", "modClose", listOf(closeDuration, closeLongDuration, closeOvershoot)),
+        TuningSection("Punch Pill", "Second mod", "secondary", listOf(secondaryDuration, secondaryOvershoot)),
         TuningSection("Launcher", "Icons and drawer", "launcher", listOf(homeDamping, homeLandDamping, homeStiffness)),
         TuningSection("Launcher", "Home recede", "recede", listOf(recedeShrink, recedeDuration, wallpaperZoom), listOf(recedeEase)),
         TuningSection("Launcher", "Unlock", "unlock", listOf(lockExit, lockBlur, unlockScale, unlockDamping, unlockStiffness, unlockFade, iconRise, iconScale, iconStiffness, iconStagger, iconDamping, unlockBlur, unlockZoom), listOf(lockEase)),

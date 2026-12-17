@@ -202,7 +202,7 @@ fun TorchIdleFace(appearance: Appearance) {
         BasicText(
             if (torch?.isDimmable == true) "${torch.step}/${torch.steps}" else "On",
             Modifier.popped(arrival),
-            style = type(IDLE_TYPE, Palette.textBright, appearance.mainFont, appearance.mainScale, spacing = 0.02f),
+            style = type(IDLE_TYPE, Palette.textBright, appearance.idleType(Mod.Torch).font, appearance.idleType(Mod.Torch).scale, spacing = 0.02f),
         )
     }
 }

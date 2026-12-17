@@ -78,7 +78,6 @@ object Preferences {
 
     // Mirrors DATE_FORMATS in js/clock.js and the Date format labels in settings/Fields.kt: an index into that list, which is written once on the page's side.
     const val DATE_FORMAT = "dateFormat"
-    const val LOCK_CLOCK_TO_PILL = "lockClockToPill"
     const val LOCK_PILLS = "lockPills"
     const val WAKE_TO_LOCK = "wakeToLock"
 
@@ -124,11 +123,9 @@ object Preferences {
 
     const val FONT_CLOCK = "fontClock"
     const val FONT_MAIN = "fontMain"
-    const val FONT_SATELLITE = "fontSatellite"
     const val FONT_STATUS = "fontStatus"
     /* Mirrors the Battery percentage font strip in settings/Fields.kt: 0 is the status font, then Glowtone, Neon Shine and Neon Spark. */
     const val FONT_BATTERY_PERCENT = "fontBatteryPercent"
-    const val FONT_OVERLAY = "fontOverlay"
     const val FONT_BATTERY = "fontBattery"
     const val FONT_STATS = "fontStats"
     const val FONT_CONNECTORS = "fontConnectors"
@@ -137,14 +134,16 @@ object Preferences {
 
     const val FONT_SIZE_CLOCK = "fontSizeClock"
     const val FONT_SIZE_MAIN = "fontSizeMain"
-    const val FONT_SIZE_SATELLITE = "fontSizeSatellite"
     const val FONT_SIZE_STATUS = "fontSizeStatus"
-    const val FONT_SIZE_OVERLAY = "fontSizeOverlay"
     const val FONT_SIZE_BATTERY = "fontSizeBattery"
     const val FONT_SIZE_STATS = "fontSizeStats"
     const val FONT_SIZE_CONNECTORS = "fontSizeConnectors"
     const val FONT_SIZE_NOTIFICATION_HEADING = "fontSizeNotificationHeading"
     const val FONT_SIZE_NOTIFICATION_CONTENT = "fontSizeNotificationContent"
+
+    // Mirrors Mod in bubble/MainBubble.kt and the Idle Mod and Expanded Mod cards in settings/Fields.kt: a face of -1 is the Punch Pill font, and a size multiplies the Punch Pill size.
+    val IDLE_MOD_FONTS = listOf("Timer", "Trip", "Torch").associateWith { "fontIdle$it" to "fontSizeIdle$it" }
+    val EXPANDED_MOD_FONTS = listOf("Media", "Timer", "Trip", "Transfer").associateWith { "fontExpanded$it" to "fontSizeExpanded$it" }
 
     const val ICON_SIZE_USB = "iconSizeUsb"
     const val ICON_SIZE_HOTSPOT = "iconSizeHotspot"
@@ -153,6 +152,7 @@ object Preferences {
     const val ICON_SIZE_WIFI = "iconSizeWifi"
     const val ICON_SIZE_ETHERNET = "iconSizeEthernet"
     const val ICON_SIZE_MOBILE = "iconSizeMobile"
+    const val ICON_SIZE_GENERATION = "iconSizeGeneration"
     const val ICON_SIZE_BATTERY = "iconSizeBattery"
 
     // Mirrors GROUPS in tools/dashboard-layout/index.html: each Dashboard group's shift in dp, set live over adb.
@@ -224,7 +224,6 @@ object Preferences {
         ALERT_ZONE_SHOWN to 0,
         CALL_SLIDER_SHOWN to 0,
         DATE_FORMAT to 0,
-        LOCK_CLOCK_TO_PILL to 1,
         LOCK_PILLS to 0,
         WAKE_TO_LOCK to 0,
         AI_SERVICES to 0,
@@ -263,10 +262,8 @@ object Preferences {
 
         FONT_CLOCK to 0,
         FONT_MAIN to 0,
-        FONT_SATELLITE to 0,
         FONT_STATUS to 0,
         FONT_BATTERY_PERCENT to 0,
-        FONT_OVERLAY to 0,
         FONT_BATTERY to 23,
         FONT_STATS to 0,
         FONT_CONNECTORS to 0,
@@ -275,14 +272,13 @@ object Preferences {
 
         FONT_SIZE_CLOCK to 100,
         FONT_SIZE_MAIN to 100,
-        FONT_SIZE_SATELLITE to 100,
         FONT_SIZE_STATUS to 100,
-        FONT_SIZE_OVERLAY to 100,
         FONT_SIZE_BATTERY to 150,
         FONT_SIZE_STATS to 100,
         FONT_SIZE_CONNECTORS to 100,
         FONT_SIZE_NOTIFICATION_HEADING to 100,
         FONT_SIZE_NOTIFICATION_CONTENT to 100,
+        *(IDLE_MOD_FONTS.values + EXPANDED_MOD_FONTS.values).flatMap { (font, size) -> listOf(font to -1, size to 100) }.toTypedArray(),
 
         ICON_SIZE_USB to 110,
         ICON_SIZE_HOTSPOT to 110,
@@ -291,6 +287,7 @@ object Preferences {
         ICON_SIZE_WIFI to 120,
         ICON_SIZE_ETHERNET to 110,
         ICON_SIZE_MOBILE to 110,
+        ICON_SIZE_GENERATION to 110,
         ICON_SIZE_BATTERY to 95,
 
         SHIFT_BATTERY_X to 6,

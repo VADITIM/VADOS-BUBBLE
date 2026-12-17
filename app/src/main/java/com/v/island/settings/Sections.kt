@@ -35,8 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -55,9 +54,9 @@ import com.v.island.vas.Faces
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
-private val SYSTEM_GROUPS = listOf("Access", "Service", "Backup")
+private val SYSTEM_GROUPS = listOf("System")
 private val DEBUG_GROUPS = listOf("Bubble", "States")
-private val LAUNCHER_GROUPS = listOf("Wallpaper")
+private val LAUNCHER_GROUPS = listOf("Home", "Wallpaper")
 
 private fun fieldGroupsOf(screen: Screen): List<String> = FIELDS.filter { it.screen == screen }.map { it.group }.distinct()
 
@@ -72,7 +71,7 @@ fun groupsOf(screen: Screen): List<String> = when (screen) {
 @Composable
 fun GroupContent(screen: Screen, group: String, model: SettingsModel) {
     when {
-        screen == Screen.SYSTEM -> SystemGroup(group, model)
+        screen == Screen.SYSTEM -> SystemPage(model)
         screen == Screen.MOTION -> MotionScreen(model, group)
         screen == Screen.LAUNCHER -> LauncherGroup(group)
         screen == Screen.DEBUG && group in DEBUG_GROUPS -> DebugGroup(group, model)
@@ -80,32 +79,54 @@ fun GroupContent(screen: Screen, group: String, model: SettingsModel) {
     }
 }
 
+// Access, service and backup were three tabs of a few rows each; they stand on one page under their own headers.
 @Composable
-private fun SystemGroup(group: String, model: SettingsModel) {
+private fun SystemPage(model: SettingsModel) {
     val access = model.access
     val panel = model.panel
-    GroupTitle(group)
-    when (group) {
-        "Access" -> AccessCards(model)
-        "Service" -> SettingsCard(null) {
-            Column(Modifier.padding(CARD_INSET), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val isRunning = access.optBoolean("serviceRunning")
-                SettingsButton(if (isRunning) "Force stop the bubbles" else "Start the bubbles", Modifier.fillMaxWidth(), ink = if (isRunning) Ink.danger else LocalAccent.current, onClick = panel::toggleBubbles)
-                SettingsButton("Open app info", Modifier.fillMaxWidth(), onClick = panel::openApplicationInfo)
-            }
+    GroupTitle("Access")
+    AccessCards(model)
+    GroupTitle("Service")
+    SettingsCard(null) {
+        Column(Modifier.padding(CARD_INSET), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val isRunning = access.optBoolean("serviceRunning")
+            SettingsButton(if (isRunning) "Force stop the bubbles" else "Start the bubbles", Modifier.fillMaxWidth(), ink = if (isRunning) Ink.danger else LocalAccent.current, onClick = panel::toggleBubbles)
+            SettingsButton("Open app info", Modifier.fillMaxWidth(), onClick = panel::openApplicationInfo)
         }
-        "Backup" -> SettingsCard(null) {
-            Column(Modifier.padding(CARD_INSET), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SettingsButton("Save settings to a file", Modifier.fillMaxWidth(), ink = LocalAccent.current, onClick = panel::saveBackup)
-                SettingsButton("Import settings from a file", Modifier.fillMaxWidth(), onClick = panel::importBackup)
-            }
+    }
+    GroupTitle("Backup")
+    SettingsCard(null) {
+        Column(Modifier.padding(CARD_INSET), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SettingsButton("Save settings to a file", Modifier.fillMaxWidth(), ink = LocalAccent.current, onClick = panel::saveBackup)
+            SettingsButton("Import settings from a file", Modifier.fillMaxWidth(), onClick = panel::importBackup)
         }
+    }
+    GroupTitle("AI")
+    SettingsCard(null) {
+        SettingsToggle("AI services (Gemma 4 E4B, in search only)", model.value("aiServices") == 1) { model.set("aiServices", if (it) 1 else 0) }
     }
 }
 
+// The launcher's grids and switches lived only in its own sheet on the home screen; they are written to the same store here, which the home follows as it changes.
 @Composable
 private fun LauncherGroup(group: String) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
+    val launcher = remember { com.v.island.home.LauncherSettings(context) }
+    GroupTitle(group)
+    if (group == "Home") {
+        SettingsCard("Grids") {
+            GridRow("Home grid", com.v.island.home.GridSize.PAGES, launcher.home, launcher::chooseHome)
+            GridRow("App drawer", com.v.island.home.GridSize.PAGES, launcher.drawer, launcher::chooseDrawer)
+            GridRow("Folders", com.v.island.home.GridSize.FOLDERS, launcher.folder, launcher::chooseFolder)
+        }
+        SettingsCard("Debug") {
+            SettingsToggle("Made-up apps", launcher.isDebug, launcher::chooseDebug)
+        }
+        return
+    }
+    SettingsCard("Home and lock") {
+        SettingsToggle("Same wallpaper on home and lock", launcher.isWallpaperLinked, launcher::linkWallpapers)
+    }
     val apps = remember {
         val manager = context.packageManager
         manager.queryIntentActivities(android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).setType("image/*"), 0)
@@ -113,10 +134,9 @@ private fun LauncherGroup(group: String) {
             .map { it.activityInfo.packageName to it.loadLabel(manager).toString() }
     }
     var chosen by remember { mutableStateOf(com.v.island.home.LauncherSettings.chosenImageApp(context)) }
-    GroupTitle(group)
     SettingsCard("Image app for wallpapers") {
         apps.forEach { (packageName, label) ->
-            val dot by androidx.compose.animation.animateColorAsState(if (packageName == chosen) LocalAccent.current else Ink.raised, tween(Tempo.STATE_MS), label = "image-app-dot")
+            val dot by animateColorAsState(if (packageName == chosen) LocalAccent.current else Ink.raised, tween(Tempo.STATE_MS), label = "image-app-dot")
             Row(
                 Modifier.fillMaxWidth().pressable(pressedScale = 0.98f) {
                     chosen = packageName
@@ -131,6 +151,14 @@ private fun LauncherGroup(group: String) {
                 Box(Modifier.size(12.dp).clip(Shapes.capsule).background(dot))
             }
         }
+    }
+}
+
+@Composable
+private fun GridRow(name: String, sizes: List<com.v.island.home.GridSize>, chosen: com.v.island.home.GridSize, onChoose: (com.v.island.home.GridSize) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = CARD_INSET, vertical = ROW_PADDING)) {
+        SettingName(name)
+        Box(Modifier.padding(top = 10.dp)) { Segments(sizes.map { it.label }, sizes.indexOf(chosen).coerceAtLeast(0)) { onChoose(sizes[it]) } }
     }
 }
 
@@ -190,19 +218,22 @@ private fun FieldGroup(screen: Screen, group: String, model: SettingsModel) {
     }
 }
 
-// Every run of numbers in a card shares one property editor, where the arc dials stood one per number.
+// Every run of numbers in a card shares one property editor, where the arc dials stood one per number; a card with the status demo shows it inside that editor, between the slider and the boxes.
 @Composable
 private fun CardFields(fields: List<Field>, model: SettingsModel) {
     var open by remember { mutableStateOf<String?>(null) }
     val toggleOpen: (String) -> Unit = { name -> open = if (open == name) null else name }
+    val hasNumbers = fields.any { it is Field.Number }
+    val hasDemo = fields.any { it is Field.Special && it.kind == Field.Kind.STATUS_DEMO }
     var index = 0
     while (index < fields.size) {
         val field = fields[index]
         if (field is Field.Number) {
             val run = fields.drop(index).takeWhile { it is Field.Number }.map { it as Field.Number }
-            PropertyEditor(run.map { number ->
-                Property(number.name, model.value(number.key), model.default(number.key), number.min, number.max, number.step, number.scale, number.unit, onChange = { model.set(number.key, it) })
-            })
+            PropertyEditor(
+                run.map { number -> Property(number.name, model.value(number.key), model.default(number.key), number.min, number.max, number.step, number.scale, number.unit, onChange = { model.set(number.key, it) }) },
+                preview = if (hasDemo) ({ StatusDemo(model) }) else null,
+            )
             index += run.size
             continue
         }
@@ -212,9 +243,9 @@ private fun CardFields(fields: List<Field>, model: SettingsModel) {
                 SettingName(field.name)
                 Box(Modifier.padding(top = 10.dp)) { Segments(field.labels, model.value(field.key)) { model.set(field.key, it) } }
             }
-            is Field.Strip -> Column(Modifier.fillMaxWidth().padding(vertical = ROW_PADDING), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SettingName(field.name, Modifier.padding(horizontal = CARD_INSET))
-                ChipStrip(field.labels, model.value(field.key)) { model.set(field.key, it) }
+            is Field.Menu -> {
+                val styleOf: (Int) -> TextStyle = if (field.key == "fontBatteryPercent") { option -> Type.value.copy(fontFamily = batteryPercentFace(option, model)) } else { _ -> Type.value }
+                DropdownRow(field.name, field.labels, model.value(field.key), styleOf) { model.set(field.key, it) }
             }
             is Field.Font -> FontField(field, model, open == field.key) { toggleOpen(field.key) }
             is Field.Colour -> ColourField(field, model, open == field.key) { toggleOpen(field.key) }
@@ -227,6 +258,7 @@ private fun CardFields(fields: List<Field>, model: SettingsModel) {
                 Field.Kind.ALTERNATES -> AlternatesField(model, open == field.name) { toggleOpen(field.name) }
                 Field.Kind.SYMBOL_PAGES -> SymbolPagesField(model, open == field.name) { toggleOpen(field.name) }
                 Field.Kind.KEY_PREVIEW -> KeyPreviewField(model)
+                Field.Kind.STATUS_DEMO -> if (!hasNumbers) Box(Modifier.fillMaxWidth().padding(horizontal = CARD_INSET, vertical = ROW_PADDING), contentAlignment = Alignment.Center) { StatusDemo(model) }
             }
             is Field.Number -> Unit
         }
@@ -234,20 +266,88 @@ private fun CardFields(fields: List<Field>, model: SettingsModel) {
     }
 }
 
+// Mirrors FONT_BATTERY_PERCENT in Preferences.kt and batteryPercentFont in bubble/Appearance.kt.
+private fun batteryPercentFace(option: Int, model: SettingsModel) = when (option) {
+    1 -> Faces.glowtone
+    2 -> Faces.neonShine
+    3 -> Faces.neonSpark
+    else -> Faces.stack(model.value("fontStatus"))
+}
+
+@Composable
+private fun DropdownRow(name: String, labels: List<String>, chosen: Int, styleOf: (Int) -> TextStyle = { Type.value }, onChoose: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = CARD_INSET, vertical = ROW_PADDING), verticalAlignment = Alignment.CenterVertically) {
+        SettingName(name, Modifier.weight(1f).padding(end = 12.dp))
+        Dropdown(labels.getOrElse(chosen) { "" }, labels, chosen, styleOf = styleOf, onChoose = onChoose)
+    }
+}
+
+// Every face the fonts can take, family and weight in one list, each written in itself.
+private val FACE_NAMES = FONT_FAMILIES.flatMap { family -> family.variants.map { variant -> if (family.variants.size > 1) "${family.name} $variant" else family.name } }
+
+// The face is picked from the dropdown; the name or the arrow opens the size.
 @Composable
 private fun FontField(field: Field.Font, model: SettingsModel, isOpen: Boolean, onToggle: () -> Unit) {
     val face = model.value(field.key)
     val size = model.value(field.sizeKey)
-    val family = FONT_FAMILIES[familyOf(face)]
-    val variant = family.variants.getOrElse(face - family.start) { "" }
-    ExpandRow(field.name, (if (family.variants.size > 1) "${family.name} · $variant" else family.name) + " · $size%", isOpen, onToggle) {
-        ChipStrip(FONT_FAMILIES.map { it.name }, familyOf(face), styleOf = { Type.value.copy(fontFamily = Faces.stack(FONT_FAMILIES[it].start)) }) { model.set(field.key, FONT_FAMILIES[it].start) }
-        if (family.variants.size > 1) {
-            ChipStrip(family.variants, face - family.start, styleOf = { Type.value.copy(fontFamily = Faces.stack(family.start + it)) }) { model.set(field.key, family.start + it) }
+    val offset = if (field.inheritsPunchPill) 1 else 0
+    val names = (if (field.inheritsPunchPill) listOf("$PUNCH_PILL font") else emptyList()) + FACE_NAMES
+    val styleOf: (Int) -> TextStyle = { option -> if (option < offset) Type.value else Type.value.copy(fontFamily = Faces.stack(option - offset)) }
+    val chosen = (face + offset).coerceIn(names.indices)
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(start = CARD_INSET, end = 6.dp, top = ROW_PADDING, bottom = ROW_PADDING), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).pressable(pressedScale = 0.98f, onClick = onToggle).padding(end = 12.dp)) {
+                SettingName(field.name)
+                BasicText("$size%", style = Type.value.copy(color = if (isOpen) LocalAccent.current else Ink.textMuted))
+            }
+            Dropdown(names[chosen], names, chosen, styleOf = styleOf) { model.set(field.key, it - offset) }
+            Box(Modifier.pressable(onClick = onToggle).padding(start = 2.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)) { ExpandArrow(isOpen) }
         }
-        PropertyEditor(listOf(Property("Size", size, model.default(field.sizeKey), 50, 200, step = 5, unit = "%", onChange = { model.set(field.sizeKey, it) })))
+        androidx.compose.animation.AnimatedVisibility(isOpen, enter = OPEN_DOWN, exit = CLOSE_UP) {
+            PropertyEditor(listOf(Property("Size", size, model.default(field.sizeKey), 50, 200, step = 5, unit = "%", onChange = { model.set(field.sizeKey, it) })))
+        }
     }
 }
+
+// Mirrors StatusSlotContent, GenerationReading and MiniBattery in bubble/Bubbles.kt: each mark at the size the status pill draws it, so a change reads here before it reaches the bar.
+@Composable
+private fun StatusDemo(model: SettingsModel) {
+    val bare = if (model.value("sidePills") == 0) model.value("sidePillsSize") / 100f else 1f
+    val height = model.value("sideHeightDp").toFloat()
+    fun glyphSize(key: String) = (height - 13f) * bare * model.value(key) / 100f
+    val ink = Ink.textBright
+    Row(
+        Modifier.clip(Shapes.capsule).background(Color.Black).border(1.dp, Ink.border, Shapes.capsule).height(maxOf(height, 24f).dp).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        listOf(
+            "iconSizeUsb" to com.v.island.bubble.Glyphs.usb,
+            "iconSizeHotspot" to com.v.island.bubble.Glyphs.hotspot,
+            "iconSizeBluetooth" to com.v.island.bubble.Glyphs.bluetooth,
+            "iconSizeZen" to com.v.island.bubble.Glyphs.zen,
+            "iconSizeWifi" to com.v.island.bubble.Glyphs.wifi,
+            "iconSizeEthernet" to com.v.island.bubble.Glyphs.ethernet,
+            "iconSizeMobile" to com.v.island.bubble.Glyphs.mobile,
+        ).forEach { (key, glyph) -> com.v.island.bubble.GlyphIcon(glyph, ink, Modifier.size(glyphSize(key).dp)) }
+        // Mirrors GENERATION_INK in bubble/Bubbles.kt: the type's letters stand as tall as the bars.
+        val generationInk = glyphSize("iconSizeGeneration") * 16f / 24f
+        BasicText("5G", style = TextStyle(fontFamily = Faces.stack(model.value("fontStatus")), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = (generationInk / CAP_SHARE).sp, color = ink), modifier = Modifier.padding(start = 3.dp))
+        val battery = (height - 8f) * bare * model.value("iconSizeBattery") / 100f
+        val fill = if (model.value("statusBatteryWhite") == 1) Ink.textBright else Ink.granted
+        Box(Modifier.padding(start = 3.dp).size((battery * 1.15f).dp, (battery * 0.62f).dp).border(1.dp, Ink.textBright.copy(alpha = 0.8f), RoundedCornerShape(30)).padding(2.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.fillMaxWidth(DEMO_CHARGE).height((battery * 0.62f - 4f).coerceAtLeast(1f).dp).clip(RoundedCornerShape(30)).background(fill))
+            if (model.value("statusBatteryPercent") != 0) BasicText(
+                "${(DEMO_CHARGE * 100).toInt()}",
+                style = TextStyle(fontFamily = batteryPercentFace(model.value("fontBatteryPercent"), model), fontSize = (battery * 0.42f).sp, color = Color.Black, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
+    }
+}
+
+private const val CAP_SHARE = 0.72f
+private const val DEMO_CHARGE = 0.72f
 
 @Composable
 private fun VibrationField(field: Field.Vibration, model: SettingsModel, isOpen: Boolean, onToggle: () -> Unit) {
@@ -268,21 +368,6 @@ private fun ColourField(field: Field.Colour, model: SettingsModel, isOpen: Boole
     val hsv = hsvOf(rgb)
     val defaultHsv = hsvOf(model.default(field.key))
     val swatch = Color(0xFF000000 or rgb.toLong())
-    /* The accent, the Colour tab's only field, opened from a small swatch row and stacked its brightness bar under the wheel; it stands open with the bar beside the wheel. */
-    if (field.group == "Colour") {
-        PropertyEditor(
-            colourProperties(field, model, hsv, defaultHsv),
-            stage = { modifier ->
-                Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ColorWheel(hsv[0], hsv[1], hsv[2], onPick = { hue, saturation ->
-                        model.set(field.key, rgbOf(floatArrayOf(hue, saturation, if (hsv[2] < 0.05f) 1f else hsv[2])))
-                    })
-                    HexEntry(rgb) { model.set(field.key, it) }
-                }
-            },
-        )
-        return
-    }
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().pressable(pressedScale = 0.98f, onClick = onToggle).padding(horizontal = CARD_INSET, vertical = ROW_PADDING), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(26.dp).clip(Shapes.capsule).background(swatch.copy(alpha = field.alphaKey?.let { model.value(it) / 100f } ?: 1f)).border(1.dp, Ink.borderControl, Shapes.capsule))
@@ -296,8 +381,8 @@ private fun ColourField(field: Field.Colour, model: SettingsModel, isOpen: Boole
                     model.set(field.key, rgbOf(floatArrayOf(hue, saturation, if (hsv[2] < 0.05f) 1f else hsv[2])))
                 })
                 HexEntry(rgb) { model.set(field.key, it) }
-                PropertyEditor(colourProperties(field, model, hsv, defaultHsv))
-                SettingsButton("Reset colour", Modifier.padding(horizontal = CARD_INSET).fillMaxWidth()) {
+                PropertyEditor(colourProperties(field.key, field.alphaKey, model, hsv, defaultHsv))
+                ConfirmButton("Reset colour", Modifier.padding(horizontal = CARD_INSET).fillMaxWidth()) {
                     model.set(field.key, model.default(field.key))
                     field.alphaKey?.let { model.set(it, model.default(it)) }
                 }
@@ -306,9 +391,27 @@ private fun ColourField(field: Field.Colour, model: SettingsModel, isOpen: Boole
     }
 }
 
-private fun colourProperties(field: Field.Colour, model: SettingsModel, hsv: FloatArray, defaultHsv: FloatArray) = buildList {
-    add(Property("Brightness", (hsv[2] * 100).roundToInt(), (defaultHsv[2] * 100).roundToInt(), 0, 100, unit = "%", onChange = { model.set(field.key, rgbOf(floatArrayOf(hsv[0], hsv[1], it / 100f))) }))
-    field.alphaKey?.let { alphaKey -> add(Property("Opacity", model.value(alphaKey), model.default(alphaKey), 0, 100, unit = "%", onChange = { model.set(alphaKey, it) })) }
+@Composable
+fun AccentColourEditor(model: SettingsModel) {
+    val key = "accentColor"
+    val rgb = model.value(key)
+    val hsv = hsvOf(rgb)
+    PropertyEditor(
+        colourProperties(key, null, model, hsv, hsvOf(model.default(key))),
+        preview = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ColorWheel(hsv[0], hsv[1], hsv[2], onPick = { hue, saturation ->
+                    model.set(key, rgbOf(floatArrayOf(hue, saturation, if (hsv[2] < 0.05f) 1f else hsv[2])))
+                })
+                HexEntry(rgb) { model.set(key, it) }
+            }
+        },
+    )
+}
+
+private fun colourProperties(key: String, alphaKey: String?, model: SettingsModel, hsv: FloatArray, defaultHsv: FloatArray) = buildList {
+    add(Property("Brightness", (hsv[2] * 100).roundToInt(), (defaultHsv[2] * 100).roundToInt(), 0, 100, unit = "%", onChange = { model.set(key, rgbOf(floatArrayOf(hsv[0], hsv[1], it / 100f))) }))
+    alphaKey?.let { alphaKey -> add(Property("Opacity", model.value(alphaKey), model.default(alphaKey), 0, 100, unit = "%", onChange = { model.set(alphaKey, it) })) }
 }
 
 @Composable
@@ -471,7 +574,7 @@ private fun OrderedPicker(
             }
         }
         extra()
-        if (shown != default) SettingsButton("Reset to default", Modifier.fillMaxWidth()) { onSave(default) }
+        if (shown != default) ConfirmButton("Reset to default", Modifier.fillMaxWidth()) { onSave(default) }
     }
 }
 
@@ -507,44 +610,50 @@ private val PICKER_FILL = Color(0f, 0f, 0f, 0.7f)
 
 @Composable
 private fun LearnedWordsField(model: SettingsModel) {
-    var isAsking by remember { mutableStateOf(false) }
     var isCleared by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(horizontal = CARD_INSET, vertical = ROW_PADDING), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             SettingName("Learned words")
             BasicText(if (isCleared) "cleared" else "words, aim and spread", style = Type.value)
         }
-        SettingsButton(if (isAsking) "Clear all?" else "Clear", ink = if (isAsking) Ink.danger else Ink.textBright) {
-            if (!isAsking) {
-                isAsking = true
-            } else {
-                model.panel.clearLearnedWords()
-                isAsking = false
-                isCleared = true
-            }
+        ConfirmButton("Clear") {
+            model.panel.clearLearnedWords()
+            isCleared = true
         }
     }
 }
 
+// The empty row for a new shortcut stood under every saved one, out of sight once there were a few; it stands at the top, and each row keeps its own id so the row being typed in stays focused as a fresh empty one opens above it.
 @Composable
 private fun ShortcutsField(model: SettingsModel, isOpen: Boolean, onToggle: () -> Unit) {
-    val rows = remember { mutableStateListOf<Pair<String, String>>().apply { addAll(model.shortcuts); add("" to "") } }
-    val count = rows.count { it.first.isNotEmpty() && it.second.isNotEmpty() }
+    var nextId by remember { mutableIntStateOf(0) }
+    val rows = remember { mutableStateListOf<Triple<Int, String, String>>().apply { add(Triple(nextId++, "", "")); model.shortcuts.forEach { (shortcut, text) -> add(Triple(nextId++, shortcut, text)) } } }
+    val count = rows.count { it.second.isNotEmpty() && it.third.isNotEmpty() }
+    val save = { model.saveShortcuts(rows.map { it.second to it.third }) }
     ExpandRow("Text shortcuts", if (count == 0) "none" else "$count shortcut${if (count == 1) "" else "s"}", isOpen, onToggle) {
-        rows.forEachIndexed { index, (shortcut, text) ->
-            Row(Modifier.fillMaxWidth().padding(horizontal = CARD_INSET), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                val update: (Pair<String, String>) -> Unit = { next ->
-                    rows[index] = next
-                    if (index == rows.lastIndex && (next.first.isNotEmpty() || next.second.isNotEmpty())) rows.add("" to "")
-                    model.saveShortcuts(rows.toList())
-                }
-                TextEntry(shortcut, "shortcut", Modifier.weight(1f)) { update(it.filterNot(Char::isWhitespace) to text) }
-                TextEntry(text, "replaced by", Modifier.weight(1.4f)) { update(shortcut to it) }
-                if (index != rows.lastIndex) {
-                    Box(Modifier.pressable {
-                        rows.removeAt(index)
-                        model.saveShortcuts(rows.toList())
-                    }.padding(6.dp)) { StrokeGlyph(Glyphs.MINUS, Ink.danger, 18.dp) }
+        rows.forEach { row ->
+            key(row.first) {
+                val (id, shortcut, text) = row
+                Row(Modifier.fillMaxWidth().padding(horizontal = CARD_INSET), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val update: (String, String) -> Unit = { nextShortcut, nextText ->
+                        val index = rows.indexOfFirst { it.first == id }
+                        rows[index] = Triple(id, nextShortcut, nextText)
+                        if (index == 0 && (nextShortcut.isNotEmpty() || nextText.isNotEmpty())) rows.add(0, Triple(nextId++, "", ""))
+                        save()
+                    }
+                    TextEntry(shortcut, "shortcut", Modifier.weight(1f)) { update(it.filterNot(Char::isWhitespace), text) }
+                    TextEntry(text, "replaced by", Modifier.weight(1.4f)) { update(shortcut, it) }
+                    if (rows.first().first != id) {
+                        val confirm = rememberConfirm()
+                        Box(Modifier.confirmArea(confirm).pressable {
+                            confirm.press {
+                                rows.removeAll { it.first == id }
+                                save()
+                            }
+                        }.padding(6.dp)) {
+                            if (confirm.isArmed) BasicText("DELETE", style = Type.label.copy(color = Ink.danger)) else StrokeGlyph(Glyphs.MINUS, Ink.danger, 18.dp)
+                        }
+                    }
                 }
             }
         }
@@ -553,22 +662,19 @@ private fun ShortcutsField(model: SettingsModel, isOpen: Boolean, onToggle: () -
 
 private const val CHOICE_COLUMNS = 8
 
-// A change to the keys could only be seen by leaving settings for another app's text field; the keyboard opens on the page itself, through an editor too small to see.
+// A change to the keys could only be seen by leaving settings for another app's text field; the keyboard opens on the page itself, through the editor the app's root holds.
 @Composable
 private fun KeyboardTryField() {
-    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val tester = LocalKeyboardTry.current
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    var isOpen by remember { mutableStateOf(false) }
-    var typed by remember { mutableStateOf("") }
     Box(Modifier.fillMaxWidth().padding(CARD_INSET)) {
-        BasicTextField(typed, { typed = it }, Modifier.size(0.dp).focusRequester(focus).onFocusChanged { isOpen = it.isFocused })
-        SettingsButton(if (isOpen) "Close keyboard" else "Try keyboard", Modifier.fillMaxWidth(), ink = LocalAccent.current) {
-            if (isOpen) {
+        SettingsButton(if (tester.isOpen) "Close keyboard" else "Try keyboard", Modifier.fillMaxWidth(), ink = LocalAccent.current) {
+            if (tester.isOpen) {
                 keyboard?.hide()
                 focusManager.clearFocus()
             } else {
-                focus.requestFocus()
+                tester.focus.requestFocus()
                 keyboard?.show()
             }
         }
@@ -633,7 +739,7 @@ private fun AlternatesField(model: SettingsModel, isOpen: Boolean, onToggle: () 
     fun alternateOf(text: String) = chosen[text] ?: defaults[text].orEmpty()
     var selected by remember { mutableStateOf(0 to 0) }
     val selectedKey = keyRows[selected.first][selected.second].first
-    ExpandRow("Second characters", if (chosen.isEmpty()) "Samsung" else "${chosen.size} changed", isOpen, onToggle) {
+    ExpandRow("Swipe characters", if (chosen.isEmpty()) "Samsung" else "${chosen.size} changed", isOpen, onToggle) {
         CharacterBoard(
             rows = keyRows.map { row -> row.map { (text, _) -> text to alternateOf(text) } },
             selected = selected,
@@ -643,7 +749,7 @@ private fun AlternatesField(model: SettingsModel, isOpen: Boolean, onToggle: () 
             onChoose = { character -> model.saveAlternates(if (character == defaults[selectedKey]) chosen - selectedKey else chosen + (selectedKey to character)) },
             hasNone = true,
         )
-        SettingsButton("Reset all", Modifier.padding(horizontal = CARD_INSET).fillMaxWidth()) { model.saveAlternates(emptyMap()) }
+        ConfirmButton("Reset all", Modifier.padding(horizontal = CARD_INSET).fillMaxWidth()) { model.saveAlternates(emptyMap()) }
     }
 }
 
@@ -674,7 +780,7 @@ private fun SymbolPagesField(model: SettingsModel, isOpen: Boolean, onToggle: ()
             },
             hasNone = false,
         )
-        SettingsButton("Reset all", Modifier.padding(horizontal = CARD_INSET).fillMaxWidth()) { model.saveSymbolPages(defaults, isDefault = true) }
+        ConfirmButton("Reset all", Modifier.padding(horizontal = CARD_INSET).fillMaxWidth()) { model.saveSymbolPages(defaults, isDefault = true) }
     }
 }
 
@@ -695,11 +801,8 @@ private fun KeyPreviewField(model: SettingsModel) {
     val context = LocalContext.current
     Column(Modifier.fillMaxWidth().padding(horizontal = CARD_INSET, vertical = ROW_PADDING), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                SettingName("Character positions")
-                BasicText("hold a character, then drag", style = Type.value)
-            }
-            SettingsButton("Reset", ink = if (isAtDefault) Ink.textFaint else LocalAccent.current) { offsetKeys.forEach { model.set(it, model.default(it)) } }
+            SettingName("Character positions", Modifier.weight(1f))
+            ConfirmButton("Reset", ink = if (isAtDefault) Ink.textFaint else LocalAccent.current) { offsetKeys.forEach { model.set(it, model.default(it)) } }
         }
         var drag by remember { mutableStateOf<Triple<String, String, Pair<Int, Int>>?>(null) }
         var width by remember { mutableFloatStateOf(0f) }

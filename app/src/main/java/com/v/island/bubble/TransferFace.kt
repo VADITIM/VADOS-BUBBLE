@@ -171,8 +171,9 @@ fun TransferPanel(bubble: MainBubble, appearance: Appearance) {
     val ratio = if (transfer.total > 0 && !transfer.isIndeterminate) transfer.done.toFloat() / transfer.total else 0f
     val fill = animateFloatAsState(ratio, tween(FILL_MILLISECONDS, easing = Curves.grow), label = "transferPanelFill")
     val hold = transfer.actions.firstOrNull { MainBubble.TRANSFER_HOLD_WORDS.containsMatchIn(it.title) }
-    val reading = type(0.7f, Palette.textBody, appearance.mainFont, appearance.mainScale, lineHeight = 1f)
-    val title = type(0.82f, Palette.textBright, appearance.mainFont, appearance.mainScale, lineHeight = 1f)
+    val transferType = appearance.expandedType(Mod.Transfer)
+    val reading = type(0.7f, Palette.textBody, transferType.font, transferType.scale, lineHeight = 1f)
+    val title = type(0.82f, Palette.textBright, transferType.font, transferType.scale, lineHeight = 1f)
     val measurer = rememberTextMeasurer()
     val spin = rememberInfiniteTransition(label = "transferPanelSpin").animateFloat(0f, 1f, infiniteRepeatable(tween(SPIN_MILLISECONDS * 2, easing = LinearEasing)), label = "transferPanelSweep")
     Column(Modifier.fillMaxSize().padding(horizontal = 17.6.dp, vertical = 16.dp)) {
